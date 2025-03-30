@@ -74,7 +74,7 @@ const formSchema = z.object({
   name: z.string().min(2, {message: "Name must be at least 2 characters"}),
   password: z.string().min(1, {message: "Password is required"}),
   role: z.string({required_error: "Please select a role"}),
-  branch_id: z.number().nullable().optional(),
+  branch_id: z.string().optional(),
   active: z.boolean().default(true),
 });
 
@@ -167,7 +167,7 @@ const UsersPage = () => {
           name: data.name,
           password: data.password,
           role: data.role,
-          branch_id: data.branch_id,
+          branch_id: data.branch_id === "none" ? null : data.branch_id,
           active: data.active
         })
         .select()
@@ -198,7 +198,7 @@ const UsersPage = () => {
         email: data.email,
         name: data.name,
         role: data.role,
-        branch_id: data.branch_id,
+        branch_id: data.branch_id === "none" ? null : data.branch_id,
         active: data.active
       };
       
@@ -511,8 +511,8 @@ const UsersPage = () => {
                   <FormItem>
                     <FormLabel>Branch</FormLabel>
                     <Select 
-                      onValueChange={(value) => field.onChange(value ? parseInt(value) : null)} 
-                      defaultValue={field.value?.toString() || ""}
+                      onValueChange={(value) => field.onChange(value === "none" ? null : parseInt(value))} 
+                      defaultValue={field.value?.toString() || "none"}
                     >
                       <FormControl>
                         <SelectTrigger>
@@ -520,7 +520,7 @@ const UsersPage = () => {
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        <SelectItem value="">No branch (Super Admin)</SelectItem>
+                        <SelectItem value="none">No branch (Super Admin)</SelectItem>
                         {branches.map((branch) => (
                           <SelectItem key={branch.id} value={branch.id.toString()}>
                             {branch.name}
@@ -651,8 +651,8 @@ const UsersPage = () => {
                   <FormItem>
                     <FormLabel>Branch</FormLabel>
                     <Select 
-                      onValueChange={(value) => field.onChange(value ? parseInt(value) : null)} 
-                      value={field.value?.toString() || ""}
+                      onValueChange={(value) => field.onChange(value === "none" ? null : parseInt(value))} 
+                      value={field.value?.toString() || "none"}
                     >
                       <FormControl>
                         <SelectTrigger>
@@ -660,7 +660,7 @@ const UsersPage = () => {
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        <SelectItem value="">No branch (Super Admin)</SelectItem>
+                        <SelectItem value="none">No branch (Super Admin)</SelectItem>
                         {branches.map((branch) => (
                           <SelectItem key={branch.id} value={branch.id.toString()}>
                             {branch.name}
