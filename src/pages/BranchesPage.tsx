@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
@@ -138,7 +139,17 @@ const BranchesPage: React.FC = () => {
     const packageType = [calculatePackageType(newBranch.tenure)];
 
     try {
-      const { error } = await supabase
+      console.log('Adding branch with data:', {
+        id: parseInt(newBranch.id, 10),
+        name: newBranch.name,
+        client_name: newBranch.client_name,
+        status: 'active',
+        purchase_date: newBranch.purchase_date,
+        expiry_date,
+        package: packageType
+      });
+
+      const { data, error } = await supabase
         .from('branches')
         .insert({
           id: parseInt(newBranch.id, 10),
@@ -148,7 +159,8 @@ const BranchesPage: React.FC = () => {
           purchase_date: newBranch.purchase_date,
           expiry_date,
           package: packageType
-        });
+        })
+        .select();
 
       if (error) {
         throw error;
@@ -159,6 +171,25 @@ const BranchesPage: React.FC = () => {
         description: "Branch has been added successfully",
       });
 
+      // Add the new branch to the state
+      if (data && data.length > 0) {
+        const newBranchData = data[0];
+        const formattedBranch: Branch = {
+          id: newBranchData.id,
+          name: newBranchData.name,
+          clientName: newBranchData.client_name,
+          status: newBranchData.status as 'active' | 'inactive',
+          purchase_date: newBranchData.purchase_date,
+          expiry_date: newBranchData.expiry_date,
+          package: newBranchData.package || [],
+        };
+        
+        setBranches([...branches, formattedBranch]);
+      } else {
+        // If we don't get data back, refetch branches
+        fetchBranches();
+      }
+
       setIsAddDialogOpen(false);
       setNewBranch({
         id: '',
@@ -168,8 +199,6 @@ const BranchesPage: React.FC = () => {
         tenure: '6m',
         expiry_date: ''
       });
-      
-      fetchBranches();
     } catch (error) {
       console.error('Error creating branch:', error);
       toast({
