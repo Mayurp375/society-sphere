@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from 'react';
 import { Calendar, Plus, Clock, MapPin } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -322,8 +323,8 @@ const EventsPage = () => {
                   <FormItem>
                     <FormLabel>Society (Optional)</FormLabel>
                     <Select 
-                      value={field.value || ""}
-                      onValueChange={(value) => field.onChange(value === "" ? null : value)}
+                      value={field.value || undefined}
+                      onValueChange={(value) => field.onChange(value === "none" ? null : value)}
                     >
                       <FormControl>
                         <SelectTrigger>
@@ -331,7 +332,7 @@ const EventsPage = () => {
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        <SelectItem value="">General Event</SelectItem>
+                        <SelectItem value="none">General Event</SelectItem>
                         {societies.map((society) => (
                           <SelectItem key={society.id} value={society.id}>
                             {society.name}
