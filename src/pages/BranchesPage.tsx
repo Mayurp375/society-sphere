@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
@@ -142,12 +143,23 @@ const BranchesPage: React.FC = () => {
       return;
     }
 
+    // Validate that the ID is a number
+    const branchId = parseInt(newBranch.id, 10);
+    if (isNaN(branchId)) {
+      toast({
+        title: "Error",
+        description: "Branch ID must be a valid number",
+        variant: "destructive"
+      });
+      return;
+    }
+
     const expiry_date = calculateExpiryDate(newBranch.purchase_date, newBranch.tenure);
     const packageType = [calculatePackageType(newBranch.tenure)];
 
     try {
       console.log('Adding branch with data:', {
-        id: parseInt(newBranch.id, 10),
+        id: branchId, // Use the parsed integer instead of the string value
         name: newBranch.name,
         client_name: newBranch.client_name,
         status: 'active',
@@ -159,7 +171,7 @@ const BranchesPage: React.FC = () => {
       const { data, error } = await supabase
         .from('branches')
         .insert({
-          id: parseInt(newBranch.id, 10),
+          id: branchId, // Use the parsed integer instead of the string value
           name: newBranch.name,
           client_name: newBranch.client_name,
           status: 'active',
@@ -316,9 +328,10 @@ const BranchesPage: React.FC = () => {
                     <Label htmlFor="id">Branch ID</Label>
                     <Input
                       id="id"
+                      type="number" 
                       value={newBranch.id}
                       onChange={(e) => setNewBranch({ ...newBranch, id: e.target.value })}
-                      placeholder="Enter branch ID"
+                      placeholder="Enter branch ID (numbers only)"
                     />
                   </div>
                   <div className="grid gap-2">
