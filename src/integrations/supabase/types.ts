@@ -13,29 +13,35 @@ export type Database = {
         Row: {
           client_name: string
           expiry_date: string
+          features: Json | null
           id: number
           name: string
           package: string[] | null
           purchase_date: string
           status: string
+          user_types: Json | null
         }
         Insert: {
           client_name: string
           expiry_date: string
+          features?: Json | null
           id?: number
           name: string
           package?: string[] | null
           purchase_date: string
           status?: string
+          user_types?: Json | null
         }
         Update: {
           client_name?: string
           expiry_date?: string
+          features?: Json | null
           id?: number
           name?: string
           package?: string[] | null
           purchase_date?: string
           status?: string
+          user_types?: Json | null
         }
         Relationships: []
       }
