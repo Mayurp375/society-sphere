@@ -22,11 +22,11 @@ export type AccessLevel = "full" | "custom" | "none";
 export interface Branch {
   id: number;
   name: string;
-  clientName: string;
+  client_name: string | null;
   status: 'active' | 'inactive';
-  purchase_date: string;
-  expiry_date: string;
-  package: string[];
+  purchase_date: string | null;
+  expiry_date: string | null;
+  package: string[] | null;
   configuration?: {
     userTypes: Record<Exclude<UserRole, UserRole.SUPER_ADMIN>, AccessLevel>;
     features: Record<string, boolean>;

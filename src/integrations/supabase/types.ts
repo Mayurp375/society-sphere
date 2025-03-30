@@ -25,7 +25,7 @@ export type Database = {
           client_name: string
           expiry_date: string
           features?: Json | null
-          id?: number
+          id: number
           name: string
           package?: string[] | null
           purchase_date: string
