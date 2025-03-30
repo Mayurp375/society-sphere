@@ -1,0 +1,266 @@
+
+import React from 'react';
+import { useNavigate, useLocation } from 'react-router-dom';
+import { 
+  Home, 
+  Building, 
+  Users, 
+  Calendar, 
+  Ticket, 
+  Settings, 
+  FileText,
+  Bell,
+  HelpCircle,
+  LogOut
+} from 'lucide-react';
+import { useAuth } from '@/contexts/AuthContext';
+import { UserRole } from '@/lib/types';
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarSeparator
+} from '@/components/ui/sidebar';
+
+export const AppSidebar: React.FC = () => {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { user, logout } = useAuth();
+
+  // Check if the current path matches the given path
+  const isActive = (path: string) => {
+    return location.pathname === path || location.pathname.startsWith(`${path}/`);
+  };
+
+  // Get menu items based on user role
+  const getMenuItems = () => {
+    // Common menu items for all users
+    const commonItems = [
+      {
+        title: 'Dashboard',
+        path: '/dashboard',
+        icon: Home,
+        roles: [UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.MANAGER, UserRole.SCT, UserRole.COMMITTEE, UserRole.MEMBER]
+      },
+      {
+        title: 'Profile',
+        path: '/profile',
+        icon: Users,
+        roles: [UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.MANAGER, UserRole.SCT, UserRole.COMMITTEE, UserRole.MEMBER]
+      },
+      {
+        title: 'Tickets',
+        path: '/tickets',
+        icon: Ticket,
+        roles: [UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.MANAGER, UserRole.SCT, UserRole.COMMITTEE, UserRole.MEMBER]
+      },
+      {
+        title: 'Emergency',
+        path: '/emergency',
+        icon: Bell,
+        roles: [UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.MANAGER, UserRole.SCT, UserRole.COMMITTEE, UserRole.MEMBER]
+      }
+    ];
+
+    // Admin & Management items
+    const adminItems = [
+      {
+        title: 'Branches',
+        path: '/branches',
+        icon: Building,
+        roles: [UserRole.SUPER_ADMIN]
+      },
+      {
+        title: 'Societies',
+        path: '/societies',
+        icon: Building,
+        roles: [UserRole.ADMIN]
+      },
+      {
+        title: 'Managers',
+        path: '/managers',
+        icon: Users,
+        roles: [UserRole.ADMIN]
+      },
+      {
+        title: 'Members',
+        path: '/members',
+        icon: Users,
+        roles: [UserRole.ADMIN, UserRole.MANAGER]
+      },
+      {
+        title: 'Events',
+        path: '/events',
+        icon: Calendar,
+        roles: [UserRole.ADMIN, UserRole.MANAGER, UserRole.SCT, UserRole.COMMITTEE]
+      },
+      {
+        title: 'Maintenance',
+        path: '/maintenance',
+        icon: Settings,
+        roles: [UserRole.ADMIN, UserRole.MANAGER]
+      },
+      {
+        title: 'Finance',
+        path: '/finance',
+        icon: FileText,
+        roles: [UserRole.ADMIN, UserRole.MANAGER]
+      },
+      {
+        title: 'Administration',
+        path: '/administration',
+        icon: Settings,
+        roles: [UserRole.ADMIN, UserRole.MANAGER]
+      }
+    ];
+
+    // Role-specific items
+    const roleSpecificItems = [
+      {
+        title: 'Timesheet',
+        path: '/timesheet',
+        icon: Calendar,
+        roles: [UserRole.MANAGER]
+      },
+      {
+        title: 'Funds',
+        path: '/funds',
+        icon: FileText,
+        roles: [UserRole.SCT]
+      }
+    ];
+
+    // Filter items based on user's role
+    const filteredCommonItems = commonItems.filter(item => 
+      user && item.roles.includes(user.role)
+    );
+    
+    const filteredAdminItems = adminItems.filter(item => 
+      user && item.roles.includes(user.role)
+    );
+    
+    const filteredRoleSpecificItems = roleSpecificItems.filter(item => 
+      user && item.roles.includes(user.role)
+    );
+
+    return {
+      commonItems: filteredCommonItems,
+      adminItems: filteredAdminItems,
+      roleSpecificItems: filteredRoleSpecificItems
+    };
+  };
+
+  const { commonItems, adminItems, roleSpecificItems } = getMenuItems();
+
+  return (
+    <Sidebar>
+      <SidebarHeader className="text-center p-4">
+        <div className="font-bold text-lg">Branch Manager</div>
+        <div className="text-xs text-muted-foreground">
+          {user ? `Logged in as ${user.role}` : 'Not logged in'}
+        </div>
+      </SidebarHeader>
+
+      <SidebarContent>
+        {/* Common navigation items */}
+        <SidebarGroup>
+          <SidebarGroupLabel>General</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {commonItems.map((item) => (
+                <SidebarMenuItem key={item.path}>
+                  <SidebarMenuButton 
+                    isActive={isActive(item.path)}
+                    onClick={() => navigate(item.path)}
+                    tooltip={item.title}
+                  >
+                    <item.icon />
+                    <span>{item.title}</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ))}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+
+        {/* Admin & Management items */}
+        {adminItems.length > 0 && (
+          <>
+            <SidebarSeparator />
+            <SidebarGroup>
+              <SidebarGroupLabel>Administration</SidebarGroupLabel>
+              <SidebarGroupContent>
+                <SidebarMenu>
+                  {adminItems.map((item) => (
+                    <SidebarMenuItem key={item.path}>
+                      <SidebarMenuButton 
+                        isActive={isActive(item.path)}
+                        onClick={() => navigate(item.path)}
+                        tooltip={item.title}
+                      >
+                        <item.icon />
+                        <span>{item.title}</span>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  ))}
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </SidebarGroup>
+          </>
+        )}
+
+        {/* Role-specific items */}
+        {roleSpecificItems.length > 0 && (
+          <>
+            <SidebarSeparator />
+            <SidebarGroup>
+              <SidebarGroupLabel>Role-specific</SidebarGroupLabel>
+              <SidebarGroupContent>
+                <SidebarMenu>
+                  {roleSpecificItems.map((item) => (
+                    <SidebarMenuItem key={item.path}>
+                      <SidebarMenuButton 
+                        isActive={isActive(item.path)}
+                        onClick={() => navigate(item.path)}
+                        tooltip={item.title}
+                      >
+                        <item.icon />
+                        <span>{item.title}</span>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  ))}
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </SidebarGroup>
+          </>
+        )}
+      </SidebarContent>
+
+      <SidebarFooter className="p-4">
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton onClick={() => navigate('/help')}>
+              <HelpCircle />
+              <span>Help & Support</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+          <SidebarMenuItem>
+            <SidebarMenuButton onClick={logout}>
+              <LogOut />
+              <span>Logout</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarFooter>
+    </Sidebar>
+  );
+};
+
+export default AppSidebar;

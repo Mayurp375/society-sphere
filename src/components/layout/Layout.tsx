@@ -1,16 +1,20 @@
 
 import React from 'react';
 import { useAuth } from '@/contexts/AuthContext';
+import { SidebarProvider } from '@/components/ui/sidebar';
+import AppSidebar from '@/components/navigation/AppSidebar';
 
 export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user } = useAuth();
   
   return (
-    <div className="min-h-screen bg-background">
-      {/* Content area */}
-      <div className="flex-1 w-full">
-        {children}
+    <SidebarProvider>
+      <div className="min-h-screen bg-background flex w-full">
+        <AppSidebar />
+        <div className="flex-1 w-full">
+          {children}
+        </div>
       </div>
-    </div>
+    </SidebarProvider>
   );
 };
