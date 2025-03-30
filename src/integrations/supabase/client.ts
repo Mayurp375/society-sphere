@@ -20,19 +20,19 @@ export const checkError = (error: any) => {
   }
 };
 
-// Type assertions for working with tables that aren't in the Database type yet
+// Type-safe helper functions for working with tables
 export const getSocietiesTable = () => {
-  return supabase.from('societies') as unknown as ReturnType<typeof supabase.from<Society>>;
+  return supabase.from('societies');
 };
 
 export const getSocietyMembersTable = () => {
-  return supabase.from('society_members') as unknown as ReturnType<typeof supabase.from<SocietyMember>>;
+  return supabase.from('society_members');
 };
 
 export const getEventsTable = () => {
-  return supabase.from('events') as unknown as ReturnType<typeof supabase.from<Event>>;
+  return supabase.from('events');
 };
 
 export const getTicketsTable = () => {
-  return supabase.from('tickets') as unknown as ReturnType<typeof supabase.from<Ticket>>;
+  return supabase.from('tickets');
 };
