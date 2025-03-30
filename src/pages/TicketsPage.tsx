@@ -45,7 +45,6 @@ import {
 } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 
-// Form schema for ticket creation
 const formSchema = z.object({
   title: z.string().min(5, { message: "Title must be at least 5 characters" }),
   description: z.string().min(10, { message: "Description must be at least 10 characters" }),
@@ -88,7 +87,6 @@ const TicketsPage = () => {
           society:society_id(id, name)
         `);
       
-      // If not admin, only show tickets created by user
       if (!isAdmin && user?.role !== UserRole.MANAGER) {
         query = query.eq('created_by', user?.id || '');
       }
@@ -162,7 +160,6 @@ const TicketsPage = () => {
     }
   };
 
-  // Format date for display
   const formatDate = (dateString: string | null) => {
     if (!dateString) return 'N/A';
     
@@ -170,7 +167,6 @@ const TicketsPage = () => {
     return date.toLocaleDateString();
   };
 
-  // Get color based on priority
   const getPriorityColor = (priority: string) => {
     switch (priority) {
       case 'high':
@@ -184,7 +180,6 @@ const TicketsPage = () => {
     }
   };
 
-  // Get color based on status
   const getStatusColor = (status: string) => {
     switch (status) {
       case 'open':
@@ -415,8 +410,8 @@ const TicketsPage = () => {
                   <FormItem>
                     <FormLabel>Society (Optional)</FormLabel>
                     <Select 
-                      value={field.value || ""}
-                      onValueChange={(value) => field.onChange(value === "" ? null : value)}
+                      value={field.value || undefined}
+                      onValueChange={(value) => field.onChange(value === "none" ? null : value)}
                     >
                       <FormControl>
                         <SelectTrigger>
@@ -424,7 +419,7 @@ const TicketsPage = () => {
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        <SelectItem value="">Not Society Specific</SelectItem>
+                        <SelectItem value="none">Not Society Specific</SelectItem>
                         {societies.map((society) => (
                           <SelectItem key={society.id} value={society.id}>
                             {society.name}
