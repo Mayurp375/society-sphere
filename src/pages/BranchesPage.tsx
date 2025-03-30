@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
@@ -52,7 +51,7 @@ const BranchesPage: React.FC = () => {
   const [branches, setBranches] = useState<Branch[]>([]);
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
-  const [branchToDelete, setBranchToDelete] = useState<string | null>(null);
+  const [branchToDelete, setBranchToDelete] = useState<number | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [newBranch, setNewBranch] = useState<{
     id: string;
@@ -86,7 +85,6 @@ const BranchesPage: React.FC = () => {
         throw error;
       }
 
-      // Map Supabase data to our Branch interface
       const mappedBranches = data.map(branch => ({
         id: branch.id,
         name: branch.name,
@@ -109,22 +107,6 @@ const BranchesPage: React.FC = () => {
       setIsLoading(false);
     }
   };
-
-  useEffect(() => {
-    const checkBranchExpiry = async () => {
-      const now = new Date();
-      
-      for (const branch of branches) {
-        if (branch.expiry_date && new Date(branch.expiry_date) < now && branch.status === 'active') {
-          await toggleBranchStatus(branch.id);
-        }
-      }
-    };
-
-    if (branches.length > 0) {
-      checkBranchExpiry();
-    }
-  }, [branches]);
 
   const calculatePackageType = (tenure: string): string => {
     const months = parseInt(tenure.replace('m', ''), 10);
@@ -187,7 +169,6 @@ const BranchesPage: React.FC = () => {
         expiry_date: ''
       });
       
-      // Refresh the branches list
       fetchBranches();
     } catch (error) {
       console.error('Error creating branch:', error);
@@ -199,7 +180,7 @@ const BranchesPage: React.FC = () => {
     }
   };
 
-  const toggleBranchStatus = async (id: string) => {
+  const toggleBranchStatus = async (id: number) => {
     const branchToUpdate = branches.find(branch => branch.id === id);
     if (!branchToUpdate) return;
   
@@ -215,7 +196,6 @@ const BranchesPage: React.FC = () => {
         throw error;
       }
   
-      // Update local state
       setBranches(branches.map(branch => 
         branch.id === id ? { ...branch, status: newStatus } : branch
       ));
@@ -234,7 +214,7 @@ const BranchesPage: React.FC = () => {
     }
   };
 
-  const confirmDeleteBranch = (id: string) => {
+  const confirmDeleteBranch = (id: number) => {
     setBranchToDelete(id);
     setDeleteDialogOpen(true);
   };
@@ -252,7 +232,6 @@ const BranchesPage: React.FC = () => {
         throw error;
       }
 
-      // Update state
       setBranches(branches.filter(branch => branch.id !== branchToDelete));
       
       toast({
@@ -272,7 +251,7 @@ const BranchesPage: React.FC = () => {
     }
   };
 
-  const navigateToConfiguration = (branchId: string) => {
+  const navigateToConfiguration = (branchId: number) => {
     navigate(`/configuration/${branchId}`);
   };
 
@@ -428,7 +407,6 @@ const BranchesPage: React.FC = () => {
         </Card>
       </div>
 
-      {/* Confirmation dialog for deleting branches */}
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -452,9 +430,9 @@ const BranchesPage: React.FC = () => {
 
 interface BranchTableProps {
   branches: Branch[];
-  toggleStatus: (id: string) => void;
-  deleteBranch: (id: string) => void;
-  configureBranch: (id: string) => void;
+  toggleStatus: (id: number) => void;
+  deleteBranch: (id: number) => void;
+  configureBranch: (id: number) => void;
 }
 
 const BranchTable: React.FC<BranchTableProps> = ({ 

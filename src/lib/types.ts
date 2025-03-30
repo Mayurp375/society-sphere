@@ -14,7 +14,7 @@ export type AccessLevel = "full" | "custom" | "none";
 
 // Branch interface
 export interface Branch {
-  id: string;
+  id: number; // Changed from string to number to match Supabase
   name: string;
   clientName?: string;
   status: "active" | "inactive";

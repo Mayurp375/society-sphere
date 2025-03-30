@@ -59,10 +59,12 @@ const ConfigurationPage: React.FC = () => {
           return;
         }
 
+        const branchIdNumber = parseInt(branchId, 10); // Convert the string parameter to a number
+        
         const { data, error } = await supabase
           .from('branches')
           .select('*')
-          .eq('id', branchId)
+          .eq('id', branchIdNumber) // Use the numeric ID
           .single();
 
         if (error) {
@@ -88,7 +90,7 @@ const ConfigurationPage: React.FC = () => {
           };
           
           const branchData: Branch = {
-            id: data.id,
+            id: data.id, // This is now correctly a number
             name: data.name,
             clientName: data.client_name,
             status: data.status as 'active' | 'inactive',
@@ -246,7 +248,7 @@ const ConfigurationPage: React.FC = () => {
           features: branch.configuration?.features,
           package: branch.configuration?.package
         })
-        .eq('id', branch.id);
+        .eq('id', branch.id); // This is now correctly a number
 
       if (error) {
         throw error;
