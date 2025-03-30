@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { Ticket, Plus, MessageCircle, Clock } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -27,7 +26,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
-import { supabase } from '@/integrations/supabase/client';
+import { supabase, getSocietiesTable, getTicketsTable } from '@/integrations/supabase/client';
 import { Ticket as TicketType } from '@/lib/database.types';
 import {
   Select,
@@ -81,8 +80,7 @@ const TicketsPage = () => {
     try {
       setIsLoading(true);
       
-      let query = supabase
-        .from('tickets')
+      let query = getTicketsTable()
         .select(`
           *,
           creator:created_by(id, name),
@@ -92,7 +90,7 @@ const TicketsPage = () => {
       
       // If not admin, only show tickets created by user
       if (!isAdmin && user?.role !== UserRole.MANAGER) {
-        query = query.eq('created_by', user?.id);
+        query = query.eq('created_by', user?.id || '');
       }
       
       const { data, error } = await query;
@@ -111,8 +109,7 @@ const TicketsPage = () => {
 
   const fetchSocieties = async () => {
     try {
-      const { data, error } = await supabase
-        .from('societies')
+      const { data, error } = await getSocietiesTable()
         .select('id, name')
         .eq('status', 'active');
       
@@ -141,8 +138,7 @@ const TicketsPage = () => {
     try {
       setIsLoading(true);
       
-      const { error } = await supabase
-        .from('tickets')
+      const { error } = await getTicketsTable()
         .insert({
           title: values.title,
           description: values.description,

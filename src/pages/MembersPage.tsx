@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { Users, Plus, UploadCloud, User } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -27,7 +26,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
-import { supabase } from '@/integrations/supabase/client';
+import { supabase, getSocietiesTable, getSocietyMembersTable } from '@/integrations/supabase/client';
 import { Society } from '@/lib/database.types';
 import {
   Select,
@@ -70,8 +69,7 @@ const MembersPage = () => {
   const fetchMembers = async () => {
     try {
       setIsLoading(true);
-      const { data, error } = await supabase
-        .from('society_members')
+      const { data, error } = await getSocietyMembersTable()
         .select(`
           *,
           user:user_id(id, name, email),
@@ -91,8 +89,7 @@ const MembersPage = () => {
 
   const fetchSocieties = async () => {
     try {
-      const { data, error } = await supabase
-        .from('societies')
+      const { data, error } = await getSocietiesTable()
         .select('id, name')
         .eq('status', 'active');
       
@@ -132,8 +129,7 @@ const MembersPage = () => {
     try {
       setIsLoading(true);
       
-      const { error } = await supabase
-        .from('society_members')
+      const { error } = await getSocietyMembersTable()
         .insert({
           user_id: values.user_id,
           society_id: values.society_id,

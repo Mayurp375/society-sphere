@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { Building, Plus, Edit, Trash } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -26,7 +25,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
-import { supabase } from '@/integrations/supabase/client';
+import { supabase, getSocietiesTable } from '@/integrations/supabase/client';
 import { Society } from '@/lib/database.types';
 import {
   Select,
@@ -66,8 +65,7 @@ const SocietiesPage = () => {
   const fetchSocieties = async () => {
     try {
       setIsLoading(true);
-      const { data, error } = await supabase
-        .from('societies')
+      const { data, error } = await getSocietiesTable()
         .select('*');
       
       if (error) throw error;
@@ -108,8 +106,7 @@ const SocietiesPage = () => {
     try {
       setIsLoading(true);
       
-      const { error } = await supabase
-        .from('societies')
+      const { error } = await getSocietiesTable()
         .insert({
           name: values.name,
           address: values.address,

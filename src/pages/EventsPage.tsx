@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { Calendar, Plus, Clock, MapPin } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -27,7 +26,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
-import { supabase } from '@/integrations/supabase/client';
+import { supabase, getSocietiesTable, getEventsTable } from '@/integrations/supabase/client';
 import { Event } from '@/lib/database.types';
 import {
   Select,
@@ -77,8 +76,7 @@ const EventsPage = () => {
   const fetchEvents = async () => {
     try {
       setIsLoading(true);
-      const { data, error } = await supabase
-        .from('events')
+      const { data, error } = await getEventsTable()
         .select(`
           *,
           society:society_id(id, name),
@@ -98,8 +96,7 @@ const EventsPage = () => {
 
   const fetchSocieties = async () => {
     try {
-      const { data, error } = await supabase
-        .from('societies')
+      const { data, error } = await getSocietiesTable()
         .select('id, name')
         .eq('status', 'active');
       
@@ -122,8 +119,7 @@ const EventsPage = () => {
     try {
       setIsLoading(true);
       
-      const { error } = await supabase
-        .from('events')
+      const { error } = await getEventsTable()
         .insert({
           title: values.title,
           description: values.description,
