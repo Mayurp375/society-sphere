@@ -8,7 +8,6 @@ import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { toast } from 'sonner';
-import { supabase } from '@/integrations/supabase/client';
 
 const Login = () => {
   const [email, setEmail] = useState('');
@@ -22,55 +21,15 @@ const Login = () => {
     setIsLoading(true);
     
     try {
-      // First try login via userId (for backward compatibility)
-      let success = await login(email, password);
+      const success = await login(email, password);
       
-      if (!success) {
-        // If userId login fails, try login via email
-        const { data, error } = await supabase
-          .from('auth_users')
-          .select('*')
-          .eq('email', email)
-          .eq('password', password)
-          .eq('active', true)
-          .single();
-        
-        if (error) {
-          console.error('Login error:', error);
-          toast.error('Invalid credentials. Please try again.');
-          return false;
-        }
-        
-        if (data) {
-          // Update last login timestamp
-          await supabase
-            .from('auth_users')
-            .update({ last_login: new Date().toISOString() })
-            .eq('id', data.id);
-          
-          // Store user info in local storage and context
-          const userInfo = {
-            id: data.id,
-            userId: data.email,
-            name: data.name,
-            role: data.role,
-            branchId: data.branch_id
-          };
-          
-          localStorage.setItem('user', JSON.stringify(userInfo));
-          toast.success(`Welcome back, ${data.name}!`);
-          navigate('/dashboard');
-          return true;
-        }
-      } else {
-        return true;
+      if (success) {
+        // If login is successful, navigate will be handled in AuthContext
+        console.log("Login successful, navigating to dashboard");
       }
-      
-      return false;
     } catch (error) {
       console.error('Login error:', error);
       toast.error('An error occurred during login. Please try again.');
-      return false;
     } finally {
       setIsLoading(false);
     }

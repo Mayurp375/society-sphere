@@ -90,6 +90,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         localStorage.setItem('user', JSON.stringify(userInfo));
         
         toast.success(`Welcome back, ${userInfo.name}!`);
+        navigate('/dashboard'); // Force navigation after login
         return true;
       }
       
@@ -127,6 +128,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       localStorage.setItem('user', JSON.stringify(userInfo));
       
       toast.success(`Welcome back, ${userInfo.name}!`);
+      navigate('/dashboard'); // Force navigation after login
       return true;
     } catch (error) {
       console.error('Login error:', error);

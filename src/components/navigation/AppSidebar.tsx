@@ -13,7 +13,8 @@ import {
   HelpCircle,
   LogOut,
   UserPlus,
-  CreditCard
+  CreditCard,
+  Database
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/lib/types';
@@ -80,15 +81,21 @@ export const AppSidebar: React.FC = () => {
         roles: [UserRole.SUPER_ADMIN]
       },
       {
+        title: 'Configuration',
+        path: '/configuration',
+        icon: Settings,
+        roles: [UserRole.SUPER_ADMIN]
+      },
+      {
         title: 'Users',
         path: '/users',
         icon: UserPlus,
         roles: [UserRole.SUPER_ADMIN]
       },
       {
-        title: 'Payments',
+        title: 'Accounts',
         path: '/payments',
-        icon: CreditCard,
+        icon: Database,
         roles: [UserRole.SUPER_ADMIN]
       }
     ];

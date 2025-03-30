@@ -16,7 +16,10 @@ import {
   UserCircle, 
   LogOut, 
   Menu, 
-  X 
+  X,
+  Settings,
+  Database,
+  UserPlus
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
@@ -52,6 +55,24 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
       title: 'Branch Management',
       href: '/branches',
       icon: Building2,
+      roles: [UserRole.SUPER_ADMIN]
+    },
+    {
+      title: 'Configuration',
+      href: '/configuration',
+      icon: Settings,
+      roles: [UserRole.SUPER_ADMIN]
+    },
+    {
+      title: 'Users',
+      href: '/users',
+      icon: UserPlus,
+      roles: [UserRole.SUPER_ADMIN]
+    },
+    {
+      title: 'Accounts',
+      href: '/payments',
+      icon: Database,
       roles: [UserRole.SUPER_ADMIN]
     },
     {
@@ -168,7 +189,7 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
                   to={item.href}
                   className={cn(
                     "flex items-center rounded-md px-4 py-2 text-sm font-medium transition-colors",
-                    location.pathname === item.href
+                    location.pathname === item.href || location.pathname.startsWith(`${item.href}/`)
                       ? "bg-sidebar-accent text-sidebar-accent-foreground"
                       : "text-sidebar-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground"
                   )}
