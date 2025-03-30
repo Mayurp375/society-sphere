@@ -1,5 +1,6 @@
 
-import { useAuth, UserRole } from '@/contexts/AuthContext';
+import { useAuth } from '@/contexts/AuthContext';
+import { UserRole } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Building2, Users, TicketCheck, Calendar, Clock, CheckCircle2 } from 'lucide-react';
 
