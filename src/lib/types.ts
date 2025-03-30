@@ -30,5 +30,6 @@ export interface Branch {
   configuration?: {
     userTypes: Record<Exclude<UserRole, UserRole.SUPER_ADMIN>, AccessLevel>;
     features: Record<string, boolean>;
+    package?: string[];
   };
 }

@@ -1,17 +1,7 @@
-
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-
-// User roles enum
-export enum UserRole {
-  SUPER_ADMIN = 'super_admin',
-  ADMIN = 'admin',
-  MANAGER = 'manager',
-  SCT = 'sct',
-  COMMITTEE = 'committee',
-  MEMBER = 'member'
-}
+import { UserRole } from '@/lib/types';
 
 // Mock user data - In a real application, this would come from a backend
 const mockUsers = [

@@ -1,6 +1,7 @@
 
 import { Navigate, Outlet } from 'react-router-dom';
-import { useAuth, UserRole } from '@/contexts/AuthContext';
+import { useAuth } from '@/contexts/AuthContext';
+import { UserRole } from '@/lib/types';
 import DashboardLayout from '@/layouts/DashboardLayout';
 
 interface ProtectedRouteProps {

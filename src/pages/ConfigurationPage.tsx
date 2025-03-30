@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
@@ -19,12 +18,12 @@ import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import { Layout } from '@/components/layout/Layout';
 
-const userRoleLabels: Record<Exclude<UserRole, 'super_admin'>, string> = {
-  admin: 'Admin',
-  manager: 'Manager',
-  sct: 'SCT Member',
-  committee: 'Committee Member',
-  member: 'Regular Member'
+const userRoleLabels: Record<Exclude<UserRole, UserRole.SUPER_ADMIN>, string> = {
+  [UserRole.ADMIN]: 'Admin',
+  [UserRole.MANAGER]: 'Manager',
+  [UserRole.SCT]: 'SCT Member',
+  [UserRole.COMMITTEE]: 'Committee Member',
+  [UserRole.MEMBER]: 'Regular Member'
 };
 
 const featureLabels: Record<string, string> = {
@@ -72,12 +71,12 @@ const ConfigurationPage: React.FC = () => {
         }
 
         if (data) {
-          const defaultUserTypes: Record<Exclude<UserRole, 'super_admin'>, AccessLevel> = {
-            admin: 'full',
-            manager: 'full',
-            sct: 'custom',
-            committee: 'custom',
-            member: 'custom'
+          const defaultUserTypes: Record<Exclude<UserRole, UserRole.SUPER_ADMIN>, AccessLevel> = {
+            [UserRole.ADMIN]: 'full',
+            [UserRole.MANAGER]: 'full',
+            [UserRole.SCT]: 'custom',
+            [UserRole.COMMITTEE]: 'custom',
+            [UserRole.MEMBER]: 'custom'
           };
           
           const defaultFeatures: Record<string, boolean> = {
@@ -90,17 +89,17 @@ const ConfigurationPage: React.FC = () => {
           };
           
           const branchData: Branch = {
-            id: data.id, // This is now correctly a number
+            id: data.id,
             name: data.name,
             clientName: data.client_name,
             status: data.status as 'active' | 'inactive',
             package: data.package || [],
+            purchase_date: data.purchase_date,
+            expiry_date: data.expiry_date,
             configuration: {
-              userTypes: data.user_types as Record<Exclude<UserRole, 'super_admin'>, AccessLevel> || defaultUserTypes,
+              userTypes: data.user_types as Record<Exclude<UserRole, UserRole.SUPER_ADMIN>, AccessLevel> || defaultUserTypes,
               features: data.features as Record<string, boolean> || defaultFeatures,
-              package: data.package || [],
-              purchaseDate: data.purchase_date,
-              expiryDate: data.expiry_date
+              package: data.package || []
             }
           };
           
@@ -183,7 +182,7 @@ const ConfigurationPage: React.FC = () => {
   const handleAddPackage = () => {
     if (!branch || !newPackage.trim()) return;
     
-    if (branch.configuration?.package.includes(newPackage.trim())) {
+    if (branch.package.includes(newPackage.trim())) {
       toast({
         title: "Package already exists",
         description: "This package is already in the list.",
@@ -194,9 +193,10 @@ const ConfigurationPage: React.FC = () => {
     
     setBranch({
       ...branch,
+      package: [...branch.package, newPackage.trim()],
       configuration: {
         ...branch.configuration!,
-        package: [...branch.configuration!.package, newPackage.trim()]
+        package: [...(branch.configuration?.package || []), newPackage.trim()]
       }
     });
     
@@ -209,9 +209,10 @@ const ConfigurationPage: React.FC = () => {
     
     setBranch({
       ...branch,
+      package: branch.package.filter(pkg => pkg !== packageName),
       configuration: {
         ...branch.configuration!,
-        package: branch.configuration!.package.filter(pkg => pkg !== packageName)
+        package: (branch.configuration?.package || []).filter(pkg => pkg !== packageName)
       }
     });
     setUnsavedChanges(true);
@@ -248,7 +249,7 @@ const ConfigurationPage: React.FC = () => {
           features: branch.configuration?.features,
           package: branch.configuration?.package
         })
-        .eq('id', branch.id); // This is now correctly a number
+        .eq('id', branch.id);
 
       if (error) {
         throw error;
@@ -295,7 +296,7 @@ const ConfigurationPage: React.FC = () => {
     if (!branch) return [];
     
     const searchTerm = packageSearch.toLowerCase();
-    return branch.configuration?.package
+    return (branch.configuration?.package || branch.package)
       .filter(pkg => searchTerm === '' || pkg.toLowerCase().includes(searchTerm)) || [];
   };
 
