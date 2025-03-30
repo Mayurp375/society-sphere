@@ -50,7 +50,6 @@ const App = () => (
             <Route element={<ProtectedRoute />}>
               <Route path="/dashboard" element={<Dashboard />} />
               <Route path="/profile" element={<ProfilePage />} />
-              <Route path="/emergency" element={<EmergencyPage />} />
               <Route path="/tickets" element={<TicketsPage />} />
             </Route>
             
@@ -88,6 +87,11 @@ const App = () => (
             {/* SCT only routes */}
             <Route element={<ProtectedRoute allowedRoles={[UserRole.SCT]} />}>
               <Route path="/funds" element={<FundsPage />} />
+            </Route>
+            
+            {/* Emergency Contacts - only for members and committee (removed from admin) */}
+            <Route element={<ProtectedRoute allowedRoles={[UserRole.MEMBER, UserRole.COMMITTEE]} />}>
+              <Route path="/emergency" element={<EmergencyPage />} />
             </Route>
             
             {/* Catch-all route */}
