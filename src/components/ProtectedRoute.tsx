@@ -1,0 +1,40 @@
+
+import { Navigate, Outlet } from 'react-router-dom';
+import { useAuth, UserRole } from '@/contexts/AuthContext';
+import DashboardLayout from '@/layouts/DashboardLayout';
+
+interface ProtectedRouteProps {
+  allowedRoles?: UserRole[];
+}
+
+const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps) => {
+  const { user, isAuthenticated, isLoading, hasPermission } = useAuth();
+
+  // Show loading state
+  if (isLoading) {
+    return (
+      <div className="flex h-screen w-full items-center justify-center">
+        <div className="h-16 w-16 animate-spin rounded-full border-b-2 border-t-2 border-primary"></div>
+      </div>
+    );
+  }
+
+  // If not authenticated, redirect to login
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />;
+  }
+
+  // If allowedRoles is specified, check permissions
+  if (allowedRoles && !hasPermission(allowedRoles)) {
+    return <Navigate to="/unauthorized" replace />;
+  }
+
+  // Render the child routes within the dashboard layout
+  return (
+    <DashboardLayout>
+      <Outlet />
+    </DashboardLayout>
+  );
+};
+
+export default ProtectedRoute;
