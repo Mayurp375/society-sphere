@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
@@ -93,7 +92,7 @@ const BranchesPage: React.FC = () => {
         const mappedBranches = data.map(branch => ({
           id: branch.id,
           name: branch.name,
-          clientName: branch.client_name,
+          client_name: branch.client_name,
           status: branch.status as 'active' | 'inactive',
           purchase_date: branch.purchase_date,
           expiry_date: branch.expiry_date,
@@ -185,7 +184,7 @@ const BranchesPage: React.FC = () => {
         const formattedBranch: Branch = {
           id: newBranchData.id,
           name: newBranchData.name,
-          clientName: newBranchData.client_name,
+          client_name: newBranchData.client_name,
           status: newBranchData.status as 'active' | 'inactive',
           purchase_date: newBranchData.purchase_date,
           expiry_date: newBranchData.expiry_date,
@@ -505,7 +504,7 @@ const BranchTable: React.FC<BranchTableProps> = ({
               <TableRow key={branch.id}>
                 <TableCell className="font-medium">{branch.id}</TableCell>
                 <TableCell>{branch.name}</TableCell>
-                <TableCell>{branch.clientName || 'N/A'}</TableCell>
+                <TableCell>{branch.client_name || 'N/A'}</TableCell>
                 <TableCell>
                   <span className={`px-2 py-1 rounded-full text-xs font-medium ${
                     branch.status === 'active' 
@@ -517,7 +516,7 @@ const BranchTable: React.FC<BranchTableProps> = ({
                 </TableCell>
                 <TableCell>
                   <div className="flex flex-wrap gap-1">
-                    {branch.package.map((pkg, index) => (
+                    {branch.package && branch.package.map((pkg, index) => (
                       <span key={index} className="px-2 py-0.5 rounded-full text-xs bg-blue-100 text-blue-800">
                         {pkg}
                       </span>

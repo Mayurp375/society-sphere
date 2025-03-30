@@ -91,7 +91,7 @@ const ConfigurationPage: React.FC = () => {
           const branchData: Branch = {
             id: data.id,
             name: data.name,
-            clientName: data.client_name,
+            client_name: data.client_name,
             status: data.status as 'active' | 'inactive',
             package: data.package || [],
             purchase_date: data.purchase_date,
@@ -365,7 +365,7 @@ const ConfigurationPage: React.FC = () => {
                   Name: <span className="font-medium">{branch.name}</span>
                 </p>
                 <p className="text-sm text-muted-foreground mb-1">
-                  Client: <span className="font-medium">{branch.clientName || 'N/A'}</span>
+                  Client: <span className="font-medium">{branch.client_name || 'N/A'}</span>
                 </p>
                 <p className="text-sm text-muted-foreground">
                   Status: <span className="font-medium">{branch.status}</span>
