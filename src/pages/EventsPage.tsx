@@ -1,6 +1,6 @@
 
-import { useState } from 'react';
-import { Calendar, Plus } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { Calendar, Plus, Clock, MapPin } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/lib/types';
 import PageLayout from '@/components/layout/PageLayout';
@@ -28,6 +28,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
+import { Event } from '@/lib/database.types';
 import {
   Select,
   SelectContent,
@@ -40,57 +41,87 @@ import {
 const formSchema = z.object({
   title: z.string().min(2, { message: "Title must be at least 2 characters" }),
   description: z.string().min(10, { message: "Description must be at least 10 characters" }),
-  society_id: z.string({ required_error: "Please select a society" }),
+  society_id: z.string().nullable(),
   location: z.string().min(3, { message: "Location must be at least 3 characters" }),
   start_date: z.string().min(1, { message: "Start date is required" }),
   end_date: z.string().min(1, { message: "End date is required" }),
-  status: z.string().default('scheduled'),
 });
 
 const EventsPage = () => {
   const { user } = useAuth();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [societies, setSocieties] = useState<Array<{ id: string, name: string }>>([]);
+  const [events, setEvents] = useState<Event[]>([]);
+  const [societies, setSocieties] = useState<{ id: string; name: string }[]>([]);
 
-  const isAdminOrManager = user?.role === UserRole.ADMIN || user?.role === UserRole.MANAGER || user?.role === UserRole.SCT || user?.role === UserRole.COMMITTEE;
+  const isAdmin = user?.role === UserRole.ADMIN;
+  const isAdminOrManagerOrSCTOrCommittee = [
+    UserRole.ADMIN, 
+    UserRole.MANAGER, 
+    UserRole.SCT, 
+    UserRole.COMMITTEE
+  ].includes(user?.role as UserRole);
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
       title: '',
       description: '',
-      society_id: '',
+      society_id: null,
       location: '',
       start_date: '',
       end_date: '',
-      status: 'scheduled',
     },
   });
 
-  const handleOpenDialog = async () => {
+  const fetchEvents = async () => {
     try {
       setIsLoading(true);
       const { data, error } = await supabase
-        .from('societies')
-        .select('id, name');
+        .from('events')
+        .select(`
+          *,
+          society:society_id(id, name),
+          creator:created_by(id, name)
+        `);
       
       if (error) throw error;
-      setSocieties(data || []);
-    } catch (error) {
-      console.error('Error fetching societies:', error);
-      toast.error('Failed to load societies');
+      
+      setEvents(data || []);
+    } catch (error: any) {
+      console.error('Error fetching events:', error);
+      toast.error('Failed to fetch events');
     } finally {
       setIsLoading(false);
-      setIsDialogOpen(true);
     }
   };
+
+  const fetchSocieties = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('societies')
+        .select('id, name')
+        .eq('status', 'active');
+      
+      if (error) throw error;
+      
+      setSocieties(data || []);
+    } catch (error: any) {
+      console.error('Error fetching societies:', error);
+    }
+  };
+
+  useEffect(() => {
+    fetchEvents();
+    if (isAdminOrManagerOrSCTOrCommittee) {
+      fetchSocieties();
+    }
+  }, [isAdminOrManagerOrSCTOrCommittee]);
 
   const onSubmit = async (values: z.infer<typeof formSchema>) => {
     try {
       setIsLoading(true);
       
-      // Insert the event data
       const { error } = await supabase
         .from('events')
         .insert({
@@ -100,8 +131,7 @@ const EventsPage = () => {
           location: values.location,
           start_date: values.start_date,
           end_date: values.end_date,
-          status: values.status,
-          created_by: user?.id
+          created_by: user?.id || '',
         });
       
       if (error) throw error;
@@ -109,6 +139,7 @@ const EventsPage = () => {
       toast.success('Event added successfully');
       form.reset();
       setIsDialogOpen(false);
+      fetchEvents();
     } catch (error: any) {
       console.error('Error adding event:', error);
       toast.error(error.message || 'Failed to add event');
@@ -117,16 +148,27 @@ const EventsPage = () => {
     }
   };
 
+  // Format date string to show in a readable format
+  const formatDate = (dateString: string) => {
+    const date = new Date(dateString);
+    return date.toLocaleDateString() + ' ' + date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  };
+
+  // Check if date is in the future
+  const isUpcoming = (dateString: string) => {
+    return new Date(dateString) > new Date();
+  };
+
   return (
     <PageLayout title="Events" icon={<Calendar className="h-6 w-6" />}>
       <div className="space-y-6">
         <div className="flex justify-between items-center">
           <p className="text-muted-foreground">
-            Manage and track society events and gatherings.
+            View and manage events across all societies.
           </p>
           
-          {isAdminOrManager && (
-            <Button onClick={handleOpenDialog}>
+          {isAdminOrManagerOrSCTOrCommittee && (
+            <Button onClick={() => setIsDialogOpen(true)}>
               <Plus className="h-4 w-4 mr-2" />
               Add Event
             </Button>
@@ -135,33 +177,115 @@ const EventsPage = () => {
         
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="bg-card rounded-lg border p-6">
-            <h3 className="font-medium mb-2">Upcoming Events</h3>
-            <div className="text-3xl font-bold text-primary">0</div>
+            <h3 className="font-medium mb-2">Total Events</h3>
+            <div className="text-3xl font-bold text-primary">{events.length}</div>
           </div>
           <div className="bg-card rounded-lg border p-6">
-            <h3 className="font-medium mb-2">This Month</h3>
-            <div className="text-3xl font-bold text-amber-500">0</div>
+            <h3 className="font-medium mb-2">Upcoming Events</h3>
+            <div className="text-3xl font-bold text-green-500">
+              {events.filter(e => isUpcoming(e.start_date)).length}
+            </div>
           </div>
           <div className="bg-card rounded-lg border p-6">
             <h3 className="font-medium mb-2">Past Events</h3>
-            <div className="text-3xl font-bold text-green-500">0</div>
+            <div className="text-3xl font-bold text-amber-500">
+              {events.filter(e => !isUpcoming(e.start_date)).length}
+            </div>
           </div>
         </div>
         
         <div className="bg-card rounded-lg border p-6">
           <h3 className="font-medium mb-4">Upcoming Events</h3>
-          <div className="text-center p-8 text-muted-foreground">
-            No events scheduled. Create a new event to get started.
-          </div>
+          {events.length === 0 ? (
+            <div className="text-center p-8 text-muted-foreground">
+              No events found. {isAdminOrManagerOrSCTOrCommittee ? 'Create an event to get started.' : 'Check back later for scheduled events.'}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              {events
+                .filter(event => isUpcoming(event.start_date))
+                .sort((a, b) => new Date(a.start_date).getTime() - new Date(b.start_date).getTime())
+                .map(event => (
+                  <div key={event.id} className="border rounded-lg p-4 hover:bg-accent/10 transition-colors">
+                    <h4 className="font-medium text-lg">{event.title}</h4>
+                    <p className="text-sm text-muted-foreground mb-3">{event.description}</p>
+                    
+                    <div className="flex flex-wrap gap-y-2">
+                      <div className="w-full sm:w-1/2 flex items-center text-xs text-muted-foreground">
+                        <Clock className="h-3 w-3 mr-1" />
+                        {formatDate(event.start_date)}
+                      </div>
+                      <div className="w-full sm:w-1/2 flex items-center text-xs text-muted-foreground">
+                        <MapPin className="h-3 w-3 mr-1" />
+                        {event.location}
+                      </div>
+                    </div>
+                    
+                    {event.society_id && (
+                      <div className="mt-2 flex items-center">
+                        <span className="text-xs px-2 py-1 bg-primary/10 text-primary rounded-full">
+                          {(event as any).society?.name || 'Unknown Society'}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                ))}
+            </div>
+          )}
+        </div>
+        
+        <div className="bg-card rounded-lg border p-6">
+          <h3 className="font-medium mb-4">Past Events</h3>
+          {events.filter(event => !isUpcoming(event.start_date)).length === 0 ? (
+            <div className="text-center p-8 text-muted-foreground">
+              No past events found.
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b">
+                    <th className="text-left py-2 font-medium">Title</th>
+                    <th className="text-left py-2 font-medium">Society</th>
+                    <th className="text-left py-2 font-medium">Date</th>
+                    <th className="text-left py-2 font-medium">Location</th>
+                    <th className="text-left py-2 font-medium">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {events
+                    .filter(event => !isUpcoming(event.start_date))
+                    .sort((a, b) => new Date(b.start_date).getTime() - new Date(a.start_date).getTime())
+                    .map(event => (
+                      <tr key={event.id} className="border-b last:border-0 hover:bg-muted/50">
+                        <td className="py-3">{event.title}</td>
+                        <td className="py-3">{(event as any).society?.name || 'General Event'}</td>
+                        <td className="py-3">{formatDate(event.start_date)}</td>
+                        <td className="py-3">{event.location}</td>
+                        <td className="py-3">
+                          <span className={`inline-block px-2 py-1 rounded-full text-xs ${
+                            event.status === 'completed' 
+                              ? 'bg-green-100 text-green-800'
+                              : 'bg-amber-100 text-amber-800'
+                          }`}>
+                            {event.status}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       </div>
 
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Add New Event</DialogTitle>
+            <DialogTitle>Create New Event</DialogTitle>
             <DialogDescription>
-              Create a new event for your society.
+              Schedule a new event for your community.
             </DialogDescription>
           </DialogHeader>
           
@@ -188,7 +312,7 @@ const EventsPage = () => {
                   <FormItem>
                     <FormLabel>Description</FormLabel>
                     <FormControl>
-                      <Textarea {...field} placeholder="Enter event description" rows={3} />
+                      <Textarea {...field} placeholder="Describe the event" rows={3} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -200,26 +324,23 @@ const EventsPage = () => {
                 name="society_id"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Society</FormLabel>
+                    <FormLabel>Society (Optional)</FormLabel>
                     <Select 
-                      onValueChange={field.onChange} 
-                      defaultValue={field.value}
+                      value={field.value || ""}
+                      onValueChange={(value) => field.onChange(value === "" ? null : value)}
                     >
                       <FormControl>
                         <SelectTrigger>
-                          <SelectValue placeholder="Select a society" />
+                          <SelectValue placeholder="Select a society (optional)" />
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        {societies.length === 0 ? (
-                          <SelectItem value="none" disabled>No societies available</SelectItem>
-                        ) : (
-                          societies.map((society) => (
-                            <SelectItem key={society.id} value={society.id}>
-                              {society.name}
-                            </SelectItem>
-                          ))
-                        )}
+                        <SelectItem value="">General Event</SelectItem>
+                        {societies.map((society) => (
+                          <SelectItem key={society.id} value={society.id}>
+                            {society.name}
+                          </SelectItem>
+                        ))}
                       </SelectContent>
                     </Select>
                     <FormMessage />
@@ -234,7 +355,7 @@ const EventsPage = () => {
                   <FormItem>
                     <FormLabel>Location</FormLabel>
                     <FormControl>
-                      <Input {...field} placeholder="Enter event location" />
+                      <Input {...field} placeholder="Event location" />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -271,38 +392,12 @@ const EventsPage = () => {
                 />
               </div>
               
-              <FormField
-                control={form.control}
-                name="status"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Status</FormLabel>
-                    <Select 
-                      onValueChange={field.onChange} 
-                      defaultValue={field.value}
-                    >
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select status" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value="scheduled">Scheduled</SelectItem>
-                        <SelectItem value="cancelled">Cancelled</SelectItem>
-                        <SelectItem value="postponed">Postponed</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              
               <DialogFooter className="pt-4">
                 <Button variant="outline" type="button" onClick={() => setIsDialogOpen(false)} disabled={isLoading}>
                   Cancel
                 </Button>
                 <Button type="submit" disabled={isLoading}>
-                  {isLoading ? 'Adding...' : 'Add Event'}
+                  {isLoading ? 'Creating...' : 'Create Event'}
                 </Button>
               </DialogFooter>
             </form>

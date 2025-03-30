@@ -1,6 +1,6 @@
 
-import { useState } from 'react';
-import { UserCog, Plus } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { UserCog, Plus, User } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/lib/types';
 import PageLayout from '@/components/layout/PageLayout';
@@ -40,6 +40,7 @@ const ManagersPage = () => {
   const { user } = useAuth();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [managers, setManagers] = useState<any[]>([]);
 
   const isAdmin = user?.role === UserRole.ADMIN;
 
@@ -52,6 +53,29 @@ const ManagersPage = () => {
       phone: '',
     },
   });
+
+  const fetchManagers = async () => {
+    try {
+      setIsLoading(true);
+      const { data, error } = await supabase
+        .from('auth_users')
+        .select('*')
+        .eq('role', 'MANAGER');
+      
+      if (error) throw error;
+      
+      setManagers(data || []);
+    } catch (error: any) {
+      console.error('Error fetching managers:', error);
+      toast.error('Failed to fetch managers');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchManagers();
+  }, []);
 
   const onSubmit = async (values: z.infer<typeof formSchema>) => {
     try {
@@ -73,6 +97,7 @@ const ManagersPage = () => {
       toast.success('Manager added successfully');
       form.reset();
       setIsDialogOpen(false);
+      fetchManagers();
     } catch (error: any) {
       console.error('Error adding manager:', error);
       toast.error(error.message || 'Failed to add manager');
@@ -100,23 +125,67 @@ const ManagersPage = () => {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="bg-card rounded-lg border p-6">
             <h3 className="font-medium mb-2">Total Managers</h3>
-            <div className="text-3xl font-bold text-primary">0</div>
+            <div className="text-3xl font-bold text-primary">{managers.length}</div>
           </div>
           <div className="bg-card rounded-lg border p-6">
             <h3 className="font-medium mb-2">Active Managers</h3>
-            <div className="text-3xl font-bold text-green-500">0</div>
+            <div className="text-3xl font-bold text-green-500">{managers.filter(m => m.active).length}</div>
           </div>
           <div className="bg-card rounded-lg border p-6">
             <h3 className="font-medium mb-2">Pending Approvals</h3>
-            <div className="text-3xl font-bold text-amber-500">0</div>
+            <div className="text-3xl font-bold text-amber-500">{managers.filter(m => !m.active).length}</div>
           </div>
         </div>
         
         <div className="bg-card rounded-lg border p-6">
           <h3 className="font-medium mb-4">Manager Directory</h3>
-          <div className="text-center p-8 text-muted-foreground">
-            No managers found. Add a manager to get started.
-          </div>
+          {managers.length === 0 ? (
+            <div className="text-center p-8 text-muted-foreground">
+              No managers found. Add a manager to get started.
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b">
+                    <th className="text-left py-2 font-medium">Name</th>
+                    <th className="text-left py-2 font-medium">Email</th>
+                    <th className="text-left py-2 font-medium">Status</th>
+                    <th className="text-left py-2 font-medium">Last Login</th>
+                    {isAdmin && <th className="text-left py-2 font-medium">Actions</th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  {managers.map((manager) => (
+                    <tr key={manager.id} className="border-b last:border-0 hover:bg-muted/50">
+                      <td className="py-3 flex items-center">
+                        <User className="h-4 w-4 mr-2 text-muted-foreground" />
+                        {manager.name}
+                      </td>
+                      <td className="py-3">{manager.email}</td>
+                      <td className="py-3">
+                        <span className={`inline-block px-2 py-1 rounded-full text-xs ${
+                          manager.active 
+                            ? 'bg-green-100 text-green-800'
+                            : 'bg-amber-100 text-amber-800'
+                        }`}>
+                          {manager.active ? 'Active' : 'Pending'}
+                        </span>
+                      </td>
+                      <td className="py-3">{manager.last_login ? new Date(manager.last_login).toLocaleDateString() : 'Never'}</td>
+                      {isAdmin && (
+                        <td className="py-3">
+                          <Button variant="outline" size="sm">
+                            Manage
+                          </Button>
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       </div>
 

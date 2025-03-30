@@ -1,6 +1,6 @@
 
 import { useState, useEffect } from 'react';
-import { TicketCheck, Plus, Filter } from 'lucide-react';
+import { Ticket, Plus, MessageCircle, Clock } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/lib/types';
 import PageLayout from '@/components/layout/PageLayout';
@@ -28,6 +28,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
+import { Ticket as TicketType } from '@/lib/database.types';
 import {
   Select,
   SelectContent,
@@ -35,14 +36,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
 import {
   Card,
   CardContent,
@@ -55,74 +48,50 @@ import { Badge } from '@/components/ui/badge';
 
 // Form schema for ticket creation
 const formSchema = z.object({
-  title: z.string().min(3, { message: "Title must be at least 3 characters" }),
+  title: z.string().min(5, { message: "Title must be at least 5 characters" }),
   description: z.string().min(10, { message: "Description must be at least 10 characters" }),
-  priority: z.string().default('medium'),
   category: z.string().min(1, { message: "Category is required" }),
-  society_id: z.string().optional(),
+  priority: z.string().min(1, { message: "Priority is required" }),
+  society_id: z.string().nullable(),
 });
-
-interface Ticket {
-  id: string;
-  title: string;
-  description: string;
-  status: string;
-  priority: string;
-  category: string;
-  created_at: string;
-  created_by: string;
-  updated_at: string;
-  society_id?: string;
-  society_name?: string;
-  user_name?: string;
-}
 
 const TicketsPage = () => {
   const { user } = useAuth();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [tickets, setTickets] = useState<Ticket[]>([]);
-  const [societies, setSocieties] = useState<Array<{ id: string, name: string }>>([]);
-  const [statusCounts, setStatusCounts] = useState({
-    open: 0,
-    inProgress: 0,
-    resolved: 0
-  });
-  const [isLoadingTickets, setIsLoadingTickets] = useState(true);
+  const [tickets, setTickets] = useState<TicketType[]>([]);
+  const [filteredTickets, setFilteredTickets] = useState<TicketType[]>([]);
+  const [societies, setSocieties] = useState<{ id: string; name: string }[]>([]);
+  const [statusFilter, setStatusFilter] = useState<string>("all");
+
+  const isAdmin = user?.role === UserRole.ADMIN;
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
       title: '',
       description: '',
-      priority: 'medium',
       category: '',
-      society_id: undefined,
+      priority: 'medium',
+      society_id: null,
     },
   });
 
-  useEffect(() => {
-    fetchTickets();
-    if (user?.role === UserRole.ADMIN || user?.role === UserRole.MANAGER) {
-      fetchSocieties();
-    }
-  }, [user]);
-
   const fetchTickets = async () => {
     try {
-      setIsLoadingTickets(true);
+      setIsLoading(true);
       
       let query = supabase
         .from('tickets')
         .select(`
           *,
-          societies:society_id (name),
-          users:created_by (name)
-        `)
-        .order('created_at', { ascending: false });
+          creator:created_by(id, name),
+          assignee:assigned_to(id, name),
+          society:society_id(id, name)
+        `);
       
-      // If not an admin, filter to show only user's tickets
-      if (user?.role !== UserRole.ADMIN && user?.role !== UserRole.MANAGER) {
+      // If not admin, only show tickets created by user
+      if (!isAdmin && user?.role !== UserRole.MANAGER) {
         query = query.eq('created_by', user?.id);
       }
       
@@ -130,35 +99,13 @@ const TicketsPage = () => {
       
       if (error) throw error;
       
-      // Transform data to our Ticket interface
-      const formattedTickets: Ticket[] = (data || []).map((item: any) => ({
-        ...item,
-        society_name: item.societies?.name || 'N/A',
-        user_name: item.users?.name || 'Unknown'
-      }));
-      
-      setTickets(formattedTickets);
-      
-      // Calculate status counts
-      const counts = {
-        open: 0,
-        inProgress: 0,
-        resolved: 0
-      };
-      
-      formattedTickets.forEach(ticket => {
-        if (ticket.status === 'open') counts.open++;
-        else if (ticket.status === 'in_progress') counts.inProgress++;
-        else if (ticket.status === 'resolved') counts.resolved++;
-      });
-      
-      setStatusCounts(counts);
-      
-    } catch (error) {
+      setTickets(data || []);
+      setFilteredTickets(data || []);
+    } catch (error: any) {
       console.error('Error fetching tickets:', error);
-      toast.error('Failed to load tickets');
+      toast.error('Failed to fetch tickets');
     } finally {
-      setIsLoadingTickets(false);
+      setIsLoading(false);
     }
   };
 
@@ -166,34 +113,43 @@ const TicketsPage = () => {
     try {
       const { data, error } = await supabase
         .from('societies')
-        .select('id, name');
+        .select('id, name')
+        .eq('status', 'active');
       
       if (error) throw error;
+      
       setSocieties(data || []);
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error fetching societies:', error);
     }
   };
 
-  const handleOpenAddDialog = () => {
-    setIsDialogOpen(true);
-  };
+  useEffect(() => {
+    fetchTickets();
+    fetchSocieties();
+  }, [isAdmin, user?.id]);
+
+  useEffect(() => {
+    if (statusFilter === 'all') {
+      setFilteredTickets(tickets);
+    } else {
+      setFilteredTickets(tickets.filter(ticket => ticket.status === statusFilter));
+    }
+  }, [statusFilter, tickets]);
 
   const onSubmit = async (values: z.infer<typeof formSchema>) => {
     try {
       setIsLoading(true);
       
-      // Insert the ticket data
       const { error } = await supabase
         .from('tickets')
         .insert({
           title: values.title,
           description: values.description,
-          priority: values.priority,
           category: values.category,
-          society_id: values.society_id || null,
-          status: 'open',
-          created_by: user?.id
+          priority: values.priority,
+          society_id: values.society_id,
+          created_by: user?.id || '',
         });
       
       if (error) throw error;
@@ -201,10 +157,7 @@ const TicketsPage = () => {
       toast.success('Ticket submitted successfully');
       form.reset();
       setIsDialogOpen(false);
-      
-      // Refresh tickets
       fetchTickets();
-      
     } catch (error: any) {
       console.error('Error submitting ticket:', error);
       toast.error(error.message || 'Failed to submit ticket');
@@ -213,134 +166,156 @@ const TicketsPage = () => {
     }
   };
 
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleString();
+  // Format date for display
+  const formatDate = (dateString: string | null) => {
+    if (!dateString) return 'N/A';
+    
+    const date = new Date(dateString);
+    return date.toLocaleDateString();
   };
 
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case 'open':
-        return 'bg-blue-500 text-white';
-      case 'in_progress':
-        return 'bg-amber-500 text-white';
-      case 'resolved':
-        return 'bg-green-500 text-white';
-      default:
-        return 'bg-gray-500 text-white';
-    }
-  };
-
+  // Get color based on priority
   const getPriorityColor = (priority: string) => {
     switch (priority) {
       case 'high':
-        return 'bg-red-500 text-white';
+        return 'bg-red-100 text-red-800';
       case 'medium':
-        return 'bg-amber-500 text-white';
+        return 'bg-amber-100 text-amber-800';
       case 'low':
-        return 'bg-green-500 text-white';
+        return 'bg-green-100 text-green-800';
       default:
-        return 'bg-gray-500 text-white';
+        return 'bg-gray-100 text-gray-800';
     }
   };
 
-  const formatStatus = (status: string) => {
+  // Get color based on status
+  const getStatusColor = (status: string) => {
     switch (status) {
-      case 'in_progress':
-        return 'In Progress';
+      case 'open':
+        return 'bg-blue-100 text-blue-800';
+      case 'in-progress':
+        return 'bg-purple-100 text-purple-800';
+      case 'resolved':
+        return 'bg-green-100 text-green-800';
+      case 'closed':
+        return 'bg-gray-100 text-gray-800';
       default:
-        return status.charAt(0).toUpperCase() + status.slice(1);
+        return 'bg-gray-100 text-gray-800';
     }
   };
 
   return (
-    <PageLayout title="Tickets" icon={<TicketCheck className="h-6 w-6" />}>
+    <PageLayout title="Tickets" icon={<Ticket className="h-6 w-6" />}>
       <div className="space-y-6">
-        <div className="flex justify-between items-center">
+        <div className="flex flex-wrap justify-between items-center gap-2">
           <p className="text-muted-foreground">
-            Manage and track support tickets for your society.
+            Submit and track support tickets for your community.
           </p>
           
-          <Button onClick={handleOpenAddDialog}>
-            <Plus className="h-4 w-4 mr-2" />
-            Submit Ticket
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Select onValueChange={setStatusFilter} defaultValue="all">
+              <SelectTrigger className="w-[150px]">
+                <SelectValue placeholder="Filter by status" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Tickets</SelectItem>
+                <SelectItem value="open">Open</SelectItem>
+                <SelectItem value="in-progress">In Progress</SelectItem>
+                <SelectItem value="resolved">Resolved</SelectItem>
+                <SelectItem value="closed">Closed</SelectItem>
+              </SelectContent>
+            </Select>
+            
+            <Button onClick={() => setIsDialogOpen(true)}>
+              <Plus className="h-4 w-4 mr-2" />
+              New Ticket
+            </Button>
+          </div>
         </div>
         
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="bg-card rounded-lg border p-6">
+            <h3 className="font-medium mb-2">Total Tickets</h3>
+            <div className="text-3xl font-bold text-primary">{tickets.length}</div>
+          </div>
+          <div className="bg-card rounded-lg border p-6">
             <h3 className="font-medium mb-2">Open Tickets</h3>
-            <div className="text-3xl font-bold text-primary">{statusCounts.open}</div>
+            <div className="text-3xl font-bold text-blue-500">
+              {tickets.filter(t => t.status === 'open').length}
+            </div>
           </div>
           <div className="bg-card rounded-lg border p-6">
-            <h3 className="font-medium mb-2">In Progress</h3>
-            <div className="text-3xl font-bold text-amber-500">{statusCounts.inProgress}</div>
-          </div>
-          <div className="bg-card rounded-lg border p-6">
-            <h3 className="font-medium mb-2">Resolved</h3>
-            <div className="text-3xl font-bold text-green-500">{statusCounts.resolved}</div>
+            <h3 className="font-medium mb-2">Resolved Tickets</h3>
+            <div className="text-3xl font-bold text-green-500">
+              {tickets.filter(t => t.status === 'resolved' || t.status === 'closed').length}
+            </div>
           </div>
         </div>
         
-        <div className="bg-card rounded-lg border">
-          <div className="p-4 border-b">
-            <div className="flex justify-between items-center">
-              <h3 className="font-medium">Recent Tickets</h3>
-              <Button variant="outline" size="sm">
-                <Filter className="h-4 w-4 mr-2" />
-                Filter
-              </Button>
-            </div>
+        {filteredTickets.length === 0 ? (
+          <div className="bg-card rounded-lg border p-16 text-center">
+            <MessageCircle className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+            <h3 className="text-lg font-medium mb-2">No Tickets Found</h3>
+            <p className="text-muted-foreground mb-4">
+              {statusFilter === 'all' 
+                ? 'You have no tickets yet. Create a new ticket to get started.' 
+                : `No tickets with "${statusFilter}" status found.`}
+            </p>
+            <Button onClick={() => setIsDialogOpen(true)}>Create Ticket</Button>
           </div>
-          
-          {isLoadingTickets ? (
-            <div className="flex justify-center py-8">
-              <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent"></div>
-            </div>
-          ) : tickets.length === 0 ? (
-            <div className="text-center p-8 text-muted-foreground">
-              No tickets found. Submit a new ticket to get started.
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>ID</TableHead>
-                    <TableHead>Title</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Priority</TableHead>
-                    <TableHead>Category</TableHead>
-                    <TableHead>Society</TableHead>
-                    <TableHead>Created By</TableHead>
-                    <TableHead>Created At</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {tickets.map((ticket) => (
-                    <TableRow key={ticket.id}>
-                      <TableCell className="font-medium">{ticket.id.slice(0, 8)}</TableCell>
-                      <TableCell>{ticket.title}</TableCell>
-                      <TableCell>
-                        <Badge className={getStatusColor(ticket.status)}>
-                          {formatStatus(ticket.status)}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        <Badge className={getPriorityColor(ticket.priority)}>
-                          {ticket.priority.charAt(0).toUpperCase() + ticket.priority.slice(1)}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>{ticket.category}</TableCell>
-                      <TableCell>{ticket.society_name}</TableCell>
-                      <TableCell>{ticket.user_name}</TableCell>
-                      <TableCell>{formatDate(ticket.created_at)}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          )}
-        </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {filteredTickets.map(ticket => (
+              <Card key={ticket.id} className="overflow-hidden">
+                <CardHeader className="pb-3">
+                  <div className="flex justify-between items-start">
+                    <div>
+                      <CardTitle>{ticket.title}</CardTitle>
+                      <CardDescription className="mt-1">
+                        Reported by {(ticket as any).creator?.name || 'Unknown'}
+                      </CardDescription>
+                    </div>
+                    <Badge className={getStatusColor(ticket.status)}>
+                      {ticket.status.charAt(0).toUpperCase() + ticket.status.slice(1)}
+                    </Badge>
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-sm text-card-foreground">{ticket.description}</p>
+                </CardContent>
+                <CardFooter className="border-t pt-3 flex-wrap gap-2">
+                  <div className="flex items-center gap-2 flex-wrap text-xs text-muted-foreground">
+                    <div className="flex items-center">
+                      <Clock className="h-3 w-3 mr-1" />
+                      {formatDate(ticket.created_at)}
+                    </div>
+                    <span>•</span>
+                    <div className="flex items-center">
+                      <span className={`px-2 py-1 rounded-full ${getPriorityColor(ticket.priority)}`}>
+                        {ticket.priority}
+                      </span>
+                    </div>
+                    <span>•</span>
+                    <div>{ticket.category}</div>
+                    
+                    {ticket.society_id && (
+                      <>
+                        <span>•</span>
+                        <div>{(ticket as any).society?.name || 'Unknown Society'}</div>
+                      </>
+                    )}
+                  </div>
+                  
+                  {isAdmin && (
+                    <Button variant="outline" size="sm" className="ml-auto">
+                      Manage
+                    </Button>
+                  )}
+                </CardFooter>
+              </Card>
+            ))}
+          </div>
+        )}
       </div>
 
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
@@ -348,7 +323,7 @@ const TicketsPage = () => {
           <DialogHeader>
             <DialogTitle>Submit New Ticket</DialogTitle>
             <DialogDescription>
-              Create a new support ticket for your issue or request.
+              Create a support ticket to report an issue or request assistance.
             </DialogDescription>
           </DialogHeader>
           
@@ -361,7 +336,7 @@ const TicketsPage = () => {
                   <FormItem>
                     <FormLabel>Ticket Title</FormLabel>
                     <FormControl>
-                      <Input {...field} placeholder="Enter a brief title for your issue" />
+                      <Input {...field} placeholder="Enter a brief title for your ticket" />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -386,94 +361,85 @@ const TicketsPage = () => {
                 )}
               />
               
-              <FormField
-                control={form.control}
-                name="category"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Category</FormLabel>
-                    <Select 
-                      onValueChange={field.onChange} 
-                      defaultValue={field.value}
-                    >
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select a category" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value="maintenance">Maintenance</SelectItem>
-                        <SelectItem value="security">Security</SelectItem>
-                        <SelectItem value="billing">Billing</SelectItem>
-                        <SelectItem value="amenities">Amenities</SelectItem>
-                        <SelectItem value="noise">Noise Complaint</SelectItem>
-                        <SelectItem value="other">Other</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              
-              <FormField
-                control={form.control}
-                name="priority"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Priority</FormLabel>
-                    <Select 
-                      onValueChange={field.onChange} 
-                      defaultValue={field.value}
-                    >
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select priority" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value="low">Low</SelectItem>
-                        <SelectItem value="medium">Medium</SelectItem>
-                        <SelectItem value="high">High</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              
-              {(user?.role === UserRole.ADMIN || user?.role === UserRole.MANAGER) && (
+              <div className="grid grid-cols-2 gap-4">
                 <FormField
                   control={form.control}
-                  name="society_id"
+                  name="category"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Society (Admin Only)</FormLabel>
-                      <Select 
-                        onValueChange={field.onChange} 
-                        defaultValue={field.value}
-                      >
+                      <FormLabel>Category</FormLabel>
+                      <Select onValueChange={field.onChange} value={field.value}>
                         <FormControl>
                           <SelectTrigger>
-                            <SelectValue placeholder="Select a society (optional)" />
+                            <SelectValue placeholder="Select category" />
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
-                          {societies.length === 0 ? (
-                            <SelectItem value="none" disabled>No societies available</SelectItem>
-                          ) : (
-                            societies.map((society) => (
-                              <SelectItem key={society.id} value={society.id}>
-                                {society.name}
-                              </SelectItem>
-                            ))
-                          )}
+                          <SelectItem value="maintenance">Maintenance</SelectItem>
+                          <SelectItem value="security">Security</SelectItem>
+                          <SelectItem value="billing">Billing</SelectItem>
+                          <SelectItem value="amenities">Amenities</SelectItem>
+                          <SelectItem value="noise">Noise Complaint</SelectItem>
+                          <SelectItem value="other">Other</SelectItem>
                         </SelectContent>
                       </Select>
                       <FormMessage />
                     </FormItem>
                   )}
                 />
-              )}
+                
+                <FormField
+                  control={form.control}
+                  name="priority"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Priority</FormLabel>
+                      <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Select priority" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="low">Low</SelectItem>
+                          <SelectItem value="medium">Medium</SelectItem>
+                          <SelectItem value="high">High</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+              
+              <FormField
+                control={form.control}
+                name="society_id"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Society (Optional)</FormLabel>
+                    <Select 
+                      value={field.value || ""}
+                      onValueChange={(value) => field.onChange(value === "" ? null : value)}
+                    >
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select a society (optional)" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="">Not Society Specific</SelectItem>
+                        {societies.map((society) => (
+                          <SelectItem key={society.id} value={society.id}>
+                            {society.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
               
               <DialogFooter className="pt-4">
                 <Button variant="outline" type="button" onClick={() => setIsDialogOpen(false)} disabled={isLoading}>
