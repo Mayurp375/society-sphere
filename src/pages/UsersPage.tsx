@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from 'react';
 import { UserPlus, Edit2, Trash2, Check, X, Search } from 'lucide-react';
 import { useForm } from 'react-hook-form';
@@ -108,7 +109,7 @@ const UsersPage = () => {
       name: '',
       password: '',
       role: '',
-      branch_id: null,
+      branch_id: 'none',
       active: true
     }
   });
@@ -160,6 +161,10 @@ const UsersPage = () => {
 
   const handleAddUser = async (data: z.infer<typeof formSchema>) => {
     try {
+      // Convert branch_id string to number or null for database insertion
+      const branch_id_value = data.branch_id === "none" ? null : 
+                              data.branch_id ? parseInt(data.branch_id) : null;
+      
       const { data: newUser, error } = await supabase
         .from('auth_users')
         .insert({
@@ -167,7 +172,7 @@ const UsersPage = () => {
           name: data.name,
           password: data.password,
           role: data.role,
-          branch_id: data.branch_id === "none" ? null : data.branch_id,
+          branch_id: branch_id_value,
           active: data.active
         })
         .select()
@@ -194,11 +199,15 @@ const UsersPage = () => {
     if (!currentUser) return;
     
     try {
+      // Convert branch_id string to number or null for database update
+      const branch_id_value = data.branch_id === "none" ? null : 
+                              data.branch_id ? parseInt(data.branch_id) : null;
+      
       const updates: any = {
         email: data.email,
         name: data.name,
         role: data.role,
-        branch_id: data.branch_id === "none" ? null : data.branch_id,
+        branch_id: branch_id_value,
         active: data.active
       };
       
@@ -237,7 +246,7 @@ const UsersPage = () => {
       name: user.name,
       password: '',
       role: user.role,
-      branch_id: user.branch_id,
+      branch_id: user.branch_id === null ? 'none' : user.branch_id.toString(),
       active: user.active
     });
     setIsEditDialogOpen(true);
