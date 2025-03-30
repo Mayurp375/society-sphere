@@ -12,6 +12,8 @@ import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
 import NotFound from "./pages/NotFound";
 import Unauthorized from "./pages/Unauthorized";
+import BranchesPage from "./pages/BranchesPage";
+import ConfigurationPage from "./pages/ConfigurationPage";
 
 const queryClient = new QueryClient();
 
@@ -39,7 +41,8 @@ const App = () => (
             
             {/* Super admin routes */}
             <Route element={<ProtectedRoute allowedRoles={[UserRole.SUPER_ADMIN]} />}>
-              <Route path="/branches" element={<Dashboard />} /> {/* Placeholder */}
+              <Route path="/branches" element={<BranchesPage />} />
+              <Route path="/configuration/:branchId" element={<ConfigurationPage />} />
             </Route>
             
             {/* Admin routes */}
