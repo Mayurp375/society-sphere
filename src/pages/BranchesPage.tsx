@@ -78,6 +78,7 @@ const BranchesPage: React.FC = () => {
   const fetchBranches = async () => {
     try {
       setIsLoading(true);
+      console.log('Fetching branches...');
       const { data, error } = await supabase
         .from('branches')
         .select('*');
@@ -86,17 +87,24 @@ const BranchesPage: React.FC = () => {
         throw error;
       }
 
-      const mappedBranches = data.map(branch => ({
-        id: branch.id,
-        name: branch.name,
-        clientName: branch.client_name,
-        status: branch.status as 'active' | 'inactive',
-        purchase_date: branch.purchase_date,
-        expiry_date: branch.expiry_date,
-        package: branch.package || [],
-      }));
+      console.log('Branches data received:', data);
+      
+      if (data && data.length > 0) {
+        const mappedBranches = data.map(branch => ({
+          id: branch.id,
+          name: branch.name,
+          clientName: branch.client_name,
+          status: branch.status as 'active' | 'inactive',
+          purchase_date: branch.purchase_date,
+          expiry_date: branch.expiry_date,
+          package: branch.package || [],
+        }));
 
-      setBranches(mappedBranches);
+        setBranches(mappedBranches);
+      } else {
+        console.log('No branches found');
+        setBranches([]);
+      }
     } catch (error) {
       console.error('Error fetching branches:', error);
       toast({

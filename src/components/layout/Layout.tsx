@@ -11,8 +11,10 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
     <SidebarProvider>
       <div className="min-h-screen bg-background flex w-full">
         <AppSidebar />
-        <div className="flex-1 w-full">
-          {children}
+        <div className="flex-1 w-full overflow-y-auto">
+          <main className="px-4 py-6">
+            {children}
+          </main>
         </div>
       </div>
     </SidebarProvider>

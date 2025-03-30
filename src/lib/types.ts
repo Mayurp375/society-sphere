@@ -17,6 +17,8 @@ export interface User {
   avatar?: string;
 }
 
+export type AccessLevel = "full" | "custom" | "none";
+
 export interface Branch {
   id: number;
   name: string;
@@ -25,4 +27,8 @@ export interface Branch {
   purchase_date: string;
   expiry_date: string;
   package: string[];
+  configuration?: {
+    userTypes: Record<Exclude<UserRole, UserRole.SUPER_ADMIN>, AccessLevel>;
+    features: Record<string, boolean>;
+  };
 }
