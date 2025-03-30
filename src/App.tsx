@@ -15,6 +15,18 @@ import NotFound from "./pages/NotFound";
 import Unauthorized from "./pages/Unauthorized";
 import BranchesPage from "./pages/BranchesPage";
 import ConfigurationPage from "./pages/ConfigurationPage";
+import ProfilePage from "./pages/ProfilePage";
+import TicketsPage from "./pages/TicketsPage";
+import EventsPage from "./pages/EventsPage";
+import MembersPage from "./pages/MembersPage";
+import MaintenancePage from "./pages/MaintenancePage";
+import FinancePage from "./pages/FinancePage";
+import AdministrationPage from "./pages/AdministrationPage";
+import TimesheetPage from "./pages/TimesheetPage";
+import FundsPage from "./pages/FundsPage";
+import EmergencyPage from "./pages/EmergencyPage";
+import SocietiesPage from "./pages/SocietiesPage";
+import ManagersPage from "./pages/ManagersPage";
 
 const queryClient = new QueryClient();
 
@@ -36,8 +48,9 @@ const App = () => (
             {/* Protected routes - accessible by any authenticated user */}
             <Route element={<ProtectedRoute />}>
               <Route path="/dashboard" element={<Dashboard />} />
-              <Route path="/profile" element={<Dashboard />} /> {/* Placeholder */}
-              <Route path="/emergency" element={<Dashboard />} /> {/* Placeholder */}
+              <Route path="/profile" element={<ProfilePage />} />
+              <Route path="/emergency" element={<EmergencyPage />} />
+              <Route path="/tickets" element={<TicketsPage />} />
             </Route>
             
             {/* Super admin routes */}
@@ -48,36 +61,31 @@ const App = () => (
             
             {/* Admin routes */}
             <Route element={<ProtectedRoute allowedRoles={[UserRole.ADMIN]} />}>
-              <Route path="/societies" element={<Dashboard />} /> {/* Placeholder */}
-              <Route path="/managers" element={<Dashboard />} /> {/* Placeholder */}
+              <Route path="/societies" element={<SocietiesPage />} />
+              <Route path="/managers" element={<ManagersPage />} />
             </Route>
             
             {/* Admin and manager routes */}
             <Route element={<ProtectedRoute allowedRoles={[UserRole.ADMIN, UserRole.MANAGER]} />}>
-              <Route path="/members" element={<Dashboard />} /> {/* Placeholder */}
-              <Route path="/maintenance" element={<Dashboard />} /> {/* Placeholder */}
-              <Route path="/finance" element={<Dashboard />} /> {/* Placeholder */}
-              <Route path="/administration" element={<Dashboard />} /> {/* Placeholder */}
+              <Route path="/members" element={<MembersPage />} />
+              <Route path="/maintenance" element={<MaintenancePage />} />
+              <Route path="/finance" element={<FinancePage />} />
+              <Route path="/administration" element={<AdministrationPage />} />
             </Route>
             
             {/* Admin, manager, SCT, committee routes */}
             <Route element={<ProtectedRoute allowedRoles={[UserRole.ADMIN, UserRole.MANAGER, UserRole.SCT, UserRole.COMMITTEE]} />}>
-              <Route path="/events" element={<Dashboard />} /> {/* Placeholder */}
-            </Route>
-            
-            {/* All user types can access tickets */}
-            <Route element={<ProtectedRoute allowedRoles={[UserRole.ADMIN, UserRole.MANAGER, UserRole.SCT, UserRole.COMMITTEE, UserRole.MEMBER]} />}>
-              <Route path="/tickets" element={<Dashboard />} /> {/* Placeholder */}
+              <Route path="/events" element={<EventsPage />} />
             </Route>
             
             {/* Manager only routes */}
             <Route element={<ProtectedRoute allowedRoles={[UserRole.MANAGER]} />}>
-              <Route path="/timesheet" element={<Dashboard />} /> {/* Placeholder */}
+              <Route path="/timesheet" element={<TimesheetPage />} />
             </Route>
             
             {/* SCT only routes */}
             <Route element={<ProtectedRoute allowedRoles={[UserRole.SCT]} />}>
-              <Route path="/funds" element={<Dashboard />} /> {/* Placeholder */}
+              <Route path="/funds" element={<FundsPage />} />
             </Route>
             
             {/* Catch-all route */}
