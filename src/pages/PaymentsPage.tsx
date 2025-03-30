@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { Plus, CreditCard, Edit, Calendar, Search, Download } from 'lucide-react';
 import { useForm } from 'react-hook-form';
@@ -48,13 +47,15 @@ import {
   TabsTrigger
 } from '@/components/ui/tabs';
 
+type PaymentStatus = 'pending' | 'completed' | 'failed' | 'refunded';
+
 interface Payment {
   id: string;
   branch_id: number | null;
   amount: number;
   payment_date: string;
   valid_until: string;
-  payment_status: 'pending' | 'completed' | 'failed' | 'refunded';
+  payment_status: PaymentStatus;
   payment_method: string | null;
   transaction_id: string | null;
   notes: string | null;
@@ -75,6 +76,13 @@ const paymentSchema = z.object({
   transaction_id: z.string().optional(),
   notes: z.string().optional(),
 });
+
+const mapToPaymentStatus = (status: string): PaymentStatus => {
+  if (status === 'pending' || status === 'completed' || status === 'failed' || status === 'refunded') {
+    return status as PaymentStatus;
+  }
+  return 'pending'; // Default fallback
+};
 
 const PaymentsPage = () => {
   const [payments, setPayments] = useState<Payment[]>([]);
@@ -98,21 +106,24 @@ const PaymentsPage = () => {
     }
   });
 
-  // Fetch payments and branches
   useEffect(() => {
     const fetchData = async () => {
       setIsLoading(true);
       try {
-        // Fetch payments
         const { data: paymentsData, error: paymentsError } = await supabase
           .from('subscription_payments')
           .select('*')
           .order('payment_date', { ascending: false });
         
         if (paymentsError) throw paymentsError;
-        setPayments(paymentsData || []);
         
-        // Fetch branches
+        const typedPayments: Payment[] = (paymentsData || []).map(payment => ({
+          ...payment,
+          payment_status: mapToPaymentStatus(payment.payment_status)
+        }));
+        
+        setPayments(typedPayments);
+        
         const { data: branchesData, error: branchesError } = await supabase
           .from('branches')
           .select('id, name')
@@ -131,22 +142,6 @@ const PaymentsPage = () => {
     fetchData();
   }, []);
 
-  // Filter payments based on search query and active tab
-  const filteredPayments = payments.filter(payment => {
-    const query = searchQuery.toLowerCase();
-    const branchName = getBranchName(payment.branch_id).toLowerCase();
-    
-    const matchesSearch = 
-      branchName.includes(query) ||
-      payment.payment_status.includes(query) ||
-      (payment.payment_method && payment.payment_method.toLowerCase().includes(query)) ||
-      (payment.transaction_id && payment.transaction_id.toLowerCase().includes(query));
-    
-    if (activeTab === 'all') return matchesSearch;
-    return matchesSearch && payment.payment_status === activeTab;
-  });
-
-  // Handle add payment
   const handleAddPayment = async (data: z.infer<typeof paymentSchema>) => {
     try {
       const { data: newPayment, error } = await supabase
@@ -166,7 +161,12 @@ const PaymentsPage = () => {
       
       if (error) throw error;
       
-      setPayments(prev => [newPayment, ...prev]);
+      const typedPayment: Payment = {
+        ...newPayment,
+        payment_status: mapToPaymentStatus(newPayment.payment_status)
+      };
+      
+      setPayments(prev => [typedPayment, ...prev]);
       setIsAddDialogOpen(false);
       form.reset();
       toast.success('Payment record added successfully');
@@ -176,19 +176,30 @@ const PaymentsPage = () => {
     }
   };
 
-  // Helper to get branch name
+  const filteredPayments = payments.filter(payment => {
+    const query = searchQuery.toLowerCase();
+    const branchName = getBranchName(payment.branch_id).toLowerCase();
+    
+    const matchesSearch = 
+      branchName.includes(query) ||
+      payment.payment_status.includes(query) ||
+      (payment.payment_method && payment.payment_method.toLowerCase().includes(query)) ||
+      (payment.transaction_id && payment.transaction_id.toLowerCase().includes(query));
+    
+    if (activeTab === 'all') return matchesSearch;
+    return matchesSearch && payment.payment_status === activeTab;
+  });
+
   const getBranchName = (branchId: number | null) => {
     if (!branchId) return 'N/A';
     const branch = branches.find(b => b.id === branchId);
     return branch ? branch.name : 'Unknown';
   };
 
-  // Format date for display
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleDateString();
   };
 
-  // Format amount for display
   const formatAmount = (amount: number) => {
     return new Intl.NumberFormat('en-IN', {
       style: 'currency',
@@ -196,7 +207,6 @@ const PaymentsPage = () => {
     }).format(amount);
   };
 
-  // Get payment status class
   const getStatusClass = (status: string) => {
     switch (status) {
       case 'completed':
@@ -228,7 +238,6 @@ const PaymentsPage = () => {
           
           <div className="flex gap-2">
             <Button variant="outline" onClick={() => {
-              // Export CSV functionality
               const headers = ['Branch', 'Amount', 'Payment Date', 'Valid Until', 'Status', 'Method', 'Transaction ID', 'Notes'];
               const rows = filteredPayments.map(p => [
                 getBranchName(p.branch_id),
@@ -340,7 +349,6 @@ const PaymentsPage = () => {
         </Tabs>
       </div>
 
-      {/* Add Payment Dialog */}
       <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>

@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { UserPlus, Edit2, Trash2, Check, X, Search } from 'lucide-react';
 import { useForm } from 'react-hook-form';
@@ -79,6 +78,18 @@ const formSchema = z.object({
   active: z.boolean().default(true),
 });
 
+const mapStringToUserRole = (role: string): UserRole => {
+  switch (role) {
+    case 'SUPER_ADMIN': return UserRole.SUPER_ADMIN;
+    case 'ADMIN': return UserRole.ADMIN;
+    case 'MANAGER': return UserRole.MANAGER;
+    case 'SCT': return UserRole.SCT;
+    case 'COMMITTEE': return UserRole.COMMITTEE;
+    case 'MEMBER': return UserRole.MEMBER;
+    default: return UserRole.MEMBER; // Default fallback
+  }
+};
+
 const UsersPage = () => {
   const { user } = useAuth();
   const [users, setUsers] = useState<AuthUser[]>([]);
@@ -102,21 +113,24 @@ const UsersPage = () => {
     }
   });
 
-  // Fetch users and branches
   useEffect(() => {
     const fetchData = async () => {
       setIsLoading(true);
       try {
-        // Fetch users
         const { data: usersData, error: usersError } = await supabase
           .from('auth_users')
           .select('*')
           .order('created_at', { ascending: false });
         
         if (usersError) throw usersError;
-        setUsers(usersData || []);
         
-        // Fetch branches
+        const typedUsers: AuthUser[] = (usersData || []).map(user => ({
+          ...user,
+          role: mapStringToUserRole(user.role)
+        }));
+        
+        setUsers(typedUsers);
+        
         const { data: branchesData, error: branchesError } = await supabase
           .from('branches')
           .select('id, name')
@@ -135,7 +149,6 @@ const UsersPage = () => {
     fetchData();
   }, []);
 
-  // Filter users based on search query
   const filteredUsers = users.filter(user => {
     const query = searchQuery.toLowerCase();
     return (
@@ -145,7 +158,6 @@ const UsersPage = () => {
     );
   });
 
-  // Handle add user
   const handleAddUser = async (data: z.infer<typeof formSchema>) => {
     try {
       const { data: newUser, error } = await supabase
@@ -163,7 +175,12 @@ const UsersPage = () => {
       
       if (error) throw error;
       
-      setUsers(prev => [newUser, ...prev]);
+      const typedUser: AuthUser = {
+        ...newUser,
+        role: mapStringToUserRole(newUser.role)
+      };
+      
+      setUsers(prev => [typedUser, ...prev]);
       setIsAddDialogOpen(false);
       form.reset();
       toast.success('User added successfully');
@@ -173,7 +190,6 @@ const UsersPage = () => {
     }
   };
 
-  // Handle edit user
   const handleEditUser = async (data: z.infer<typeof formSchema>) => {
     if (!currentUser) return;
     
@@ -186,7 +202,6 @@ const UsersPage = () => {
         active: data.active
       };
       
-      // Only update password if it was changed
       if (data.password) {
         updates.password = data.password;
       }
@@ -200,7 +215,12 @@ const UsersPage = () => {
       
       if (error) throw error;
       
-      setUsers(prev => prev.map(u => u.id === currentUser.id ? updatedUser : u));
+      const typedUser: AuthUser = {
+        ...updatedUser,
+        role: mapStringToUserRole(updatedUser.role)
+      };
+      
+      setUsers(prev => prev.map(u => u.id === currentUser.id ? typedUser : u));
       setIsEditDialogOpen(false);
       setCurrentUser(null);
       toast.success('User updated successfully');
@@ -210,13 +230,12 @@ const UsersPage = () => {
     }
   };
 
-  // Open edit dialog with user data
   const openEditDialog = (user: AuthUser) => {
     setCurrentUser(user);
     form.reset({
       email: user.email,
       name: user.name,
-      password: '', // Don't populate password
+      password: '',
       role: user.role,
       branch_id: user.branch_id,
       active: user.active
@@ -224,7 +243,6 @@ const UsersPage = () => {
     setIsEditDialogOpen(true);
   };
 
-  // Handle delete user
   const confirmDeleteUser = (user: AuthUser) => {
     setCurrentUser(user);
     setIsDeleteDialogOpen(true);
@@ -251,7 +269,6 @@ const UsersPage = () => {
     }
   };
 
-  // Toggle user status (active/inactive)
   const toggleUserStatus = async (user: AuthUser) => {
     try {
       const { data, error } = await supabase
@@ -263,7 +280,12 @@ const UsersPage = () => {
       
       if (error) throw error;
       
-      setUsers(prev => prev.map(u => u.id === user.id ? data : u));
+      const typedUser: AuthUser = {
+        ...data,
+        role: mapStringToUserRole(data.role)
+      };
+      
+      setUsers(prev => prev.map(u => u.id === user.id ? typedUser : u));
       toast.success(`User ${data.active ? 'activated' : 'deactivated'} successfully`);
     } catch (error: any) {
       console.error('Error toggling user status:', error);
@@ -271,21 +293,18 @@ const UsersPage = () => {
     }
   };
 
-  // Helper to get branch name
   const getBranchName = (branchId: number | null) => {
     if (!branchId) return 'N/A';
     const branch = branches.find(b => b.id === branchId);
     return branch ? branch.name : 'Unknown';
   };
 
-  // Format date for display
   const formatDate = (dateString: string | null) => {
     if (!dateString) return 'Never';
     return new Date(dateString).toLocaleString();
   };
 
-  // Format role for display
-  const formatRole = (role: string) => {
+  const formatRole = (role: UserRole) => {
     return role.replace('_', ' ').toLowerCase().replace(/\b\w/g, l => l.toUpperCase());
   };
 
@@ -403,7 +422,6 @@ const UsersPage = () => {
         )}
       </div>
 
-      {/* Add User Dialog */}
       <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
@@ -544,7 +562,6 @@ const UsersPage = () => {
         </DialogContent>
       </Dialog>
 
-      {/* Edit User Dialog */}
       <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
@@ -685,7 +702,6 @@ const UsersPage = () => {
         </DialogContent>
       </Dialog>
 
-      {/* Delete Confirmation */}
       <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>

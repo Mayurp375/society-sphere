@@ -38,6 +38,19 @@ const mockUsers = [
   { id: 7, userId: 'Member1', password: '1', name: 'Regular Member', role: UserRole.MEMBER },
 ];
 
+// Helper function to convert string role to UserRole enum
+const mapStringToUserRole = (role: string): UserRole => {
+  switch (role) {
+    case 'SUPER_ADMIN': return UserRole.SUPER_ADMIN;
+    case 'ADMIN': return UserRole.ADMIN;
+    case 'MANAGER': return UserRole.MANAGER;
+    case 'SCT': return UserRole.SCT;
+    case 'COMMITTEE': return UserRole.COMMITTEE;
+    case 'MEMBER': return UserRole.MEMBER;
+    default: return UserRole.MEMBER; // Default fallback
+  }
+};
+
 // Auth provider component
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
@@ -100,12 +113,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         .update({ last_login: new Date().toISOString() })
         .eq('id', data.id);
       
-      // Create a user object
+      // Create a user object, converting string role to UserRole enum
       const userInfo = {
         id: data.id,
         userId: data.email,
         name: data.name,
-        role: data.role as UserRole,
+        role: mapStringToUserRole(data.role),
         branchId: data.branch_id
       };
       
@@ -135,7 +148,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // Permission check function
   const hasPermission = (allowedRoles: UserRole[]): boolean => {
     if (!user) return false;
-    return allowedRoles.includes(user.role as UserRole);
+    return allowedRoles.includes(user.role);
   };
 
   return (
