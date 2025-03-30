@@ -17,7 +17,6 @@ import {
   LogOut, 
   Menu, 
   X,
-  Settings,
   Database,
   UserPlus
 } from 'lucide-react';
@@ -55,12 +54,6 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
       title: 'Branch Management',
       href: '/branches',
       icon: Building2,
-      roles: [UserRole.SUPER_ADMIN]
-    },
-    {
-      title: 'Configuration',
-      href: '/configuration',
-      icon: Settings,
       roles: [UserRole.SUPER_ADMIN]
     },
     {
@@ -149,6 +142,7 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
     },
   ];
 
+  // Filter navigation items based on user role
   const filteredNavItems = navItems.filter(item => 
     user && item.roles.includes(user.role)
   );

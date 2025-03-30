@@ -14,7 +14,6 @@ import Dashboard from "./pages/Dashboard";
 import NotFound from "./pages/NotFound";
 import Unauthorized from "./pages/Unauthorized";
 import BranchesPage from "./pages/BranchesPage";
-import ConfigurationPage from "./pages/ConfigurationPage";
 import ProfilePage from "./pages/ProfilePage";
 import TicketsPage from "./pages/TicketsPage";
 import EventsPage from "./pages/EventsPage";
@@ -58,7 +57,6 @@ const App = () => (
             {/* Super admin routes */}
             <Route element={<ProtectedRoute allowedRoles={[UserRole.SUPER_ADMIN]} />}>
               <Route path="/branches" element={<BranchesPage />} />
-              <Route path="/configuration/:branchId" element={<ConfigurationPage />} />
               <Route path="/users" element={<UsersPage />} />
               <Route path="/payments" element={<PaymentsPage />} />
             </Route>
