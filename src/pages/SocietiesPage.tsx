@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from 'react';
 import { Building, Plus, Edit, Trash } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -257,8 +258,8 @@ const SocietiesPage = () => {
                   <FormItem>
                     <FormLabel>Assign Manager</FormLabel>
                     <Select 
-                      value={field.value || ""}
-                      onValueChange={(value) => field.onChange(value === "" ? null : value)}
+                      value={field.value || undefined}
+                      onValueChange={(value) => field.onChange(value === "none" ? null : value)}
                     >
                       <FormControl>
                         <SelectTrigger>
@@ -266,7 +267,7 @@ const SocietiesPage = () => {
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        <SelectItem value="">None</SelectItem>
+                        <SelectItem value="none">None</SelectItem>
                         {managers.map((manager) => (
                           <SelectItem key={manager.id} value={manager.id}>
                             {manager.name}
