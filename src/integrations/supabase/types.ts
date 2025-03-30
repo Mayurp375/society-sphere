@@ -9,6 +9,50 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
+      auth_users: {
+        Row: {
+          active: boolean | null
+          branch_id: number | null
+          created_at: string | null
+          email: string
+          id: string
+          last_login: string | null
+          name: string
+          password: string
+          role: string
+        }
+        Insert: {
+          active?: boolean | null
+          branch_id?: number | null
+          created_at?: string | null
+          email: string
+          id?: string
+          last_login?: string | null
+          name: string
+          password: string
+          role: string
+        }
+        Update: {
+          active?: boolean | null
+          branch_id?: number | null
+          created_at?: string | null
+          email?: string
+          id?: string
+          last_login?: string | null
+          name?: string
+          password?: string
+          role?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "auth_users_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       branches: {
         Row: {
           client_name: string
@@ -44,6 +88,50 @@ export type Database = {
           user_types?: Json | null
         }
         Relationships: []
+      }
+      subscription_payments: {
+        Row: {
+          amount: number
+          branch_id: number | null
+          id: string
+          notes: string | null
+          payment_date: string | null
+          payment_method: string | null
+          payment_status: string
+          transaction_id: string | null
+          valid_until: string
+        }
+        Insert: {
+          amount: number
+          branch_id?: number | null
+          id?: string
+          notes?: string | null
+          payment_date?: string | null
+          payment_method?: string | null
+          payment_status: string
+          transaction_id?: string | null
+          valid_until: string
+        }
+        Update: {
+          amount?: number
+          branch_id?: number | null
+          id?: string
+          notes?: string | null
+          payment_date?: string | null
+          payment_method?: string | null
+          payment_status?: string
+          transaction_id?: string | null
+          valid_until?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "subscription_payments_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+        ]
       }
     }
     Views: {

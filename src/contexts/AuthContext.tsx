@@ -1,9 +1,33 @@
+
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { UserRole } from '@/lib/types';
+import { supabase } from '@/integrations/supabase/client';
 
-// Mock user data - In a real application, this would come from a backend
+// User type
+interface User {
+  id: string;
+  userId: string;
+  name: string;
+  role: UserRole;
+  branchId?: number | null;
+}
+
+// Auth context type
+interface AuthContextType {
+  user: User | null;
+  isAuthenticated: boolean;
+  isLoading: boolean;
+  login: (userIdOrEmail: string, password: string) => Promise<boolean>;
+  logout: () => void;
+  hasPermission: (allowedRoles: UserRole[]) => boolean;
+}
+
+// Create the auth context
+const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+// Mock users for legacy support
 const mockUsers = [
   { id: 1, userId: 'AbhiVD', password: 'Abhi@321', name: 'Abhi VD', role: UserRole.SUPER_ADMIN },
   { id: 2, userId: 'MayurVP', password: 'Mayur@321', name: 'Mayur VP', role: UserRole.SUPER_ADMIN },
@@ -13,27 +37,6 @@ const mockUsers = [
   { id: 6, userId: 'Committee1', password: '1', name: 'Committee Member', role: UserRole.COMMITTEE },
   { id: 7, userId: 'Member1', password: '1', name: 'Regular Member', role: UserRole.MEMBER },
 ];
-
-// User type
-interface User {
-  id: number;
-  userId: string;
-  name: string;
-  role: UserRole;
-}
-
-// Auth context type
-interface AuthContextType {
-  user: User | null;
-  isAuthenticated: boolean;
-  isLoading: boolean;
-  login: (userId: string, password: string) => Promise<boolean>;
-  logout: () => void;
-  hasPermission: (allowedRoles: UserRole[]) => boolean;
-}
-
-// Create the auth context
-const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 // Auth provider component
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -50,24 +53,60 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setIsLoading(false);
   }, []);
 
-  // Login function
-  const login = async (userId: string, password: string): Promise<boolean> => {
+  // Login function - supports both legacy and new authentication
+  const login = async (userIdOrEmail: string, password: string): Promise<boolean> => {
     setIsLoading(true);
     
-    // Simulate API call delay
-    await new Promise(resolve => setTimeout(resolve, 800));
-    
-    const foundUser = mockUsers.find(
-      u => u.userId === userId && u.password === password
-    );
-    
-    if (foundUser) {
-      // Create a user object without password
+    try {
+      // First, try legacy login
+      const foundUser = mockUsers.find(
+        u => u.userId === userIdOrEmail && u.password === password
+      );
+      
+      if (foundUser) {
+        // Create a user object without password
+        const userInfo = {
+          id: foundUser.id.toString(),
+          userId: foundUser.userId,
+          name: foundUser.name,
+          role: foundUser.role
+        };
+        
+        // Store user in state and localStorage
+        setUser(userInfo);
+        localStorage.setItem('user', JSON.stringify(userInfo));
+        
+        toast.success(`Welcome back, ${userInfo.name}!`);
+        return true;
+      }
+      
+      // If legacy login failed, try new supabase login
+      const { data, error } = await supabase
+        .from('auth_users')
+        .select('*')
+        .or(`email.eq.${userIdOrEmail}`)
+        .eq('password', password)
+        .eq('active', true)
+        .single();
+      
+      if (error || !data) {
+        toast.error('Invalid credentials. Please try again.');
+        return false;
+      }
+      
+      // Update last login timestamp
+      await supabase
+        .from('auth_users')
+        .update({ last_login: new Date().toISOString() })
+        .eq('id', data.id);
+      
+      // Create a user object
       const userInfo = {
-        id: foundUser.id,
-        userId: foundUser.userId,
-        name: foundUser.name,
-        role: foundUser.role
+        id: data.id,
+        userId: data.email,
+        name: data.name,
+        role: data.role as UserRole,
+        branchId: data.branch_id
       };
       
       // Store user in state and localStorage
@@ -75,12 +114,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       localStorage.setItem('user', JSON.stringify(userInfo));
       
       toast.success(`Welcome back, ${userInfo.name}!`);
-      setIsLoading(false);
       return true;
-    } else {
-      toast.error('Invalid credentials. Please try again.');
-      setIsLoading(false);
+    } catch (error) {
+      console.error('Login error:', error);
+      toast.error('An error occurred during login. Please try again.');
       return false;
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -95,7 +135,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // Permission check function
   const hasPermission = (allowedRoles: UserRole[]): boolean => {
     if (!user) return false;
-    return allowedRoles.includes(user.role);
+    return allowedRoles.includes(user.role as UserRole);
   };
 
   return (

@@ -11,7 +11,9 @@ import {
   FileText,
   Bell,
   HelpCircle,
-  LogOut
+  LogOut,
+  UserPlus,
+  CreditCard
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/lib/types';
@@ -69,14 +71,30 @@ export const AppSidebar: React.FC = () => {
       }
     ];
 
-    // Admin & Management items
-    const adminItems = [
+    // Super Admin items
+    const superAdminItems = [
       {
         title: 'Branches',
         path: '/branches',
         icon: Building,
         roles: [UserRole.SUPER_ADMIN]
       },
+      {
+        title: 'Users',
+        path: '/users',
+        icon: UserPlus,
+        roles: [UserRole.SUPER_ADMIN]
+      },
+      {
+        title: 'Payments',
+        path: '/payments',
+        icon: CreditCard,
+        roles: [UserRole.SUPER_ADMIN]
+      }
+    ];
+
+    // Admin & Management items
+    const adminItems = [
       {
         title: 'Societies',
         path: '/societies',
@@ -142,6 +160,10 @@ export const AppSidebar: React.FC = () => {
       user && item.roles.includes(user.role)
     );
     
+    const filteredSuperAdminItems = superAdminItems.filter(item => 
+      user && item.roles.includes(user.role)
+    );
+    
     const filteredAdminItems = adminItems.filter(item => 
       user && item.roles.includes(user.role)
     );
@@ -152,19 +174,20 @@ export const AppSidebar: React.FC = () => {
 
     return {
       commonItems: filteredCommonItems,
+      superAdminItems: filteredSuperAdminItems,
       adminItems: filteredAdminItems,
       roleSpecificItems: filteredRoleSpecificItems
     };
   };
 
-  const { commonItems, adminItems, roleSpecificItems } = getMenuItems();
+  const { commonItems, superAdminItems, adminItems, roleSpecificItems } = getMenuItems();
 
   return (
     <Sidebar>
       <SidebarHeader className="text-center p-4">
-        <div className="font-bold text-lg">Branch Manager</div>
+        <div className="font-bold text-lg">SocietySphere</div>
         <div className="text-xs text-muted-foreground">
-          {user ? `Logged in as ${user.role}` : 'Not logged in'}
+          {user ? `Logged in as ${user.name}` : 'Not logged in'}
         </div>
       </SidebarHeader>
 
@@ -189,6 +212,32 @@ export const AppSidebar: React.FC = () => {
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
+
+        {/* Super Admin items */}
+        {superAdminItems.length > 0 && (
+          <>
+            <SidebarSeparator />
+            <SidebarGroup>
+              <SidebarGroupLabel>Super Admin</SidebarGroupLabel>
+              <SidebarGroupContent>
+                <SidebarMenu>
+                  {superAdminItems.map((item) => (
+                    <SidebarMenuItem key={item.path}>
+                      <SidebarMenuButton 
+                        isActive={isActive(item.path)}
+                        onClick={() => navigate(item.path)}
+                        tooltip={item.title}
+                      >
+                        <item.icon />
+                        <span>{item.title}</span>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  ))}
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </SidebarGroup>
+          </>
+        )}
 
         {/* Admin & Management items */}
         {adminItems.length > 0 && (

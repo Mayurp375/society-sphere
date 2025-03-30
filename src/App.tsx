@@ -27,6 +27,8 @@ import FundsPage from "./pages/FundsPage";
 import EmergencyPage from "./pages/EmergencyPage";
 import SocietiesPage from "./pages/SocietiesPage";
 import ManagersPage from "./pages/ManagersPage";
+import UsersPage from "./pages/UsersPage";
+import PaymentsPage from "./pages/PaymentsPage";
 
 const queryClient = new QueryClient();
 
@@ -57,6 +59,8 @@ const App = () => (
             <Route element={<ProtectedRoute allowedRoles={[UserRole.SUPER_ADMIN]} />}>
               <Route path="/branches" element={<BranchesPage />} />
               <Route path="/configuration/:branchId" element={<ConfigurationPage />} />
+              <Route path="/users" element={<UsersPage />} />
+              <Route path="/payments" element={<PaymentsPage />} />
             </Route>
             
             {/* Admin routes */}

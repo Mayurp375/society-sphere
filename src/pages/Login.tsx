@@ -7,9 +7,11 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
+import { toast } from 'sonner';
+import { supabase } from '@/integrations/supabase/client';
 
 const Login = () => {
-  const [userId, setUserId] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const { login } = useAuth();
@@ -20,10 +22,55 @@ const Login = () => {
     setIsLoading(true);
     
     try {
-      const success = await login(userId, password);
-      if (success) {
-        navigate('/dashboard');
+      // First try login via userId (for backward compatibility)
+      let success = await login(email, password);
+      
+      if (!success) {
+        // If userId login fails, try login via email
+        const { data, error } = await supabase
+          .from('auth_users')
+          .select('*')
+          .eq('email', email)
+          .eq('password', password)
+          .eq('active', true)
+          .single();
+        
+        if (error) {
+          console.error('Login error:', error);
+          toast.error('Invalid credentials. Please try again.');
+          return false;
+        }
+        
+        if (data) {
+          // Update last login timestamp
+          await supabase
+            .from('auth_users')
+            .update({ last_login: new Date().toISOString() })
+            .eq('id', data.id);
+          
+          // Store user info in local storage and context
+          const userInfo = {
+            id: data.id,
+            userId: data.email,
+            name: data.name,
+            role: data.role,
+            branchId: data.branch_id
+          };
+          
+          localStorage.setItem('user', JSON.stringify(userInfo));
+          toast.success(`Welcome back, ${data.name}!`);
+          navigate('/dashboard');
+          return true;
+        }
+      } else {
+        return true;
       }
+      
+      return false;
+    } catch (error) {
+      console.error('Login error:', error);
+      toast.error('An error occurred during login. Please try again.');
+      return false;
     } finally {
       setIsLoading(false);
     }
@@ -47,13 +94,13 @@ const Login = () => {
         <form onSubmit={handleSubmit}>
           <CardContent className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="userId">User ID</Label>
+              <Label htmlFor="email">Email or User ID</Label>
               <Input 
-                id="userId"
+                id="email"
                 type="text"
-                placeholder="Enter your user ID"
-                value={userId}
-                onChange={(e) => setUserId(e.target.value)}
+                placeholder="Enter your email or user ID"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
                 required
               />
             </div>
@@ -94,9 +141,9 @@ const Login = () => {
 
       <div className="mt-8 text-center text-sm text-gray-600">
         <div>Test accounts:</div>
-        <div>Super Admin: AbhiVD / Abhi@321 or MayurVP / Mayur@321</div>
-        <div>Admin: Admin1 / 1</div>
-        <div>Other roles: Manager1, SCT1, Committee1, Member1 (all with password: 1)</div>
+        <div>Super Admin: AbhiVD@example.com / Abhi@321 or MayurVP@example.com / Mayur@321</div>
+        <div>Admin: admin1@example.com / 1</div>
+        <div>Other roles: manager1@example.com, sct1@example.com, committee1@example.com, member1@example.com (all with password: 1)</div>
       </div>
     </div>
   );
