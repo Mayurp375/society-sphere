@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import {
   Plus,
@@ -68,23 +67,21 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { SocietyMember as DbSocietyMember } from '@/lib/database.types';
+import { SocietyMember } from '@/lib/database.types';
 
-// Define the UI version of SocietyMember with all required fields
-interface SocietyMember {
+interface MemberDisplay {
   id: string;
   society_id: string;
   user_id: string;
   name: string;
-  email: string;
+  email: string | null;
   phone: string;
   address: string;
   flat_number: string;
   membership_date: string;
   created_at: string;
-  // Add these fields to match database fields used in transformation logic
-  flat_owner_name?: string;
-  wing_building_no?: string;
+  flat_owner_name?: string | null;
+  wing_building_no?: string | null;
 }
 
 const formSchema = z.object({
@@ -104,16 +101,16 @@ const bulkUploadSchema = z.object({
 
 const MembersPage = () => {
   const { user } = useAuth();
-  const [members, setMembers] = useState<SocietyMember[]>([]);
+  const [members, setMembers] = useState<MemberDisplay[]>([]);
   const [societies, setSocieties] = useState<{ id: string; name: string }[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [isBulkUploadDialogOpen, setIsBulkUploadDialogOpen] = useState(false);
-  const [currentMember, setCurrentMember] = useState<SocietyMember | null>(null);
+  const [currentMember, setCurrentMember] = useState<MemberDisplay | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
-  const [sortColumn, setSortColumn] = useState<keyof SocietyMember | null>(null);
+  const [sortColumn, setSortColumn] = useState<keyof MemberDisplay | null>(null);
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
 
   const isAdminOrManager = user?.role === UserRole.ADMIN || user?.role === UserRole.MANAGER;
@@ -158,8 +155,7 @@ const MembersPage = () => {
         const { data: membersData, error: membersError } = await membersQuery;
         if (membersError) throw membersError;
         
-        // Transform database members to UI members with all required fields
-        const transformedMembers: SocietyMember[] = (membersData || []).map((member: DbSocietyMember) => ({
+        const transformedMembers: MemberDisplay[] = (membersData || []).map((member: SocietyMember) => ({
           id: member.id,
           society_id: member.society_id,
           user_id: member.user_id,
@@ -170,7 +166,6 @@ const MembersPage = () => {
           flat_number: member.flat_number,
           membership_date: member.created_at || '',
           created_at: member.created_at || '',
-          // Store original fields for transformation logic
           flat_owner_name: member.flat_owner_name,
           wing_building_no: member.wing_building_no,
         }));
@@ -246,8 +241,7 @@ const MembersPage = () => {
       const { data: membersData, error: membersError } = await membersQuery;
       if (membersError) throw membersError;
       
-      // Transform database members to UI members
-      const transformedMembers: SocietyMember[] = (membersData || []).map((member: DbSocietyMember) => ({
+      const transformedMembers: MemberDisplay[] = (membersData || []).map((member: SocietyMember) => ({
         id: member.id,
         society_id: member.society_id,
         user_id: member.user_id,
@@ -300,8 +294,7 @@ const MembersPage = () => {
       const { data: membersData, error: membersError } = await membersQuery;
       if (membersError) throw membersError;
       
-      // Transform database members to UI members
-      const transformedMembers: SocietyMember[] = (membersData || []).map((member: DbSocietyMember) => ({
+      const transformedMembers: MemberDisplay[] = (membersData || []).map((member: SocietyMember) => ({
         id: member.id,
         society_id: member.society_id,
         user_id: member.user_id,
@@ -347,8 +340,7 @@ const MembersPage = () => {
       const { data: membersData, error: membersError } = await membersQuery;
       if (membersError) throw membersError;
       
-      // Transform database members to UI members
-      const transformedMembers: SocietyMember[] = (membersData || []).map((member: DbSocietyMember) => ({
+      const transformedMembers: MemberDisplay[] = (membersData || []).map((member: SocietyMember) => ({
         id: member.id,
         society_id: member.society_id,
         user_id: member.user_id,
@@ -427,8 +419,7 @@ const MembersPage = () => {
         const { data: membersData, error: membersError } = await membersQuery;
         if (membersError) throw membersError;
         
-        // Transform database members to UI members
-        const transformedMembers: SocietyMember[] = (membersData || []).map((member: DbSocietyMember) => ({
+        const transformedMembers: MemberDisplay[] = (membersData || []).map((member: SocietyMember) => ({
           id: member.id,
           society_id: member.society_id,
           user_id: member.user_id,
@@ -475,7 +466,7 @@ const MembersPage = () => {
     saveAs(blob, "members_template.csv");
   };
 
-  const openEditDialog = (member: SocietyMember) => {
+  const openEditDialog = (member: MemberDisplay) => {
     setCurrentMember(member);
     form.reset({
       society_id: member.society_id,
@@ -489,7 +480,7 @@ const MembersPage = () => {
     setIsEditDialogOpen(true);
   };
 
-  const confirmDeleteMember = (member: SocietyMember) => {
+  const confirmDeleteMember = (member: MemberDisplay) => {
     setCurrentMember(member);
     setIsDeleteDialogOpen(true);
   };
@@ -504,7 +495,7 @@ const MembersPage = () => {
     return new Date(dateString).toLocaleDateString();
   };
 
-  const setSorting = (column: keyof SocietyMember) => {
+  const setSorting = (column: keyof MemberDisplay) => {
     if (sortColumn === column) {
       setSortDirection(sortDirection === 'asc' ? 'desc' : 'asc');
     } else {
@@ -513,7 +504,7 @@ const MembersPage = () => {
     }
   };
 
-  const renderSortArrow = (column: keyof SocietyMember) => {
+  const renderSortArrow = (column: keyof MemberDisplay) => {
     if (sortColumn === column) {
       return sortDirection === 'asc' ? <ArrowUp className="h-4 w-4 inline-block ml-1" /> : <ArrowDown className="h-4 w-4 inline-block ml-1" />;
     }

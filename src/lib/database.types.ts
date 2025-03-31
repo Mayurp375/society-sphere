@@ -1,4 +1,3 @@
-
 export interface Society {
   id: string;
   name: string;
@@ -17,6 +16,24 @@ export interface SocietyMember {
   phone: string;
   status: string;
   created_at: string | null;
+  email?: string | null;
+  flat_owner_name?: string | null;
+  wing_building_no?: string | null;
+  flat_type?: string | null;
+  four_wheelers?: number | null;
+  has_maid?: boolean | null;
+  has_pet?: boolean | null;
+  has_share_certificate?: boolean | null;
+  maintenance_charge?: number | null;
+  member_type?: string | null;
+  outstanding?: number | null;
+  owner_contact?: string | null;
+  parking_charges?: number | null;
+  remarks?: string | null;
+  stilt?: boolean | null;
+  tenant_contact?: string | null;
+  tenant_name?: string | null;
+  two_wheelers?: number | null;
 }
 
 export interface Event {
