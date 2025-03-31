@@ -160,8 +160,11 @@ const UsersPage = () => {
 
   const handleAddUser = async (data: z.infer<typeof formSchema>) => {
     try {
-      const branch_id_value = data.branch_id === "none" ? null : 
-                              data.branch_id ? parseInt(data.branch_id) : null;
+      let branch_id_value = null;
+      
+      if (data.branch_id && data.branch_id !== "none") {
+        branch_id_value = parseInt(data.branch_id);
+      }
       
       console.log('Creating user with data:', {
         email: data.email,
@@ -209,8 +212,11 @@ const UsersPage = () => {
     if (!currentUser) return;
     
     try {
-      const branch_id_value = data.branch_id === "none" ? null : 
-                              data.branch_id ? parseInt(data.branch_id) : null;
+      let branch_id_value = null;
+      
+      if (data.branch_id && data.branch_id !== "none") {
+        branch_id_value = parseInt(data.branch_id);
+      }
       
       const updates: any = {
         email: data.email,
@@ -526,7 +532,7 @@ const UsersPage = () => {
                   <FormItem>
                     <FormLabel>Branch</FormLabel>
                     <Select 
-                      onValueChange={(value) => field.onChange(value === "none" ? null : parseInt(value))} 
+                      onValueChange={field.onChange} 
                       defaultValue={field.value?.toString() || "none"}
                     >
                       <FormControl>
@@ -666,7 +672,7 @@ const UsersPage = () => {
                   <FormItem>
                     <FormLabel>Branch</FormLabel>
                     <Select 
-                      onValueChange={(value) => field.onChange(value === "none" ? null : parseInt(value))} 
+                      onValueChange={field.onChange} 
                       value={field.value?.toString() || "none"}
                     >
                       <FormControl>
