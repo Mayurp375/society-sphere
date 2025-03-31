@@ -6,9 +6,10 @@ import DashboardLayout from '@/layouts/DashboardLayout';
 
 interface ProtectedRouteProps {
   allowedRoles?: UserRole[];
+  redirectPath?: string;
 }
 
-const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps) => {
+const ProtectedRoute = ({ allowedRoles, redirectPath = "/unauthorized" }: ProtectedRouteProps) => {
   const { user, isAuthenticated, isLoading, hasPermission } = useAuth();
 
   // Show loading state
@@ -27,7 +28,7 @@ const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps) => {
 
   // If allowedRoles is specified, check permissions
   if (allowedRoles && !hasPermission(allowedRoles)) {
-    return <Navigate to="/unauthorized" replace />;
+    return <Navigate to={redirectPath} replace />;
   }
 
   // Render the child routes within the dashboard layout

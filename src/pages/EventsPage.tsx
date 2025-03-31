@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { Calendar, Plus, Clock, MapPin } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -36,8 +35,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { Checkbox } from '@/components/ui/checkbox';
 
-// Form schema for event creation
 const formSchema = z.object({
   title: z.string().min(2, { message: "Title must be at least 2 characters" }),
   description: z.string().min(10, { message: "Description must be at least 10 characters" }),
@@ -45,6 +44,7 @@ const formSchema = z.object({
   location: z.string().min(3, { message: "Location must be at least 3 characters" }),
   start_date: z.string().min(1, { message: "Start date is required" }),
   end_date: z.string().min(1, { message: "End date is required" }),
+  recipients: z.array(z.string()).min(1, { message: "Select at least one recipient" }),
 });
 
 const EventsPage = () => {
@@ -71,6 +71,7 @@ const EventsPage = () => {
       location: '',
       start_date: '',
       end_date: '',
+      recipients: [],
     },
   });
 
@@ -129,6 +130,7 @@ const EventsPage = () => {
           start_date: values.start_date,
           end_date: values.end_date,
           created_by: user?.id || '',
+          recipients: values.recipients,
         });
       
       if (error) throw error;
@@ -145,15 +147,33 @@ const EventsPage = () => {
     }
   };
 
-  // Format date string to show in a readable format
   const formatDate = (dateString: string) => {
     const date = new Date(dateString);
     return date.toLocaleDateString() + ' ' + date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   };
 
-  // Check if date is in the future
   const isUpcoming = (dateString: string) => {
     return new Date(dateString) > new Date();
+  };
+
+  const getRecipientOptions = () => {
+    const options = [
+      { value: 'manager', label: 'Managers' },
+      { value: 'sct', label: 'SCT Members' },
+      { value: 'committee', label: 'Committee Members' },
+      { value: 'member', label: 'Regular Members' },
+      { value: 'all', label: 'All Society Members' },
+    ];
+    
+    if (user?.role === UserRole.ADMIN) {
+      return options;
+    } else if (user?.role === UserRole.MANAGER) {
+      return options.filter(option => option.value !== 'manager');
+    } else if (user?.role === UserRole.SCT) {
+      return options.filter(option => !['manager', 'sct'].includes(option.value));
+    } else {
+      return options.filter(option => !['manager', 'sct', 'committee'].includes(option.value));
+    }
   };
 
   return (
@@ -340,6 +360,42 @@ const EventsPage = () => {
                         ))}
                       </SelectContent>
                     </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              
+              <FormField
+                control={form.control}
+                name="recipients"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Send To</FormLabel>
+                    <div className="space-y-2">
+                      {getRecipientOptions().map((option) => (
+                        <div key={option.value} className="flex items-center space-x-2">
+                          <Checkbox
+                            id={`recipient-${option.value}`}
+                            checked={field.value.includes(option.value)}
+                            onCheckedChange={(checked) => {
+                              if (checked) {
+                                field.onChange([...field.value, option.value]);
+                              } else {
+                                field.onChange(
+                                  field.value.filter((value) => value !== option.value)
+                                );
+                              }
+                            }}
+                          />
+                          <label
+                            htmlFor={`recipient-${option.value}`}
+                            className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+                          >
+                            {option.label}
+                          </label>
+                        </div>
+                      ))}
+                    </div>
                     <FormMessage />
                   </FormItem>
                 )}

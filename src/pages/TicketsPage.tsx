@@ -51,6 +51,9 @@ const formSchema = z.object({
   category: z.string().min(1, { message: "Category is required" }),
   priority: z.string().min(1, { message: "Priority is required" }),
   society_id: z.string().nullable(),
+  location_of_issue: z.string().min(1, { message: "Location of issue is required" }),
+  wing_no: z.string().optional(),
+  flat_no: z.string().optional(),
 });
 
 const TicketsPage = () => {
@@ -72,6 +75,9 @@ const TicketsPage = () => {
       category: '',
       priority: 'medium',
       society_id: null,
+      location_of_issue: '',
+      wing_no: '',
+      flat_no: '',
     },
   });
 
@@ -144,17 +150,20 @@ const TicketsPage = () => {
           priority: values.priority,
           society_id: values.society_id,
           created_by: user?.id || '',
+          location_of_issue: values.location_of_issue,
+          wing_no: values.wing_no || null,
+          flat_no: values.flat_no || null,
         });
       
       if (error) throw error;
       
-      toast.success('Ticket submitted successfully');
+      toast.success('Ticket created successfully');
       form.reset();
       setIsDialogOpen(false);
       fetchTickets();
     } catch (error: any) {
-      console.error('Error submitting ticket:', error);
-      toast.error(error.message || 'Failed to submit ticket');
+      console.error('Error creating ticket:', error);
+      toast.error(error.message || 'Failed to create ticket');
     } finally {
       setIsLoading(false);
     }
@@ -312,9 +321,9 @@ const TicketsPage = () => {
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Submit New Ticket</DialogTitle>
+            <DialogTitle>Create New Ticket</DialogTitle>
             <DialogDescription>
-              Create a support ticket to report an issue or request assistance.
+              Submit a new ticket for assistance or resolution.
             </DialogDescription>
           </DialogHeader>
           
@@ -325,9 +334,9 @@ const TicketsPage = () => {
                 name="title"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Ticket Title</FormLabel>
+                    <FormLabel>Title</FormLabel>
                     <FormControl>
-                      <Input {...field} placeholder="Enter a brief title for your ticket" />
+                      <Input {...field} placeholder="Enter ticket title" />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -343,8 +352,8 @@ const TicketsPage = () => {
                     <FormControl>
                       <Textarea 
                         {...field} 
-                        placeholder="Describe your issue in detail" 
-                        rows={4}
+                        placeholder="Describe the issue in detail" 
+                        rows={3}
                       />
                     </FormControl>
                     <FormMessage />
@@ -359,7 +368,10 @@ const TicketsPage = () => {
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Category</FormLabel>
-                      <Select onValueChange={field.onChange} value={field.value}>
+                      <Select 
+                        value={field.value}
+                        onValueChange={field.onChange}
+                      >
                         <FormControl>
                           <SelectTrigger>
                             <SelectValue placeholder="Select category" />
@@ -367,10 +379,11 @@ const TicketsPage = () => {
                         </FormControl>
                         <SelectContent>
                           <SelectItem value="maintenance">Maintenance</SelectItem>
+                          <SelectItem value="utility">Utility</SelectItem>
                           <SelectItem value="security">Security</SelectItem>
-                          <SelectItem value="billing">Billing</SelectItem>
-                          <SelectItem value="amenities">Amenities</SelectItem>
+                          <SelectItem value="cleanliness">Cleanliness</SelectItem>
                           <SelectItem value="noise">Noise Complaint</SelectItem>
+                          <SelectItem value="parking">Parking</SelectItem>
                           <SelectItem value="other">Other</SelectItem>
                         </SelectContent>
                       </Select>
@@ -385,7 +398,10 @@ const TicketsPage = () => {
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Priority</FormLabel>
-                      <Select onValueChange={field.onChange} defaultValue={field.value}>
+                      <Select 
+                        value={field.value}
+                        onValueChange={field.onChange}
+                      >
                         <FormControl>
                           <SelectTrigger>
                             <SelectValue placeholder="Select priority" />
@@ -432,12 +448,56 @@ const TicketsPage = () => {
                 )}
               />
               
+              <FormField
+                control={form.control}
+                name="location_of_issue"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Location of Issue</FormLabel>
+                    <FormControl>
+                      <Input {...field} placeholder="Enter location of the issue" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              
+              <div className="grid grid-cols-2 gap-4">
+                <FormField
+                  control={form.control}
+                  name="wing_no"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Wing Number (Optional)</FormLabel>
+                      <FormControl>
+                        <Input {...field} placeholder="Wing/Building No." />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                
+                <FormField
+                  control={form.control}
+                  name="flat_no"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Flat Number (Optional)</FormLabel>
+                      <FormControl>
+                        <Input {...field} placeholder="Flat No." />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+              
               <DialogFooter className="pt-4">
                 <Button variant="outline" type="button" onClick={() => setIsDialogOpen(false)} disabled={isLoading}>
                   Cancel
                 </Button>
                 <Button type="submit" disabled={isLoading}>
-                  {isLoading ? 'Submitting...' : 'Submit Ticket'}
+                  {isLoading ? 'Creating...' : 'Create Ticket'}
                 </Button>
               </DialogFooter>
             </form>

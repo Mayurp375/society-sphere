@@ -1,6 +1,6 @@
 
 import { useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, Navigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/lib/types';
 import { 
@@ -48,7 +48,7 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
       title: 'Dashboard',
       href: '/dashboard',
       icon: Home,
-      roles: [UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.MANAGER, UserRole.SCT, UserRole.COMMITTEE, UserRole.MEMBER]
+      roles: [UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.MANAGER]
     },
     {
       title: 'Branch Management',
@@ -146,6 +146,13 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
   const filteredNavItems = navItems.filter(item => 
     user && item.roles.includes(user.role)
   );
+
+  // Redirect to access denied page if user role is not allowed to access dashboard
+  if (user?.role === UserRole.SCT || user?.role === UserRole.COMMITTEE || user?.role === UserRole.MEMBER) {
+    if (location.pathname === '/dashboard') {
+      return <Navigate to="/tickets" replace />;
+    }
+  }
 
   return (
     <div className="flex h-screen overflow-hidden">
