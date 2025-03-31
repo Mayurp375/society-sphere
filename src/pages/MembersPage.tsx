@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Users, Plus, UploadCloud, User, Download } from 'lucide-react';
+import { Users, Plus, UploadCloud, User as UserIcon, Download } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/lib/types';
 import PageLayout from '@/components/layout/PageLayout';
@@ -254,9 +254,11 @@ const MembersPage = () => {
           headers.forEach((header, index) => {
             rowData[header] = values[index] ? values[index].trim() : '';
           });
+
+          const generatedEmail = rowData['Email ID'] || 
+            `member_${rowData['WING/BUILDING NO']}_${rowData['FLAT NO.']}_${rowData['PRIMARY CONTACT NO'].substring(0, 4)}@example.com`;
           
           return {
-            user_id: rowData['USER_ID'] || '',
             society_id: selectedSociety,
             flat_number: `${rowData['WING/BUILDING NO']}-${rowData['FLAT NO.']}`,
             phone: rowData['PRIMARY CONTACT NO'],
@@ -268,7 +270,7 @@ const MembersPage = () => {
             wing_building_no: rowData['WING/BUILDING NO'],
             flat_no: rowData['FLAT NO.'],
             flat_type: rowData['Flat Type'],
-            email: rowData['Email ID'],
+            email: generatedEmail,
             owner_contact: rowData['OWNER CONTACT NO.'],
             tenant_contact: rowData['TENANT CONTACT NO.'],
             two_wheelers: parseInt(rowData['2 wheelers']) || 0,
@@ -285,15 +287,49 @@ const MembersPage = () => {
         });
         
         for (const row of processedRows) {
-          if (row.user_id) {
-            const { error: userUpdateError } = await supabase
+          const userEmail = row.email;
+          
+          const { data: existingUser, error: checkError } = await supabase
+            .from('auth_users')
+            .select('id')
+            .eq('email', userEmail)
+            .maybeSingle();
+          
+          if (checkError) {
+            console.error('Error checking user existence:', checkError);
+            continue;
+          }
+          
+          if (!existingUser) {
+            const { data: newUser, error: userError } = await supabase
+              .from('auth_users')
+              .insert({
+                email: userEmail,
+                password: 'Pass@123',
+                name: row.flat_owner_name,
+                role: row.user_type,
+                active: true
+              })
+              .select()
+              .single();
+            
+            if (userError) {
+              console.error('Error creating user:', userError);
+              continue;
+            }
+            
+            row.user_id = newUser.id;
+          } else {
+            const { error: updateError } = await supabase
               .from('auth_users')
               .update({ role: row.user_type })
-              .eq('id', row.user_id);
+              .eq('id', existingUser.id);
             
-            if (userUpdateError) {
-              console.error('Error updating user role:', userUpdateError);
+            if (updateError) {
+              console.error('Error updating user role:', updateError);
             }
+            
+            row.user_id = existingUser.id;
           }
         }
         
@@ -302,7 +338,7 @@ const MembersPage = () => {
           
           if (error) throw error;
           
-          toast.success(`Successfully imported ${processedRows.length} members`);
+          toast.success(`Successfully imported ${processedRows.length} members with default password "Pass@123" for new accounts`);
           setIsBulkDialogOpen(false);
           fetchMembers();
         } else {
@@ -342,7 +378,11 @@ const MembersPage = () => {
       'Remark'
     ];
     
-    const csvContent = headers.join(',') + '\n';
+    const csvContent = headers.join(',') + '\n' + 
+      'owner,John Doe,,A,101,2BHK,9876543210,john.doe@example.com,9876543210,,MEMBER,1,0,Yes,0,1000,0,No,No,Yes,\n' +
+      'tenant,Jane Smith,Jane Smith,B,202,1BHK,8765432109,jane.smith@example.com,8765432109,8765432109,COMMITTEE,0,1,No,500,1500,0,Yes,No,No,\n' +
+      'both,Bob Johnson,Alice Johnson,C,303,3BHK,7654321098,bob.johnson@example.com,7654321098,6543210987,SCT,1,1,Yes,1000,2000,500,No,Yes,Yes,Special needs';
+    
     const blob = new Blob([csvContent], { type: 'text/csv' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -353,7 +393,7 @@ const MembersPage = () => {
     a.click();
     document.body.removeChild(a);
     
-    toast.success('Template downloaded successfully');
+    toast.success('Template downloaded successfully with User Type examples');
   };
 
   return (
@@ -421,7 +461,7 @@ const MembersPage = () => {
                   {members.map((member) => (
                     <tr key={member.id} className="border-b last:border-0 hover:bg-muted/50">
                       <td className="py-3 flex items-center">
-                        <User className="h-4 w-4 mr-2 text-muted-foreground" />
+                        <UserIcon className="h-4 w-4 mr-2 text-muted-foreground" />
                         {member.user?.name || 'Unknown User'}
                       </td>
                       <td className="py-3">{member.society?.name || 'Unknown Society'}</td>
@@ -932,7 +972,7 @@ const MembersPage = () => {
           <DialogHeader>
             <DialogTitle>Bulk Upload Members</DialogTitle>
             <DialogDescription>
-              Upload a CSV file with member details to add multiple members at once.
+              Upload a CSV file with member details to add multiple members at once. All new members will be created with the default password "Pass@123".
             </DialogDescription>
           </DialogHeader>
           
@@ -944,10 +984,10 @@ const MembersPage = () => {
                 className="w-full flex items-center justify-center"
               >
                 <Download className="h-4 w-4 mr-2" />
-                Download Empty CSV Template
+                Download CSV Template
               </Button>
               <p className="text-xs text-muted-foreground mt-2">
-                First, download the empty template, fill it with your data, then upload it below.
+                Download the template, which includes examples for different user types (MEMBER, COMMITTEE, SCT).
               </p>
             </div>
             
@@ -1001,7 +1041,8 @@ const MembersPage = () => {
               <p>2. Required fields: Member Type, FLAT OWNER NAME, WING/BUILDING NO, FLAT NO., PRIMARY CONTACT NO, User Type</p>
               <p>3. Valid User Types are: MEMBER (Regular Member), SCT, COMMITTEE</p>
               <p>4. For Yes/No fields use "Yes" or leave empty</p>
-              <p>5. For numbers, use only digits (e.g., 1, 2, 500)</p>
+              <p>5. All new users will be created with password: <strong>Pass@123</strong></p>
+              <p>6. If no email is provided, a system-generated one will be created</p>
             </div>
             
             <DialogFooter className="pt-4">

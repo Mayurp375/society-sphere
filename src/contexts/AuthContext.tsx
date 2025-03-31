@@ -140,6 +140,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setUser(userInfo);
       localStorage.setItem('user', JSON.stringify(userInfo));
       
+      // If this is the first login with the default password, suggest changing it
+      if (password === 'Pass@123') {
+        toast.info('You are using the default password. Please change it in your profile.', {
+          duration: 6000,
+        });
+      }
+      
       toast.success(`Welcome back, ${userInfo.name}!`);
       navigate('/dashboard'); // Force navigation after login
       return true;
