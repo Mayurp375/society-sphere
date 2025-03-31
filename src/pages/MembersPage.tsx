@@ -20,6 +20,7 @@ import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as XLSX from 'xlsx';
 import { saveAs } from 'file-saver';
+import { useSystemRulesContext } from '@/contexts/SystemRulesContext';
 
 import PageLayout from '@/components/layout/PageLayout';
 import { Button } from '@/components/ui/button';
@@ -67,6 +68,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { Checkbox } from '@/components/ui/checkbox';
 import { SocietyMember } from '@/lib/database.types';
 
 interface MemberDisplay {
@@ -82,16 +84,45 @@ interface MemberDisplay {
   created_at: string;
   flat_owner_name?: string | null;
   wing_building_no?: string | null;
+  member_type?: string | null;
+  tenant_name?: string | null;
+  flat_type?: string | null;
+  owner_contact?: string | null;
+  tenant_contact?: string | null;
+  two_wheelers?: number | null;
+  four_wheelers?: number | null;
+  stilt?: boolean | null;
+  parking_charges?: number | null;
+  maintenance_charge?: number | null;
+  outstanding?: number | null;
+  has_maid?: boolean | null;
+  has_pet?: boolean | null;
+  has_share_certificate?: boolean | null;
+  remarks?: string | null;
 }
 
 const formSchema = z.object({
   society_id: z.string({ required_error: "Please select a society" }),
-  name: z.string().min(2, { message: "Name must be at least 2 characters" }),
-  email: z.string().email({ message: "Please enter a valid email address" }),
-  phone: z.string().min(10, { message: "Phone number must be at least 10 digits" }),
-  address: z.string().min(5, { message: "Address must be at least 5 characters" }),
-  membership_date: z.string({ required_error: "Please select a membership date" }),
+  member_type: z.string({ required_error: "Please select member type" }),
+  flat_owner_name: z.string().min(2, { message: "Name must be at least 2 characters" }),
+  tenant_name: z.string().optional(),
+  wing_building_no: z.string().optional(),
   flat_number: z.string().min(1, { message: "Flat number is required" }),
+  flat_type: z.string().optional(),
+  phone: z.string().min(10, { message: "Phone number must be at least 10 digits" }),
+  email: z.string().email({ message: "Please enter a valid email address" }).optional(),
+  owner_contact: z.string().optional(),
+  tenant_contact: z.string().optional(),
+  two_wheelers: z.coerce.number().int().min(0).default(0),
+  four_wheelers: z.coerce.number().int().min(0).default(0),
+  stilt: z.boolean().default(false),
+  parking_charges: z.coerce.number().min(0).default(0),
+  maintenance_charge: z.coerce.number().min(0).default(0),
+  outstanding: z.coerce.number().min(0).default(0),
+  has_maid: z.boolean().default(false),
+  has_pet: z.boolean().default(false),
+  has_share_certificate: z.boolean().default(false),
+  remarks: z.string().optional(),
 });
 
 const bulkUploadSchema = z.object({
@@ -101,6 +132,7 @@ const bulkUploadSchema = z.object({
 
 const MembersPage = () => {
   const { user } = useAuth();
+  const { canAddMember } = useSystemRulesContext();
   const [members, setMembers] = useState<MemberDisplay[]>([]);
   const [societies, setSocieties] = useState<{ id: string; name: string }[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -113,18 +145,34 @@ const MembersPage = () => {
   const [sortColumn, setSortColumn] = useState<keyof MemberDisplay | null>(null);
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
 
-  const isAdminOrManager = user?.role === UserRole.ADMIN || user?.role === UserRole.MANAGER;
+  const isAdmin = user?.role === UserRole.ADMIN || user?.role === UserRole.SUPER_ADMIN;
+  const isManager = user?.role === UserRole.MANAGER;
+  const canManageMembers = canAddMember(user?.role || '');
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
       society_id: '',
-      name: '',
-      email: '',
-      phone: '',
-      address: '',
-      membership_date: '',
+      member_type: 'MEMBER',
+      flat_owner_name: '',
+      tenant_name: '',
+      wing_building_no: '',
       flat_number: '',
+      flat_type: '',
+      phone: '',
+      email: '',
+      owner_contact: '',
+      tenant_contact: '',
+      two_wheelers: 0,
+      four_wheelers: 0,
+      stilt: false,
+      parking_charges: 0,
+      maintenance_charge: 0,
+      outstanding: 0,
+      has_maid: false,
+      has_pet: false,
+      has_share_certificate: false,
+      remarks: '',
     }
   });
 
@@ -168,6 +216,21 @@ const MembersPage = () => {
           created_at: member.created_at || '',
           flat_owner_name: member.flat_owner_name,
           wing_building_no: member.wing_building_no,
+          member_type: member.member_type,
+          tenant_name: member.tenant_name,
+          flat_type: member.flat_type,
+          owner_contact: member.owner_contact,
+          tenant_contact: member.tenant_contact,
+          two_wheelers: member.two_wheelers,
+          four_wheelers: member.four_wheelers,
+          stilt: member.stilt,
+          parking_charges: member.parking_charges,
+          maintenance_charge: member.maintenance_charge,
+          outstanding: member.outstanding,
+          has_maid: member.has_maid,
+          has_pet: member.has_pet,
+          has_share_certificate: member.has_share_certificate,
+          remarks: member.remarks,
         }));
         
         setMembers(transformedMembers);
@@ -186,7 +249,7 @@ const MembersPage = () => {
     const query = searchQuery.toLowerCase();
     return (
       member.name.toLowerCase().includes(query) ||
-      member.email.toLowerCase().includes(query) ||
+      member.email?.toLowerCase().includes(query) ||
       member.phone.toLowerCase().includes(query) ||
       member.address.toLowerCase().includes(query)
     );
@@ -220,11 +283,26 @@ const MembersPage = () => {
       const { error } = await getSocietyMembersTable()
         .insert({
           society_id: data.society_id,
-          flat_owner_name: data.name,
-          email: data.email,
-          phone: data.phone,
+          member_type: data.member_type,
+          flat_owner_name: data.flat_owner_name,
+          tenant_name: data.tenant_name || null,
+          wing_building_no: data.wing_building_no || null,
           flat_number: data.flat_number,
-          created_at: data.membership_date,
+          flat_type: data.flat_type || null,
+          phone: data.phone,
+          email: data.email || null,
+          owner_contact: data.owner_contact || null,
+          tenant_contact: data.tenant_contact || null,
+          two_wheelers: data.two_wheelers,
+          four_wheelers: data.four_wheelers,
+          stilt: data.stilt,
+          parking_charges: data.parking_charges,
+          maintenance_charge: data.maintenance_charge,
+          outstanding: data.outstanding,
+          has_maid: data.has_maid,
+          has_pet: data.has_pet,
+          has_share_certificate: data.has_share_certificate,
+          remarks: data.remarks || null,
           user_id: user?.id || '00000000-0000-0000-0000-000000000000',
         });
 
@@ -254,6 +332,21 @@ const MembersPage = () => {
         created_at: member.created_at || '',
         flat_owner_name: member.flat_owner_name,
         wing_building_no: member.wing_building_no,
+        member_type: member.member_type,
+        tenant_name: member.tenant_name,
+        flat_type: member.flat_type,
+        owner_contact: member.owner_contact,
+        tenant_contact: member.tenant_contact,
+        two_wheelers: member.two_wheelers,
+        four_wheelers: member.four_wheelers,
+        stilt: member.stilt,
+        parking_charges: member.parking_charges,
+        maintenance_charge: member.maintenance_charge,
+        outstanding: member.outstanding,
+        has_maid: member.has_maid,
+        has_pet: member.has_pet,
+        has_share_certificate: member.has_share_certificate,
+        remarks: member.remarks,
       }));
       
       setMembers(transformedMembers);
@@ -273,11 +366,26 @@ const MembersPage = () => {
       const { error } = await getSocietyMembersTable()
         .update({
           society_id: data.society_id,
-          flat_owner_name: data.name,
-          email: data.email,
-          phone: data.phone,
+          member_type: data.member_type,
+          flat_owner_name: data.flat_owner_name,
+          tenant_name: data.tenant_name || null,
+          wing_building_no: data.wing_building_no || null,
           flat_number: data.flat_number,
-          created_at: data.membership_date,
+          flat_type: data.flat_type || null,
+          phone: data.phone,
+          email: data.email || null,
+          owner_contact: data.owner_contact || null,
+          tenant_contact: data.tenant_contact || null,
+          two_wheelers: data.two_wheelers,
+          four_wheelers: data.four_wheelers,
+          stilt: data.stilt,
+          parking_charges: data.parking_charges,
+          maintenance_charge: data.maintenance_charge,
+          outstanding: data.outstanding,
+          has_maid: data.has_maid,
+          has_pet: data.has_pet,
+          has_share_certificate: data.has_share_certificate,
+          remarks: data.remarks || null,
         })
         .eq('id', currentMember.id);
 
@@ -307,6 +415,21 @@ const MembersPage = () => {
         created_at: member.created_at || '',
         flat_owner_name: member.flat_owner_name,
         wing_building_no: member.wing_building_no,
+        member_type: member.member_type,
+        tenant_name: member.tenant_name,
+        flat_type: member.flat_type,
+        owner_contact: member.owner_contact,
+        tenant_contact: member.tenant_contact,
+        two_wheelers: member.two_wheelers,
+        four_wheelers: member.four_wheelers,
+        stilt: member.stilt,
+        parking_charges: member.parking_charges,
+        maintenance_charge: member.maintenance_charge,
+        outstanding: member.outstanding,
+        has_maid: member.has_maid,
+        has_pet: member.has_pet,
+        has_share_certificate: member.has_share_certificate,
+        remarks: member.remarks,
       }));
       
       setMembers(transformedMembers);
@@ -353,6 +476,21 @@ const MembersPage = () => {
         created_at: member.created_at || '',
         flat_owner_name: member.flat_owner_name,
         wing_building_no: member.wing_building_no,
+        member_type: member.member_type,
+        tenant_name: member.tenant_name,
+        flat_type: member.flat_type,
+        owner_contact: member.owner_contact,
+        tenant_contact: member.tenant_contact,
+        two_wheelers: member.two_wheelers,
+        four_wheelers: member.four_wheelers,
+        stilt: member.stilt,
+        parking_charges: member.parking_charges,
+        maintenance_charge: member.maintenance_charge,
+        outstanding: member.outstanding,
+        has_maid: member.has_maid,
+        has_pet: member.has_pet,
+        has_share_certificate: member.has_share_certificate,
+        remarks: member.remarks,
       }));
       
       setMembers(transformedMembers);
@@ -393,12 +531,28 @@ const MembersPage = () => {
 
           const memberData: any = {
             society_id: data.society_id,
-            flat_owner_name: csv.name || '',
-            email: csv.email || '',
-            phone: csv.phone || '',
-            flat_number: csv.flat_number || '',
-            created_at: csv.membership_date || new Date().toISOString(),
+            member_type: csv.member_type || 'MEMBER',
+            flat_owner_name: csv.flat_owner_name || '',
+            tenant_name: csv.tenant_name || null,
+            wing_building_no: csv.wing_building_no || null,
+            flat_number: csv.flat_no || '',
+            flat_type: csv.flat_type || null,
+            phone: csv.primary_contact_no || '',
+            email: csv.email_id || null,
+            owner_contact: csv.owner_contact_no || null,
+            tenant_contact: csv.tenant_contact_no || null,
+            two_wheelers: Number(csv.two_wheelers) || 0,
+            four_wheelers: Number(csv.four_wheeler) || 0,
+            stilt: csv.stilt === 'Yes' || csv.stilt === 'true' || csv.stilt === true,
+            parking_charges: Number(csv.parking_charges) || 0,
+            maintenance_charge: Number(csv.maintenance_charge) || 0,
+            outstanding: Number(csv.outstanding) || 0,
+            has_maid: csv.maid === 'Yes' || csv.maid === 'true' || csv.maid === true,
+            has_pet: csv.pet === 'Yes' || csv.pet === 'true' || csv.pet === true,
+            has_share_certificate: csv.share_certificate === 'Yes' || csv.share_certificate === 'true' || csv.share_certificate === true,
+            remarks: csv.remark || null,
             user_id: user?.id || '00000000-0000-0000-0000-000000000000',
+            created_at: new Date().toISOString(),
           };
 
           return memberData;
@@ -432,6 +586,21 @@ const MembersPage = () => {
           created_at: member.created_at || '',
           flat_owner_name: member.flat_owner_name,
           wing_building_no: member.wing_building_no,
+          member_type: member.member_type,
+          tenant_name: member.tenant_name,
+          flat_type: member.flat_type,
+          owner_contact: member.owner_contact,
+          tenant_contact: member.tenant_contact,
+          two_wheelers: member.two_wheelers,
+          four_wheelers: member.four_wheelers,
+          stilt: member.stilt,
+          parking_charges: member.parking_charges,
+          maintenance_charge: member.maintenance_charge,
+          outstanding: member.outstanding,
+          has_maid: member.has_maid,
+          has_pet: member.has_pet,
+          has_share_certificate: member.has_share_certificate,
+          remarks: member.remarks,
         }));
         
         setMembers(transformedMembers);
@@ -457,7 +626,29 @@ const MembersPage = () => {
   };
 
   const handleDownloadTemplate = () => {
-    const headers = ["name", "email", "phone", "flat_number", "membership_date"];
+    const headers = [
+      "member_type", 
+      "flat_owner_name", 
+      "tenant_name", 
+      "wing_building_no", 
+      "flat_no", 
+      "flat_type", 
+      "primary_contact_no", 
+      "email_id", 
+      "owner_contact_no", 
+      "tenant_contact_no", 
+      "two_wheelers", 
+      "four_wheeler", 
+      "stilt", 
+      "parking_charges", 
+      "maintenance_charge", 
+      "outstanding", 
+      "maid", 
+      "pet", 
+      "share_certificate", 
+      "remark"
+    ];
+    
     const worksheet = XLSX.utils.aoa_to_sheet([headers]);
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, "MembersTemplate");
@@ -470,12 +661,26 @@ const MembersPage = () => {
     setCurrentMember(member);
     form.reset({
       society_id: member.society_id,
-      name: member.name,
-      email: member.email,
-      phone: member.phone,
-      address: member.address,
-      membership_date: member.membership_date,
+      member_type: member.member_type || 'MEMBER',
+      flat_owner_name: member.flat_owner_name || '',
+      tenant_name: member.tenant_name || '',
+      wing_building_no: member.wing_building_no || '',
       flat_number: member.flat_number,
+      flat_type: member.flat_type || '',
+      phone: member.phone,
+      email: member.email || '',
+      owner_contact: member.owner_contact || '',
+      tenant_contact: member.tenant_contact || '',
+      two_wheelers: member.two_wheelers || 0,
+      four_wheelers: member.four_wheelers || 0,
+      stilt: member.stilt || false,
+      parking_charges: member.parking_charges || 0,
+      maintenance_charge: member.maintenance_charge || 0,
+      outstanding: member.outstanding || 0,
+      has_maid: member.has_maid || false,
+      has_pet: member.has_pet || false,
+      has_share_certificate: member.has_share_certificate || false,
+      remarks: member.remarks || '',
     });
     setIsEditDialogOpen(true);
   };
@@ -493,6 +698,16 @@ const MembersPage = () => {
   const formatDate = (dateString: string | null) => {
     if (!dateString) return 'N/A';
     return new Date(dateString).toLocaleDateString();
+  };
+
+  const renderMemberTypeText = (memberType: string | null | undefined) => {
+    if (!memberType) return 'Regular Member';
+    
+    switch(memberType.toUpperCase()) {
+      case 'SCT': return 'SCT';
+      case 'COMMITTEE': return 'Committee';
+      default: return 'Regular Member';
+    }
   };
 
   const setSorting = (column: keyof MemberDisplay) => {
@@ -526,19 +741,19 @@ const MembersPage = () => {
           </div>
 
           <div className="flex gap-2">
-            {isAdminOrManager && (
+            {isAdmin && (
               <Button onClick={() => setIsBulkUploadDialogOpen(true)}>
                 <Upload className="h-4 w-4 mr-2" />
                 Bulk Upload
               </Button>
             )}
-            {isAdminOrManager && (
+            {canManageMembers && (
               <Button onClick={handleDownloadTemplate}>
                 <FileDown className="h-4 w-4 mr-2" />
                 Download Template
               </Button>
             )}
-            {isAdminOrManager && (
+            {canManageMembers && (
               <Button onClick={() => setIsAddDialogOpen(true)}>
                 <Plus className="h-4 w-4 mr-2" />
                 Add Member
@@ -559,6 +774,9 @@ const MembersPage = () => {
                   <TableHead onClick={() => setSorting('name')} className="cursor-pointer">
                     Name{renderSortArrow('name')}
                   </TableHead>
+                  <TableHead onClick={() => setSorting('member_type')} className="cursor-pointer">
+                    Member Type{renderSortArrow('member_type')}
+                  </TableHead>
                   <TableHead onClick={() => setSorting('email')} className="cursor-pointer">
                     Email{renderSortArrow('email')}
                   </TableHead>
@@ -568,418 +786,19 @@ const MembersPage = () => {
                   <TableHead onClick={() => setSorting('address')} className="cursor-pointer">
                     Address{renderSortArrow('address')}
                   </TableHead>
-                  <TableHead onClick={() => setSorting('membership_date')} className="cursor-pointer">
-                    Membership Date{renderSortArrow('membership_date')}
-                  </TableHead>
                   <TableHead>Society</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {sortedMembers.length === 0 ? (
+                {
+                  members.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={7} className="text-center py-10 text-muted-foreground">
                       No members found
                     </TableCell>
                   </TableRow>
                 ) : (
-                  sortedMembers.map((member) => (
+                  members.map((member) => (
                     <TableRow key={member.id}>
-                      <TableCell className="font-medium">{member.name}</TableCell>
-                      <TableCell>{member.email}</TableCell>
-                      <TableCell>{member.phone}</TableCell>
-                      <TableCell>{member.address}</TableCell>
-                      <TableCell>{formatDate(member.membership_date)}</TableCell>
-                      <TableCell>{getSocietyName(member.society_id)}</TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex justify-end space-x-2">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => openEditDialog(member)}
-                            title="Edit member"
-                          >
-                            <Edit2 className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => confirmDeleteMember(member)}
-                            title="Delete member"
-                          >
-                            <Trash2 className="h-4 w-4 text-red-500" />
-                          </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
-          </div>
-        )}
-      </div>
-
-      <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Add New Member</DialogTitle>
-            <DialogDescription>
-              Create a new member account for a society.
-            </DialogDescription>
-          </DialogHeader>
-
-          <Form {...form}>
-            <form onSubmit={form.handleSubmit(handleAddMember)} className="space-y-4 py-4">
-              <FormField
-                control={form.control}
-                name="society_id"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Society</FormLabel>
-                    <Select
-                      onValueChange={field.onChange}
-                      defaultValue={field.value}
-                    >
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select a society" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {societies.map((society) => (
-                          <SelectItem key={society.id} value={society.id}>
-                            {society.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="name"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Full Name</FormLabel>
-                    <FormControl>
-                      <Input {...field} placeholder="John Doe" />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="email"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Email</FormLabel>
-                    <FormControl>
-                      <Input {...field} placeholder="user@example.com" />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="phone"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Phone Number</FormLabel>
-                    <FormControl>
-                      <Input {...field} placeholder="123-456-7890" />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="flat_number"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Flat Number</FormLabel>
-                    <FormControl>
-                      <Input {...field} placeholder="A-101" />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="address"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Address</FormLabel>
-                    <FormControl>
-                      <Textarea {...field} placeholder="123 Main St" />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="membership_date"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Membership Date</FormLabel>
-                    <FormControl>
-                      <Input type="date" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <DialogFooter className="pt-4">
-                <Button variant="outline" type="button" onClick={() => setIsAddDialogOpen(false)}>
-                  Cancel
-                </Button>
-                <Button type="submit" disabled={isLoading}>
-                  {isLoading ? 'Creating...' : 'Create Member'}
-                </Button>
-              </DialogFooter>
-            </form>
-          </Form>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Edit Member</DialogTitle>
-            <DialogDescription>
-              Update member account information.
-            </DialogDescription>
-          </DialogHeader>
-
-          <Form {...form}>
-            <form onSubmit={form.handleSubmit(handleEditMember)} className="space-y-4 py-4">
-              <FormField
-                control={form.control}
-                name="society_id"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Society</FormLabel>
-                    <Select
-                      onValueChange={field.onChange}
-                      defaultValue={field.value}
-                    >
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select a society" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {societies.map((society) => (
-                          <SelectItem key={society.id} value={society.id}>
-                            {society.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="name"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Full Name</FormLabel>
-                    <FormControl>
-                      <Input {...field} placeholder="John Doe" />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="email"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Email</FormLabel>
-                    <FormControl>
-                      <Input {...field} placeholder="user@example.com" />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="phone"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Phone Number</FormLabel>
-                    <FormControl>
-                      <Input {...field} placeholder="123-456-7890" />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="flat_number"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Flat Number</FormLabel>
-                    <FormControl>
-                      <Input {...field} placeholder="A-101" />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="address"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Address</FormLabel>
-                    <FormControl>
-                      <Textarea {...field} placeholder="123 Main St" />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="membership_date"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Membership Date</FormLabel>
-                    <FormControl>
-                      <Input type="date" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <DialogFooter className="pt-4">
-                <Button variant="outline" type="button" onClick={() => setIsEditDialogOpen(false)}>
-                  Cancel
-                </Button>
-                <Button type="submit" disabled={isLoading}>
-                  {isLoading ? 'Updating...' : 'Update Member'}
-                </Button>
-              </DialogFooter>
-            </form>
-          </Form>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={isBulkUploadDialogOpen} onOpenChange={setIsBulkUploadDialogOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Bulk Upload Members</DialogTitle>
-            <DialogDescription>
-              Upload a CSV file to add multiple members at once.
-            </DialogDescription>
-          </DialogHeader>
-
-          <Form {...bulkUploadForm}>
-            <form onSubmit={bulkUploadForm.handleSubmit(handleBulkUpload)} className="space-y-4 py-4">
-              <FormField
-                control={bulkUploadForm.control}
-                name="society_id"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Society</FormLabel>
-                    <Select
-                      onValueChange={field.onChange}
-                      defaultValue={field.value}
-                    >
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select a society" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {societies.map((society) => (
-                          <SelectItem key={society.id} value={society.id}>
-                            {society.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={bulkUploadForm.control}
-                name="csv_file"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>CSV File</FormLabel>
-                    <FormControl>
-                      <Input
-                        type="file"
-                        accept=".csv, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/vnd.ms-excel"
-                        onChange={(e) => field.onChange(e.target.files)}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <DialogFooter className="pt-4">
-                <Button variant="outline" type="button" onClick={() => setIsBulkUploadDialogOpen(false)}>
-                  Cancel
-                </Button>
-                <Button type="submit" disabled={isLoading}>
-                  {isLoading ? 'Uploading...' : 'Upload Members'}
-                </Button>
-              </DialogFooter>
-            </form>
-          </Form>
-        </DialogContent>
-      </Dialog>
-
-      <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This will permanently delete the member account for {currentMember?.name}. This action cannot be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDeleteMember} className="bg-red-600 hover:bg-red-700">
-              Delete
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </PageLayout>
-  );
-};
-
-export default MembersPage;
+                      <TableCell className="font-
