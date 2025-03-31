@@ -1,3 +1,4 @@
+
 export enum UserRole {
   SUPER_ADMIN = "SUPER_ADMIN",
   ADMIN = "ADMIN",
@@ -14,7 +15,7 @@ export interface User {
   firstName?: string;
   lastName?: string;
   avatar?: string;
-  societyId?: string; // This exists but wasn't properly typed
+  societyId?: string;
 }
 
 export type AccessLevel = "full" | "custom" | "none";
@@ -33,3 +34,55 @@ export interface Branch {
     package?: string[];
   };
 }
+
+// Rules and constraints for entities as defined in the requirements
+export interface SystemRules {
+  branches: {
+    max_branches: 'n'; // Unlimited branches
+    created_by: 'superadmin';
+  };
+  branch: {
+    max_admins: 3;
+    admins_assigned_by: 'superadmin';
+  };
+  society: {
+    created_by: 'admin';
+    max_managers_per_society: 1;
+    max_societies_per_manager: 4;
+  };
+  manager: {
+    added_by: 'admin';
+    assigned_societies: 'up to 4';
+  };
+  members: {
+    added_by: 'admin';
+    types: ['SCT', 'Committee', 'Regular Member'];
+    assigned_per_society: 'as needed';
+  };
+}
+
+// Default system rules
+export const DEFAULT_SYSTEM_RULES: SystemRules = {
+  branches: {
+    max_branches: 'n',
+    created_by: 'superadmin'
+  },
+  branch: {
+    max_admins: 3,
+    admins_assigned_by: 'superadmin'
+  },
+  society: {
+    created_by: 'admin',
+    max_managers_per_society: 1,
+    max_societies_per_manager: 4
+  },
+  manager: {
+    added_by: 'admin',
+    assigned_societies: 'up to 4'
+  },
+  members: {
+    added_by: 'admin',
+    types: ['SCT', 'Committee', 'Regular Member'],
+    assigned_per_society: 'as needed'
+  }
+};
