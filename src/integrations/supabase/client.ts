@@ -20,6 +20,50 @@ export const checkError = (error: any) => {
   }
 };
 
+// Utility function to handle cascading deletes
+export const deleteSocietyWithRelations = async (societyId: string) => {
+  try {
+    // Delete all events related to this society
+    await supabase.from('events').delete().eq('society_id', societyId);
+    
+    // Delete all society members related to this society
+    await supabase.from('society_members').delete().eq('society_id', societyId);
+    
+    // Delete all tickets related to this society
+    await supabase.from('tickets').delete().eq('society_id', societyId);
+    
+    // Delete all contacts related to this society
+    await supabase.from('contacts').delete().eq('society_id', societyId);
+    
+    // Delete all society charges related to this society
+    await supabase.from('society_charges').delete().eq('society_id', societyId);
+    
+    // Finally, delete the society itself
+    const { error } = await supabase.from('societies').delete().eq('id', societyId);
+    
+    return { error };
+  } catch (error) {
+    console.error('Error in cascading delete:', error);
+    throw error;
+  }
+};
+
+// Utility function to handle manager deletion
+export const deleteManagerWithValidation = async (managerId: string) => {
+  try {
+    // First, update any societies that reference this manager to have null manager_id
+    await supabase.from('societies').update({ manager_id: null }).eq('manager_id', managerId);
+    
+    // Then delete the manager
+    const { error } = await supabase.from('auth_users').delete().eq('id', managerId);
+    
+    return { error };
+  } catch (error) {
+    console.error('Error deleting manager:', error);
+    throw error;
+  }
+};
+
 // Type-safe helper functions for working with tables
 export const getSocietiesTable = () => {
   return supabase.from('societies');

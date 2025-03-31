@@ -41,7 +41,7 @@ const mockUsers = [
 
 // Helper function to convert string role to UserRole enum
 const mapStringToUserRole = (role: string): UserRole => {
-  switch (role) {
+  switch (role.toUpperCase()) {
     case 'SUPER_ADMIN': return UserRole.SUPER_ADMIN;
     case 'ADMIN': return UserRole.ADMIN;
     case 'MANAGER': return UserRole.MANAGER;
@@ -74,19 +74,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       console.log("Login attempt for:", userIdOrEmail);
       
-      // First, try legacy login with email (case-insensitive comparison)
-      const foundUserByEmail = mockUsers.find(
+      // First, try legacy login (case-insensitive for user ID)
+      const foundUserByLegacy = mockUsers.find(
         u => u.userId.toLowerCase() === userIdOrEmail.toLowerCase() && u.password === password
       );
       
-      if (foundUserByEmail) {
-        console.log("Found legacy user by email:", foundUserByEmail);
+      if (foundUserByLegacy) {
+        console.log("Found legacy user by ID:", foundUserByLegacy);
         // Create a user object without password
         const userInfo = {
-          id: foundUserByEmail.id.toString(),
-          userId: foundUserByEmail.userId,
-          name: foundUserByEmail.name,
-          role: foundUserByEmail.role
+          id: foundUserByLegacy.id.toString(),
+          userId: foundUserByLegacy.userId,
+          name: foundUserByLegacy.name,
+          role: foundUserByLegacy.role
         };
         
         // Store user in state and localStorage
@@ -98,11 +98,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return true;
       }
       
-      // If not found by exact email, try Supabase login
+      // If not found by exact match, try Supabase login with case-insensitive email
       const { data, error } = await supabase
         .from('auth_users')
-        .select('*, society_members(society_id)')
-        .or(`email.ilike.${userIdOrEmail}`)
+        .select('*, society_members!left(society_id)')
+        .ilike('email', userIdOrEmail)
         .eq('password', password)
         .eq('active', true)
         .single();
@@ -123,7 +123,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       // Get societyId if available
       let societyId = null;
       if (data.society_members && data.society_members.length > 0) {
-        societyId = data.society_members[0].society_id;
+        societyId = data.society_members[0]?.society_id;
       }
       
       // Create a user object, converting string role to UserRole enum

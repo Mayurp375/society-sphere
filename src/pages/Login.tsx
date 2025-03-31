@@ -13,12 +13,14 @@ const Login = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const { login } = useAuth();
   const navigate = useNavigate();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
+    setError(null);
     
     try {
       console.log("Attempting login with:", { email, password });
@@ -29,11 +31,13 @@ const Login = () => {
         console.log("Login successful, navigating to dashboard");
       } else {
         // If login explicitly returns false (invalid credentials)
+        setError('Invalid credentials. Please try again.');
         toast.error('Invalid credentials. Please try again.');
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error('Login error:', error);
-      toast.error('An error occurred during login. Please try again.');
+      setError(error?.message || 'An error occurred during login. Please try again.');
+      toast.error(error?.message || 'An error occurred during login. Please try again.');
     } finally {
       setIsLoading(false);
     }
@@ -56,6 +60,12 @@ const Login = () => {
         
         <form onSubmit={handleSubmit}>
           <CardContent className="space-y-4">
+            {error && (
+              <div className="bg-red-50 border border-red-200 text-red-800 rounded-md p-3 text-sm">
+                {error}
+              </div>
+            )}
+            
             <div className="space-y-2">
               <Label htmlFor="email">Email or User ID</Label>
               <Input 
@@ -111,7 +121,7 @@ const Login = () => {
 
       <div className="mt-8 text-center text-sm text-gray-600">
         <div>Test accounts:</div>
-        <div>Super Admin: AbhiVD@example.com / Abhi@321 or MayurVP@example.com / Mayur@321</div>
+        <div>Super Admin: AbhiVD / Abhi@321 or MayurVP@example.com / Mayur@321</div>
         <div>Admin: admin1@example.com / 1</div>
         <div>Other roles: manager1@example.com, sct1@example.com, committee1@example.com, member1@example.com (all with password: 1)</div>
       </div>

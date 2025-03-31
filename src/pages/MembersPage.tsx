@@ -286,7 +286,8 @@ const MembersPage = () => {
           };
         });
         
-        for (const row of processedRows) {
+        for (let i = 0; i < processedRows.length; i++) {
+          const row = processedRows[i];
           const userEmail = row.email;
           
           const { data: existingUser, error: checkError } = await supabase
@@ -318,7 +319,7 @@ const MembersPage = () => {
               continue;
             }
             
-            row.user_id = newUser.id;
+            processedRows[i] = { ...row, user_id: newUser.id };
           } else {
             const { error: updateError } = await supabase
               .from('auth_users')
@@ -329,14 +330,18 @@ const MembersPage = () => {
               console.error('Error updating user role:', updateError);
             }
             
-            row.user_id = existingUser.id;
+            processedRows[i] = { ...row, user_id: existingUser.id };
           }
         }
         
         if (processedRows.length > 0) {
-          const { error } = await getSocietyMembersTable().insert(processedRows);
-          
-          if (error) throw error;
+          for (const row of processedRows) {
+            const { error } = await getSocietyMembersTable().insert(row);
+            if (error) {
+              console.error('Error inserting member:', error);
+              throw error;
+            }
+          }
           
           toast.success(`Successfully imported ${processedRows.length} members with default password "Pass@123" for new accounts`);
           setIsBulkDialogOpen(false);
