@@ -1,6 +1,6 @@
 
 import { useState, useEffect } from 'react';
-import { Building, Plus, Edit, Trash } from 'lucide-react';
+import { Building, Plus, Edit, Trash, CreditCard } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/lib/types';
 import PageLayout from '@/components/layout/PageLayout';
@@ -35,6 +35,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 
 // Form schema for society creation
 const formSchema = z.object({
@@ -44,12 +52,27 @@ const formSchema = z.object({
   branch_id: z.number().nullable(),
 });
 
+// Form schema for society charges
+const chargesFormSchema = z.object({
+  society_id: z.string(),
+  maintenance_charge: z.number().min(0, { message: "Must be a positive number" }),
+  stilt_charge: z.number().min(0, { message: "Must be a positive number" }),
+  parking_charge: z.number().min(0, { message: "Must be a positive number" }),
+  fine_charge: z.number().min(0, { message: "Must be a positive number" }),
+  outstanding_charge: z.number().min(0, { message: "Must be a positive number" }),
+});
+
 const SocietiesPage = () => {
   const { user } = useAuth();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [isChargesDialogOpen, setIsChargesDialogOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [societies, setSocieties] = useState<Society[]>([]);
   const [managers, setManagers] = useState<{ id: string; name: string }[]>([]);
+  const [selectedSociety, setSelectedSociety] = useState<Society | null>(null);
+  const [societyCharges, setSocietyCharges] = useState<any[]>([]);
 
   const isAdmin = user?.role === UserRole.ADMIN;
 
@@ -60,6 +83,28 @@ const SocietiesPage = () => {
       address: '',
       manager_id: null,
       branch_id: user?.branchId || null,
+    },
+  });
+
+  const editForm = useForm<z.infer<typeof formSchema>>({
+    resolver: zodResolver(formSchema),
+    defaultValues: {
+      name: '',
+      address: '',
+      manager_id: null,
+      branch_id: user?.branchId || null,
+    },
+  });
+
+  const chargesForm = useForm<z.infer<typeof chargesFormSchema>>({
+    resolver: zodResolver(chargesFormSchema),
+    defaultValues: {
+      society_id: '',
+      maintenance_charge: 0,
+      stilt_charge: 0,
+      parking_charge: 0,
+      fine_charge: 0,
+      outstanding_charge: 0,
     },
   });
 
@@ -77,6 +122,20 @@ const SocietiesPage = () => {
       toast.error('Failed to fetch societies');
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const fetchSocietyCharges = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('society_charges')
+        .select('*');
+      
+      if (error) throw error;
+      
+      setSocietyCharges(data || []);
+    } catch (error: any) {
+      console.error('Error fetching society charges:', error);
     }
   };
 
@@ -98,6 +157,7 @@ const SocietiesPage = () => {
 
   useEffect(() => {
     fetchSocieties();
+    fetchSocietyCharges();
     if (isAdmin) {
       fetchManagers();
     }
@@ -124,6 +184,146 @@ const SocietiesPage = () => {
     } catch (error: any) {
       console.error('Error adding society:', error);
       toast.error(error.message || 'Failed to add society');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleEdit = (society: Society) => {
+    setSelectedSociety(society);
+    editForm.reset({
+      name: society.name,
+      address: society.address,
+      manager_id: society.manager_id,
+      branch_id: society.branch_id,
+    });
+    setIsEditDialogOpen(true);
+  };
+
+  const handleDelete = (society: Society) => {
+    setSelectedSociety(society);
+    setIsDeleteDialogOpen(true);
+  };
+
+  const onEditSubmit = async (values: z.infer<typeof formSchema>) => {
+    if (!selectedSociety) return;
+    
+    try {
+      setIsLoading(true);
+      
+      const { error } = await getSocietiesTable()
+        .update({
+          name: values.name,
+          address: values.address,
+          manager_id: values.manager_id,
+          branch_id: values.branch_id,
+        })
+        .eq('id', selectedSociety.id);
+      
+      if (error) throw error;
+      
+      toast.success('Society updated successfully');
+      editForm.reset();
+      setIsEditDialogOpen(false);
+      fetchSocieties();
+    } catch (error: any) {
+      console.error('Error updating society:', error);
+      toast.error(error.message || 'Failed to update society');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const confirmDelete = async () => {
+    if (!selectedSociety) return;
+    
+    try {
+      setIsLoading(true);
+      
+      const { error } = await getSocietiesTable()
+        .delete()
+        .eq('id', selectedSociety.id);
+      
+      if (error) throw error;
+      
+      toast.success('Society deleted successfully');
+      setIsDeleteDialogOpen(false);
+      fetchSocieties();
+    } catch (error: any) {
+      console.error('Error deleting society:', error);
+      toast.error(error.message || 'Failed to delete society');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleCharges = (society: Society) => {
+    setSelectedSociety(society);
+    
+    // Find existing charges for this society
+    const existingCharges = societyCharges.find(
+      (charge) => charge.society_id === society.id
+    );
+    
+    chargesForm.reset({
+      society_id: society.id,
+      maintenance_charge: existingCharges?.maintenance_charge || 0,
+      stilt_charge: existingCharges?.stilt_charge || 0,
+      parking_charge: existingCharges?.parking_charge || 0,
+      fine_charge: existingCharges?.fine_charge || 0,
+      outstanding_charge: existingCharges?.outstanding_charge || 0,
+    });
+    
+    setIsChargesDialogOpen(true);
+  };
+
+  const onChargesSubmit = async (values: z.infer<typeof chargesFormSchema>) => {
+    if (!selectedSociety) return;
+    
+    try {
+      setIsLoading(true);
+      
+      const existingCharges = societyCharges.find(
+        (charge) => charge.society_id === selectedSociety.id
+      );
+      
+      if (existingCharges) {
+        // Update existing charges
+        const { error } = await supabase
+          .from('society_charges')
+          .update({
+            maintenance_charge: values.maintenance_charge,
+            stilt_charge: values.stilt_charge,
+            parking_charge: values.parking_charge,
+            fine_charge: values.fine_charge,
+            outstanding_charge: values.outstanding_charge,
+          })
+          .eq('society_id', selectedSociety.id);
+        
+        if (error) throw error;
+      } else {
+        // Insert new charges
+        const { error } = await supabase
+          .from('society_charges')
+          .insert({
+            society_id: selectedSociety.id,
+            maintenance_charge: values.maintenance_charge,
+            stilt_charge: values.stilt_charge,
+            parking_charge: values.parking_charge,
+            fine_charge: values.fine_charge,
+            outstanding_charge: values.outstanding_charge,
+          });
+        
+        if (error) throw error;
+      }
+      
+      toast.success('Society charges updated successfully');
+      chargesForm.reset();
+      setIsChargesDialogOpen(false);
+      fetchSocietyCharges();
+    } catch (error: any) {
+      console.error('Error updating society charges:', error);
+      toast.error(error.message || 'Failed to update society charges');
     } finally {
       setIsLoading(false);
     }
@@ -194,11 +394,14 @@ const SocietiesPage = () => {
                       {isAdmin && (
                         <td className="py-3">
                           <div className="flex space-x-2">
-                            <Button variant="ghost" size="sm">
+                            <Button variant="ghost" size="sm" onClick={() => handleEdit(society)}>
                               <Edit className="h-4 w-4" />
                             </Button>
-                            <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive">
+                            <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" onClick={() => handleDelete(society)}>
                               <Trash className="h-4 w-4" />
+                            </Button>
+                            <Button variant="ghost" size="sm" className="text-blue-600 hover:text-blue-800" onClick={() => handleCharges(society)}>
+                              <CreditCard className="h-4 w-4" />
                             </Button>
                           </div>
                         </td>
@@ -210,6 +413,53 @@ const SocietiesPage = () => {
             </div>
           )}
         </div>
+
+        {societies.length > 0 && (
+          <div className="bg-card rounded-lg border p-6">
+            <h3 className="font-medium mb-4">Society Charges</h3>
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Society</TableHead>
+                    <TableHead>Maintenance</TableHead>
+                    <TableHead>Stilt Charges</TableHead>
+                    <TableHead>Parking Charges</TableHead>
+                    <TableHead>Fine Charges</TableHead>
+                    <TableHead>Outstanding</TableHead>
+                    {isAdmin && <TableHead>Actions</TableHead>}
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {societies.map((society) => {
+                    const charges = societyCharges.find(c => c.society_id === society.id) || {};
+                    return (
+                      <TableRow key={`charges-${society.id}`}>
+                        <TableCell>{society.name}</TableCell>
+                        <TableCell>₹{charges.maintenance_charge || 0}</TableCell>
+                        <TableCell>₹{charges.stilt_charge || 0}</TableCell>
+                        <TableCell>₹{charges.parking_charge || 0}</TableCell>
+                        <TableCell>₹{charges.fine_charge || 0}</TableCell>
+                        <TableCell>₹{charges.outstanding_charge || 0}</TableCell>
+                        {isAdmin && (
+                          <TableCell>
+                            <Button 
+                              variant="outline" 
+                              size="sm"
+                              onClick={() => handleCharges(society)}
+                            >
+                              Update
+                            </Button>
+                          </TableCell>
+                        )}
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </div>
+          </div>
+        )}
       </div>
 
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
@@ -286,6 +536,241 @@ const SocietiesPage = () => {
                 </Button>
                 <Button type="submit" disabled={isLoading}>
                   {isLoading ? 'Adding...' : 'Add Society'}
+                </Button>
+              </DialogFooter>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Edit Society</DialogTitle>
+            <DialogDescription>
+              Update society details and assignments.
+            </DialogDescription>
+          </DialogHeader>
+          
+          <Form {...editForm}>
+            <form onSubmit={editForm.handleSubmit(onEditSubmit)} className="space-y-4 py-4">
+              <FormField
+                control={editForm.control}
+                name="name"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Society Name</FormLabel>
+                    <FormControl>
+                      <Input {...field} placeholder="Enter society name" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              
+              <FormField
+                control={editForm.control}
+                name="address"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Address</FormLabel>
+                    <FormControl>
+                      <Input {...field} placeholder="Enter society address" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              
+              <FormField
+                control={editForm.control}
+                name="manager_id"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Assign Manager</FormLabel>
+                    <Select 
+                      value={field.value || undefined}
+                      onValueChange={(value) => field.onChange(value === "none" ? null : value)}
+                    >
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select a manager (optional)" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="none">None</SelectItem>
+                        {managers.map((manager) => (
+                          <SelectItem key={manager.id} value={manager.id}>
+                            {manager.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              
+              <DialogFooter className="pt-4">
+                <Button variant="outline" type="button" onClick={() => setIsEditDialogOpen(false)} disabled={isLoading}>
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={isLoading}>
+                  {isLoading ? 'Updating...' : 'Update Society'}
+                </Button>
+              </DialogFooter>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Delete Society</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to delete this society? This action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="py-4">
+            {selectedSociety && (
+              <div className="mb-4">
+                <p><strong>Name:</strong> {selectedSociety.name}</p>
+                <p><strong>Address:</strong> {selectedSociety.address}</p>
+              </div>
+            )}
+            
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setIsDeleteDialogOpen(false)} disabled={isLoading}>
+                Cancel
+              </Button>
+              <Button variant="destructive" onClick={confirmDelete} disabled={isLoading}>
+                {isLoading ? 'Deleting...' : 'Delete Society'}
+              </Button>
+            </DialogFooter>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isChargesDialogOpen} onOpenChange={setIsChargesDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Society Charges</DialogTitle>
+            <DialogDescription>
+              Set standard charges for this society.
+            </DialogDescription>
+          </DialogHeader>
+          
+          <Form {...chargesForm}>
+            <form onSubmit={chargesForm.handleSubmit(onChargesSubmit)} className="space-y-4 py-4">
+              {selectedSociety && (
+                <div className="mb-2 text-sm font-medium">
+                  Society: {selectedSociety.name}
+                </div>
+              )}
+              
+              <FormField
+                control={chargesForm.control}
+                name="maintenance_charge"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Maintenance Charge (₹)</FormLabel>
+                    <FormControl>
+                      <Input 
+                        type="number" 
+                        {...field} 
+                        onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
+                        placeholder="0.00" 
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              
+              <FormField
+                control={chargesForm.control}
+                name="stilt_charge"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Stilt Charge (₹)</FormLabel>
+                    <FormControl>
+                      <Input 
+                        type="number" 
+                        {...field} 
+                        onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
+                        placeholder="0.00" 
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              
+              <FormField
+                control={chargesForm.control}
+                name="parking_charge"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Parking Charge (₹)</FormLabel>
+                    <FormControl>
+                      <Input 
+                        type="number" 
+                        {...field} 
+                        onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
+                        placeholder="0.00" 
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              
+              <FormField
+                control={chargesForm.control}
+                name="fine_charge"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Fine Charge (₹)</FormLabel>
+                    <FormControl>
+                      <Input 
+                        type="number" 
+                        {...field} 
+                        onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
+                        placeholder="0.00" 
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              
+              <FormField
+                control={chargesForm.control}
+                name="outstanding_charge"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Outstanding Charge (₹)</FormLabel>
+                    <FormControl>
+                      <Input 
+                        type="number" 
+                        {...field} 
+                        onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
+                        placeholder="0.00" 
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              
+              <DialogFooter className="pt-4">
+                <Button variant="outline" type="button" onClick={() => setIsChargesDialogOpen(false)} disabled={isLoading}>
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={isLoading}>
+                  {isLoading ? 'Saving...' : 'Save Charges'}
                 </Button>
               </DialogFooter>
             </form>

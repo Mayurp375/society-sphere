@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { Users, Plus, UploadCloud, User, Download } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -38,11 +37,11 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 
-// Form schema for member creation
 const formSchema = z.object({
   user_id: z.string().nonempty({ message: "Member is required" }),
   society_id: z.string().nonempty({ message: "Society is required" }),
   member_type: z.string().nonempty({ message: "Member type is required" }),
+  user_type: z.string().nonempty({ message: "User type is required" }),
   flat_owner_name: z.string().optional(),
   tenant_name: z.string().optional(),
   wing_building_no: z.string().min(1, { message: "Wing/Building number is required" }),
@@ -83,6 +82,7 @@ const MembersPage = () => {
       user_id: '',
       society_id: '',
       member_type: 'owner',
+      user_type: 'MEMBER',
       flat_owner_name: '',
       tenant_name: '',
       wing_building_no: '',
@@ -111,7 +111,7 @@ const MembersPage = () => {
       const { data, error } = await getSocietyMembersTable()
         .select(`
           *,
-          user:user_id(id, name, email),
+          user:user_id(id, name, email, role),
           society:society_id(id, name)
         `);
       
@@ -168,7 +168,13 @@ const MembersPage = () => {
     try {
       setIsLoading(true);
       
-      // Map form values to the society_members table schema
+      const { error: userUpdateError } = await supabase
+        .from('auth_users')
+        .update({ role: values.user_type })
+        .eq('id', values.user_id);
+      
+      if (userUpdateError) throw userUpdateError;
+      
       const memberData = {
         user_id: values.user_id,
         society_id: values.society_id,
@@ -176,6 +182,7 @@ const MembersPage = () => {
         phone: values.primary_contact,
         status: 'active',
         member_type: values.member_type,
+        user_type: values.user_type,
         flat_owner_name: values.flat_owner_name,
         tenant_name: values.tenant_name,
         wing_building_no: values.wing_building_no,
@@ -232,7 +239,7 @@ const MembersPage = () => {
         const rows = csvData.split('\n');
         const headers = rows[0].split(',');
         
-        const requiredHeaders = ['Member Type', 'FLAT OWNER NAME', 'WING/BUILDING NO', 'FLAT NO.', 'PRIMARY CONTACT NO'];
+        const requiredHeaders = ['Member Type', 'FLAT OWNER NAME', 'WING/BUILDING NO', 'FLAT NO.', 'PRIMARY CONTACT NO', 'User Type'];
         const missingHeaders = requiredHeaders.filter(h => !headers.includes(h));
         
         if (missingHeaders.length > 0) {
@@ -249,12 +256,13 @@ const MembersPage = () => {
           });
           
           return {
-            user_id: rowData['USER_ID'] || '',  // Assuming this column exists or handled later
+            user_id: rowData['USER_ID'] || '',
             society_id: selectedSociety,
             flat_number: `${rowData['WING/BUILDING NO']}-${rowData['FLAT NO.']}`,
             phone: rowData['PRIMARY CONTACT NO'],
             status: 'active',
             member_type: rowData['Member Type'],
+            user_type: rowData['User Type'] || 'MEMBER',
             flat_owner_name: rowData['FLAT OWNER NAME'],
             tenant_name: rowData['TENANT NAME'],
             wing_building_no: rowData['WING/BUILDING NO'],
@@ -276,9 +284,18 @@ const MembersPage = () => {
           };
         });
         
-        // For bulk upload, we need to handle the potential missing user_id
-        // For demonstration, we'll use a placeholder approach that would need refinement
-        // in a real application to properly link users
+        for (const row of processedRows) {
+          if (row.user_id) {
+            const { error: userUpdateError } = await supabase
+              .from('auth_users')
+              .update({ role: row.user_type })
+              .eq('id', row.user_id);
+            
+            if (userUpdateError) {
+              console.error('Error updating user role:', userUpdateError);
+            }
+          }
+        }
         
         if (processedRows.length > 0) {
           const { error } = await getSocietyMembersTable().insert(processedRows);
@@ -312,6 +329,7 @@ const MembersPage = () => {
       'Email ID',
       'OWNER CONTACT NO.',
       'TENANT CONTACT NO.',
+      'User Type',
       '2 wheelers',
       '4 wheeler',
       'Stilt',
@@ -392,6 +410,7 @@ const MembersPage = () => {
                     <th className="text-left py-2 font-medium">Member</th>
                     <th className="text-left py-2 font-medium">Society</th>
                     <th className="text-left py-2 font-medium">Type</th>
+                    <th className="text-left py-2 font-medium">User Type</th>
                     <th className="text-left py-2 font-medium">Flat Number</th>
                     <th className="text-left py-2 font-medium">Contact</th>
                     <th className="text-left py-2 font-medium">Status</th>
@@ -407,6 +426,7 @@ const MembersPage = () => {
                       </td>
                       <td className="py-3">{member.society?.name || 'Unknown Society'}</td>
                       <td className="py-3 capitalize">{member.member_type || 'Owner'}</td>
+                      <td className="py-3">{member.user?.role || 'MEMBER'}</td>
                       <td className="py-3">{member.flat_number || '--'}</td>
                       <td className="py-3">{member.phone || '--'}</td>
                       <td className="py-3">
@@ -476,32 +496,61 @@ const MembersPage = () => {
                 
                 <FormField
                   control={form.control}
-                  name="society_id"
+                  name="user_type"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Society</FormLabel>
+                      <FormLabel>User Type</FormLabel>
                       <Select 
                         value={field.value}
                         onValueChange={field.onChange}
                       >
                         <FormControl>
                           <SelectTrigger>
-                            <SelectValue placeholder="Select a society" />
+                            <SelectValue placeholder="Select user type" />
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
-                          {societies.map((society) => (
-                            <SelectItem key={society.id} value={society.id}>
-                              {society.name}
-                            </SelectItem>
-                          ))}
+                          <SelectItem value="MEMBER">Regular Member</SelectItem>
+                          <SelectItem value="SCT">SCT</SelectItem>
+                          <SelectItem value="COMMITTEE">Committee</SelectItem>
                         </SelectContent>
                       </Select>
+                      <FormDescription>
+                        This determines user's permissions in the system
+                      </FormDescription>
                       <FormMessage />
                     </FormItem>
                   )}
                 />
               </div>
+              
+              <FormField
+                control={form.control}
+                name="society_id"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Society</FormLabel>
+                    <Select 
+                      value={field.value}
+                      onValueChange={field.onChange}
+                    >
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select a society" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {societies.map((society) => (
+                          <SelectItem key={society.id} value={society.id}>
+                            {society.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
               
               <FormField
                 control={form.control}
@@ -949,9 +998,10 @@ const MembersPage = () => {
             <div className="text-xs text-muted-foreground">
               <p className="font-medium mb-1">Important notes:</p>
               <p>1. Ensure data is in the correct format as per template</p>
-              <p>2. Required fields: Member Type, FLAT OWNER NAME, WING/BUILDING NO, FLAT NO., PRIMARY CONTACT NO</p>
-              <p>3. For Yes/No fields use "Yes" or leave empty</p>
-              <p>4. For numbers, use only digits (e.g., 1, 2, 500)</p>
+              <p>2. Required fields: Member Type, FLAT OWNER NAME, WING/BUILDING NO, FLAT NO., PRIMARY CONTACT NO, User Type</p>
+              <p>3. Valid User Types are: MEMBER (Regular Member), SCT, COMMITTEE</p>
+              <p>4. For Yes/No fields use "Yes" or leave empty</p>
+              <p>5. For numbers, use only digits (e.g., 1, 2, 500)</p>
             </div>
             
             <DialogFooter className="pt-4">

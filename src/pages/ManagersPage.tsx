@@ -1,6 +1,6 @@
 
 import { useState, useEffect } from 'react';
-import { UserCog, Plus, User } from 'lucide-react';
+import { UserCog, Plus, User, Info } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/lib/types';
 import PageLayout from '@/components/layout/PageLayout';
@@ -12,6 +12,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DialogTrigger,
 } from '@/components/ui/dialog';
 import {
   Form,
@@ -27,6 +28,12 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 // Form schema for manager creation
 const formSchema = z.object({
@@ -39,12 +46,27 @@ const formSchema = z.object({
 const ManagersPage = () => {
   const { user } = useAuth();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [isInfoDialogOpen, setIsInfoDialogOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [managers, setManagers] = useState<any[]>([]);
+  const [selectedManager, setSelectedManager] = useState<any | null>(null);
+  const [managerSocieties, setManagerSocieties] = useState<any[]>([]);
 
   const isAdmin = user?.role === UserRole.ADMIN;
 
   const form = useForm<z.infer<typeof formSchema>>({
+    resolver: zodResolver(formSchema),
+    defaultValues: {
+      name: '',
+      email: '',
+      password: '',
+      phone: '',
+    },
+  });
+
+  const editForm = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
       name: '',
@@ -70,6 +92,22 @@ const ManagersPage = () => {
       toast.error('Failed to fetch managers');
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const fetchManagerSocieties = async (managerId: string) => {
+    try {
+      const { data, error } = await supabase
+        .from('societies')
+        .select('*')
+        .eq('manager_id', managerId);
+      
+      if (error) throw error;
+      
+      setManagerSocieties(data || []);
+    } catch (error: any) {
+      console.error('Error fetching manager societies:', error);
+      toast.error('Failed to fetch societies for this manager');
     }
   };
 
@@ -101,6 +139,82 @@ const ManagersPage = () => {
     } catch (error: any) {
       console.error('Error adding manager:', error);
       toast.error(error.message || 'Failed to add manager');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const onEditSubmit = async (values: z.infer<typeof formSchema>) => {
+    if (!selectedManager) return;
+    
+    try {
+      setIsLoading(true);
+      
+      const { error } = await supabase
+        .from('auth_users')
+        .update({
+          name: values.name,
+          email: values.email,
+          password: values.password,
+          phone: values.phone,
+        })
+        .eq('id', selectedManager.id);
+      
+      if (error) throw error;
+      
+      toast.success('Manager updated successfully');
+      editForm.reset();
+      setIsEditDialogOpen(false);
+      fetchManagers();
+    } catch (error: any) {
+      console.error('Error updating manager:', error);
+      toast.error(error.message || 'Failed to update manager');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleEdit = (manager: any) => {
+    setSelectedManager(manager);
+    editForm.reset({
+      name: manager.name,
+      email: manager.email,
+      password: '',
+      phone: manager.phone || '',
+    });
+    setIsEditDialogOpen(true);
+  };
+
+  const handleDelete = (manager: any) => {
+    setSelectedManager(manager);
+    setIsDeleteDialogOpen(true);
+  };
+
+  const handleInfo = async (manager: any) => {
+    setSelectedManager(manager);
+    await fetchManagerSocieties(manager.id);
+    setIsInfoDialogOpen(true);
+  };
+
+  const confirmDelete = async () => {
+    if (!selectedManager) return;
+    
+    try {
+      setIsLoading(true);
+      
+      const { error } = await supabase
+        .from('auth_users')
+        .delete()
+        .eq('id', selectedManager.id);
+      
+      if (error) throw error;
+      
+      toast.success('Manager deleted successfully');
+      setIsDeleteDialogOpen(false);
+      fetchManagers();
+    } catch (error: any) {
+      console.error('Error deleting manager:', error);
+      toast.error(error.message || 'Failed to delete manager');
     } finally {
       setIsLoading(false);
     }
@@ -175,9 +289,27 @@ const ManagersPage = () => {
                       <td className="py-3">{manager.last_login ? new Date(manager.last_login).toLocaleDateString() : 'Never'}</td>
                       {isAdmin && (
                         <td className="py-3">
-                          <Button variant="outline" size="sm">
-                            Manage
-                          </Button>
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button variant="outline" size="sm">
+                                Manage
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuItem onClick={() => handleEdit(manager)}>
+                                <Edit className="mr-2 h-4 w-4" />
+                                Edit
+                              </DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => handleDelete(manager)}>
+                                <Trash className="mr-2 h-4 w-4" />
+                                Delete
+                              </DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => handleInfo(manager)}>
+                                <Info className="mr-2 h-4 w-4" />
+                                Info
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
                         </td>
                       )}
                     </tr>
@@ -266,6 +398,177 @@ const ManagersPage = () => {
               </DialogFooter>
             </form>
           </Form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Edit Manager</DialogTitle>
+            <DialogDescription>
+              Update manager information.
+            </DialogDescription>
+          </DialogHeader>
+          
+          <Form {...editForm}>
+            <form onSubmit={editForm.handleSubmit(onEditSubmit)} className="space-y-4 py-4">
+              <FormField
+                control={editForm.control}
+                name="name"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Full Name</FormLabel>
+                    <FormControl>
+                      <Input {...field} placeholder="Enter manager's full name" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              
+              <FormField
+                control={editForm.control}
+                name="email"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Email</FormLabel>
+                    <FormControl>
+                      <Input {...field} placeholder="Enter email address" type="email" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              
+              <FormField
+                control={editForm.control}
+                name="password"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Password</FormLabel>
+                    <FormControl>
+                      <Input {...field} placeholder="Leave blank to keep current password" type="password" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              
+              <FormField
+                control={editForm.control}
+                name="phone"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Phone Number</FormLabel>
+                    <FormControl>
+                      <Input {...field} placeholder="Enter phone number" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              
+              <DialogFooter className="pt-4">
+                <Button variant="outline" type="button" onClick={() => setIsEditDialogOpen(false)} disabled={isLoading}>
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={isLoading}>
+                  {isLoading ? 'Updating...' : 'Update Manager'}
+                </Button>
+              </DialogFooter>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Delete Manager</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to delete this manager? This action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="py-4">
+            {selectedManager && (
+              <div className="mb-4">
+                <p><strong>Name:</strong> {selectedManager.name}</p>
+                <p><strong>Email:</strong> {selectedManager.email}</p>
+              </div>
+            )}
+            
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setIsDeleteDialogOpen(false)} disabled={isLoading}>
+                Cancel
+              </Button>
+              <Button variant="destructive" onClick={confirmDelete} disabled={isLoading}>
+                {isLoading ? 'Deleting...' : 'Delete Manager'}
+              </Button>
+            </DialogFooter>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isInfoDialogOpen} onOpenChange={setIsInfoDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Manager Information</DialogTitle>
+            <DialogDescription>
+              Details about the selected manager.
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="py-4 space-y-4">
+            {selectedManager && (
+              <div className="space-y-2">
+                <h4 className="font-medium">Personal Information</h4>
+                <p><strong>Name:</strong> {selectedManager.name}</p>
+                <p><strong>Email:</strong> {selectedManager.email}</p>
+                <p><strong>Phone:</strong> {selectedManager.phone || 'Not provided'}</p>
+                <p><strong>Status:</strong> {selectedManager.active ? 'Active' : 'Pending'}</p>
+                <p><strong>Last Login:</strong> {selectedManager.last_login ? new Date(selectedManager.last_login).toLocaleString() : 'Never'}</p>
+                
+                <h4 className="font-medium mt-4">Assigned Societies</h4>
+                {managerSocieties.length > 0 ? (
+                  <div className="border rounded overflow-hidden">
+                    <table className="w-full text-sm">
+                      <thead className="bg-muted">
+                        <tr>
+                          <th className="px-4 py-2 text-left">Society Name</th>
+                          <th className="px-4 py-2 text-left">Status</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {managerSocieties.map(society => (
+                          <tr key={society.id} className="border-t">
+                            <td className="px-4 py-2">{society.name}</td>
+                            <td className="px-4 py-2">
+                              <span className={`inline-block px-2 py-1 rounded-full text-xs ${
+                                society.status === 'active' 
+                                  ? 'bg-green-100 text-green-800'
+                                  : 'bg-amber-100 text-amber-800'
+                              }`}>
+                                {society.status}
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <p className="text-muted-foreground">No societies assigned to this manager.</p>
+                )}
+              </div>
+            )}
+            
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setIsInfoDialogOpen(false)}>
+                Close
+              </Button>
+            </DialogFooter>
+          </div>
         </DialogContent>
       </Dialog>
     </PageLayout>
