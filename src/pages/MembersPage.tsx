@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from 'react';
 import {
   Plus,
@@ -69,6 +70,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { SocietyMember as DbSocietyMember } from '@/lib/database.types';
 
+// Define the UI version of SocietyMember with all required fields
 interface SocietyMember {
   id: string;
   society_id: string;
@@ -80,6 +82,9 @@ interface SocietyMember {
   flat_number: string;
   membership_date: string;
   created_at: string;
+  // Add these fields to match database fields used in transformation logic
+  flat_owner_name?: string;
+  wing_building_no?: string;
 }
 
 const formSchema = z.object({
@@ -153,6 +158,7 @@ const MembersPage = () => {
         const { data: membersData, error: membersError } = await membersQuery;
         if (membersError) throw membersError;
         
+        // Transform database members to UI members with all required fields
         const transformedMembers: SocietyMember[] = (membersData || []).map((member: DbSocietyMember) => ({
           id: member.id,
           society_id: member.society_id,
@@ -164,6 +170,9 @@ const MembersPage = () => {
           flat_number: member.flat_number,
           membership_date: member.created_at || '',
           created_at: member.created_at || '',
+          // Store original fields for transformation logic
+          flat_owner_name: member.flat_owner_name,
+          wing_building_no: member.wing_building_no,
         }));
         
         setMembers(transformedMembers);
@@ -237,6 +246,7 @@ const MembersPage = () => {
       const { data: membersData, error: membersError } = await membersQuery;
       if (membersError) throw membersError;
       
+      // Transform database members to UI members
       const transformedMembers: SocietyMember[] = (membersData || []).map((member: DbSocietyMember) => ({
         id: member.id,
         society_id: member.society_id,
@@ -248,6 +258,8 @@ const MembersPage = () => {
         flat_number: member.flat_number,
         membership_date: member.created_at || '',
         created_at: member.created_at || '',
+        flat_owner_name: member.flat_owner_name,
+        wing_building_no: member.wing_building_no,
       }));
       
       setMembers(transformedMembers);
@@ -288,6 +300,7 @@ const MembersPage = () => {
       const { data: membersData, error: membersError } = await membersQuery;
       if (membersError) throw membersError;
       
+      // Transform database members to UI members
       const transformedMembers: SocietyMember[] = (membersData || []).map((member: DbSocietyMember) => ({
         id: member.id,
         society_id: member.society_id,
@@ -299,6 +312,8 @@ const MembersPage = () => {
         flat_number: member.flat_number,
         membership_date: member.created_at || '',
         created_at: member.created_at || '',
+        flat_owner_name: member.flat_owner_name,
+        wing_building_no: member.wing_building_no,
       }));
       
       setMembers(transformedMembers);
@@ -332,6 +347,7 @@ const MembersPage = () => {
       const { data: membersData, error: membersError } = await membersQuery;
       if (membersError) throw membersError;
       
+      // Transform database members to UI members
       const transformedMembers: SocietyMember[] = (membersData || []).map((member: DbSocietyMember) => ({
         id: member.id,
         society_id: member.society_id,
@@ -343,6 +359,8 @@ const MembersPage = () => {
         flat_number: member.flat_number,
         membership_date: member.created_at || '',
         created_at: member.created_at || '',
+        flat_owner_name: member.flat_owner_name,
+        wing_building_no: member.wing_building_no,
       }));
       
       setMembers(transformedMembers);
@@ -409,6 +427,7 @@ const MembersPage = () => {
         const { data: membersData, error: membersError } = await membersQuery;
         if (membersError) throw membersError;
         
+        // Transform database members to UI members
         const transformedMembers: SocietyMember[] = (membersData || []).map((member: DbSocietyMember) => ({
           id: member.id,
           society_id: member.society_id,
@@ -420,6 +439,8 @@ const MembersPage = () => {
           flat_number: member.flat_number,
           membership_date: member.created_at || '',
           created_at: member.created_at || '',
+          flat_owner_name: member.flat_owner_name,
+          wing_building_no: member.wing_building_no,
         }));
         
         setMembers(transformedMembers);
