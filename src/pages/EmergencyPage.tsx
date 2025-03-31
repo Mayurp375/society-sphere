@@ -323,7 +323,7 @@ const EmergencyPage = () => {
                         <div className={`p-2 rounded-full ${
                           contact.is_emergency ? 'bg-red-100 text-red-600' : 'bg-blue-100 text-blue-600'
                         }`}>
-                          <User className="h-5 w-5" />
+                          <UserIcon className="h-5 w-5" />
                         </div>
                         <div className="ml-3">
                           <h4 className="font-medium text-base">{contact.name}</h4>
