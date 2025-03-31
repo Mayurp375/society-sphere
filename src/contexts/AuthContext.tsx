@@ -1,4 +1,3 @@
-
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -12,6 +11,7 @@ interface User {
   name: string;
   role: UserRole;
   branchId?: number | null;
+  societyId?: string;
 }
 
 // Auth context type
@@ -97,7 +97,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       // If legacy login failed, try new supabase login
       const { data, error } = await supabase
         .from('auth_users')
-        .select('*')
+        .select('*, society_members!inner(society_id)')
         .or(`email.eq.${userIdOrEmail}`)
         .eq('password', password)
         .eq('active', true)
@@ -114,13 +114,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         .update({ last_login: new Date().toISOString() })
         .eq('id', data.id);
       
+      // Get societyId if available
+      let societyId = null;
+      if (data.society_members && data.society_members.length > 0) {
+        societyId = data.society_members[0].society_id;
+      }
+      
       // Create a user object, converting string role to UserRole enum
       const userInfo = {
         id: data.id,
         userId: data.email,
         name: data.name,
         role: mapStringToUserRole(data.role),
-        branchId: data.branch_id
+        branchId: data.branch_id,
+        societyId: societyId
       };
       
       // Store user in state and localStorage

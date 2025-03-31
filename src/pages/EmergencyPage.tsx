@@ -1,6 +1,6 @@
 
 import { useState, useEffect } from 'react';
-import { PhoneCall, User, Phone, Plus, Trash, Edit } from 'lucide-react';
+import { PhoneCall, User as UserIcon, Phone, Plus, Trash, Edit } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/lib/types';
 import PageLayout from '@/components/layout/PageLayout';
