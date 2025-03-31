@@ -46,3 +46,28 @@ export interface Ticket {
   created_at: string | null;
   updated_at: string | null;
 }
+
+export interface Contact {
+  id: string;
+  name: string;
+  phone: string;
+  type: string;
+  designation?: string;
+  address?: string;
+  society_id?: string;
+  is_emergency: boolean;
+  created_by?: string;
+  created_at?: string;
+}
+
+export interface SocietyCharge {
+  id: string;
+  society_id: string;
+  maintenance_charge: number;
+  stilt_charge: number;
+  parking_charge: number;
+  fine_charge: number;
+  outstanding_charge: number;
+  created_at?: string;
+  updated_at?: string;
+}

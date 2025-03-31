@@ -89,6 +89,53 @@ export type Database = {
         }
         Relationships: []
       }
+      contacts: {
+        Row: {
+          address: string | null
+          created_at: string | null
+          created_by: string | null
+          designation: string | null
+          id: string
+          is_emergency: boolean | null
+          name: string
+          phone: string
+          society_id: string | null
+          type: string
+        }
+        Insert: {
+          address?: string | null
+          created_at?: string | null
+          created_by?: string | null
+          designation?: string | null
+          id?: string
+          is_emergency?: boolean | null
+          name: string
+          phone: string
+          society_id?: string | null
+          type: string
+        }
+        Update: {
+          address?: string | null
+          created_at?: string | null
+          created_by?: string | null
+          designation?: string | null
+          id?: string
+          is_emergency?: boolean | null
+          name?: string
+          phone?: string
+          society_id?: string | null
+          type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "contacts_society_id_fkey"
+            columns: ["society_id"]
+            isOneToOne: false
+            referencedRelation: "societies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       events: {
         Row: {
           created_at: string | null
@@ -190,6 +237,50 @@ export type Database = {
             columns: ["manager_id"]
             isOneToOne: false
             referencedRelation: "auth_users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      society_charges: {
+        Row: {
+          created_at: string | null
+          fine_charge: number | null
+          id: string
+          maintenance_charge: number | null
+          outstanding_charge: number | null
+          parking_charge: number | null
+          society_id: string
+          stilt_charge: number | null
+          updated_at: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          fine_charge?: number | null
+          id?: string
+          maintenance_charge?: number | null
+          outstanding_charge?: number | null
+          parking_charge?: number | null
+          society_id: string
+          stilt_charge?: number | null
+          updated_at?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          fine_charge?: number | null
+          id?: string
+          maintenance_charge?: number | null
+          outstanding_charge?: number | null
+          parking_charge?: number | null
+          society_id?: string
+          stilt_charge?: number | null
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "society_charges_society_id_fkey"
+            columns: ["society_id"]
+            isOneToOne: false
+            referencedRelation: "societies"
             referencedColumns: ["id"]
           },
         ]

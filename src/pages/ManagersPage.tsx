@@ -1,6 +1,6 @@
 
 import { useState, useEffect } from 'react';
-import { UserCog, Plus, User, Info } from 'lucide-react';
+import { UserCog, Plus, User, Info, Edit, Trash } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/lib/types';
 import PageLayout from '@/components/layout/PageLayout';

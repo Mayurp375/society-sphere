@@ -15,6 +15,7 @@ export interface User {
   firstName?: string;
   lastName?: string;
   avatar?: string;
+  societyId?: string; // Added societyId property
 }
 
 export type AccessLevel = "full" | "custom" | "none";
