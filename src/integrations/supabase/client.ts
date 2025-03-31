@@ -67,16 +67,53 @@ export const deleteManagerWithValidation = async (managerId: string) => {
 // Utility function to handle branch deletion with foreign key constraints
 export const deleteBranchWithValidation = async (branchId: number) => {
   try {
-    // First, update any societies that reference this branch to have null branch_id
-    await supabase.from('societies').update({ branch_id: null }).eq('branch_id', branchId);
+    console.log(`Attempting to delete branch with ID: ${branchId}`);
     
-    // Then delete the branch
-    const { error } = await supabase.from('branches').delete().eq('id', branchId);
+    // First, get all societies that reference this branch
+    const { data: societies, error: fetchError } = await supabase
+      .from('societies')
+      .select('id')
+      .eq('branch_id', branchId);
     
-    return { error };
+    if (fetchError) {
+      console.error('Error fetching societies:', fetchError);
+      throw fetchError;
+    }
+    
+    console.log(`Found ${societies?.length || 0} societies referencing this branch`);
+    
+    // Update societies to set branch_id to null
+    if (societies && societies.length > 0) {
+      const { error: updateError } = await supabase
+        .from('societies')
+        .update({ branch_id: null })
+        .eq('branch_id', branchId);
+      
+      if (updateError) {
+        console.error('Error updating societies:', updateError);
+        throw updateError;
+      }
+      
+      console.log('Successfully updated societies, branch reference removed');
+    }
+    
+    // Finally delete the branch
+    const { error: deleteError } = await supabase
+      .from('branches')
+      .delete()
+      .eq('id', branchId);
+    
+    if (deleteError) {
+      console.error('Error deleting branch:', deleteError);
+      throw deleteError;
+    }
+    
+    console.log('Branch deleted successfully');
+    
+    return { error: null };
   } catch (error) {
-    console.error('Error deleting branch:', error);
-    throw error;
+    console.error('Error in branch deletion process:', error);
+    return { error };
   }
 };
 

@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
@@ -53,6 +54,7 @@ const BranchesPage: React.FC = () => {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [branchToDelete, setBranchToDelete] = useState<number | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isDeleting, setIsDeleting] = useState(false);
   const [newBranch, setNewBranch] = useState<{
     id: string;
     name: string;
@@ -267,6 +269,9 @@ const BranchesPage: React.FC = () => {
     if (!branchToDelete) return;
 
     try {
+      setIsDeleting(true);
+      console.log('Attempting to delete branch with ID:', branchToDelete);
+      
       const { error } = await deleteBranchWithValidation(branchToDelete);
 
       if (error) {
@@ -287,6 +292,7 @@ const BranchesPage: React.FC = () => {
         variant: "destructive"
       });
     } finally {
+      setIsDeleting(false);
       setDeleteDialogOpen(false);
       setBranchToDelete(null);
     }
@@ -453,8 +459,12 @@ const BranchesPage: React.FC = () => {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel onClick={() => setDeleteDialogOpen(false)}>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDeleteBranch} className="bg-red-600 hover:bg-red-700">
-              Delete
+            <AlertDialogAction 
+              onClick={handleDeleteBranch} 
+              className="bg-red-600 hover:bg-red-700"
+              disabled={isDeleting}
+            >
+              {isDeleting ? 'Deleting...' : 'Delete'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
