@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { Building, Plus, Edit, Trash, CreditCard } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -26,7 +25,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
-import { supabase, getSocietiesTable } from '@/integrations/supabase/client';
+import { supabase, getSocietiesTable, deleteSocietyWithRelations } from '@/integrations/supabase/client';
 import { Society } from '@/lib/database.types';
 import {
   Select,
@@ -44,7 +43,6 @@ import {
   TableRow,
 } from '@/components/ui/table';
 
-// Form schema for society creation
 const formSchema = z.object({
   name: z.string().min(2, { message: "Name must be at least 2 characters" }),
   address: z.string().min(5, { message: "Address must be at least 5 characters" }),
@@ -52,7 +50,6 @@ const formSchema = z.object({
   branch_id: z.number().nullable(),
 });
 
-// Form schema for society charges
 const chargesFormSchema = z.object({
   society_id: z.string(),
   maintenance_charge: z.number().min(0, { message: "Must be a positive number" }),
@@ -240,9 +237,7 @@ const SocietiesPage = () => {
     try {
       setIsLoading(true);
       
-      const { error } = await getSocietiesTable()
-        .delete()
-        .eq('id', selectedSociety.id);
+      const { error } = await deleteSocietyWithRelations(selectedSociety.id);
       
       if (error) throw error;
       
@@ -260,7 +255,6 @@ const SocietiesPage = () => {
   const handleCharges = (society: Society) => {
     setSelectedSociety(society);
     
-    // Find existing charges for this society
     const existingCharges = societyCharges.find(
       (charge) => charge.society_id === society.id
     );
@@ -288,7 +282,6 @@ const SocietiesPage = () => {
       );
       
       if (existingCharges) {
-        // Update existing charges
         const { error } = await supabase
           .from('society_charges')
           .update({
@@ -302,7 +295,6 @@ const SocietiesPage = () => {
         
         if (error) throw error;
       } else {
-        // Insert new charges
         const { error } = await supabase
           .from('society_charges')
           .insert({
