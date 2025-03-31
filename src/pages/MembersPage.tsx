@@ -7,7 +7,6 @@ import {
   Trash2,
   Search,
   User,
-  File,
   FileDown,
   ArrowDown,
   ArrowUp,
@@ -68,14 +67,17 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { SocietyMember as DbSocietyMember } from '@/lib/database.types';
 
 interface SocietyMember {
   id: string;
   society_id: string;
+  user_id: string;
   name: string;
   email: string;
   phone: string;
   address: string;
+  flat_number: string;
   membership_date: string;
   created_at: string;
 }
@@ -87,11 +89,12 @@ const formSchema = z.object({
   phone: z.string().min(10, { message: "Phone number must be at least 10 digits" }),
   address: z.string().min(5, { message: "Address must be at least 5 characters" }),
   membership_date: z.string({ required_error: "Please select a membership date" }),
+  flat_number: z.string().min(1, { message: "Flat number is required" }),
 });
 
 const bulkUploadSchema = z.object({
   society_id: z.string({ required_error: "Please select a society" }),
-  csv_file: z.any(), // You might want to refine this based on your CSV structure
+  csv_file: z.any(),
 });
 
 const MembersPage = () => {
@@ -119,6 +122,7 @@ const MembersPage = () => {
       phone: '',
       address: '',
       membership_date: '',
+      flat_number: '',
     }
   });
 
@@ -134,7 +138,6 @@ const MembersPage = () => {
     const fetchData = async () => {
       setIsLoading(true);
       try {
-        // Fetch societies
         let societiesQuery = getSocietiesTable().select('id, name').eq('status', 'active');
         if (user?.role === UserRole.MANAGER && user?.societyId) {
           societiesQuery = societiesQuery.eq('id', user.societyId);
@@ -143,14 +146,27 @@ const MembersPage = () => {
         if (societiesError) throw societiesError;
         setSocieties(societiesData || []);
 
-        // Fetch members
         let membersQuery = getSocietyMembersTable().select('*');
         if (user?.role === UserRole.MANAGER && user?.societyId) {
           membersQuery = membersQuery.eq('society_id', user.societyId);
         }
         const { data: membersData, error: membersError } = await membersQuery;
         if (membersError) throw membersError;
-        setMembers(membersData || []);
+        
+        const transformedMembers: SocietyMember[] = (membersData || []).map((member: DbSocietyMember) => ({
+          id: member.id,
+          society_id: member.society_id,
+          user_id: member.user_id,
+          name: member.flat_owner_name || 'Unknown',
+          email: member.email || '',
+          phone: member.phone,
+          address: `${member.wing_building_no || ''} ${member.flat_number}`,
+          flat_number: member.flat_number,
+          membership_date: member.created_at || '',
+          created_at: member.created_at || '',
+        }));
+        
+        setMembers(transformedMembers);
       } catch (error) {
         console.error('Error fetching data:', error);
         toast.error('Failed to load data');
@@ -200,11 +216,12 @@ const MembersPage = () => {
       const { error } = await getSocietyMembersTable()
         .insert({
           society_id: data.society_id,
-          name: data.name,
+          flat_owner_name: data.name,
           email: data.email,
           phone: data.phone,
-          address: data.address,
-          membership_date: data.membership_date,
+          flat_number: data.flat_number,
+          created_at: data.membership_date,
+          user_id: user?.id || '00000000-0000-0000-0000-000000000000',
         });
 
       if (error) throw error;
@@ -213,14 +230,27 @@ const MembersPage = () => {
       form.reset();
       toast.success('Member added successfully');
 
-      // Refresh members
       let membersQuery = getSocietyMembersTable().select('*');
       if (user?.role === UserRole.MANAGER && user?.societyId) {
         membersQuery = membersQuery.eq('society_id', user.societyId);
       }
       const { data: membersData, error: membersError } = await membersQuery;
       if (membersError) throw membersError;
-      setMembers(membersData || []);
+      
+      const transformedMembers: SocietyMember[] = (membersData || []).map((member: DbSocietyMember) => ({
+        id: member.id,
+        society_id: member.society_id,
+        user_id: member.user_id,
+        name: member.flat_owner_name || 'Unknown',
+        email: member.email || '',
+        phone: member.phone,
+        address: `${member.wing_building_no || ''} ${member.flat_number}`,
+        flat_number: member.flat_number,
+        membership_date: member.created_at || '',
+        created_at: member.created_at || '',
+      }));
+      
+      setMembers(transformedMembers);
     } catch (error: any) {
       console.error('Error adding member:', error);
       toast.error(error.message || 'Failed to add member');
@@ -237,11 +267,11 @@ const MembersPage = () => {
       const { error } = await getSocietyMembersTable()
         .update({
           society_id: data.society_id,
-          name: data.name,
+          flat_owner_name: data.name,
           email: data.email,
           phone: data.phone,
-          address: data.address,
-          membership_date: data.membership_date,
+          flat_number: data.flat_number,
+          created_at: data.membership_date,
         })
         .eq('id', currentMember.id);
 
@@ -251,14 +281,27 @@ const MembersPage = () => {
       setCurrentMember(null);
       toast.success('Member updated successfully');
 
-      // Refresh members
       let membersQuery = getSocietyMembersTable().select('*');
       if (user?.role === UserRole.MANAGER && user?.societyId) {
         membersQuery = membersQuery.eq('society_id', user.societyId);
       }
       const { data: membersData, error: membersError } = await membersQuery;
       if (membersError) throw membersError;
-      setMembers(membersData || []);
+      
+      const transformedMembers: SocietyMember[] = (membersData || []).map((member: DbSocietyMember) => ({
+        id: member.id,
+        society_id: member.society_id,
+        user_id: member.user_id,
+        name: member.flat_owner_name || 'Unknown',
+        email: member.email || '',
+        phone: member.phone,
+        address: `${member.wing_building_no || ''} ${member.flat_number}`,
+        flat_number: member.flat_number,
+        membership_date: member.created_at || '',
+        created_at: member.created_at || '',
+      }));
+      
+      setMembers(transformedMembers);
     } catch (error: any) {
       console.error('Error updating member:', error);
       toast.error(error.message || 'Failed to update member');
@@ -282,14 +325,27 @@ const MembersPage = () => {
       setCurrentMember(null);
       toast.success('Member deleted successfully');
 
-      // Refresh members
       let membersQuery = getSocietyMembersTable().select('*');
       if (user?.role === UserRole.MANAGER && user?.societyId) {
         membersQuery = membersQuery.eq('society_id', user.societyId);
       }
       const { data: membersData, error: membersError } = await membersQuery;
       if (membersError) throw membersError;
-      setMembers(membersData || []);
+      
+      const transformedMembers: SocietyMember[] = (membersData || []).map((member: DbSocietyMember) => ({
+        id: member.id,
+        society_id: member.society_id,
+        user_id: member.user_id,
+        name: member.flat_owner_name || 'Unknown',
+        email: member.email || '',
+        phone: member.phone,
+        address: `${member.wing_building_no || ''} ${member.flat_number}`,
+        flat_number: member.flat_number,
+        membership_date: member.created_at || '',
+        created_at: member.created_at || '',
+      }));
+      
+      setMembers(transformedMembers);
     } catch (error: any) {
       console.error('Error deleting member:', error);
       toast.error(error.message || 'Failed to delete member');
@@ -316,31 +372,28 @@ const MembersPage = () => {
         const worksheet = workbook.Sheets[sheetName];
         const csvData: any[] = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
 
-        // Assuming the first row is the header
         const headers = csvData[0];
         const rows = csvData.slice(1);
 
-        // Map CSV data to the expected format
         const membersToInsert = rows.map((row: any) => {
           const csv: any = {};
           headers.forEach((header: any, index: number) => {
             csv[header] = row[index];
           });
 
-          // Map CSV fields to match the database schema
           const memberData: any = {
             society_id: data.society_id,
-            name: csv.name || '',
+            flat_owner_name: csv.name || '',
             email: csv.email || '',
             phone: csv.phone || '',
-            address: csv.address || '',
-            membership_date: csv.membership_date || '',
+            flat_number: csv.flat_number || '',
+            created_at: csv.membership_date || new Date().toISOString(),
+            user_id: user?.id || '00000000-0000-0000-0000-000000000000',
           };
 
           return memberData;
         });
 
-        // Insert members in bulk
         const { error } = await getSocietyMembersTable().insert(membersToInsert);
 
         if (error) throw error;
@@ -349,14 +402,27 @@ const MembersPage = () => {
         setIsBulkUploadDialogOpen(false);
         bulkUploadForm.reset();
 
-        // Refresh members
         let membersQuery = getSocietyMembersTable().select('*');
         if (user?.role === UserRole.MANAGER && user?.societyId) {
           membersQuery = membersQuery.eq('society_id', user.societyId);
         }
         const { data: membersData, error: membersError } = await membersQuery;
         if (membersError) throw membersError;
-        setMembers(membersData || []);
+        
+        const transformedMembers: SocietyMember[] = (membersData || []).map((member: DbSocietyMember) => ({
+          id: member.id,
+          society_id: member.society_id,
+          user_id: member.user_id,
+          name: member.flat_owner_name || 'Unknown',
+          email: member.email || '',
+          phone: member.phone,
+          address: `${member.wing_building_no || ''} ${member.flat_number}`,
+          flat_number: member.flat_number,
+          membership_date: member.created_at || '',
+          created_at: member.created_at || '',
+        }));
+        
+        setMembers(transformedMembers);
       };
 
       reader.onerror = () => {
@@ -379,23 +445,12 @@ const MembersPage = () => {
   };
 
   const handleDownloadTemplate = () => {
-    // Define the headers for the CSV template
-    const headers = ["name", "email", "phone", "address", "membership_date"];
-
-    // Convert headers to a worksheet
+    const headers = ["name", "email", "phone", "flat_number", "membership_date"];
     const worksheet = XLSX.utils.aoa_to_sheet([headers]);
-
-    // Create a workbook and add the worksheet
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, "MembersTemplate");
-
-    // Generate the CSV file
     const csv = XLSX.utils.sheet_to_csv(worksheet);
-
-    // Create a Blob object from the CSV data
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
-
-    // Save the file using FileSaver.js
     saveAs(blob, "members_template.csv");
   };
 
@@ -408,6 +463,7 @@ const MembersPage = () => {
       phone: member.phone,
       address: member.address,
       membership_date: member.membership_date,
+      flat_number: member.flat_number,
     });
     setIsEditDialogOpen(true);
   };
@@ -635,6 +691,20 @@ const MembersPage = () => {
 
               <FormField
                 control={form.control}
+                name="flat_number"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Flat Number</FormLabel>
+                    <FormControl>
+                      <Input {...field} placeholder="A-101" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
                 name="address"
                 render={({ field }) => (
                   <FormItem>
@@ -749,6 +819,20 @@ const MembersPage = () => {
                     <FormLabel>Phone Number</FormLabel>
                     <FormControl>
                       <Input {...field} placeholder="123-456-7890" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="flat_number"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Flat Number</FormLabel>
+                    <FormControl>
+                      <Input {...field} placeholder="A-101" />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
