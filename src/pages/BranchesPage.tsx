@@ -39,7 +39,7 @@ import {
   TableHeader,
   TableRow
 } from '@/components/ui/table';
-import { Plus, Edit, Trash2, Check, X, Settings } from 'lucide-react';
+import { Plus, Edit, Trash2, Check, X } from 'lucide-react';
 import { Branch } from '@/lib/types';
 import { Separator } from '@/components/ui/separator';
 import { useToast } from '@/hooks/use-toast';
@@ -292,10 +292,6 @@ const BranchesPage: React.FC = () => {
     }
   };
 
-  const navigateToConfiguration = (branchId: number) => {
-    navigate(`/configuration/${branchId}`);
-  };
-
   return (
     <Layout>
       <div className="container px-4 py-6 max-w-7xl mx-auto">
@@ -421,7 +417,6 @@ const BranchesPage: React.FC = () => {
                       branches={branches}
                       toggleStatus={toggleBranchStatus}
                       deleteBranch={confirmDeleteBranch}
-                      configureBranch={navigateToConfiguration}
                     />
                   </TabsContent>
 
@@ -430,7 +425,6 @@ const BranchesPage: React.FC = () => {
                       branches={branches.filter(b => b.status === 'active')}
                       toggleStatus={toggleBranchStatus}
                       deleteBranch={confirmDeleteBranch}
-                      configureBranch={navigateToConfiguration}
                     />
                   </TabsContent>
 
@@ -439,7 +433,6 @@ const BranchesPage: React.FC = () => {
                       branches={branches.filter(b => b.status === 'inactive')}
                       toggleStatus={toggleBranchStatus}
                       deleteBranch={confirmDeleteBranch}
-                      configureBranch={navigateToConfiguration}
                     />
                   </TabsContent>
                 </>
@@ -474,14 +467,12 @@ interface BranchTableProps {
   branches: Branch[];
   toggleStatus: (id: number) => void;
   deleteBranch: (id: number) => void;
-  configureBranch: (id: number) => void;
 }
 
 const BranchTable: React.FC<BranchTableProps> = ({ 
   branches, 
   toggleStatus, 
-  deleteBranch,
-  configureBranch
+  deleteBranch
 }) => {
   return (
     <div className="rounded-md border">
@@ -543,14 +534,6 @@ const BranchTable: React.FC<BranchTableProps> = ({
                         <X size={16} className="text-red-500" /> :
                         <Check size={16} className="text-green-500" />
                       }
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => configureBranch(branch.id)}
-                      title="Configure"
-                    >
-                      <Settings size={16} />
                     </Button>
                     <Button
                       variant="outline"
