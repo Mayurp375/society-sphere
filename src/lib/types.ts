@@ -1,4 +1,3 @@
-
 export enum UserRole {
   SUPER_ADMIN = "SUPER_ADMIN",
   ADMIN = "ADMIN",
@@ -15,7 +14,7 @@ export interface User {
   firstName?: string;
   lastName?: string;
   avatar?: string;
-  societyId?: string; // Added societyId property
+  societyId?: string; // This exists but wasn't properly typed
 }
 
 export type AccessLevel = "full" | "custom" | "none";
