@@ -100,6 +100,7 @@ const UsersPage = () => {
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [currentAdminBranchId, setCurrentAdminBranchId] = useState<number | null>(null);
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -117,6 +118,22 @@ const UsersPage = () => {
     const fetchData = async () => {
       setIsLoading(true);
       try {
+        if (user && user.role === UserRole.ADMIN) {
+          const { data: adminData, error: adminError } = await supabase
+            .from('auth_users')
+            .select('branch_id')
+            .eq('id', user.id)
+            .single();
+          
+          if (adminError) throw adminError;
+          
+          setCurrentAdminBranchId(adminData.branch_id);
+          
+          if (adminData.branch_id) {
+            form.setValue('branch_id', adminData.branch_id.toString());
+          }
+        }
+        
         const { data: usersData, error: usersError } = await supabase
           .from('auth_users')
           .select('*')
@@ -147,7 +164,7 @@ const UsersPage = () => {
     };
     
     fetchData();
-  }, []);
+  }, [user, form]);
 
   const filteredUsers = users.filter(user => {
     const query = searchQuery.toLowerCase();
@@ -162,7 +179,9 @@ const UsersPage = () => {
     try {
       let branch_id_value = null;
       
-      if (data.branch_id && data.branch_id !== "none") {
+      if (user?.role === UserRole.ADMIN && currentAdminBranchId) {
+        branch_id_value = currentAdminBranchId;
+      } else if (data.branch_id && data.branch_id !== "none") {
         branch_id_value = parseInt(data.branch_id);
       }
       
@@ -214,7 +233,11 @@ const UsersPage = () => {
     try {
       let branch_id_value = null;
       
-      if (data.branch_id && data.branch_id !== "none") {
+      if (user?.role === UserRole.ADMIN && 
+          currentUser.role !== UserRole.SUPER_ADMIN && 
+          currentAdminBranchId) {
+        branch_id_value = currentAdminBranchId;
+      } else if (data.branch_id && data.branch_id !== "none") {
         branch_id_value = parseInt(data.branch_id);
       }
       
@@ -344,12 +367,16 @@ const UsersPage = () => {
           </div>
           
           <Button onClick={() => {
+            const defaultBranchId = user?.role === UserRole.ADMIN && currentAdminBranchId 
+              ? currentAdminBranchId.toString() 
+              : 'none';
+              
             form.reset({
               email: '',
               name: '',
               password: '',
               role: '',
-              branch_id: null,
+              branch_id: defaultBranchId,
               active: true
             });
             setIsAddDialogOpen(true);
@@ -512,8 +539,12 @@ const UsersPage = () => {
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        <SelectItem value="SUPER_ADMIN">Super Admin</SelectItem>
-                        <SelectItem value="ADMIN">Admin</SelectItem>
+                        {user?.role === UserRole.SUPER_ADMIN && (
+                          <SelectItem value="SUPER_ADMIN">Super Admin</SelectItem>
+                        )}
+                        {(user?.role === UserRole.SUPER_ADMIN || user?.role === UserRole.ADMIN) && (
+                          <SelectItem value="ADMIN">Admin</SelectItem>
+                        )}
                         <SelectItem value="MANAGER">Manager</SelectItem>
                         <SelectItem value="SCT">SCT</SelectItem>
                         <SelectItem value="COMMITTEE">Committee Member</SelectItem>
@@ -534,14 +565,17 @@ const UsersPage = () => {
                     <Select 
                       onValueChange={field.onChange} 
                       defaultValue={field.value?.toString() || "none"}
+                      disabled={user?.role === UserRole.ADMIN}
                     >
                       <FormControl>
                         <SelectTrigger>
-                          <SelectValue placeholder="Select a branch (optional for Super Admin)" />
+                          <SelectValue placeholder={user?.role === UserRole.ADMIN ? "Using your branch" : "Select a branch (optional for Super Admin)"} />
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        <SelectItem value="none">No branch (Super Admin)</SelectItem>
+                        {user?.role === UserRole.SUPER_ADMIN && (
+                          <SelectItem value="none">No branch (Super Admin)</SelectItem>
+                        )}
                         {branches.map((branch) => (
                           <SelectItem key={branch.id} value={branch.id.toString()}>
                             {branch.name}
@@ -549,6 +583,11 @@ const UsersPage = () => {
                         ))}
                       </SelectContent>
                     </Select>
+                    {user?.role === UserRole.ADMIN && currentAdminBranchId && (
+                      <p className="text-sm text-muted-foreground mt-1">
+                        New users will be assigned to your branch: {getBranchName(currentAdminBranchId)}
+                      </p>
+                    )}
                     <FormMessage />
                   </FormItem>
                 )}
@@ -652,8 +691,12 @@ const UsersPage = () => {
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        <SelectItem value="SUPER_ADMIN">Super Admin</SelectItem>
-                        <SelectItem value="ADMIN">Admin</SelectItem>
+                        {user?.role === UserRole.SUPER_ADMIN && (
+                          <SelectItem value="SUPER_ADMIN">Super Admin</SelectItem>
+                        )}
+                        {(user?.role === UserRole.SUPER_ADMIN || user?.role === UserRole.ADMIN) && (
+                          <SelectItem value="ADMIN">Admin</SelectItem>
+                        )}
                         <SelectItem value="MANAGER">Manager</SelectItem>
                         <SelectItem value="SCT">SCT</SelectItem>
                         <SelectItem value="COMMITTEE">Committee Member</SelectItem>
@@ -674,14 +717,21 @@ const UsersPage = () => {
                     <Select 
                       onValueChange={field.onChange} 
                       value={field.value?.toString() || "none"}
+                      disabled={user?.role === UserRole.ADMIN && currentUser?.role !== UserRole.SUPER_ADMIN}
                     >
                       <FormControl>
                         <SelectTrigger>
-                          <SelectValue placeholder="Select a branch (optional for Super Admin)" />
+                          <SelectValue placeholder={
+                            user?.role === UserRole.ADMIN && currentUser?.role !== UserRole.SUPER_ADMIN
+                              ? "Using your branch" 
+                              : "Select a branch (optional for Super Admin)"
+                          } />
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        <SelectItem value="none">No branch (Super Admin)</SelectItem>
+                        {user?.role === UserRole.SUPER_ADMIN && (
+                          <SelectItem value="none">No branch (Super Admin)</SelectItem>
+                        )}
                         {branches.map((branch) => (
                           <SelectItem key={branch.id} value={branch.id.toString()}>
                             {branch.name}
@@ -689,6 +739,11 @@ const UsersPage = () => {
                         ))}
                       </SelectContent>
                     </Select>
+                    {user?.role === UserRole.ADMIN && currentUser?.role !== UserRole.SUPER_ADMIN && currentAdminBranchId && (
+                      <p className="text-sm text-muted-foreground mt-1">
+                        Users will be assigned to your branch: {getBranchName(currentAdminBranchId)}
+                      </p>
+                    )}
                     <FormMessage />
                   </FormItem>
                 )}
