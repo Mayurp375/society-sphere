@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from 'react';
 import { Users, Plus, UploadCloud, User, Download } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -167,12 +168,31 @@ const MembersPage = () => {
     try {
       setIsLoading(true);
       
+      // Map form values to the society_members table schema
       const memberData = {
         user_id: values.user_id,
         society_id: values.society_id,
         flat_number: `${values.wing_building_no}-${values.flat_no}`,
         phone: values.primary_contact,
-        status: 'active'
+        status: 'active',
+        member_type: values.member_type,
+        flat_owner_name: values.flat_owner_name,
+        tenant_name: values.tenant_name,
+        wing_building_no: values.wing_building_no,
+        flat_type: values.flat_type,
+        email: values.email,
+        owner_contact: values.owner_contact,
+        tenant_contact: values.tenant_contact,
+        two_wheelers: values.two_wheelers,
+        four_wheelers: values.four_wheelers,
+        stilt: values.stilt,
+        parking_charges: values.parking_charges,
+        maintenance_charge: values.maintenance_charge,
+        outstanding: values.outstanding,
+        has_maid: values.has_maid,
+        has_pet: values.has_pet,
+        has_share_certificate: values.has_share_certificate,
+        remarks: values.remarks
       };
       
       const { error } = await getSocietyMembersTable().insert(memberData);
@@ -229,13 +249,36 @@ const MembersPage = () => {
           });
           
           return {
-            user_id: '',
+            user_id: rowData['USER_ID'] || '',  // Assuming this column exists or handled later
             society_id: selectedSociety,
             flat_number: `${rowData['WING/BUILDING NO']}-${rowData['FLAT NO.']}`,
             phone: rowData['PRIMARY CONTACT NO'],
-            status: 'active'
+            status: 'active',
+            member_type: rowData['Member Type'],
+            flat_owner_name: rowData['FLAT OWNER NAME'],
+            tenant_name: rowData['TENANT NAME'],
+            wing_building_no: rowData['WING/BUILDING NO'],
+            flat_no: rowData['FLAT NO.'],
+            flat_type: rowData['Flat Type'],
+            email: rowData['Email ID'],
+            owner_contact: rowData['OWNER CONTACT NO.'],
+            tenant_contact: rowData['TENANT CONTACT NO.'],
+            two_wheelers: parseInt(rowData['2 wheelers']) || 0,
+            four_wheelers: parseInt(rowData['4 wheeler']) || 0,
+            stilt: rowData['Stilt']?.toLowerCase() === 'yes',
+            parking_charges: parseFloat(rowData['Parking charges P.M.']) || 0,
+            maintenance_charge: parseFloat(rowData['Maintenance charge']) || 0,
+            outstanding: parseFloat(rowData['Outstanding']) || 0,
+            has_maid: rowData['Maid']?.toLowerCase() === 'yes',
+            has_pet: rowData['Pet']?.toLowerCase() === 'yes',
+            has_share_certificate: rowData['Share certificate']?.toLowerCase() === 'yes',
+            remarks: rowData['Remark']
           };
         });
+        
+        // For bulk upload, we need to handle the potential missing user_id
+        // For demonstration, we'll use a placeholder approach that would need refinement
+        // in a real application to properly link users
         
         if (processedRows.length > 0) {
           const { error } = await getSocietyMembersTable().insert(processedRows);
@@ -363,7 +406,7 @@ const MembersPage = () => {
                         {member.user?.name || 'Unknown User'}
                       </td>
                       <td className="py-3">{member.society?.name || 'Unknown Society'}</td>
-                      <td className="py-3 capitalize">Owner</td>
+                      <td className="py-3 capitalize">{member.member_type || 'Owner'}</td>
                       <td className="py-3">{member.flat_number || '--'}</td>
                       <td className="py-3">{member.phone || '--'}</td>
                       <td className="py-3">

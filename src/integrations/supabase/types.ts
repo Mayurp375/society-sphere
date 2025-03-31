@@ -97,6 +97,7 @@ export type Database = {
           end_date: string
           id: string
           location: string
+          recipients: string[] | null
           society_id: string | null
           start_date: string
           status: string
@@ -110,6 +111,7 @@ export type Database = {
           end_date: string
           id?: string
           location: string
+          recipients?: string[] | null
           society_id?: string | null
           start_date: string
           status?: string
@@ -123,6 +125,7 @@ export type Database = {
           end_date?: string
           id?: string
           location?: string
+          recipients?: string[] | null
           society_id?: string | null
           start_date?: string
           status?: string
@@ -194,30 +197,84 @@ export type Database = {
       society_members: {
         Row: {
           created_at: string | null
+          email: string | null
           flat_number: string
+          flat_owner_name: string | null
+          flat_type: string | null
+          four_wheelers: number | null
+          has_maid: boolean | null
+          has_pet: boolean | null
+          has_share_certificate: boolean | null
           id: string
+          maintenance_charge: number | null
+          member_type: string | null
+          outstanding: number | null
+          owner_contact: string | null
+          parking_charges: number | null
           phone: string
+          remarks: string | null
           society_id: string
           status: string
+          stilt: boolean | null
+          tenant_contact: string | null
+          tenant_name: string | null
+          two_wheelers: number | null
           user_id: string
+          wing_building_no: string | null
         }
         Insert: {
           created_at?: string | null
+          email?: string | null
           flat_number: string
+          flat_owner_name?: string | null
+          flat_type?: string | null
+          four_wheelers?: number | null
+          has_maid?: boolean | null
+          has_pet?: boolean | null
+          has_share_certificate?: boolean | null
           id?: string
+          maintenance_charge?: number | null
+          member_type?: string | null
+          outstanding?: number | null
+          owner_contact?: string | null
+          parking_charges?: number | null
           phone: string
+          remarks?: string | null
           society_id: string
           status?: string
+          stilt?: boolean | null
+          tenant_contact?: string | null
+          tenant_name?: string | null
+          two_wheelers?: number | null
           user_id: string
+          wing_building_no?: string | null
         }
         Update: {
           created_at?: string | null
+          email?: string | null
           flat_number?: string
+          flat_owner_name?: string | null
+          flat_type?: string | null
+          four_wheelers?: number | null
+          has_maid?: boolean | null
+          has_pet?: boolean | null
+          has_share_certificate?: boolean | null
           id?: string
+          maintenance_charge?: number | null
+          member_type?: string | null
+          outstanding?: number | null
+          owner_contact?: string | null
+          parking_charges?: number | null
           phone?: string
+          remarks?: string | null
           society_id?: string
           status?: string
+          stilt?: boolean | null
+          tenant_contact?: string | null
+          tenant_name?: string | null
+          two_wheelers?: number | null
           user_id?: string
+          wing_building_no?: string | null
         }
         Relationships: [
           {
@@ -287,12 +344,15 @@ export type Database = {
           created_at: string | null
           created_by: string
           description: string
+          flat_no: string | null
           id: string
+          location_of_issue: string | null
           priority: string
           society_id: string | null
           status: string
           title: string
           updated_at: string | null
+          wing_no: string | null
         }
         Insert: {
           assigned_to?: string | null
@@ -300,12 +360,15 @@ export type Database = {
           created_at?: string | null
           created_by: string
           description: string
+          flat_no?: string | null
           id?: string
+          location_of_issue?: string | null
           priority?: string
           society_id?: string | null
           status?: string
           title: string
           updated_at?: string | null
+          wing_no?: string | null
         }
         Update: {
           assigned_to?: string | null
@@ -313,12 +376,15 @@ export type Database = {
           created_at?: string | null
           created_by?: string
           description?: string
+          flat_no?: string | null
           id?: string
+          location_of_issue?: string | null
           priority?: string
           society_id?: string | null
           status?: string
           title?: string
           updated_at?: string | null
+          wing_no?: string | null
         }
         Relationships: [
           {
