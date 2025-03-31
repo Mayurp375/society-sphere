@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { Users, Plus, UploadCloud, User, Download } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -168,31 +167,15 @@ const MembersPage = () => {
     try {
       setIsLoading(true);
       
-      const { error } = await getSocietyMembersTable()
-        .insert({
-          user_id: values.user_id,
-          society_id: values.society_id,
-          member_type: values.member_type,
-          flat_owner_name: values.flat_owner_name,
-          tenant_name: values.tenant_name,
-          wing_building_no: values.wing_building_no,
-          flat_no: values.flat_no,
-          flat_type: values.flat_type,
-          primary_contact: values.primary_contact,
-          email: values.email,
-          owner_contact: values.owner_contact,
-          tenant_contact: values.tenant_contact,
-          two_wheelers: values.two_wheelers,
-          four_wheelers: values.four_wheelers,
-          stilt: values.stilt,
-          parking_charges: values.parking_charges,
-          maintenance_charge: values.maintenance_charge,
-          outstanding: values.outstanding,
-          has_maid: values.has_maid,
-          has_pet: values.has_pet,
-          has_share_certificate: values.has_share_certificate,
-          remarks: values.remarks,
-        });
+      const memberData = {
+        user_id: values.user_id,
+        society_id: values.society_id,
+        flat_number: `${values.wing_building_no}-${values.flat_no}`,
+        phone: values.primary_contact,
+        status: 'active'
+      };
+      
+      const { error } = await getSocietyMembersTable().insert(memberData);
       
       if (error) throw error;
       
@@ -212,7 +195,6 @@ const MembersPage = () => {
     const file = e.target.files?.[0];
     if (!file) return;
     
-    // Validate file type
     if (!file.name.endsWith('.csv')) {
       toast.error('Please upload a CSV file');
       return;
@@ -226,12 +208,10 @@ const MembersPage = () => {
     const reader = new FileReader();
     reader.onload = async (event) => {
       try {
-        // Process CSV data
         const csvData = event.target?.result as string;
         const rows = csvData.split('\n');
         const headers = rows[0].split(',');
         
-        // Validate headers
         const requiredHeaders = ['Member Type', 'FLAT OWNER NAME', 'WING/BUILDING NO', 'FLAT NO.', 'PRIMARY CONTACT NO'];
         const missingHeaders = requiredHeaders.filter(h => !headers.includes(h));
         
@@ -240,7 +220,6 @@ const MembersPage = () => {
           return;
         }
         
-        // Process data rows
         const processedRows = rows.slice(1).filter(row => row.trim()).map(row => {
           const values = row.split(',');
           const rowData: Record<string, any> = {};
@@ -250,31 +229,14 @@ const MembersPage = () => {
           });
           
           return {
+            user_id: '',
             society_id: selectedSociety,
-            member_type: rowData['Member Type'] || 'owner',
-            flat_owner_name: rowData['FLAT OWNER NAME'] || '',
-            tenant_name: rowData['TENANT NAME'] || '',
-            wing_building_no: rowData['WING/BUILDING NO'] || '',
-            flat_no: rowData['FLAT NO.'] || '',
-            flat_type: rowData['Flat Type'] || '1BHK',
-            primary_contact: rowData['PRIMARY CONTACT NO'] || '',
-            email: rowData['Email ID'] || '',
-            owner_contact: rowData['OWNER CONTACT NO.'] || '',
-            tenant_contact: rowData['TENANT CONTACT NO.'] || '',
-            two_wheelers: parseInt(rowData['2 wheelers'] || '0'),
-            four_wheelers: parseInt(rowData['4 wheeler'] || '0'),
-            stilt: rowData['Stilt'] === 'Yes',
-            parking_charges: parseFloat(rowData['Parking charges P.M.'] || '0'),
-            maintenance_charge: parseFloat(rowData['Maintenance charge'] || '0'),
-            outstanding: parseFloat(rowData['Outstanding'] || '0'),
-            has_maid: rowData['Maid'] === 'Yes',
-            has_pet: rowData['Pet'] === 'Yes',
-            has_share_certificate: rowData['Share certificate'] === 'Yes',
-            remarks: rowData['Remark'] || '',
+            flat_number: `${rowData['WING/BUILDING NO']}-${rowData['FLAT NO.']}`,
+            phone: rowData['PRIMARY CONTACT NO'],
+            status: 'active'
           };
         });
         
-        // Insert data into database
         if (processedRows.length > 0) {
           const { error } = await getSocietyMembersTable().insert(processedRows);
           
@@ -387,8 +349,7 @@ const MembersPage = () => {
                     <th className="text-left py-2 font-medium">Member</th>
                     <th className="text-left py-2 font-medium">Society</th>
                     <th className="text-left py-2 font-medium">Type</th>
-                    <th className="text-left py-2 font-medium">Wing/Building</th>
-                    <th className="text-left py-2 font-medium">Flat No.</th>
+                    <th className="text-left py-2 font-medium">Flat Number</th>
                     <th className="text-left py-2 font-medium">Contact</th>
                     <th className="text-left py-2 font-medium">Status</th>
                     {isAdminOrManager && <th className="text-left py-2 font-medium">Actions</th>}
@@ -402,10 +363,9 @@ const MembersPage = () => {
                         {member.user?.name || 'Unknown User'}
                       </td>
                       <td className="py-3">{member.society?.name || 'Unknown Society'}</td>
-                      <td className="py-3 capitalize">{member.member_type || 'Owner'}</td>
-                      <td className="py-3">{member.wing_building_no || '--'}</td>
-                      <td className="py-3">{member.flat_no || '--'}</td>
-                      <td className="py-3">{member.primary_contact || member.phone}</td>
+                      <td className="py-3 capitalize">Owner</td>
+                      <td className="py-3">{member.flat_number || '--'}</td>
+                      <td className="py-3">{member.phone || '--'}</td>
                       <td className="py-3">
                         <span className={`inline-block px-2 py-1 rounded-full text-xs ${
                           member.status === 'active' 
@@ -431,7 +391,6 @@ const MembersPage = () => {
         </div>
       </div>
 
-      {/* Add Member Dialog */}
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent className="md:max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
@@ -876,7 +835,6 @@ const MembersPage = () => {
         </DialogContent>
       </Dialog>
 
-      {/* Bulk Upload Dialog */}
       <Dialog open={isBulkDialogOpen} onOpenChange={setIsBulkDialogOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
