@@ -52,7 +52,15 @@ export const deleteSocietyWithRelations = async (societyId: string) => {
 export const deleteManagerWithValidation = async (managerId: string) => {
   try {
     // First, update any societies that reference this manager to have null manager_id
-    await supabase.from('societies').update({ manager_id: null }).eq('manager_id', managerId);
+    const { error: updateError } = await supabase
+      .from('societies')
+      .update({ manager_id: null })
+      .eq('manager_id', managerId);
+    
+    if (updateError) {
+      console.error('Error updating societies manager reference:', updateError);
+      throw updateError;
+    }
     
     // Then delete the manager
     const { error } = await supabase.from('auth_users').delete().eq('id', managerId);
@@ -60,7 +68,7 @@ export const deleteManagerWithValidation = async (managerId: string) => {
     return { error };
   } catch (error) {
     console.error('Error deleting manager:', error);
-    throw error;
+    return { error };
   }
 };
 
@@ -69,7 +77,33 @@ export const deleteBranchWithValidation = async (branchId: number) => {
   try {
     console.log(`Attempting to delete branch with ID: ${branchId}`);
     
-    // First, get all societies that reference this branch
+    // First, check for users associated with this branch
+    const { data: users, error: usersError } = await supabase
+      .from('auth_users')
+      .select('id')
+      .eq('branch_id', branchId);
+      
+    if (usersError) {
+      console.error('Error fetching users associated with branch:', usersError);
+      throw usersError;
+    }
+    
+    // If there are users with this branch_id, update them to have null branch_id
+    if (users && users.length > 0) {
+      console.log(`Found ${users.length} users associated with this branch, updating...`);
+      const { error: updateUsersError } = await supabase
+        .from('auth_users')
+        .update({ branch_id: null })
+        .eq('branch_id', branchId);
+        
+      if (updateUsersError) {
+        console.error('Error updating users branch reference:', updateUsersError);
+        throw updateUsersError;
+      }
+      console.log('Successfully updated users, removing branch reference');
+    }
+    
+    // Next, get all societies that reference this branch
     const { data: societies, error: fetchError } = await supabase
       .from('societies')
       .select('id')

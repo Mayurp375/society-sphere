@@ -163,20 +163,32 @@ const UsersPage = () => {
       const branch_id_value = data.branch_id === "none" ? null : 
                               data.branch_id ? parseInt(data.branch_id) : null;
       
+      console.log('Creating user with data:', {
+        email: data.email,
+        name: data.name,
+        password: data.password,
+        role: data.role,
+        branch_id: branch_id_value,
+        active: data.active
+      });
+      
       const { data: newUser, error } = await supabase
         .from('auth_users')
-        .insert({
+        .insert([{
           email: data.email,
           name: data.name,
           password: data.password,
           role: data.role,
           branch_id: branch_id_value,
           active: data.active
-        })
+        }])
         .select()
         .single();
       
-      if (error) throw error;
+      if (error) {
+        console.error('API Error creating user:', error);
+        throw error;
+      }
       
       const typedUser: AuthUser = {
         ...newUser,
