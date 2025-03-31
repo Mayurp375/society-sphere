@@ -1,10 +1,9 @@
-
 import { useState, useEffect } from 'react';
 import { UserPlus, Edit2, Trash2, Check, X, Search } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/lib/types';
-import { supabase } from '@/integrations/supabase/client';
+import { supabase, deleteManagerWithValidation } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -161,7 +160,6 @@ const UsersPage = () => {
 
   const handleAddUser = async (data: z.infer<typeof formSchema>) => {
     try {
-      // Convert branch_id string to number or null for database insertion
       const branch_id_value = data.branch_id === "none" ? null : 
                               data.branch_id ? parseInt(data.branch_id) : null;
       
@@ -199,7 +197,6 @@ const UsersPage = () => {
     if (!currentUser) return;
     
     try {
-      // Convert branch_id string to number or null for database update
       const branch_id_value = data.branch_id === "none" ? null : 
                               data.branch_id ? parseInt(data.branch_id) : null;
       
@@ -261,10 +258,7 @@ const UsersPage = () => {
     if (!currentUser) return;
     
     try {
-      const { error } = await supabase
-        .from('auth_users')
-        .delete()
-        .eq('id', currentUser.id);
+      const { error } = await deleteManagerWithValidation(currentUser.id);
       
       if (error) throw error;
       

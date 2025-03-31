@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
@@ -44,7 +43,7 @@ import { Plus, Edit, Trash2, Check, X, Settings } from 'lucide-react';
 import { Branch } from '@/lib/types';
 import { Separator } from '@/components/ui/separator';
 import { useToast } from '@/hooks/use-toast';
-import { supabase } from '@/integrations/supabase/client';
+import { supabase, deleteBranchWithValidation } from '@/integrations/supabase/client';
 import { Layout } from '@/components/layout/Layout';
 
 const BranchesPage: React.FC = () => {
@@ -143,7 +142,6 @@ const BranchesPage: React.FC = () => {
       return;
     }
 
-    // Validate that the ID is a number
     const branchId = parseInt(newBranch.id, 10);
     if (isNaN(branchId)) {
       toast({
@@ -159,7 +157,7 @@ const BranchesPage: React.FC = () => {
 
     try {
       console.log('Adding branch with data:', {
-        id: branchId, // Use the parsed integer instead of the string value
+        id: branchId,
         name: newBranch.name,
         client_name: newBranch.client_name,
         status: 'active',
@@ -171,7 +169,7 @@ const BranchesPage: React.FC = () => {
       const { data, error } = await supabase
         .from('branches')
         .insert({
-          id: branchId, // Use the parsed integer instead of the string value
+          id: branchId,
           name: newBranch.name,
           client_name: newBranch.client_name,
           status: 'active',
@@ -190,7 +188,6 @@ const BranchesPage: React.FC = () => {
         description: "Branch has been added successfully",
       });
 
-      // Add the new branch to the state
       if (data && data.length > 0) {
         const newBranchData = data[0];
         const formattedBranch: Branch = {
@@ -205,7 +202,6 @@ const BranchesPage: React.FC = () => {
         
         setBranches([...branches, formattedBranch]);
       } else {
-        // If we don't get data back, refetch branches
         fetchBranches();
       }
 
@@ -271,10 +267,7 @@ const BranchesPage: React.FC = () => {
     if (!branchToDelete) return;
 
     try {
-      const { error } = await supabase
-        .from('branches')
-        .delete()
-        .eq('id', branchToDelete);
+      const { error } = await deleteBranchWithValidation(branchToDelete);
 
       if (error) {
         throw error;

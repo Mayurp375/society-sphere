@@ -48,7 +48,7 @@ export const deleteSocietyWithRelations = async (societyId: string) => {
   }
 };
 
-// Utility function to handle manager deletion
+// Utility function to handle manager deletion with foreign key constraints
 export const deleteManagerWithValidation = async (managerId: string) => {
   try {
     // First, update any societies that reference this manager to have null manager_id
@@ -60,6 +60,22 @@ export const deleteManagerWithValidation = async (managerId: string) => {
     return { error };
   } catch (error) {
     console.error('Error deleting manager:', error);
+    throw error;
+  }
+};
+
+// Utility function to handle branch deletion with foreign key constraints
+export const deleteBranchWithValidation = async (branchId: number) => {
+  try {
+    // First, update any societies that reference this branch to have null branch_id
+    await supabase.from('societies').update({ branch_id: null }).eq('branch_id', branchId);
+    
+    // Then delete the branch
+    const { error } = await supabase.from('branches').delete().eq('id', branchId);
+    
+    return { error };
+  } catch (error) {
+    console.error('Error deleting branch:', error);
     throw error;
   }
 };
