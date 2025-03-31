@@ -21,11 +21,15 @@ const Login = () => {
     setIsLoading(true);
     
     try {
+      console.log("Attempting login with:", { email, password });
       const success = await login(email, password);
       
       if (success) {
         // If login is successful, navigate will be handled in AuthContext
         console.log("Login successful, navigating to dashboard");
+      } else {
+        // If login explicitly returns false (invalid credentials)
+        toast.error('Invalid credentials. Please try again.');
       }
     } catch (error) {
       console.error('Login error:', error);

@@ -1,3 +1,4 @@
+
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -11,7 +12,7 @@ interface User {
   name: string;
   role: UserRole;
   branchId?: number | null;
-  societyId?: string;
+  societyId?: string | null;
 }
 
 // Auth context type
@@ -71,18 +72,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setIsLoading(true);
     
     try {
-      // First, try legacy login
-      const foundUser = mockUsers.find(
-        u => u.userId === userIdOrEmail && u.password === password
+      console.log("Login attempt for:", userIdOrEmail);
+      
+      // First, try legacy login with email (case-insensitive comparison)
+      const foundUserByEmail = mockUsers.find(
+        u => u.userId.toLowerCase() === userIdOrEmail.toLowerCase() && u.password === password
       );
       
-      if (foundUser) {
+      if (foundUserByEmail) {
+        console.log("Found legacy user by email:", foundUserByEmail);
         // Create a user object without password
         const userInfo = {
-          id: foundUser.id.toString(),
-          userId: foundUser.userId,
-          name: foundUser.name,
-          role: foundUser.role
+          id: foundUserByEmail.id.toString(),
+          userId: foundUserByEmail.userId,
+          name: foundUserByEmail.name,
+          role: foundUserByEmail.role
         };
         
         // Store user in state and localStorage
@@ -94,19 +98,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return true;
       }
       
-      // If legacy login failed, try new supabase login
+      // If not found by exact email, try Supabase login
       const { data, error } = await supabase
         .from('auth_users')
-        .select('*, society_members!inner(society_id)')
-        .or(`email.eq.${userIdOrEmail}`)
+        .select('*, society_members(society_id)')
+        .or(`email.ilike.${userIdOrEmail}`)
         .eq('password', password)
         .eq('active', true)
         .single();
       
       if (error || !data) {
-        toast.error('Invalid credentials. Please try again.');
+        console.log("Supabase login failed:", error);
         return false;
       }
+      
+      console.log("Supabase login successful:", data);
       
       // Update last login timestamp
       await supabase
@@ -139,7 +145,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return true;
     } catch (error) {
       console.error('Login error:', error);
-      toast.error('An error occurred during login. Please try again.');
       return false;
     } finally {
       setIsLoading(false);
