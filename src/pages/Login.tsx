@@ -1,6 +1,6 @@
 
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { Building2, Info } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
@@ -14,8 +14,17 @@ const Login = () => {
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { login } = useAuth();
+  const { login, isAuthenticated } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+
+  // Redirect if already authenticated
+  const from = (location.state as any)?.from?.pathname || '/dashboard';
+  
+  if (isAuthenticated) {
+    navigate(from, { replace: true });
+    return null;
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -27,8 +36,8 @@ const Login = () => {
       const success = await login(email, password);
       
       if (success) {
-        // If login is successful, navigate will be handled in AuthContext
-        console.log("Login successful, navigating to dashboard");
+        // Login successful - navigation will be handled in AuthContext
+        console.log("Login successful");
       } else {
         // If login explicitly returns false (invalid credentials)
         setError('Invalid credentials. Please try again.');
@@ -121,7 +130,7 @@ const Login = () => {
 
       <div className="mt-8 text-center text-sm text-gray-600">
         <div>Test accounts:</div>
-        <div>Super Admin: AbhiVD / Abhi@321 or MayurVP@example.com / Mayur@321</div>
+        <div>Super Admin: AbhiVD / Abhi@321 or MayurVP / Mayur@321</div>
         <div>Admin: admin1@example.com / 1</div>
         <div>Other roles: manager1@example.com, sct1@example.com, committee1@example.com, member1@example.com (all with password: 1)</div>
       </div>

@@ -1,5 +1,5 @@
 
-import { Navigate, Outlet } from 'react-router-dom';
+import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/lib/types';
 import DashboardLayout from '@/layouts/DashboardLayout';
@@ -11,6 +11,7 @@ interface ProtectedRouteProps {
 
 const ProtectedRoute = ({ allowedRoles, redirectPath = "/unauthorized" }: ProtectedRouteProps) => {
   const { user, isAuthenticated, isLoading, hasPermission } = useAuth();
+  const location = useLocation();
 
   // Show loading state
   if (isLoading) {
@@ -21,9 +22,9 @@ const ProtectedRoute = ({ allowedRoles, redirectPath = "/unauthorized" }: Protec
     );
   }
 
-  // If not authenticated, redirect to login
+  // If not authenticated, redirect to login with return path
   if (!isAuthenticated) {
-    return <Navigate to="/login" replace />;
+    return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
   // If allowedRoles is specified, check permissions
