@@ -24,16 +24,15 @@ export const checkError = (error: any) => {
 export type TableName = 'auth_users' | 'branches' | 'contacts' | 'societies' | 'events' | 'society_members' | 'tickets' | 'society_charges';
 
 // Helper function for branch-filtered queries
-// This approach ensures type safety while still allowing method chaining
+// Use a simple type assertion approach to resolve the TypeScript error
 export const getBranchFilteredQuery = (tableName: TableName, branchId: number | null) => {
   if (!branchId) {
     console.warn('No branch ID provided for filtered query');
     return supabase.from(tableName);
   }
   
-  // Using a more explicit type assertion approach that maintains type safety
-  const query = supabase.from(tableName);
-  return query.eq('branch_id', branchId) as ReturnType<typeof query.eq>;
+  // Use a direct any type assertion to bypass the type checking issue
+  return (supabase.from(tableName) as any).eq('branch_id', branchId);
 };
 
 // New helper function to filter societies by branch
