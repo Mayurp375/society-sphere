@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
-import { toast } from 'sonner';
+import { toast } from '@/hooks/use-toast';
 
 const Login = () => {
   const [email, setEmail] = useState('');
@@ -53,10 +53,10 @@ const Login = () => {
   };
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-gradient-to-b from-society-100 to-society-200 p-4">
+    <div className="flex min-h-screen flex-col items-center justify-center bg-gradient-to-b from-slate-100 to-slate-200 p-4">
       <div className="mb-8 flex items-center gap-2">
-        <Building2 className="h-8 w-8 text-society-800" />
-        <h1 className="text-3xl font-bold text-society-900">SocietySphere</h1>
+        <Building2 className="h-8 w-8 text-primary" />
+        <h1 className="text-3xl font-bold text-primary">SocietySphere</h1>
       </div>
       
       <Card className="w-full max-w-md shadow-lg">
@@ -70,7 +70,7 @@ const Login = () => {
         <form onSubmit={handleSubmit}>
           <CardContent className="space-y-4">
             {error && (
-              <div className="bg-red-50 border border-red-200 text-red-800 rounded-md p-3 text-sm">
+              <div className="bg-destructive/10 border border-destructive/20 text-destructive rounded-md p-3 text-sm">
                 {error}
               </div>
             )}
@@ -112,7 +112,7 @@ const Login = () => {
           <CardFooter>
             <Button 
               type="submit" 
-              className="w-full bg-society-700 hover:bg-society-800"
+              className="w-full"
               disabled={isLoading}
             >
               {isLoading ? (
@@ -128,7 +128,7 @@ const Login = () => {
         </form>
       </Card>
 
-      <div className="mt-8 text-center text-sm text-gray-600">
+      <div className="mt-8 text-center text-sm text-muted-foreground">
         <div>Test accounts:</div>
         <div>Super Admin: AbhiVD / Abhi@321 or MayurVP / Mayur@321</div>
         <div>Admin: admin1@example.com / 1</div>
