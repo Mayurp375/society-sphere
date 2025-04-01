@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Building, Plus, Edit, Trash, CreditCard } from 'lucide-react';
+import { Building, Plus, Edit, Trash, CreditCard, FilePlus, Calculator } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/lib/types';
 import PageLayout from '@/components/layout/PageLayout';
@@ -57,6 +57,7 @@ const chargesFormSchema = z.object({
   parking_charge: z.number().min(0, { message: "Must be a positive number" }),
   fine_charge: z.number().min(0, { message: "Must be a positive number" }),
   outstanding_charge: z.number().min(0, { message: "Must be a positive number" }),
+  sqft_rate: z.number().min(0, { message: "Must be a positive number" }),
 });
 
 const SocietiesPage = () => {
@@ -103,6 +104,7 @@ const SocietiesPage = () => {
       parking_charge: 0,
       fine_charge: 0,
       outstanding_charge: 0,
+      sqft_rate: 0,
     },
   });
 
@@ -302,6 +304,7 @@ const SocietiesPage = () => {
       parking_charge: existingCharges?.parking_charge || 0,
       fine_charge: existingCharges?.fine_charge || 0,
       outstanding_charge: existingCharges?.outstanding_charge || 0,
+      sqft_rate: existingCharges?.sqft_rate || 0,
     });
     
     setIsChargesDialogOpen(true);
@@ -326,6 +329,7 @@ const SocietiesPage = () => {
             parking_charge: values.parking_charge,
             fine_charge: values.fine_charge,
             outstanding_charge: values.outstanding_charge,
+            sqft_rate: values.sqft_rate,
           })
           .eq('society_id', selectedSociety.id);
         
@@ -340,6 +344,7 @@ const SocietiesPage = () => {
             parking_charge: values.parking_charge,
             fine_charge: values.fine_charge,
             outstanding_charge: values.outstanding_charge,
+            sqft_rate: values.sqft_rate,
           });
         
         if (error) throw error;
@@ -459,6 +464,7 @@ const SocietiesPage = () => {
                   <TableRow>
                     <TableHead>Society</TableHead>
                     <TableHead>Maintenance</TableHead>
+                    <TableHead>Rate per sq.ft</TableHead>
                     <TableHead>Stilt Charges</TableHead>
                     <TableHead>Parking Charges</TableHead>
                     <TableHead>Fine Charges</TableHead>
@@ -473,6 +479,7 @@ const SocietiesPage = () => {
                       <TableRow key={`charges-${society.id}`}>
                         <TableCell>{society.name}</TableCell>
                         <TableCell>₹{charges.maintenance_charge || 0}</TableCell>
+                        <TableCell>₹{charges.sqft_rate || 0}/sq.ft</TableCell>
                         <TableCell>₹{charges.stilt_charge || 0}</TableCell>
                         <TableCell>₹{charges.parking_charge || 0}</TableCell>
                         <TableCell>₹{charges.fine_charge || 0}</TableCell>
@@ -724,6 +731,25 @@ const SocietiesPage = () => {
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Maintenance Charge (₹)</FormLabel>
+                    <FormControl>
+                      <Input 
+                        type="number" 
+                        {...field} 
+                        onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
+                        placeholder="0.00" 
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              
+              <FormField
+                control={chargesForm.control}
+                name="sqft_rate"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Rate per Sq.Ft (₹)</FormLabel>
                     <FormControl>
                       <Input 
                         type="number" 

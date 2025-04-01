@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { UserPlus, Edit2, Trash2, Check, X, Search } from 'lucide-react';
+import { UserPlus, Edit2, Trash2, Check, X, Search, Phone } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/lib/types';
@@ -7,51 +7,6 @@ import { supabase, deleteManagerWithValidation } from '@/integrations/supabase/c
 import { toast } from 'sonner';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
-
-import PageLayout from '@/components/layout/PageLayout';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { 
-  Dialog, 
-  DialogContent, 
-  DialogDescription, 
-  DialogFooter, 
-  DialogHeader, 
-  DialogTitle 
-} from '@/components/ui/dialog';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow
-} from '@/components/ui/table';
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from '@/components/ui/form';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 
 interface AuthUser {
   id: string;
@@ -62,6 +17,7 @@ interface AuthUser {
   active: boolean;
   created_at: string;
   last_login: string | null;
+  phone: string | null;
 }
 
 interface Branch {
@@ -76,6 +32,7 @@ const formSchema = z.object({
   role: z.string({required_error: "Please select a role"}),
   branch_id: z.string().optional(),
   active: z.boolean().default(true),
+  phone: z.string().optional(),
 });
 
 const mapStringToUserRole = (role: string): UserRole => {
@@ -110,7 +67,8 @@ const UsersPage = () => {
       password: '',
       role: '',
       branch_id: 'none',
-      active: true
+      active: true,
+      phone: ''
     }
   });
 
@@ -179,7 +137,10 @@ const UsersPage = () => {
     try {
       let branch_id_value = null;
       
-      if (user?.role === UserRole.ADMIN && currentAdminBranchId) {
+      if (user?.role === UserRole.ADMIN && data.role === 'MANAGER' && currentAdminBranchId) {
+        branch_id_value = currentAdminBranchId;
+        console.log('Auto-assigning manager to admin branch:', currentAdminBranchId);
+      } else if (user?.role === UserRole.ADMIN && currentAdminBranchId) {
         branch_id_value = currentAdminBranchId;
       } else if (data.branch_id && data.branch_id !== "none") {
         branch_id_value = parseInt(data.branch_id);
@@ -191,7 +152,8 @@ const UsersPage = () => {
         password: data.password,
         role: data.role,
         branch_id: branch_id_value,
-        active: data.active
+        active: data.active,
+        phone: data.phone || null
       });
       
       const { data: newUser, error } = await supabase
@@ -202,7 +164,8 @@ const UsersPage = () => {
           password: data.password,
           role: data.role,
           branch_id: branch_id_value,
-          active: data.active
+          active: data.active,
+          phone: data.phone || null
         }])
         .select()
         .single();
@@ -234,6 +197,10 @@ const UsersPage = () => {
       let branch_id_value = null;
       
       if (user?.role === UserRole.ADMIN && 
+          data.role === 'MANAGER' && 
+          currentAdminBranchId) {
+        branch_id_value = currentAdminBranchId;
+      } else if (user?.role === UserRole.ADMIN && 
           currentUser.role !== UserRole.SUPER_ADMIN && 
           currentAdminBranchId) {
         branch_id_value = currentAdminBranchId;
@@ -246,7 +213,8 @@ const UsersPage = () => {
         name: data.name,
         role: data.role,
         branch_id: branch_id_value,
-        active: data.active
+        active: data.active,
+        phone: data.phone || null
       };
       
       if (data.password) {
@@ -285,7 +253,8 @@ const UsersPage = () => {
       password: '',
       role: user.role,
       branch_id: user.branch_id === null ? 'none' : user.branch_id.toString(),
-      active: user.active
+      active: user.active,
+      phone: user.phone || ''
     });
     setIsEditDialogOpen(true);
   };
@@ -377,7 +346,8 @@ const UsersPage = () => {
               password: '',
               role: '',
               branch_id: defaultBranchId,
-              active: true
+              active: true,
+              phone: ''
             });
             setIsAddDialogOpen(true);
           }}>
@@ -397,6 +367,7 @@ const UsersPage = () => {
                 <TableRow>
                   <TableHead>Name</TableHead>
                   <TableHead>Email</TableHead>
+                  <TableHead>Phone</TableHead>
                   <TableHead>Role</TableHead>
                   <TableHead>Branch</TableHead>
                   <TableHead>Status</TableHead>
@@ -408,7 +379,7 @@ const UsersPage = () => {
               <TableBody>
                 {filteredUsers.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={8} className="text-center py-10 text-muted-foreground">
+                    <TableCell colSpan={9} className="text-center py-10 text-muted-foreground">
                       No users found
                     </TableCell>
                   </TableRow>
@@ -417,6 +388,7 @@ const UsersPage = () => {
                     <TableRow key={user.id}>
                       <TableCell className="font-medium">{user.name}</TableCell>
                       <TableCell>{user.email}</TableCell>
+                      <TableCell>{user.phone || 'N/A'}</TableCell>
                       <TableCell>{formatRole(user.role)}</TableCell>
                       <TableCell>{getBranchName(user.branch_id)}</TableCell>
                       <TableCell>
@@ -511,6 +483,20 @@ const UsersPage = () => {
               
               <FormField
                 control={form.control}
+                name="phone"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Phone Number</FormLabel>
+                    <FormControl>
+                      <Input {...field} placeholder="+91 1234567890" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              
+              <FormField
+                control={form.control}
                 name="password"
                 render={({ field }) => (
                   <FormItem>
@@ -585,7 +571,11 @@ const UsersPage = () => {
                     </Select>
                     {user?.role === UserRole.ADMIN && currentAdminBranchId && (
                       <p className="text-sm text-muted-foreground mt-1">
-                        New users will be assigned to your branch: {getBranchName(currentAdminBranchId)}
+                        {form.watch('role') === 'MANAGER' 
+                          ? 'Managers will be automatically assigned to your branch: ' 
+                          : 'New users will be assigned to your branch: '
+                        }
+                        {getBranchName(currentAdminBranchId)}
                       </p>
                     )}
                     <FormMessage />
@@ -663,6 +653,20 @@ const UsersPage = () => {
               
               <FormField
                 control={form.control}
+                name="phone"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Phone Number</FormLabel>
+                    <FormControl>
+                      <Input {...field} placeholder="+91 1234567890" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              
+              <FormField
+                control={form.control}
                 name="password"
                 render={({ field }) => (
                   <FormItem>
@@ -703,6 +707,11 @@ const UsersPage = () => {
                         <SelectItem value="MEMBER">Member</SelectItem>
                       </SelectContent>
                     </Select>
+                    {user?.role === UserRole.ADMIN && form.watch('role') === 'MANAGER' && currentAdminBranchId && (
+                      <p className="text-sm text-muted-foreground mt-1">
+                        Managers must be assigned to your branch: {getBranchName(currentAdminBranchId)}
+                      </p>
+                    )}
                     <FormMessage />
                   </FormItem>
                 )}
@@ -717,12 +726,13 @@ const UsersPage = () => {
                     <Select 
                       onValueChange={field.onChange} 
                       value={field.value?.toString() || "none"}
-                      disabled={user?.role === UserRole.ADMIN && currentUser?.role !== UserRole.SUPER_ADMIN}
+                      disabled={user?.role === UserRole.ADMIN && (currentUser?.role !== UserRole.SUPER_ADMIN || form.watch('role') === 'MANAGER')}
                     >
                       <FormControl>
                         <SelectTrigger>
                           <SelectValue placeholder={
-                            user?.role === UserRole.ADMIN && currentUser?.role !== UserRole.SUPER_ADMIN
+                            (user?.role === UserRole.ADMIN && currentUser?.role !== UserRole.SUPER_ADMIN) || 
+                            (user?.role === UserRole.ADMIN && form.watch('role') === 'MANAGER')
                               ? "Using your branch" 
                               : "Select a branch (optional for Super Admin)"
                           } />

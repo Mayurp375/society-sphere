@@ -19,6 +19,7 @@ export type Database = {
           last_login: string | null
           name: string
           password: string
+          phone: string | null
           role: string
         }
         Insert: {
@@ -30,6 +31,7 @@ export type Database = {
           last_login?: string | null
           name: string
           password: string
+          phone?: string | null
           role: string
         }
         Update: {
@@ -41,6 +43,7 @@ export type Database = {
           last_login?: string | null
           name?: string
           password?: string
+          phone?: string | null
           role?: string
         }
         Relationships: [
@@ -250,6 +253,7 @@ export type Database = {
           outstanding_charge: number | null
           parking_charge: number | null
           society_id: string
+          sqft_rate: number | null
           stilt_charge: number | null
           updated_at: string | null
         }
@@ -261,6 +265,7 @@ export type Database = {
           outstanding_charge?: number | null
           parking_charge?: number | null
           society_id: string
+          sqft_rate?: number | null
           stilt_charge?: number | null
           updated_at?: string | null
         }
@@ -272,6 +277,7 @@ export type Database = {
           outstanding_charge?: number | null
           parking_charge?: number | null
           society_id?: string
+          sqft_rate?: number | null
           stilt_charge?: number | null
           updated_at?: string | null
         }
@@ -289,6 +295,7 @@ export type Database = {
         Row: {
           created_at: string | null
           email: string | null
+          flat_area_sqft: number | null
           flat_number: string
           flat_owner_name: string | null
           flat_type: string | null
@@ -316,6 +323,7 @@ export type Database = {
         Insert: {
           created_at?: string | null
           email?: string | null
+          flat_area_sqft?: number | null
           flat_number: string
           flat_owner_name?: string | null
           flat_type?: string | null
@@ -343,6 +351,7 @@ export type Database = {
         Update: {
           created_at?: string | null
           email?: string | null
+          flat_area_sqft?: number | null
           flat_number?: string
           flat_owner_name?: string | null
           flat_type?: string | null

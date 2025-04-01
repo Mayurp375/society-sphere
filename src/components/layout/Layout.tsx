@@ -9,22 +9,12 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
   const { user } = useAuth();
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = React.useState(true);
-  const isMobile = window.innerWidth < 768;
-  
-  // Close sidebar on route change in mobile view
-  useEffect(() => {
-    if (isMobile) {
-      setSidebarOpen(false);
-    }
-  }, [location.pathname, isMobile]);
   
   // Set initial sidebar state based on screen size
   useEffect(() => {
     const handleResize = () => {
-      const mobile = window.innerWidth < 768;
-      if (mobile !== isMobile) {
-        setSidebarOpen(!mobile);
-      }
+      const isMobile = window.innerWidth < 768;
+      setSidebarOpen(!isMobile);
     };
     
     window.addEventListener('resize', handleResize);
@@ -33,8 +23,15 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
     return () => window.removeEventListener('resize', handleResize);
   }, []);
   
+  // Close sidebar on route change in mobile view
+  useEffect(() => {
+    if (window.innerWidth < 768) {
+      setSidebarOpen(false);
+    }
+  }, [location.pathname]);
+  
   return (
-    <SidebarProvider defaultOpen={!isMobile} open={sidebarOpen} onOpenChange={setSidebarOpen}>
+    <SidebarProvider defaultOpen={window.innerWidth >= 768} open={sidebarOpen} onOpenChange={setSidebarOpen}>
       <div className="min-h-screen bg-background flex w-full">
         <AppSidebar />
         <div className="flex-1 w-full overflow-y-auto">
