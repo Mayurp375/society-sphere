@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from 'react';
 import { Building, Plus, Edit, Trash, CreditCard, FilePlus, Calculator } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -25,7 +26,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
-import { supabase, getSocietiesTable, deleteSocietyWithRelations } from '@/integrations/supabase/client';
+import { supabase, getSocietiesTable, deleteSocietyWithRelations, getBranchSocieties } from '@/integrations/supabase/client';
 import { Society } from '@/lib/database.types';
 import {
   Select,
@@ -135,12 +136,23 @@ const SocietiesPage = () => {
   const fetchSocieties = async () => {
     try {
       setIsLoading(true);
-      const { data, error } = await getSocietiesTable()
-        .select('*');
       
-      if (error) throw error;
-      
-      setSocieties(data || []);
+      // If user is admin and has a branch ID, only fetch societies for that branch
+      if (isAdmin && adminBranchId) {
+        const { data, error } = await getBranchSocieties(adminBranchId);
+        
+        if (error) throw error;
+        
+        setSocieties(data || []);
+      } else {
+        // For super admins or if no branch ID, fetch all societies
+        const { data, error } = await getSocietiesTable()
+          .select('*');
+        
+        if (error) throw error;
+        
+        setSocieties(data || []);
+      }
     } catch (error: any) {
       console.error('Error fetching societies:', error);
       toast.error('Failed to fetch societies');
@@ -378,14 +390,6 @@ const SocietiesPage = () => {
           )}
         </div>
         
-        {isAdmin && adminBranchId && (
-          <div className="bg-blue-50 border border-blue-200 rounded-md p-4 text-blue-800">
-            <p className="text-sm">
-              New societies will be automatically assigned to your branch. Only managers from your branch can be assigned to societies.
-            </p>
-          </div>
-        )}
-        
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="bg-card rounded-lg border p-6">
             <h3 className="font-medium mb-2">Total Societies</h3>
@@ -573,12 +577,6 @@ const SocietiesPage = () => {
                 )}
               />
               
-              {adminBranchId && (
-                <div className="text-sm text-muted-foreground mb-2">
-                  This society will be assigned to your branch.
-                </div>
-              )}
-              
               <DialogFooter className="pt-4">
                 <Button variant="outline" type="button" onClick={() => setIsDialogOpen(false)} disabled={isLoading}>
                   Cancel
@@ -659,12 +657,6 @@ const SocietiesPage = () => {
                   </FormItem>
                 )}
               />
-              
-              {isAdmin && adminBranchId && selectedSociety && (
-                <div className="text-sm text-muted-foreground mb-2">
-                  Branch assignment cannot be changed after creation.
-                </div>
-              )}
               
               <DialogFooter className="pt-4">
                 <Button variant="outline" type="button" onClick={() => setIsEditDialogOpen(false)} disabled={isLoading}>
