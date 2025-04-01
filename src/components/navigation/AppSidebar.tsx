@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/lib/types';
+import { useIsMobile } from '@/hooks/use-mobile';
 import {
   Sidebar,
   SidebarContent,
@@ -29,17 +30,35 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-  SidebarSeparator
+  SidebarSeparator,
+  useSidebar
 } from '@/components/ui/sidebar';
 
 export const AppSidebar: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, logout } = useAuth();
+  const { setOpen, isMobile } = useSidebar();
 
   // Check if the current path matches the given path
   const isActive = (path: string) => {
     return location.pathname === path || location.pathname.startsWith(`${path}/`);
+  };
+
+  // Handle navigation with sidebar closing for mobile
+  const handleNavigate = (path: string) => {
+    navigate(path);
+    if (isMobile) {
+      setOpen(false);
+    }
+  };
+
+  // Handle logout with sidebar closing for mobile
+  const handleLogout = () => {
+    if (isMobile) {
+      setOpen(false);
+    }
+    logout();
   };
 
   // Get menu items based on user role
@@ -208,7 +227,7 @@ export const AppSidebar: React.FC = () => {
                 <SidebarMenuItem key={item.path}>
                   <SidebarMenuButton 
                     isActive={isActive(item.path)}
-                    onClick={() => navigate(item.path)}
+                    onClick={() => handleNavigate(item.path)}
                     tooltip={item.title}
                   >
                     <item.icon />
@@ -232,7 +251,7 @@ export const AppSidebar: React.FC = () => {
                     <SidebarMenuItem key={item.path}>
                       <SidebarMenuButton 
                         isActive={isActive(item.path)}
-                        onClick={() => navigate(item.path)}
+                        onClick={() => handleNavigate(item.path)}
                         tooltip={item.title}
                       >
                         <item.icon />
@@ -258,7 +277,7 @@ export const AppSidebar: React.FC = () => {
                     <SidebarMenuItem key={item.path}>
                       <SidebarMenuButton 
                         isActive={isActive(item.path)}
-                        onClick={() => navigate(item.path)}
+                        onClick={() => handleNavigate(item.path)}
                         tooltip={item.title}
                       >
                         <item.icon />
@@ -284,7 +303,7 @@ export const AppSidebar: React.FC = () => {
                     <SidebarMenuItem key={item.path}>
                       <SidebarMenuButton 
                         isActive={isActive(item.path)}
-                        onClick={() => navigate(item.path)}
+                        onClick={() => handleNavigate(item.path)}
                         tooltip={item.title}
                       >
                         <item.icon />
@@ -302,13 +321,13 @@ export const AppSidebar: React.FC = () => {
       <SidebarFooter className="p-4">
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton onClick={() => navigate('/help')}>
+            <SidebarMenuButton onClick={() => handleNavigate('/help')}>
               <HelpCircle />
               <span>Help & Support</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>
-            <SidebarMenuButton onClick={logout}>
+            <SidebarMenuButton onClick={handleLogout}>
               <LogOut />
               <span>Logout</span>
             </SidebarMenuButton>
