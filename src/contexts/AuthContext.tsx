@@ -23,6 +23,7 @@ interface AuthContextType {
   login: (userIdOrEmail: string, password: string) => Promise<boolean>;
   logout: () => void;
   hasPermission: (allowedRoles: UserRole[]) => boolean;
+  setBranchFilter: (branchId: number | null) => void; // New function to set branch filter
 }
 
 // Create the auth context
@@ -81,6 +82,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     
     checkAuth();
   }, []);
+
+  // Function to set branch filter for super admins
+  const setBranchFilter = (branchId: number | null) => {
+    if (!user) return;
+    
+    // Update user with new branch filter
+    const updatedUser = {
+      ...user,
+      branchId: branchId
+    };
+    
+    // Update state and storage
+    setUser(updatedUser);
+    localStorage.setItem('user', JSON.stringify(updatedUser));
+    
+    toast.success(branchId 
+      ? `Filtering data for Branch ID: ${branchId}` 
+      : 'Showing data from all branches');
+  };
 
   // Login function - supports both legacy and new authentication
   const login = async (userIdOrEmail: string, password: string): Promise<boolean> => {
@@ -196,7 +216,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         isLoading, 
         login, 
         logout,
-        hasPermission
+        hasPermission,
+        setBranchFilter
       }}
     >
       {children}

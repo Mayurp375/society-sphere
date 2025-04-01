@@ -12,7 +12,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from '@/components/ui/dialog';
 import {
   Form,
@@ -27,7 +26,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
-import { supabase } from '@/integrations/supabase/client';
+import { supabase, getBranchUsers } from '@/integrations/supabase/client';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -56,6 +55,7 @@ const ManagersPage = () => {
   const [adminBranchId, setAdminBranchId] = useState<number | null>(null);
 
   const isAdmin = user?.role === UserRole.ADMIN;
+  const isSuperAdmin = user?.role === UserRole.SUPER_ADMIN;
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -80,19 +80,29 @@ const ManagersPage = () => {
   // Fetch the admin's branch ID
   useEffect(() => {
     const fetchAdminBranch = async () => {
-      if (user && user.role === UserRole.ADMIN) {
+      if (user) {
         try {
-          const { data, error } = await supabase
-            .from('auth_users')
-            .select('branch_id')
-            .eq('id', user.id)
-            .single();
-          
-          if (error) throw error;
-          
-          setAdminBranchId(data.branch_id);
+          // If user is an admin, use their branch ID
+          if (user.role === UserRole.ADMIN) {
+            const { data, error } = await supabase
+              .from('auth_users')
+              .select('branch_id')
+              .eq('id', user.id)
+              .single();
+            
+            if (error) throw error;
+            setAdminBranchId(data.branch_id);
+          } 
+          // If user is a super admin, they can see all branches unless they specifically set a branch filter
+          else if (user.role === UserRole.SUPER_ADMIN) {
+            setAdminBranchId(user.branchId); // This could be null for all branches
+          }
+          // For other users, use their assigned branch
+          else if (user.branchId) {
+            setAdminBranchId(user.branchId);
+          }
         } catch (error) {
-          console.error('Error fetching admin branch:', error);
+          console.error('Error fetching branch information:', error);
         }
       }
     };
@@ -103,14 +113,32 @@ const ManagersPage = () => {
   const fetchManagers = async () => {
     try {
       setIsLoading(true);
-      const { data, error } = await supabase
-        .from('auth_users')
-        .select('*')
-        .eq('role', 'MANAGER');
       
-      if (error) throw error;
-      
-      setManagers(data || []);
+      // For super admins without a branch filter, show all managers
+      if (isSuperAdmin && !adminBranchId) {
+        const { data, error } = await supabase
+          .from('auth_users')
+          .select('*')
+          .eq('role', 'MANAGER');
+        
+        if (error) throw error;
+        setManagers(data || []);
+      } 
+      // For all other cases, filter by branch ID
+      else if (adminBranchId) {
+        const { data, error } = await getBranchUsers(adminBranchId);
+        
+        if (error) throw error;
+        
+        // Filter for only MANAGER role
+        const branchManagers = data?.filter(user => user.role === 'MANAGER') || [];
+        console.log(`Found ${branchManagers.length} managers for branch ID: ${adminBranchId}`);
+        setManagers(branchManagers);
+      } else {
+        // If no branch ID is available, show no managers
+        console.warn('No branch ID available for filtering managers');
+        setManagers([]);
+      }
     } catch (error: any) {
       console.error('Error fetching managers:', error);
       toast.error('Failed to fetch managers');
@@ -121,10 +149,17 @@ const ManagersPage = () => {
 
   const fetchManagerSocieties = async (managerId: string) => {
     try {
-      const { data, error } = await supabase
+      let query = supabase
         .from('societies')
         .select('*')
         .eq('manager_id', managerId);
+      
+      // Add branch filter if not super admin or super admin with branch filter
+      if (adminBranchId && (!isSuperAdmin || (isSuperAdmin && adminBranchId))) {
+        query = query.eq('branch_id', adminBranchId);
+      }
+      
+      const { data, error } = await query;
       
       if (error) throw error;
       
@@ -136,12 +171,20 @@ const ManagersPage = () => {
   };
 
   useEffect(() => {
-    fetchManagers();
-  }, []);
+    // Only fetch if we have determined the branch context
+    if (adminBranchId !== undefined) {
+      fetchManagers();
+    }
+  }, [adminBranchId]);
 
   const onSubmit = async (values: z.infer<typeof formSchema>) => {
     try {
       setIsLoading(true);
+      
+      if (!adminBranchId && !isSuperAdmin) {
+        toast.error('No branch assigned. Cannot create manager.');
+        return;
+      }
       
       // Insert the manager data as a user with MANAGER role and admin's branch ID
       const { error } = await supabase
@@ -252,10 +295,14 @@ const ManagersPage = () => {
       <div className="space-y-6">
         <div className="flex justify-between items-center">
           <p className="text-muted-foreground">
-            Manage society managers and their assignments.
+            {adminBranchId 
+              ? `Manage managers for your branch`
+              : isSuperAdmin 
+                ? 'Manage all managers across all branches' 
+                : 'Manage managers'}
           </p>
           
-          {isAdmin && (
+          {(isAdmin || isSuperAdmin) && (
             <Button onClick={() => setIsDialogOpen(true)}>
               <Plus className="h-4 w-4 mr-2" />
               Add Manager
@@ -263,11 +310,22 @@ const ManagersPage = () => {
           )}
         </div>
         
-        {/* Admin branch info message */}
-        {isAdmin && adminBranchId && (
+        {/* Branch info message */}
+        {adminBranchId && (
           <div className="bg-blue-50 border border-blue-200 rounded-md p-4 text-blue-800">
             <p className="text-sm">
-              New managers will be automatically assigned to your branch. Branch assignments cannot be changed after creation.
+              {isAdmin 
+                ? `You are viewing and managing managers for your branch (Branch ID: ${adminBranchId}).` 
+                : `You are viewing and managing managers for Branch ID: ${adminBranchId}.`}
+            </p>
+          </div>
+        )}
+        
+        {/* If super admin without branch filter, show a message */}
+        {isSuperAdmin && !adminBranchId && (
+          <div className="bg-amber-50 border border-amber-200 rounded-md p-4 text-amber-800">
+            <p className="text-sm">
+              You are viewing all managers across all branches. To filter by branch, please select a branch.
             </p>
           </div>
         )}
@@ -289,9 +347,16 @@ const ManagersPage = () => {
         
         <div className="bg-card rounded-lg border p-6">
           <h3 className="font-medium mb-4">Manager Directory</h3>
-          {managers.length === 0 ? (
+          {isLoading ? (
+            <div className="text-center p-8">
+              <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent mx-auto"></div>
+              <p className="mt-2 text-sm text-muted-foreground">Loading managers...</p>
+            </div>
+          ) : managers.length === 0 ? (
             <div className="text-center p-8 text-muted-foreground">
-              No managers found. Add a manager to get started.
+              {adminBranchId 
+                ? 'No managers found for this branch. Add a manager to get started.'
+                : 'No managers found. Add a manager to get started.'}
             </div>
           ) : (
             <div className="overflow-x-auto">

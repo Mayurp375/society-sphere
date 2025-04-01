@@ -20,6 +20,42 @@ export const checkError = (error: any) => {
   }
 };
 
+// New helper function for branch-filtered queries
+export const getBranchFilteredQuery = (table: string, branchId: number | null) => {
+  if (!branchId) {
+    console.warn('No branch ID provided for filtered query');
+    return supabase.from(table);
+  }
+  
+  return supabase.from(table).eq('branch_id', branchId);
+};
+
+// New helper function to filter societies by branch
+export const getBranchSocieties = async (branchId: number | null) => {
+  if (!branchId) {
+    console.warn('No branch ID provided for society query');
+    return { data: [], error: null };
+  }
+  
+  return await supabase
+    .from('societies')
+    .select('*')
+    .eq('branch_id', branchId);
+};
+
+// New helper function to filter users by branch
+export const getBranchUsers = async (branchId: number | null) => {
+  if (!branchId) {
+    console.warn('No branch ID provided for users query');
+    return { data: [], error: null };
+  }
+  
+  return await supabase
+    .from('auth_users')
+    .select('*')
+    .eq('branch_id', branchId);
+};
+
 // Utility function to handle cascading deletes
 export const deleteSocietyWithRelations = async (societyId: string) => {
   try {

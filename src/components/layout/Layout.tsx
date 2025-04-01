@@ -29,6 +29,13 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
       setSidebarOpen(false);
     }
   }, [location.pathname]);
+
+  // Log branch information for debugging
+  useEffect(() => {
+    if (user) {
+      console.log('Current user branch ID:', user.branchId);
+    }
+  }, [user]);
   
   return (
     <SidebarProvider defaultOpen={window.innerWidth >= 768} open={sidebarOpen} onOpenChange={setSidebarOpen}>
