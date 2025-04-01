@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from 'react';
 import { UserPlus, Edit2, Trash2, Check, X, Search, Phone } from 'lucide-react';
 import { useForm } from 'react-hook-form';
@@ -7,6 +8,51 @@ import { supabase, deleteManagerWithValidation } from '@/integrations/supabase/c
 import { toast } from 'sonner';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow
+} from '@/components/ui/table';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle
+} from '@/components/ui/dialog';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle
+} from '@/components/ui/alert-dialog';
+import {
+  Form,
+  FormControl,
+  FormDescription,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage
+} from '@/components/ui/form';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
+} from '@/components/ui/select';
+import PageLayout from '@/components/layout/PageLayout';
 
 interface AuthUser {
   id: string;
@@ -17,7 +63,8 @@ interface AuthUser {
   active: boolean;
   created_at: string;
   last_login: string | null;
-  phone: string | null;
+  phone: string | null; // Added phone property to match database schema
+  password: string;
 }
 
 interface Branch {
