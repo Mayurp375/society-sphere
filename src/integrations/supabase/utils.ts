@@ -16,9 +16,11 @@ export const filterByBranch = async <T>(
     return { data: [] as T[], error: null };
   }
 
-  // Use a more direct approach to avoid excessive type instantiation
-  const result = await supabase
-    .from(tableName)
+  // Use a direct any type assertion to avoid excessive type instantiation
+  const query = supabase
+    .from(tableName) as any;
+    
+  const result = await query
     .select(select)
     .eq('branch_id', branchId);
   
@@ -43,9 +45,11 @@ export const getByIdAndBranch = async <T>(
     return { data: null as T | null, error: null };
   }
   
-  // Use a simpler approach with explicit casting
-  const result = await supabase
-    .from(tableName)
+  // Use a direct any type assertion to avoid excessive type instantiation
+  const query = supabase
+    .from(tableName) as any;
+    
+  const result = await query
     .select(select)
     .eq('id', id)
     .eq('branch_id', branchId)
