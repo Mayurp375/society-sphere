@@ -70,6 +70,7 @@ const SocietiesPage = () => {
   const [managers, setManagers] = useState<{ id: string; name: string }[]>([]);
   const [selectedSociety, setSelectedSociety] = useState<Society | null>(null);
   const [societyCharges, setSocietyCharges] = useState<any[]>([]);
+  const [adminBranchId, setAdminBranchId] = useState<number | null>(null);
 
   const isAdmin = user?.role === UserRole.ADMIN;
 
@@ -79,7 +80,7 @@ const SocietiesPage = () => {
       name: '',
       address: '',
       manager_id: null,
-      branch_id: user?.branchId || null,
+      branch_id: null,
     },
   });
 
@@ -89,7 +90,7 @@ const SocietiesPage = () => {
       name: '',
       address: '',
       manager_id: null,
-      branch_id: user?.branchId || null,
+      branch_id: null,
     },
   });
 
@@ -104,6 +105,30 @@ const SocietiesPage = () => {
       outstanding_charge: 0,
     },
   });
+
+  useEffect(() => {
+    const fetchAdminBranch = async () => {
+      if (user && user.role === UserRole.ADMIN) {
+        try {
+          const { data, error } = await supabase
+            .from('auth_users')
+            .select('branch_id')
+            .eq('id', user.id)
+            .single();
+          
+          if (error) throw error;
+          
+          setAdminBranchId(data.branch_id);
+          
+          form.setValue('branch_id', data.branch_id);
+        } catch (error) {
+          console.error('Error fetching admin branch:', error);
+        }
+      }
+    };
+
+    fetchAdminBranch();
+  }, [user, form]);
 
   const fetchSocieties = async () => {
     try {
@@ -138,11 +163,17 @@ const SocietiesPage = () => {
 
   const fetchManagers = async () => {
     try {
-      const { data, error } = await supabase
+      let query = supabase
         .from('auth_users')
         .select('id, name')
         .eq('role', 'MANAGER')
         .eq('active', true);
+      
+      if (isAdmin && adminBranchId) {
+        query = query.eq('branch_id', adminBranchId);
+      }
+      
+      const { data, error } = await query;
       
       if (error) throw error;
       
@@ -158,24 +189,27 @@ const SocietiesPage = () => {
     if (isAdmin) {
       fetchManagers();
     }
-  }, [isAdmin]);
+  }, [isAdmin, adminBranchId]);
 
   const onSubmit = async (values: z.infer<typeof formSchema>) => {
     try {
       setIsLoading(true);
+      
+      const branchId = isAdmin && adminBranchId ? adminBranchId : values.branch_id;
       
       const { error } = await getSocietiesTable()
         .insert({
           name: values.name,
           address: values.address,
           manager_id: values.manager_id,
-          branch_id: values.branch_id,
+          branch_id: branchId,
         });
       
       if (error) throw error;
       
       toast.success('Society added successfully');
       form.reset();
+      form.setValue('branch_id', branchId);
       setIsDialogOpen(false);
       fetchSocieties();
     } catch (error: any) {
@@ -208,12 +242,14 @@ const SocietiesPage = () => {
     try {
       setIsLoading(true);
       
+      const branchId = isAdmin && adminBranchId ? selectedSociety.branch_id : values.branch_id;
+      
       const { error } = await getSocietiesTable()
         .update({
           name: values.name,
           address: values.address,
           manager_id: values.manager_id,
-          branch_id: values.branch_id,
+          branch_id: branchId,
         })
         .eq('id', selectedSociety.id);
       
@@ -336,6 +372,14 @@ const SocietiesPage = () => {
             </Button>
           )}
         </div>
+        
+        {isAdmin && adminBranchId && (
+          <div className="bg-blue-50 border border-blue-200 rounded-md p-4 text-blue-800">
+            <p className="text-sm">
+              New societies will be automatically assigned to your branch. Only managers from your branch can be assigned to societies.
+            </p>
+          </div>
+        )}
         
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="bg-card rounded-lg border p-6">
@@ -522,6 +566,12 @@ const SocietiesPage = () => {
                 )}
               />
               
+              {adminBranchId && (
+                <div className="text-sm text-muted-foreground mb-2">
+                  This society will be assigned to your branch.
+                </div>
+              )}
+              
               <DialogFooter className="pt-4">
                 <Button variant="outline" type="button" onClick={() => setIsDialogOpen(false)} disabled={isLoading}>
                   Cancel
@@ -602,6 +652,12 @@ const SocietiesPage = () => {
                   </FormItem>
                 )}
               />
+              
+              {isAdmin && adminBranchId && selectedSociety && (
+                <div className="text-sm text-muted-foreground mb-2">
+                  Branch assignment cannot be changed after creation.
+                </div>
+              )}
               
               <DialogFooter className="pt-4">
                 <Button variant="outline" type="button" onClick={() => setIsEditDialogOpen(false)} disabled={isLoading}>

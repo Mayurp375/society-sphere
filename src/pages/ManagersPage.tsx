@@ -53,6 +53,7 @@ const ManagersPage = () => {
   const [managers, setManagers] = useState<any[]>([]);
   const [selectedManager, setSelectedManager] = useState<any | null>(null);
   const [managerSocieties, setManagerSocieties] = useState<any[]>([]);
+  const [adminBranchId, setAdminBranchId] = useState<number | null>(null);
 
   const isAdmin = user?.role === UserRole.ADMIN;
 
@@ -75,6 +76,29 @@ const ManagersPage = () => {
       phone: '',
     },
   });
+
+  // Fetch the admin's branch ID
+  useEffect(() => {
+    const fetchAdminBranch = async () => {
+      if (user && user.role === UserRole.ADMIN) {
+        try {
+          const { data, error } = await supabase
+            .from('auth_users')
+            .select('branch_id')
+            .eq('id', user.id)
+            .single();
+          
+          if (error) throw error;
+          
+          setAdminBranchId(data.branch_id);
+        } catch (error) {
+          console.error('Error fetching admin branch:', error);
+        }
+      }
+    };
+
+    fetchAdminBranch();
+  }, [user]);
 
   const fetchManagers = async () => {
     try {
@@ -119,14 +143,16 @@ const ManagersPage = () => {
     try {
       setIsLoading(true);
       
-      // Insert the manager data as a user with MANAGER role
+      // Insert the manager data as a user with MANAGER role and admin's branch ID
       const { error } = await supabase
         .from('auth_users')
         .insert({
           name: values.name,
           email: values.email,
           password: values.password,
+          phone: values.phone,
           role: 'MANAGER',
+          branch_id: adminBranchId, // Automatically assign the admin's branch ID
           active: true
         });
       
@@ -157,6 +183,7 @@ const ManagersPage = () => {
           email: values.email,
           password: values.password,
           phone: values.phone,
+          // We don't update branch_id here to maintain the manager's branch assignment
         })
         .eq('id', selectedManager.id);
       
@@ -235,6 +262,15 @@ const ManagersPage = () => {
             </Button>
           )}
         </div>
+        
+        {/* Admin branch info message */}
+        {isAdmin && adminBranchId && (
+          <div className="bg-blue-50 border border-blue-200 rounded-md p-4 text-blue-800">
+            <p className="text-sm">
+              New managers will be automatically assigned to your branch. Branch assignments cannot be changed after creation.
+            </p>
+          </div>
+        )}
         
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="bg-card rounded-lg border p-6">
@@ -388,6 +424,12 @@ const ManagersPage = () => {
                 )}
               />
               
+              {adminBranchId && (
+                <div className="text-sm text-muted-foreground mb-2">
+                  This manager will be assigned to your branch.
+                </div>
+              )}
+              
               <DialogFooter className="pt-4">
                 <Button variant="outline" type="button" onClick={() => setIsDialogOpen(false)} disabled={isLoading}>
                   Cancel
@@ -467,6 +509,12 @@ const ManagersPage = () => {
                   </FormItem>
                 )}
               />
+              
+              {selectedManager && selectedManager.branch_id && (
+                <div className="text-sm text-muted-foreground mb-2">
+                  Branch assignment cannot be changed after creation.
+                </div>
+              )}
               
               <DialogFooter className="pt-4">
                 <Button variant="outline" type="button" onClick={() => setIsEditDialogOpen(false)} disabled={isLoading}>
