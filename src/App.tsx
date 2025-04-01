@@ -1,6 +1,5 @@
-
 import { Toaster } from "@/components/ui/toaster";
-import { Toaster as Sonner } from "@/components/ui/sonner";
+import { Toaster as SonnerToaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
@@ -39,7 +38,7 @@ const App = () => (
         <SystemRulesProvider>
           <TooltipProvider>
             <Toaster />
-            <Sonner />
+            <SonnerToaster />
             <Routes>
               {/* Redirect root to login or dashboard based on auth */}
               <Route path="/" element={<Navigate to="/login" replace />} />
@@ -48,7 +47,7 @@ const App = () => (
               <Route path="/login" element={<Login />} />
               <Route path="/unauthorized" element={<Unauthorized />} />
               
-              {/* Protected routes - accessible by any authenticated user */}
+              {/* Protected routes */}
               <Route element={<ProtectedRoute />}>
                 <Route path="/dashboard" element={<Dashboard />} />
                 <Route path="/profile" element={<ProfilePage />} />
