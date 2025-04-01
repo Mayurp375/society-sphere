@@ -189,16 +189,21 @@ function useToast() {
   }
 }
 
-toast.success = (message: string) => {
-  toast({ title: message, variant: "default" })
+toast.success = (message: string, options?: Toast) => {
+  toast({ title: message, variant: "default", ...options })
 }
 
-toast.error = (message: string) => {
-  toast({ title: message, variant: "destructive" })
+toast.error = (message: string, options?: Toast) => {
+  toast({ title: message, variant: "destructive", ...options })
 }
 
-toast.warning = (message: string) => {
-  toast({ title: message })
+toast.warning = (message: string, options?: Toast) => {
+  toast({ title: message, ...options })
+}
+
+// Add info method for compatibility with sonner
+toast.info = (message: string, options?: Toast) => {
+  toast({ title: message, ...options })
 }
 
 export { useToast, toast }
