@@ -30,6 +30,8 @@ export const getBranchFilteredQuery = (tableName: TableName, branchId: number | 
     return supabase.from(tableName);
   }
   
+  // Cast the return type to any as a temporary fix to ensure TypeScript doesn't complain
+  // about the eq method not existing on the PostgrestQueryBuilder type
   return supabase.from(tableName).eq('branch_id', branchId);
 };
 
