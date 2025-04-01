@@ -20,14 +20,17 @@ export const checkError = (error: any) => {
   }
 };
 
+// Type-safe table names
+type TableName = 'auth_users' | 'branches' | 'contacts' | 'societies' | 'events' | 'society_members' | 'tickets' | 'society_charges';
+
 // New helper function for branch-filtered queries
-export const getBranchFilteredQuery = (table: string, branchId: number | null) => {
+export const getBranchFilteredQuery = (tableName: TableName, branchId: number | null) => {
   if (!branchId) {
     console.warn('No branch ID provided for filtered query');
-    return supabase.from(table);
+    return supabase.from(tableName);
   }
   
-  return supabase.from(table).eq('branch_id', branchId);
+  return supabase.from(tableName).eq('branch_id', branchId);
 };
 
 // New helper function to filter societies by branch
