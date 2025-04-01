@@ -342,7 +342,7 @@ const MembersPage = () => {
                 has_id_proof: row['Has ID Proof']?.toLowerCase() === 'yes',
                 remarks: row['Remarks'] || null
               };
-            });
+            }));
             
             const BATCH_SIZE = 50;
             for (let i = 0; i < processedData.length; i += BATCH_SIZE) {
