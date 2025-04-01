@@ -1,8 +1,6 @@
 
 import { supabase } from "./client";
-
-// Import the TableName type for consistency with client.ts
-type TableName = 'auth_users' | 'branches' | 'contacts' | 'societies' | 'events' | 'society_members' | 'tickets' | 'society_charges';
+import { TableName } from "./client";
 
 /**
  * Helper function for filtering data by branch ID
@@ -18,10 +16,12 @@ export const filterByBranch = async <T>(
     return { data: [] as T[], error: null };
   }
 
-  return await supabase
+  const result = await supabase
     .from(tableName)
     .select(select)
-    .eq('branch_id', branchId) as unknown as Promise<{ data: T[], error: any }>;
+    .eq('branch_id', branchId);
+  
+  return { data: result.data as T[], error: result.error };
 };
 
 /**
