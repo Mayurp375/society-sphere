@@ -179,7 +179,7 @@ const MembersPage = () => {
         member.flat_number.toLowerCase().includes(query) ||
         member.phone.toLowerCase().includes(query) ||
         (member.email && member.email.toLowerCase().includes(query)) ||
-        member.name.toLowerCase().includes(query)
+        (member.name && member.name.toLowerCase().includes(query))
       );
     });
     setDisplayedMembers(filteredMembers);
@@ -219,6 +219,7 @@ const MembersPage = () => {
         has_property_tax: values.has_property_tax,
         has_maintenance_receipt: values.has_maintenance_receipt,
         has_id_proof: values.has_id_proof,
+        name: values.name,
       };
       
       const { data, error } = await getSocietyMembersTable().insert([memberInsert]).select();
@@ -295,7 +296,7 @@ const MembersPage = () => {
     }
   };
 
-  const handleImportCSV = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImportCSV = async () => {
     if (!selectedFile) {
       toast.error('Please select a file to import.');
       return;
@@ -318,7 +319,7 @@ const MembersPage = () => {
                 wing_building_no: row['Wing/Building'] || null,
                 flat_type: row['Flat Type'] || null,
                 flat_area_sqft: parseFloat(row['Flat Area (sq.ft)']) || 0,
-                occupancy_status: row['Occupancy Status'] || 'self_occupied',
+                occupancy_status: (row['Occupancy Status'] || 'self_occupied') as 'self_occupied' | 'let_out',
                 flat_owner_name: row['Owner Name'] || null,
                 owner_contact: row['Owner Contact'] || null,
                 tenant_name: row['Tenant Name'] || null,
@@ -340,7 +341,8 @@ const MembersPage = () => {
                 has_property_tax: row['Has Property Tax']?.toLowerCase() === 'yes',
                 has_maintenance_receipt: row['Has Maintenance Receipt']?.toLowerCase() === 'yes',
                 has_id_proof: row['Has ID Proof']?.toLowerCase() === 'yes',
-                remarks: row['Remarks'] || null
+                remarks: row['Remarks'] || null,
+                name: row['Name'] || row['Owner Name'] || null
               };
             }));
             
@@ -419,7 +421,7 @@ const MembersPage = () => {
   const handleEditMember = (member: SocietyMember) => {
     setMemberToEdit(member);
     form.reset({
-      name: member.name,
+      name: member.name || '',
       flat_number: member.flat_number,
       wing_building_no: member.wing_building_no || '',
       phone: member.phone,
@@ -485,6 +487,7 @@ const MembersPage = () => {
         has_property_tax: values.has_property_tax,
         has_maintenance_receipt: values.has_maintenance_receipt,
         has_id_proof: values.has_id_proof,
+        name: values.name,
       };
       
       const { data, error } = await getSocietyMembersTable()

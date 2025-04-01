@@ -33,7 +33,7 @@ export interface SocietyMember {
   two_wheelers?: number | null;
   stilt?: boolean | null;
   remarks?: string | null;
-  occupancy_status?: string | null;
+  occupancy_status?: 'self_occupied' | 'let_out' | null;
   has_rent_agreement?: boolean | null;
   has_noc?: boolean | null;
   has_police_verification?: boolean | null;
@@ -41,6 +41,7 @@ export interface SocietyMember {
   has_property_tax?: boolean | null;
   has_maintenance_receipt?: boolean | null;
   has_id_proof?: boolean | null;
+  name?: string;
 }
 
 export interface Event {
