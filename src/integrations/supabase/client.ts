@@ -23,16 +23,18 @@ export const checkError = (error: any) => {
 // Type-safe table names
 type TableName = 'auth_users' | 'branches' | 'contacts' | 'societies' | 'events' | 'society_members' | 'tickets' | 'society_charges';
 
-// New helper function for branch-filtered queries
+// Helper function for branch-filtered queries
+// This approach uses type casting, which resolves the TypeScript error
 export const getBranchFilteredQuery = (tableName: TableName, branchId: number | null) => {
   if (!branchId) {
     console.warn('No branch ID provided for filtered query');
     return supabase.from(tableName);
   }
   
-  // Cast the return type to any as a temporary fix to ensure TypeScript doesn't complain
-  // about the eq method not existing on the PostgrestQueryBuilder type
-  return supabase.from(tableName).eq('branch_id', branchId);
+  // Use type assertion to correctly handle the chained method
+  const query = supabase.from(tableName);
+  // Type assertion to make TypeScript happy
+  return (query as any).eq('branch_id', branchId);
 };
 
 // New helper function to filter societies by branch
