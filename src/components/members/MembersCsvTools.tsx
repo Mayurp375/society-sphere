@@ -1,8 +1,16 @@
 
-import React from 'react';
-import CsvImporter from '../data/CsvImporter';
-import CsvExporter from '../data/CsvExporter';
+import React, { useState } from 'react';
 import { toast } from 'sonner';
+import { 
+  DropdownMenu, 
+  DropdownMenuContent, 
+  DropdownMenuItem, 
+  DropdownMenuTrigger 
+} from '@/components/ui/dropdown-menu';
+import { Button } from '@/components/ui/button';
+import { Download, Upload, UserPlus } from 'lucide-react';
+import CsvExporter from '../data/CsvExporter';
+import CsvImporter from '../data/CsvImporter';
 import { importSocietyMembers, exportSocietyMembersTemplate } from '@/integrations/supabase/client';
 import { SocietyMember } from '@/lib/database.types';
 
@@ -10,15 +18,17 @@ interface MembersCsvToolsProps {
   societyId: string;
   members: SocietyMember[];
   onImportComplete: () => void;
+  onAddMemberClick: () => void;
 }
 
 const MembersCsvTools: React.FC<MembersCsvToolsProps> = ({ 
   societyId, 
   members,
-  onImportComplete 
+  onImportComplete,
+  onAddMemberClick
 }) => {
   
-  const handleImport = async (data: any[]) => {
+  const handleImport = async (data: any[], memberType: string = '') => {
     try {
       if (!data || data.length === 0) {
         toast.error('No data to import');
@@ -42,10 +52,15 @@ const MembersCsvTools: React.FC<MembersCsvToolsProps> = ({
         return;
       }
 
+      // Add member_type if specified
+      const processedData = memberType ? 
+        data.map(item => ({...item, member_type: memberType})) : 
+        data;
+
       // Import the data
-      await importSocietyMembers(societyId, data);
+      await importSocietyMembers(societyId, processedData);
       
-      toast.success('Members imported successfully');
+      toast.success(`Members imported successfully${memberType ? ` as ${memberType}` : ''}`);
       
       // Refresh the members list
       onImportComplete();
@@ -62,7 +77,7 @@ const MembersCsvTools: React.FC<MembersCsvToolsProps> = ({
     }
     
     // Check for required fields
-    for (let i = L 0; i < data.length; i++) {
+    for (let i = 0; i < data.length; i++) {
       if (!data[i].flat_number) {
         return { valid: false, message: `Row ${i+1}: Missing flat number` };
       }
@@ -76,8 +91,14 @@ const MembersCsvTools: React.FC<MembersCsvToolsProps> = ({
   };
 
   // Format the data for export
-  const formatMembersForExport = () => {
-    return members.map(member => ({
+  const formatMembersForExport = (filter?: string) => {
+    let filteredMembers = members;
+    
+    if (filter) {
+      filteredMembers = members.filter(member => member.member_type === filter);
+    }
+    
+    return filteredMembers.map(member => ({
       flat_number: member.flat_number,
       wing_building_no: member.wing_building_no || '',
       phone: member.phone,
@@ -104,33 +125,113 @@ const MembersCsvTools: React.FC<MembersCsvToolsProps> = ({
   };
 
   // Generate an empty template for users to fill
-  const getTemplate = () => {
-    return exportSocietyMembersTemplate();
+  const getTemplate = (memberType?: string) => {
+    const template = exportSocietyMembersTemplate();
+    if (memberType) {
+      return template.map(item => ({...item, member_type: memberType}));
+    }
+    return template;
   };
 
   return (
-    <div className="flex items-center space-x-2">
-      <CsvImporter
-        onImport={handleImport}
-        title="Import Members"
-        description="Upload a CSV file to import society members. Download the template first if you're unsure about the format."
-        validationFn={validateImportData}
-        buttonText="Import Members"
-      />
-      
-      <CsvExporter
-        data={members}
-        filename={`society_members_${societyId}`}
-        buttonText="Export Members"
-        onBeforeExport={formatMembersForExport}
-      />
-      
-      <CsvExporter
-        data={[]}
-        filename="society_members_template"
-        buttonText="Download Template"
-        onBeforeExport={getTemplate}
-      />
+    <div className="flex items-center flex-wrap gap-2">
+      {/* Download Template Dropdown */}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="outline" className="flex items-center gap-2">
+            <Download className="h-4 w-4" />
+            Download Template
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent>
+          <DropdownMenuItem>
+            <CsvExporter
+              data={[]}
+              filename="self_occupied_members_template"
+              buttonText="Self Occupied Template"
+              onBeforeExport={() => getTemplate('self_occupied')}
+              className="w-full justify-start"
+            />
+          </DropdownMenuItem>
+          <DropdownMenuItem>
+            <CsvExporter
+              data={[]}
+              filename="let_out_members_template"
+              buttonText="Let Out Template"
+              onBeforeExport={() => getTemplate('let_out')}
+              className="w-full justify-start"
+            />
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+
+      {/* Add Bulk Dropdown */}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="outline" className="flex items-center gap-2">
+            <Upload className="h-4 w-4" />
+            Add Bulk
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent>
+          <DropdownMenuItem>
+            <CsvImporter
+              onImport={(data) => handleImport(data, 'self_occupied')}
+              title="Import Self Occupied Members"
+              description="Upload a CSV file to import self occupied members."
+              validationFn={validateImportData}
+              buttonText="Self Occupied"
+              className="w-full justify-start"
+            />
+          </DropdownMenuItem>
+          <DropdownMenuItem>
+            <CsvImporter
+              onImport={(data) => handleImport(data, 'let_out')}
+              title="Import Let Out Members"
+              description="Upload a CSV file to import let out members."
+              validationFn={validateImportData}
+              buttonText="Let Out"
+              className="w-full justify-start"
+            />
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+
+      {/* Export Members Dropdown */}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="outline" className="flex items-center gap-2">
+            <Download className="h-4 w-4" />
+            Export Members
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent>
+          <DropdownMenuItem>
+            <CsvExporter
+              data={members}
+              filename={`self_occupied_members_${societyId}`}
+              buttonText="Self Occupied Members"
+              onBeforeExport={() => formatMembersForExport('self_occupied')}
+              className="w-full justify-start"
+            />
+          </DropdownMenuItem>
+          <DropdownMenuItem>
+            <CsvExporter
+              data={members}
+              filename={`let_out_members_${societyId}`}
+              buttonText="Let Out Members"
+              onBeforeExport={() => formatMembersForExport('let_out')}
+              className="w-full justify-start"
+            />
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+
+      {/* Add Member Button */}
+      <Button onClick={onAddMemberClick} disabled={!societyId}>
+        <UserPlus className="h-4 w-4 mr-2" />
+        Add Member
+      </Button>
     </div>
   );
 };
