@@ -62,7 +62,7 @@ const MembersCsvTools: React.FC<MembersCsvToolsProps> = ({
     }
     
     // Check for required fields
-    for (let i = L 0; i < data.length; i++) {
+    for (let i = 0; i < data.length; i++) {
       if (!data[i].flat_number) {
         return { valid: false, message: `Row ${i+1}: Missing flat number` };
       }
