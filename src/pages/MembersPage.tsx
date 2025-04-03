@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from 'react';
 import { UserPlus, Info, X } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -44,7 +45,7 @@ import {
 import PageLayout from '@/components/layout/PageLayout';
 import MembersCsvTools from '@/components/members/MembersCsvTools';
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter } from '@/components/ui/alert-dialog';
-import { TooltipProvider, Tooltip, TooltipTrigger, TooltipContent } from 'react-tooltip';
+import { TooltipProvider, Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 
 const MembersPage = () => {
   const [members, setMembers] = useState<any[]>([]);
@@ -211,9 +212,9 @@ const MembersPage = () => {
   return (
     <PageLayout title="Members" icon={<UserPlus className="h-6 w-6" />}>
       <div className="space-y-6">
-        <div className="flex justify-between items-center mb-4">
+        <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mb-4">
           <h3 className="font-medium">Society Members</h3>
-          <div className="flex items-center space-x-2">
+          <div className="flex flex-wrap items-center gap-2">
             <MembersCsvTools 
               societyId={selectedSociety?.id || ''} 
               members={members}
@@ -226,12 +227,13 @@ const MembersPage = () => {
                     onClick={() => setIsAddDialogOpen(true)} 
                     disabled={!selectedSociety}
                     aria-label="Add new member"
+                    className="h-10 px-4 gap-2"
                   >
-                    <UserPlus className="h-4 w-4 mr-2" />
+                    <UserPlus className="h-4 w-4" />
                     Add Member
                   </Button>
                 </TooltipTrigger>
-                <TooltipContent>
+                <TooltipContent side="bottom">
                   <p>Add a new society member</p>
                 </TooltipContent>
               </Tooltip>

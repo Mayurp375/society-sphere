@@ -10,6 +10,8 @@ interface CsvExporterProps<T> {
   buttonText?: string;
   onBeforeExport?: () => T[];
   disabled?: boolean;
+  buttonProps?: React.ComponentProps<typeof Button>;
+  buttonIcon?: React.ReactNode;
 }
 
 function CsvExporter<T extends Record<string, any>>({
@@ -17,7 +19,9 @@ function CsvExporter<T extends Record<string, any>>({
   filename,
   buttonText = 'Export CSV',
   onBeforeExport,
-  disabled = false
+  disabled = false,
+  buttonProps,
+  buttonIcon
 }: CsvExporterProps<T>) {
   
   const handleExport = () => {
@@ -35,9 +39,9 @@ function CsvExporter<T extends Record<string, any>>({
       variant="outline" 
       onClick={handleExport}
       disabled={disabled || !data || data.length === 0}
-      className="flex items-center gap-2"
+      {...buttonProps}
     >
-      <Download className="h-4 w-4" />
+      {buttonIcon || <Download className="h-4 w-4 mr-2" />}
       {buttonText}
     </Button>
   );

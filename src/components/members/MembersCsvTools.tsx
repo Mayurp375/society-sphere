@@ -80,8 +80,6 @@ const MembersCsvTools: React.FC<MembersCsvToolsProps> = ({
 
   // Format the data for export - create a proper export format that omits database-specific fields
   const formatMembersForExport = () => {
-    // For CSV export, we don't need to include internal database fields like id, user_id, etc.
-    // We'll use a type assertion to let TypeScript know this is intentional
     return members.map(member => ({
       flat_number: member.flat_number,
       wing_building_no: member.wing_building_no || '',
@@ -115,8 +113,8 @@ const MembersCsvTools: React.FC<MembersCsvToolsProps> = ({
   };
 
   return (
-    <TooltipProvider>
-      <div className="flex items-center space-x-2">
+    <div className="flex flex-wrap items-center gap-2">
+      <TooltipProvider>
         <Tooltip>
           <TooltipTrigger asChild>
             <div>
@@ -127,14 +125,15 @@ const MembersCsvTools: React.FC<MembersCsvToolsProps> = ({
                 validationFn={validateImportData}
                 buttonText="Import Members"
                 buttonProps={{
-                  className: "flex items-center gap-2",
+                  variant: "outline",
+                  className: "flex items-center gap-2 h-10 px-4",
                   "aria-label": "Import members from CSV file"
                 }}
                 buttonIcon={<FileSpreadsheet className="h-4 w-4" />}
               />
             </div>
           </TooltipTrigger>
-          <TooltipContent>
+          <TooltipContent side="bottom">
             <p>Import members from a CSV file</p>
           </TooltipContent>
         </Tooltip>
@@ -148,14 +147,15 @@ const MembersCsvTools: React.FC<MembersCsvToolsProps> = ({
                 buttonText="Export Members"
                 onBeforeExport={formatMembersForExport}
                 buttonProps={{
-                  className: "flex items-center gap-2",
+                  variant: "outline",
+                  className: "flex items-center gap-2 h-10 px-4",
                   "aria-label": "Export members to CSV file"
                 }}
                 buttonIcon={<Download className="h-4 w-4" />}
               />
             </div>
           </TooltipTrigger>
-          <TooltipContent>
+          <TooltipContent side="bottom">
             <p>Export members to a CSV file</p>
           </TooltipContent>
         </Tooltip>
@@ -169,19 +169,20 @@ const MembersCsvTools: React.FC<MembersCsvToolsProps> = ({
                 buttonText="Download Template"
                 onBeforeExport={getTemplate}
                 buttonProps={{
-                  className: "flex items-center gap-2",
+                  variant: "outline",
+                  className: "flex items-center gap-2 h-10 px-4",
                   "aria-label": "Download CSV template for member import"
                 }}
                 buttonIcon={<Download className="h-4 w-4" />}
               />
             </div>
           </TooltipTrigger>
-          <TooltipContent>
+          <TooltipContent side="bottom">
             <p>Download a template CSV file to fill with member data</p>
           </TooltipContent>
         </Tooltip>
-      </div>
-    </TooltipProvider>
+      </TooltipProvider>
+    </div>
   );
 };
 

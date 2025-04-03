@@ -20,6 +20,8 @@ interface CsvImporterProps<T> {
   description?: string;
   buttonText?: string;
   validationFn?: (data: T[]) => { valid: boolean; message?: string };
+  buttonProps?: React.ComponentProps<typeof Button>;
+  buttonIcon?: React.ReactNode;
 }
 
 function CsvImporter<T extends Record<string, any>>({
@@ -27,7 +29,9 @@ function CsvImporter<T extends Record<string, any>>({
   title = 'Import Data',
   description = 'Upload a CSV file to import data',
   buttonText = 'Import CSV',
-  validationFn
+  validationFn,
+  buttonProps,
+  buttonIcon
 }: CsvImporterProps<T>) {
   const [isLoading, setIsLoading] = useState(false);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -90,9 +94,9 @@ function CsvImporter<T extends Record<string, any>>({
       <Button 
         variant="outline" 
         onClick={() => setIsDialogOpen(true)}
-        className="flex items-center gap-2"
+        {...buttonProps}
       >
-        <Upload className="h-4 w-4" />
+        {buttonIcon || <Upload className="h-4 w-4 mr-2" />}
         {buttonText}
       </Button>
       
