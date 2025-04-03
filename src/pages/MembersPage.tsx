@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { UserPlus, Info, X } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -45,6 +44,7 @@ import {
 import PageLayout from '@/components/layout/PageLayout';
 import MembersCsvTools from '@/components/members/MembersCsvTools';
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter } from '@/components/ui/alert-dialog';
+import { TooltipProvider, Tooltip, TooltipTrigger, TooltipContent } from 'react-tooltip';
 
 const MembersPage = () => {
   const [members, setMembers] = useState<any[]>([]);
@@ -161,12 +161,11 @@ const MembersPage = () => {
         return;
       }
 
-      // Ensure required fields are present and not optional
       const memberData = {
-        flat_number: values.flat_number, // Make sure this is not optional
-        phone: values.phone, // Make sure this is not optional
+        flat_number: values.flat_number,
+        phone: values.phone,
         society_id: selectedSociety.id,
-        user_id: user?.id || crypto.randomUUID(), // Provide a fallback
+        user_id: user?.id || crypto.randomUUID(),
         email: values.email,
         flat_owner_name: values.flat_owner_name,
         wing_building_no: values.wing_building_no,
@@ -220,10 +219,23 @@ const MembersPage = () => {
               members={members}
               onImportComplete={fetchMembers} 
             />
-            <Button onClick={() => setIsAddDialogOpen(true)} disabled={!selectedSociety}>
-              <UserPlus className="h-4 w-4 mr-2" />
-              Add Member
-            </Button>
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button 
+                    onClick={() => setIsAddDialogOpen(true)} 
+                    disabled={!selectedSociety}
+                    aria-label="Add new member"
+                  >
+                    <UserPlus className="h-4 w-4 mr-2" />
+                    Add Member
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>
+                  <p>Add a new society member</p>
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
           </div>
         </div>
 
@@ -250,7 +262,7 @@ const MembersPage = () => {
                 <TableCell>{member.flat_owner_name}</TableCell>
                 <TableCell>
                   <Button variant="ghost" size="sm" onClick={(e) => {
-                    e.stopPropagation(); // Prevent row click
+                    e.stopPropagation();
                     handleRowClick(member);
                   }}>
                     <Info className="h-4 w-4" />
@@ -261,7 +273,6 @@ const MembersPage = () => {
           </TableBody>
         </Table>
 
-        {/* Add Member Dialog */}
         <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
           <DialogContent className="sm:max-w-md">
             <DialogHeader>
@@ -337,7 +348,6 @@ const MembersPage = () => {
           </DialogContent>
         </Dialog>
 
-        {/* Member Details Dialog */}
         <AlertDialog open={isDetailsDialogOpen} onOpenChange={setIsDetailsDialogOpen}>
           <AlertDialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
             <AlertDialogHeader>

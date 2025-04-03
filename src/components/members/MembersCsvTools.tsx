@@ -5,6 +5,9 @@ import CsvExporter from '../data/CsvExporter';
 import { toast } from 'sonner';
 import { importSocietyMembers, exportSocietyMembersTemplate } from '@/integrations/supabase/client';
 import { SocietyMember } from '@/lib/database.types';
+import { Button } from '@/components/ui/button';
+import { FileSpreadsheet, Download, UserPlus } from 'lucide-react';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 interface MembersCsvToolsProps {
   societyId: string;
@@ -112,29 +115,73 @@ const MembersCsvTools: React.FC<MembersCsvToolsProps> = ({
   };
 
   return (
-    <div className="flex items-center space-x-2">
-      <CsvImporter
-        onImport={handleImport}
-        title="Import Members"
-        description="Upload a CSV file to import society members. Download the template first if you're unsure about the format."
-        validationFn={validateImportData}
-        buttonText="Import Members"
-      />
-      
-      <CsvExporter
-        data={members}
-        filename={`society_members_${societyId}`}
-        buttonText="Export Members"
-        onBeforeExport={formatMembersForExport}
-      />
-      
-      <CsvExporter
-        data={[]}
-        filename="society_members_template"
-        buttonText="Download Template"
-        onBeforeExport={getTemplate}
-      />
-    </div>
+    <TooltipProvider>
+      <div className="flex items-center space-x-2">
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <div>
+              <CsvImporter
+                onImport={handleImport}
+                title="Import Members"
+                description="Upload a CSV file to import society members. Download the template first if you're unsure about the format."
+                validationFn={validateImportData}
+                buttonText="Import Members"
+                buttonProps={{
+                  className: "flex items-center gap-2",
+                  "aria-label": "Import members from CSV file"
+                }}
+                buttonIcon={<FileSpreadsheet className="h-4 w-4" />}
+              />
+            </div>
+          </TooltipTrigger>
+          <TooltipContent>
+            <p>Import members from a CSV file</p>
+          </TooltipContent>
+        </Tooltip>
+        
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <div>
+              <CsvExporter
+                data={members}
+                filename={`society_members_${societyId}`}
+                buttonText="Export Members"
+                onBeforeExport={formatMembersForExport}
+                buttonProps={{
+                  className: "flex items-center gap-2",
+                  "aria-label": "Export members to CSV file"
+                }}
+                buttonIcon={<Download className="h-4 w-4" />}
+              />
+            </div>
+          </TooltipTrigger>
+          <TooltipContent>
+            <p>Export members to a CSV file</p>
+          </TooltipContent>
+        </Tooltip>
+        
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <div>
+              <CsvExporter
+                data={[]}
+                filename="society_members_template"
+                buttonText="Download Template"
+                onBeforeExport={getTemplate}
+                buttonProps={{
+                  className: "flex items-center gap-2",
+                  "aria-label": "Download CSV template for member import"
+                }}
+                buttonIcon={<Download className="h-4 w-4" />}
+              />
+            </div>
+          </TooltipTrigger>
+          <TooltipContent>
+            <p>Download a template CSV file to fill with member data</p>
+          </TooltipContent>
+        </Tooltip>
+      </div>
+    </TooltipProvider>
   );
 };
 
