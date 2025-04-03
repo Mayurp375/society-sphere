@@ -76,7 +76,7 @@ const MembersCsvTools: React.FC<MembersCsvToolsProps> = ({
       return { valid: false, message: 'No data found in CSV file' };
     }
     
-    // Check for required fields
+    // Check for required fields - fixing the syntax error here
     for (let i = 0; i < data.length; i++) {
       if (!data[i].flat_number) {
         return { valid: false, message: `Row ${i+1}: Missing flat number` };

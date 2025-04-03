@@ -20,6 +20,7 @@ interface CsvImporterProps<T> {
   description?: string;
   buttonText?: string;
   validationFn?: (data: T[]) => { valid: boolean; message?: string };
+  className?: string;
 }
 
 function CsvImporter<T extends Record<string, any>>({
@@ -27,7 +28,8 @@ function CsvImporter<T extends Record<string, any>>({
   title = 'Import Data',
   description = 'Upload a CSV file to import data',
   buttonText = 'Import CSV',
-  validationFn
+  validationFn,
+  className = ''
 }: CsvImporterProps<T>) {
   const [isLoading, setIsLoading] = useState(false);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -90,7 +92,7 @@ function CsvImporter<T extends Record<string, any>>({
       <Button 
         variant="outline" 
         onClick={() => setIsDialogOpen(true)}
-        className="flex items-center gap-2"
+        className={`flex items-center gap-2 ${className}`}
       >
         <Upload className="h-4 w-4" />
         {buttonText}
