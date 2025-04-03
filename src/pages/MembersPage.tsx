@@ -1,6 +1,6 @@
 
 import { useState, useEffect } from 'react';
-import { UserPlus } from 'lucide-react';
+import { UserPlus, Info, X } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/lib/types';
 import { supabase } from '@/integrations/supabase/client';
@@ -44,11 +44,14 @@ import {
 } from '@/components/ui/select';
 import PageLayout from '@/components/layout/PageLayout';
 import MembersCsvTools from '@/components/members/MembersCsvTools';
+import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter } from '@/components/ui/alert-dialog';
 
 const MembersPage = () => {
   const [members, setMembers] = useState<any[]>([]);
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [selectedSociety, setSelectedSociety] = useState<any>(null);
+  const [selectedMember, setSelectedMember] = useState<any>(null);
+  const [isDetailsDialogOpen, setIsDetailsDialogOpen] = useState(false);
   const { user } = useAuth();
 
   const formSchema = z.object({
@@ -201,6 +204,11 @@ const MembersPage = () => {
     }
   };
 
+  const handleRowClick = (member: any) => {
+    setSelectedMember(member);
+    setIsDetailsDialogOpen(true);
+  };
+
   return (
     <PageLayout title="Members" icon={<UserPlus className="h-6 w-6" />}>
       <div className="space-y-6">
@@ -231,19 +239,29 @@ const MembersPage = () => {
           </TableHeader>
           <TableBody>
             {members.map((member) => (
-              <TableRow key={member.id}>
+              <TableRow 
+                key={member.id}
+                className="cursor-pointer hover:bg-gray-50"
+                onClick={() => handleRowClick(member)}
+              >
                 <TableCell>{member.flat_number}</TableCell>
                 <TableCell>{member.phone}</TableCell>
                 <TableCell>{member.email}</TableCell>
                 <TableCell>{member.flat_owner_name}</TableCell>
                 <TableCell>
-                  {/* Add action buttons here */}
+                  <Button variant="ghost" size="sm" onClick={(e) => {
+                    e.stopPropagation(); // Prevent row click
+                    handleRowClick(member);
+                  }}>
+                    <Info className="h-4 w-4" />
+                  </Button>
                 </TableCell>
               </TableRow>
             ))}
           </TableBody>
         </Table>
 
+        {/* Add Member Dialog */}
         <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
           <DialogContent className="sm:max-w-md">
             <DialogHeader>
@@ -318,6 +336,166 @@ const MembersPage = () => {
             </Form>
           </DialogContent>
         </Dialog>
+
+        {/* Member Details Dialog */}
+        <AlertDialog open={isDetailsDialogOpen} onOpenChange={setIsDetailsDialogOpen}>
+          <AlertDialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+            <AlertDialogHeader>
+              <AlertDialogTitle className="flex justify-between items-center">
+                <span>Member Details</span>
+                <Button 
+                  variant="ghost" 
+                  size="sm" 
+                  onClick={() => setIsDetailsDialogOpen(false)}
+                  className="h-8 w-8 p-0"
+                >
+                  <X className="h-4 w-4" />
+                </Button>
+              </AlertDialogTitle>
+              <AlertDialogDescription>
+                Detailed information about the selected member.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            
+            {selectedMember && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+                <div className="space-y-2">
+                  <div>
+                    <h4 className="text-sm font-medium text-gray-500">Flat Information</h4>
+                    <div className="grid grid-cols-2 gap-2 mt-2">
+                      <div>
+                        <p className="text-xs text-gray-500">Flat Number</p>
+                        <p className="text-sm font-medium">{selectedMember.flat_number}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-gray-500">Wing/Building</p>
+                        <p className="text-sm font-medium">{selectedMember.wing_building_no || 'N/A'}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-gray-500">Flat Type</p>
+                        <p className="text-sm font-medium">{selectedMember.flat_type || 'N/A'}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-gray-500">Area (sq ft)</p>
+                        <p className="text-sm font-medium">{selectedMember.flat_area_sqft || 'N/A'}</p>
+                      </div>
+                    </div>
+                  </div>
+                  
+                  <div>
+                    <h4 className="text-sm font-medium text-gray-500">Owner Information</h4>
+                    <div className="grid grid-cols-2 gap-2 mt-2">
+                      <div className="col-span-2">
+                        <p className="text-xs text-gray-500">Owner Name</p>
+                        <p className="text-sm font-medium">{selectedMember.flat_owner_name || 'N/A'}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-gray-500">Phone</p>
+                        <p className="text-sm font-medium">{selectedMember.phone}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-gray-500">Email</p>
+                        <p className="text-sm font-medium">{selectedMember.email || 'N/A'}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-gray-500">Owner Contact</p>
+                        <p className="text-sm font-medium">{selectedMember.owner_contact || 'N/A'}</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                
+                <div className="space-y-2">
+                  <div>
+                    <h4 className="text-sm font-medium text-gray-500">Tenant Information</h4>
+                    <div className="grid grid-cols-2 gap-2 mt-2">
+                      <div className="col-span-2">
+                        <p className="text-xs text-gray-500">Tenant Name</p>
+                        <p className="text-sm font-medium">{selectedMember.tenant_name || 'N/A'}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-gray-500">Tenant Contact</p>
+                        <p className="text-sm font-medium">{selectedMember.tenant_contact || 'N/A'}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-gray-500">Member Type</p>
+                        <p className="text-sm font-medium capitalize">{selectedMember.member_type || 'Owner'}</p>
+                      </div>
+                    </div>
+                  </div>
+                  
+                  <div>
+                    <h4 className="text-sm font-medium text-gray-500">Additional Information</h4>
+                    <div className="grid grid-cols-2 gap-2 mt-2">
+                      <div>
+                        <p className="text-xs text-gray-500">Has Pet</p>
+                        <p className="text-sm font-medium">{selectedMember.has_pet ? 'Yes' : 'No'}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-gray-500">Has Maid</p>
+                        <p className="text-sm font-medium">{selectedMember.has_maid ? 'Yes' : 'No'}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-gray-500">Share Certificate</p>
+                        <p className="text-sm font-medium">{selectedMember.has_share_certificate ? 'Yes' : 'No'}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-gray-500">Stilt Parking</p>
+                        <p className="text-sm font-medium">{selectedMember.stilt ? 'Yes' : 'No'}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-gray-500">Four Wheelers</p>
+                        <p className="text-sm font-medium">{selectedMember.four_wheelers || 0}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-gray-500">Two Wheelers</p>
+                        <p className="text-sm font-medium">{selectedMember.two_wheelers || 0}</p>
+                      </div>
+                    </div>
+                  </div>
+                  
+                  <div>
+                    <h4 className="text-sm font-medium text-gray-500">Financial Information</h4>
+                    <div className="grid grid-cols-2 gap-2 mt-2">
+                      <div>
+                        <p className="text-xs text-gray-500">Maintenance Charge</p>
+                        <p className="text-sm font-medium">₹{selectedMember.maintenance_charge || 0}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-gray-500">Parking Charges</p>
+                        <p className="text-sm font-medium">₹{selectedMember.parking_charges || 0}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-gray-500">Outstanding Amount</p>
+                        <p className="text-sm font-medium">₹{selectedMember.outstanding || 0}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-gray-500">Status</p>
+                        <p className="text-sm font-medium capitalize">{selectedMember.status || 'Active'}</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                
+                {selectedMember.remarks && (
+                  <div className="col-span-1 md:col-span-2">
+                    <h4 className="text-sm font-medium text-gray-500">Remarks</h4>
+                    <p className="text-sm mt-1 border p-2 rounded-md">{selectedMember.remarks}</p>
+                  </div>
+                )}
+              </div>
+            )}
+            
+            <AlertDialogFooter className="mt-6">
+              <Button 
+                variant="outline" 
+                onClick={() => setIsDetailsDialogOpen(false)}
+              >
+                Close
+              </Button>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </div>
     </PageLayout>
   );
