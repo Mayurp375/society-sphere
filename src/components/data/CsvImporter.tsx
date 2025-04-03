@@ -22,6 +22,8 @@ interface CsvImporterProps<T> {
   validationFn?: (data: T[]) => { valid: boolean; message?: string };
   buttonProps?: React.ComponentProps<typeof Button>;
   buttonIcon?: React.ReactNode;
+  className?: string;
+  templateType?: string;
 }
 
 function CsvImporter<T extends Record<string, any>>({
@@ -31,7 +33,9 @@ function CsvImporter<T extends Record<string, any>>({
   buttonText = 'Import CSV',
   validationFn,
   buttonProps,
-  buttonIcon
+  buttonIcon,
+  className,
+  templateType
 }: CsvImporterProps<T>) {
   const [isLoading, setIsLoading] = useState(false);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -64,6 +68,15 @@ function CsvImporter<T extends Record<string, any>>({
       // Parse the CSV file
       const data = await importFromCSV<T>(selectedFile);
       
+      // Add template type if provided
+      if (templateType && Array.isArray(data)) {
+        data.forEach(item => {
+          if (typeof item === 'object' && item !== null) {
+            (item as any).occupancy_status = templateType;
+          }
+        });
+      }
+      
       // Validate the data if validation function is provided
       if (validationFn) {
         const validation = validationFn(data);
@@ -94,6 +107,7 @@ function CsvImporter<T extends Record<string, any>>({
       <Button 
         variant="outline" 
         onClick={() => setIsDialogOpen(true)}
+        className={className}
         {...buttonProps}
       >
         {buttonIcon || <Upload className="h-4 w-4 mr-2" />}
