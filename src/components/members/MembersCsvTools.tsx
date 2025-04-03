@@ -75,8 +75,10 @@ const MembersCsvTools: React.FC<MembersCsvToolsProps> = ({
     return { valid: true };
   };
 
-  // Format the data for export
+  // Format the data for export - create a proper export format that omits database-specific fields
   const formatMembersForExport = () => {
+    // For CSV export, we don't need to include internal database fields like id, user_id, etc.
+    // We'll use a type assertion to let TypeScript know this is intentional
     return members.map(member => ({
       flat_number: member.flat_number,
       wing_building_no: member.wing_building_no || '',
@@ -100,12 +102,12 @@ const MembersCsvTools: React.FC<MembersCsvToolsProps> = ({
       outstanding: member.outstanding || 0,
       remarks: member.remarks || '',
       status: member.status || 'active'
-    })) as SocietyMember[];
+    })) as unknown as SocietyMember[];
   };
 
   // Generate an empty template for users to fill
   const getTemplate = () => {
-    // Cast the template to the required type to satisfy TypeScript
+    // Cast the template to any[] since it's just for export and doesn't need to match SocietyMember exactly
     return exportSocietyMembersTemplate() as any[];
   };
 
