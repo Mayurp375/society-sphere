@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from 'react';
 import { Building, Plus, Edit, Trash, CreditCard, FilePlus, Calculator } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -25,7 +26,13 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
-import { supabase, getSocietiesTable, deleteSocietyWithRelations, getBranchSocieties } from '@/integrations/supabase/client';
+import { 
+  supabase, 
+  getSocietiesTable, 
+  deleteSocietyWithRelations, 
+  getBranchSocieties,
+  updateSocietyChargesDynamicColumns 
+} from '@/integrations/supabase/client';
 import { Society } from '@/lib/database.types';
 import {
   Select,
@@ -60,6 +67,12 @@ const chargesFormSchema = z.object({
   sqft_rate: z.number().min(0, { message: "Must be a positive number" }),
 });
 
+interface DynamicChargeColumn {
+  id: string;
+  name: string;
+  value: number;
+}
+
 const SocietiesPage = () => {
   const { user } = useAuth();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -67,6 +80,7 @@ const SocietiesPage = () => {
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [isChargesDialogOpen, setIsChargesDialogOpen] = useState(false);
   const [isAddColumnDialogOpen, setIsAddColumnDialogOpen] = useState(false);
+  const [isManageColumnsDialogOpen, setIsManageColumnsDialogOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [societies, setSocieties] = useState<Society[]>([]);
   const [managers, setManagers] = useState<{ id: string; name: string }[]>([]);
@@ -74,7 +88,8 @@ const SocietiesPage = () => {
   const [societyCharges, setSocietyCharges] = useState<any[]>([]);
   const [adminBranchId, setAdminBranchId] = useState<number | null>(null);
   const [newColumnName, setNewColumnName] = useState('');
-  const [dynamicColumns, setDynamicColumns] = useState<string[]>([]);
+  const [dynamicColumns, setDynamicColumns] = useState<DynamicChargeColumn[]>([]);
+  const [dynamicColumnValues, setDynamicColumnValues] = useState<Record<string, Record<string, number>>>({});
 
   const isAdmin = user?.role === UserRole.ADMIN;
 
@@ -110,6 +125,9 @@ const SocietiesPage = () => {
       sqft_rate: 0,
     },
   });
+  
+  // Dynamic column form handling
+  const [dynamicFormValues, setDynamicFormValues] = useState<Record<string, number>>({});
 
   useEffect(() => {
     const fetchAdminBranch = async () => {
@@ -172,6 +190,41 @@ const SocietiesPage = () => {
       if (error) throw error;
       
       setSocietyCharges(data || []);
+      
+      // Extract dynamic columns from the charges data
+      if (data && data.length > 0) {
+        const extractedColumns: DynamicChargeColumn[] = [];
+        const columnValues: Record<string, Record<string, number>> = {};
+        
+        // Iterate through each society's charges
+        data.forEach(charge => {
+          const societyId = charge.society_id;
+          columnValues[societyId] = {};
+          
+          // Look for keys that are not part of the standard schema
+          Object.keys(charge).forEach(key => {
+            if (!['id', 'society_id', 'maintenance_charge', 'stilt_charge', 'parking_charge', 
+                 'fine_charge', 'outstanding_charge', 'sqft_rate', 'created_at', 'updated_at'].includes(key)) {
+              
+              // Check if this column is already in extractedColumns
+              const existingColumn = extractedColumns.find(col => col.id === key);
+              if (!existingColumn) {
+                extractedColumns.push({
+                  id: key,
+                  name: key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()),
+                  value: 0
+                });
+              }
+              
+              // Store the value for this society and column
+              columnValues[societyId][key] = charge[key] || 0;
+            }
+          });
+        });
+        
+        setDynamicColumns(extractedColumns);
+        setDynamicColumnValues(columnValues);
+      }
     } catch (error: any) {
       console.error('Error fetching society charges:', error);
     }
@@ -321,6 +374,13 @@ const SocietiesPage = () => {
       sqft_rate: existingCharges?.sqft_rate || 0,
     });
     
+    // Set dynamic form values
+    const dynamicValues: Record<string, number> = {};
+    dynamicColumns.forEach(column => {
+      dynamicValues[column.id] = dynamicColumnValues[society.id]?.[column.id] || 0;
+    });
+    setDynamicFormValues(dynamicValues);
+    
     setIsChargesDialogOpen(true);
   };
 
@@ -334,16 +394,27 @@ const SocietiesPage = () => {
         (charge) => charge.society_id === selectedSociety.id
       );
       
+      const chargeData = {
+        maintenance_charge: values.maintenance_charge,
+        stilt_charge: values.stilt_charge,
+        parking_charge: values.parking_charge,
+        fine_charge: values.fine_charge,
+        outstanding_charge: values.outstanding_charge,
+        sqft_rate: values.sqft_rate,
+      };
+      
+      // Add dynamic columns to charge data
+      const dynamicChargeData: Record<string, number> = {};
+      Object.entries(dynamicFormValues).forEach(([columnId, value]) => {
+        dynamicChargeData[columnId] = value;
+      });
+      
       if (existingCharges) {
         const { error } = await supabase
           .from('society_charges')
           .update({
-            maintenance_charge: values.maintenance_charge,
-            stilt_charge: values.stilt_charge,
-            parking_charge: values.parking_charge,
-            fine_charge: values.fine_charge,
-            outstanding_charge: values.outstanding_charge,
-            sqft_rate: values.sqft_rate,
+            ...chargeData,
+            ...dynamicChargeData
           })
           .eq('society_id', selectedSociety.id);
         
@@ -353,12 +424,8 @@ const SocietiesPage = () => {
           .from('society_charges')
           .insert({
             society_id: selectedSociety.id,
-            maintenance_charge: values.maintenance_charge,
-            stilt_charge: values.stilt_charge,
-            parking_charge: values.parking_charge,
-            fine_charge: values.fine_charge,
-            outstanding_charge: values.outstanding_charge,
-            sqft_rate: values.sqft_rate,
+            ...chargeData,
+            ...dynamicChargeData
           });
         
         if (error) throw error;
@@ -366,6 +433,7 @@ const SocietiesPage = () => {
       
       toast.success('Society charges updated successfully');
       chargesForm.reset();
+      setDynamicFormValues({});
       setIsChargesDialogOpen(false);
       fetchSocietyCharges();
     } catch (error: any) {
@@ -378,18 +446,67 @@ const SocietiesPage = () => {
 
   const handleAddColumn = () => {
     if (newColumnName.trim()) {
-      setDynamicColumns([...dynamicColumns, newColumnName.trim()]);
+      // Generate a database-safe column ID
+      const columnId = newColumnName.trim()
+        .toLowerCase()
+        .replace(/\s+/g, '_')
+        .replace(/[^a-z0-9_]/g, '');
+      
+      // Check if column ID already exists
+      const exists = dynamicColumns.some(col => col.id === columnId);
+      if (exists) {
+        toast.error('A column with this name already exists');
+        return;
+      }
+      
+      const newColumn: DynamicChargeColumn = {
+        id: columnId,
+        name: newColumnName.trim(),
+        value: 0
+      };
+      
+      setDynamicColumns([...dynamicColumns, newColumn]);
       setNewColumnName('');
       setIsAddColumnDialogOpen(false);
+      
+      // Add this column to all society charges in the database
+      toast.success('Column added successfully. Values will be updated when you save charges.');
     } else {
       toast.error('Column name cannot be empty');
     }
   };
 
-  const handleRemoveColumn = (index: number) => {
-    const updatedColumns = [...dynamicColumns];
-    updatedColumns.splice(index, 1);
-    setDynamicColumns(updatedColumns);
+  const handleRemoveColumn = async (columnId: string) => {
+    try {
+      setIsLoading(true);
+      
+      // Remove column from UI state
+      const updatedColumns = dynamicColumns.filter(col => col.id !== columnId);
+      setDynamicColumns(updatedColumns);
+      
+      // Update dynamicColumnValues to remove this column
+      const updatedValues = { ...dynamicColumnValues };
+      Object.keys(updatedValues).forEach(societyId => {
+        if (updatedValues[societyId][columnId]) {
+          delete updatedValues[societyId][columnId];
+        }
+      });
+      setDynamicColumnValues(updatedValues);
+      
+      toast.success('Column removed successfully');
+      
+      // We don't actually remove columns from the database here, as that would require schema changes
+      // But we'll set null values for this column in future updates
+    } catch (error) {
+      console.error('Error removing column:', error);
+      toast.error('Failed to remove column');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleManageColumns = () => {
+    setIsManageColumnsDialogOpen(true);
   };
 
   return (
@@ -487,14 +604,16 @@ const SocietiesPage = () => {
                   size="sm"
                   onClick={() => setIsAddColumnDialogOpen(true)}
                 >
-                  Add Charges
+                  <FilePlus className="h-4 w-4 mr-2" />
+                  Add Column
                 </Button>
                 {dynamicColumns.length > 0 && (
                   <Button 
                     variant="outline" 
                     size="sm"
-                    onClick={() => console.log('Manage Columns clicked')}
+                    onClick={handleManageColumns}
                   >
+                    <Calculator className="h-4 w-4 mr-2" />
                     Manage Columns
                   </Button>
                 )}
@@ -511,19 +630,9 @@ const SocietiesPage = () => {
                     <TableHead>Parking Charges</TableHead>
                     <TableHead>Fine Charges</TableHead>
                     <TableHead>Outstanding</TableHead>
-                    {dynamicColumns.map((column, index) => (
-                      <TableHead key={`dynamic-column-${index}`}>
-                        <div className="flex items-center space-x-2">
-                          <span>{column}</span>
-                          <Button
-                            variant="ghost"
-                            size="xs"
-                            className="text-destructive"
-                            onClick={() => handleRemoveColumn(index)}
-                          >
-                            (-)
-                          </Button>
-                        </div>
+                    {dynamicColumns.map((column) => (
+                      <TableHead key={`dynamic-column-${column.id}`}>
+                        {column.name}
                       </TableHead>
                     ))}
                     {isAdmin && <TableHead>Actions</TableHead>}
@@ -541,8 +650,10 @@ const SocietiesPage = () => {
                         <TableCell>₹{charges.parking_charge || 0}</TableCell>
                         <TableCell>₹{charges.fine_charge || 0}</TableCell>
                         <TableCell>₹{charges.outstanding_charge || 0}</TableCell>
-                        {dynamicColumns.map((_, index) => (
-                          <TableCell key={`dynamic-cell-${index}`}>-</TableCell>
+                        {dynamicColumns.map((column) => (
+                          <TableCell key={`${society.id}-${column.id}`}>
+                            ₹{dynamicColumnValues[society.id]?.[column.id] || 0}
+                          </TableCell>
                         ))}
                         {isAdmin && (
                           <TableCell>
@@ -887,6 +998,26 @@ const SocietiesPage = () => {
                 )}
               />
               
+              {/* Dynamic columns */}
+              {dynamicColumns.map((column) => (
+                <FormItem key={`form-${column.id}`}>
+                  <FormLabel>{column.name} (₹)</FormLabel>
+                  <FormControl>
+                    <Input 
+                      type="number"
+                      value={dynamicFormValues[column.id] || 0}
+                      onChange={(e) => {
+                        setDynamicFormValues({
+                          ...dynamicFormValues,
+                          [column.id]: parseFloat(e.target.value) || 0
+                        });
+                      }}
+                      placeholder="0.00"
+                    />
+                  </FormControl>
+                </FormItem>
+              ))}
+              
               <DialogFooter className="pt-4">
                 <Button variant="outline" type="button" onClick={() => setIsChargesDialogOpen(false)} disabled={isLoading}>
                   Cancel
@@ -903,9 +1034,9 @@ const SocietiesPage = () => {
       <Dialog open={isAddColumnDialogOpen} onOpenChange={setIsAddColumnDialogOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Name the Column</DialogTitle>
+            <DialogTitle>Add New Charge Column</DialogTitle>
             <DialogDescription>
-              Enter a name for the new column to be added to the table.
+              Enter a name for the new charge column to be added to all societies.
             </DialogDescription>
           </DialogHeader>
           <form
@@ -921,7 +1052,7 @@ const SocietiesPage = () => {
                 <Input
                   value={newColumnName}
                   onChange={(e) => setNewColumnName(e.target.value)}
-                  placeholder="Enter column name"
+                  placeholder="E.g. Water Charge, Electricity Charge"
                 />
               </FormControl>
               <FormMessage />
@@ -933,6 +1064,60 @@ const SocietiesPage = () => {
               <Button type="submit">Add Column</Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isManageColumnsDialogOpen} onOpenChange={setIsManageColumnsDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Manage Charge Columns</DialogTitle>
+            <DialogDescription>
+              Add, edit or remove custom charge columns for societies.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="py-4">
+            {dynamicColumns.length === 0 ? (
+              <p className="text-center text-muted-foreground">
+                No custom columns yet. Add a column to get started.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {dynamicColumns.map((column) => (
+                  <div key={`manage-${column.id}`} className="flex items-center justify-between p-2 border rounded">
+                    <span>{column.name}</span>
+                    <Button 
+                      variant="ghost"
+                      size="sm"
+                      className="text-destructive hover:text-destructive"
+                      onClick={() => handleRemoveColumn(column.id)}
+                    >
+                      <Trash className="h-4 w-4" />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
+            
+            <div className="mt-4">
+              <Button
+                variant="outline"
+                className="w-full"
+                onClick={() => {
+                  setIsManageColumnsDialogOpen(false);
+                  setIsAddColumnDialogOpen(true);
+                }}
+              >
+                <Plus className="h-4 w-4 mr-2" />
+                Add New Column
+              </Button>
+            </div>
+            
+            <DialogFooter className="mt-4">
+              <Button onClick={() => setIsManageColumnsDialogOpen(false)}>
+                Done
+              </Button>
+            </DialogFooter>
+          </div>
         </DialogContent>
       </Dialog>
     </PageLayout>

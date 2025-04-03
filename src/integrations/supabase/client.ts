@@ -61,6 +61,50 @@ export const getBranchUsers = async (branchId: number | null) => {
     .eq('branch_id', branchId);
 };
 
+// Helper function for dynamic society charges columns
+export const updateSocietyChargesDynamicColumns = async (societyId: string, columnData: Record<string, number>) => {
+  try {
+    // Check if society charges exist for this society
+    const { data: existingCharges, error: fetchError } = await supabase
+      .from('society_charges')
+      .select('*')
+      .eq('society_id', societyId)
+      .single();
+    
+    if (fetchError && fetchError.code !== 'PGRST116') { // PGRST116 is "no rows returned"
+      throw fetchError;
+    }
+    
+    // Merge existing data with new column data
+    const chargesData = {
+      ...existingCharges,
+      ...columnData,
+      society_id: societyId
+    };
+    
+    // Update or insert based on whether record exists
+    if (existingCharges) {
+      const { error } = await supabase
+        .from('society_charges')
+        .update(columnData)
+        .eq('society_id', societyId);
+      
+      if (error) throw error;
+    } else {
+      const { error } = await supabase
+        .from('society_charges')
+        .insert(chargesData);
+      
+      if (error) throw error;
+    }
+    
+    return { success: true };
+  } catch (error) {
+    console.error('Error updating dynamic columns:', error);
+    throw error;
+  }
+};
+
 // Utility function to handle cascading deletes
 export const deleteSocietyWithRelations = async (societyId: string) => {
   try {
