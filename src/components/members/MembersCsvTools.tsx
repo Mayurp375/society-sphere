@@ -62,7 +62,7 @@ const MembersCsvTools: React.FC<MembersCsvToolsProps> = ({
     }
     
     // Check for required fields
-    for (let i = 0; i < data.length; i++) {
+    for (let i = L 0; i < data.length; i++) {
       if (!data[i].flat_number) {
         return { valid: false, message: `Row ${i+1}: Missing flat number` };
       }
@@ -73,11 +73,6 @@ const MembersCsvTools: React.FC<MembersCsvToolsProps> = ({
     }
     
     return { valid: true };
-  };
-
-  // Generate an empty template for users to fill
-  const getTemplate = () => {
-    return exportSocietyMembersTemplate();
   };
 
   // Format the data for export
@@ -106,6 +101,11 @@ const MembersCsvTools: React.FC<MembersCsvToolsProps> = ({
       remarks: member.remarks || '',
       status: member.status || 'active'
     }));
+  };
+
+  // Generate an empty template for users to fill
+  const getTemplate = () => {
+    return exportSocietyMembersTemplate();
   };
 
   return (

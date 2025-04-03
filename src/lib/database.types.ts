@@ -33,6 +33,9 @@ export interface SocietyMember {
   two_wheelers?: number | null;
   stilt?: boolean | null;
   remarks?: string | null;
+  maintenance_charge?: number | null;
+  parking_charges?: number | null;
+  outstanding?: number | null;
   occupancy_status?: 'self_occupied' | 'let_out' | null;
   has_rent_agreement?: boolean | null;
   has_noc?: boolean | null;
