@@ -262,7 +262,7 @@ const MembersPage = () => {
         'Tenant Contact': member.tenant_contact || '',
         'Phone': member.phone,
         'Email': member.email || '',
-        'Member Type': member.member_type || 'owner',
+        'Member Type': member.member_type || 'Regular Member', // Updated default value
         'Status': member.status,
         'Has Share Certificate': member.has_share_certificate ? 'Yes' : 'No',
         'Has Maid': member.has_maid ? 'Yes' : 'No',
@@ -586,7 +586,7 @@ const MembersPage = () => {
         </div>
 
         <Dialog open={isAddMemberOpen} onOpenChange={setIsAddMemberOpen}>
-          <DialogContent className="max-w-2xl">
+          <DialogContent className="max-w-2xl overflow-y-auto max-h-[80vh]">
             <DialogHeader>
               <DialogTitle>Add New Member</DialogTitle>
               <DialogDescription>
@@ -819,9 +819,9 @@ const MembersPage = () => {
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
-                            <SelectItem value="owner">Owner</SelectItem>
-                            <SelectItem value="tenant">Tenant</SelectItem>
-                            <SelectItem value="committee">Committee Member</SelectItem>
+                            <SelectItem value="SCT">SCT</SelectItem>
+                            <SelectItem value="Committee">Committee</SelectItem>
+                            <SelectItem value="Regular Member">Regular Member</SelectItem>
                           </SelectContent>
                         </Select>
                         <FormMessage />
@@ -1206,7 +1206,7 @@ const MembersPage = () => {
         </Dialog>
 
         <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
-          <DialogContent className="max-w-2xl">
+          <DialogContent className="max-w-2xl overflow-y-auto max-h-[80vh]">
             <DialogHeader>
               <DialogTitle>Edit Member</DialogTitle>
               <DialogDescription>
@@ -1439,9 +1439,9 @@ const MembersPage = () => {
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
-                            <SelectItem value="owner">Owner</SelectItem>
-                            <SelectItem value="tenant">Tenant</SelectItem>
-                            <SelectItem value="committee">Committee Member</SelectItem>
+                            <SelectItem value="SCT">SCT</SelectItem>
+                            <SelectItem value="Committee">Committee</SelectItem>
+                            <SelectItem value="Regular Member">Regular Member</SelectItem>
                           </SelectContent>
                         </Select>
                         <FormMessage />
