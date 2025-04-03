@@ -100,13 +100,13 @@ const MembersCsvTools: React.FC<MembersCsvToolsProps> = ({
       outstanding: member.outstanding || 0,
       remarks: member.remarks || '',
       status: member.status || 'active'
-    }));
+    })) as SocietyMember[];
   };
 
   // Generate an empty template for users to fill
   const getTemplate = () => {
-    // Return the template directly, don't try to cast it to SocietyMember[]
-    return exportSocietyMembersTemplate();
+    // Cast the template to the required type to satisfy TypeScript
+    return exportSocietyMembersTemplate() as any[];
   };
 
   return (
