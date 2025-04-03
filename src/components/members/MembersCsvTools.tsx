@@ -105,6 +105,7 @@ const MembersCsvTools: React.FC<MembersCsvToolsProps> = ({
 
   // Generate an empty template for users to fill
   const getTemplate = () => {
+    // Return the template directly, don't try to cast it to SocietyMember[]
     return exportSocietyMembersTemplate();
   };
 

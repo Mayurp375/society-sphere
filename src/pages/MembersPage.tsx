@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from 'react';
 import { UserPlus } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -6,6 +7,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useForm } from 'react-hook-form'; // Add missing import
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import {
@@ -156,13 +158,34 @@ const MembersPage = () => {
         return;
       }
 
+      // Ensure required fields are present and not optional
+      const memberData = {
+        flat_number: values.flat_number, // Make sure this is not optional
+        phone: values.phone, // Make sure this is not optional
+        society_id: selectedSociety.id,
+        user_id: user?.id || crypto.randomUUID(), // Provide a fallback
+        email: values.email,
+        flat_owner_name: values.flat_owner_name,
+        wing_building_no: values.wing_building_no,
+        flat_type: values.flat_type,
+        flat_area_sqft: values.flat_area_sqft,
+        four_wheelers: values.four_wheelers,
+        has_maid: values.has_maid,
+        has_pet: values.has_pet,
+        has_share_certificate: values.has_share_certificate,
+        member_type: values.member_type || 'owner',
+        owner_contact: values.owner_contact,
+        tenant_contact: values.tenant_contact,
+        tenant_name: values.tenant_name,
+        two_wheelers: values.two_wheelers,
+        stilt: values.stilt,
+        remarks: values.remarks,
+        status: values.status || 'active'
+      };
+
       const { error } = await supabase
         .from('society_members')
-        .insert({
-          ...values,
-          society_id: selectedSociety.id,
-          user_id: user?.id,
-        });
+        .insert(memberData);
 
       if (error) {
         throw error;
