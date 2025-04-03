@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { Building, Plus, Edit, Trash, CreditCard, FilePlus, Calculator } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -67,12 +66,15 @@ const SocietiesPage = () => {
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [isChargesDialogOpen, setIsChargesDialogOpen] = useState(false);
+  const [isAddColumnDialogOpen, setIsAddColumnDialogOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [societies, setSocieties] = useState<Society[]>([]);
   const [managers, setManagers] = useState<{ id: string; name: string }[]>([]);
   const [selectedSociety, setSelectedSociety] = useState<Society | null>(null);
   const [societyCharges, setSocietyCharges] = useState<any[]>([]);
   const [adminBranchId, setAdminBranchId] = useState<number | null>(null);
+  const [newColumnName, setNewColumnName] = useState('');
+  const [dynamicColumns, setDynamicColumns] = useState<string[]>([]);
 
   const isAdmin = user?.role === UserRole.ADMIN;
 
@@ -374,6 +376,22 @@ const SocietiesPage = () => {
     }
   };
 
+  const handleAddColumn = () => {
+    if (newColumnName.trim()) {
+      setDynamicColumns([...dynamicColumns, newColumnName.trim()]);
+      setNewColumnName('');
+      setIsAddColumnDialogOpen(false);
+    } else {
+      toast.error('Column name cannot be empty');
+    }
+  };
+
+  const handleRemoveColumn = (index: number) => {
+    const updatedColumns = [...dynamicColumns];
+    updatedColumns.splice(index, 1);
+    setDynamicColumns(updatedColumns);
+  };
+
   return (
     <PageLayout title="Societies" icon={<Building className="h-6 w-6" />}>
       <div className="space-y-6">
@@ -461,7 +479,27 @@ const SocietiesPage = () => {
 
         {societies.length > 0 && (
           <div className="bg-card rounded-lg border p-6">
-            <h3 className="font-medium mb-4">Society Charges</h3>
+            <div className="flex justify-between items-center mb-4">
+              <h3 className="font-medium">Society Charges</h3>
+              <div className="flex space-x-2">
+                <Button 
+                  variant="outline" 
+                  size="sm"
+                  onClick={() => setIsAddColumnDialogOpen(true)}
+                >
+                  Add Charges
+                </Button>
+                {dynamicColumns.length > 0 && (
+                  <Button 
+                    variant="outline" 
+                    size="sm"
+                    onClick={() => console.log('Manage Columns clicked')}
+                  >
+                    Manage Columns
+                  </Button>
+                )}
+              </div>
+            </div>
             <div className="overflow-x-auto">
               <Table>
                 <TableHeader>
@@ -473,6 +511,21 @@ const SocietiesPage = () => {
                     <TableHead>Parking Charges</TableHead>
                     <TableHead>Fine Charges</TableHead>
                     <TableHead>Outstanding</TableHead>
+                    {dynamicColumns.map((column, index) => (
+                      <TableHead key={`dynamic-column-${index}`}>
+                        <div className="flex items-center space-x-2">
+                          <span>{column}</span>
+                          <Button
+                            variant="ghost"
+                            size="xs"
+                            className="text-destructive"
+                            onClick={() => handleRemoveColumn(index)}
+                          >
+                            (-)
+                          </Button>
+                        </div>
+                      </TableHead>
+                    ))}
                     {isAdmin && <TableHead>Actions</TableHead>}
                   </TableRow>
                 </TableHeader>
@@ -488,6 +541,9 @@ const SocietiesPage = () => {
                         <TableCell>₹{charges.parking_charge || 0}</TableCell>
                         <TableCell>₹{charges.fine_charge || 0}</TableCell>
                         <TableCell>₹{charges.outstanding_charge || 0}</TableCell>
+                        {dynamicColumns.map((_, index) => (
+                          <TableCell key={`dynamic-cell-${index}`}>-</TableCell>
+                        ))}
                         {isAdmin && (
                           <TableCell>
                             <Button 
@@ -841,6 +897,42 @@ const SocietiesPage = () => {
               </DialogFooter>
             </form>
           </Form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isAddColumnDialogOpen} onOpenChange={setIsAddColumnDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Name the Column</DialogTitle>
+            <DialogDescription>
+              Enter a name for the new column to be added to the table.
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleAddColumn();
+            }}
+            className="space-y-4 py-4"
+          >
+            <FormItem>
+              <FormLabel>Column Name</FormLabel>
+              <FormControl>
+                <Input
+                  value={newColumnName}
+                  onChange={(e) => setNewColumnName(e.target.value)}
+                  placeholder="Enter column name"
+                />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+            <DialogFooter>
+              <Button variant="outline" type="button" onClick={() => setIsAddColumnDialogOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit">Add Column</Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
     </PageLayout>
