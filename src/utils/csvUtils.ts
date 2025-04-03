@@ -47,23 +47,7 @@ export const importFromCSV = <T extends Record<string, any>>(file: File): Promis
           return;
         }
         
-        // Transform boolean string values to actual booleans
-        const processedData = (results.data as any[]).map(item => {
-          const processedItem = { ...item };
-          
-          // Convert string boolean values to actual booleans
-          for (const key in processedItem) {
-            if (processedItem[key] === 'true') {
-              processedItem[key] = true;
-            } else if (processedItem[key] === 'false') {
-              processedItem[key] = false;
-            }
-          }
-          
-          return processedItem;
-        });
-        
-        resolve(processedData as T[]);
+        resolve(results.data as T[]);
       },
       error: (error) => {
         console.error('CSV import error:', error);

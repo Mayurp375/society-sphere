@@ -242,10 +242,10 @@ export const importSocietyMembers = async (societyId: string, membersData: any[]
     // Validate and format the data
     const formattedMembers = membersData.map(member => ({
       society_id: societyId,
-      user_id: member.user_id || crypto.randomUUID(), // Generate a temporary user_id for each member
-      flat_number: member.flat_number, // Required field
-      phone: member.phone, // Required field
+      user_id: crypto.randomUUID(), // Generate a temporary user_id for each member
+      flat_number: member.flat_number || '',
       wing_building_no: member.wing_building_no || '',
+      phone: member.phone || '',
       email: member.email || '',
       flat_owner_name: member.flat_owner_name || '',
       tenant_name: member.tenant_name || '',
