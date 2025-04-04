@@ -28,6 +28,7 @@ import SocietiesPage from "./pages/SocietiesPage";
 import ManagersPage from "./pages/ManagersPage";
 import UsersPage from "./pages/UsersPage";
 import PaymentsPage from "./pages/PaymentsPage";
+import MemberPage from "./pages/MemberPage";
 
 const queryClient = new QueryClient();
 
@@ -65,7 +66,7 @@ const App = () => (
               <Route element={<ProtectedRoute allowedRoles={[UserRole.ADMIN, UserRole.MANAGER]} />}>
                 <Route path="/societies" element={<SocietiesPage />} />
                 <Route path="/managers" element={<ManagersPage />} />
-                {/* Members page route removed */}
+                <Route path="/members" element={<MemberPage />} />
                 <Route path="/maintenance" element={<MaintenancePage />} />
                 <Route path="/finance" element={<FinancePage />} />
                 <Route path="/administration" element={<AdministrationPage />} />
