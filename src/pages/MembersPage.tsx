@@ -1,5 +1,6 @@
+
 import { useState, useEffect } from 'react';
-import { UserPlus, Info, X } from 'lucide-react';
+import { UserPlus, Info, X, Plus, Upload, Users } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/lib/types';
 import { supabase } from '@/integrations/supabase/client';
@@ -45,6 +46,13 @@ import PageLayout from '@/components/layout/PageLayout';
 import MembersCsvTools from '@/components/members/MembersCsvTools';
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter } from '@/components/ui/alert-dialog';
 import { TooltipProvider, Tooltip, TooltipTrigger, TooltipContent } from '@radix-ui/react-tooltip';
+import { 
+  DropdownMenu, 
+  DropdownMenuContent, 
+  DropdownMenuItem, 
+  DropdownMenuTrigger 
+} from '@/components/ui/dropdown-menu';
+import MemberForm from '@/components/members/MemberForm';
 
 const MembersPage = () => {
   const [members, setMembers] = useState<any[]>([]);
@@ -52,58 +60,8 @@ const MembersPage = () => {
   const [selectedSociety, setSelectedSociety] = useState<any>(null);
   const [selectedMember, setSelectedMember] = useState<any>(null);
   const [isDetailsDialogOpen, setIsDetailsDialogOpen] = useState(false);
+  const [currentMemberType, setCurrentMemberType] = useState<'owner' | 'tenant'>('owner');
   const { user } = useAuth();
-
-  const formSchema = z.object({
-    flat_number: z.string().min(1, {
-      message: "Flat number is required."
-    }),
-    phone: z.string().min(1, {
-      message: "Phone number is required."
-    }),
-    email: z.string().email("Invalid email format").optional(),
-    flat_owner_name: z.string().optional(),
-    wing_building_no: z.string().optional(),
-    flat_type: z.string().optional(),
-    flat_area_sqft: z.number().optional(),
-    four_wheelers: z.number().optional(),
-    has_maid: z.boolean().optional(),
-    has_pet: z.boolean().optional(),
-    has_share_certificate: z.boolean().optional(),
-    member_type: z.string().optional(),
-    owner_contact: z.string().optional(),
-    tenant_contact: z.string().optional(),
-    tenant_name: z.string().optional(),
-    two_wheelers: z.number().optional(),
-    stilt: z.boolean().optional(),
-    remarks: z.string().optional(),
-    status: z.string().optional()
-  });
-
-  const form = useForm({
-    resolver: zodResolver(formSchema),
-    defaultValues: {
-      flat_number: "",
-      phone: "",
-      email: "",
-      flat_owner_name: "",
-      wing_building_no: "",
-      flat_type: "",
-      flat_area_sqft: 0,
-      four_wheelers: 0,
-      has_maid: false,
-      has_pet: false,
-      has_share_certificate: false,
-      member_type: "",
-      owner_contact: "",
-      tenant_contact: "",
-      tenant_name: "",
-      two_wheelers: 0,
-      stilt: false,
-      remarks: "",
-      status: "active"
-    },
-  });
 
   useEffect(() => {
     const fetchSociety = async () => {
@@ -154,7 +112,12 @@ const MembersPage = () => {
     fetchMembers();
   }, [selectedSociety]);
 
-  const onSubmit = async (values: z.infer<typeof formSchema>) => {
+  const handleOpenAddDialog = (memberType: 'owner' | 'tenant') => {
+    setCurrentMemberType(memberType);
+    setIsAddDialogOpen(true);
+  };
+
+  const handleSubmit = async (values: any) => {
     try {
       if (!selectedSociety) {
         toast.error("Please select a society first.");
@@ -162,27 +125,9 @@ const MembersPage = () => {
       }
 
       const memberData = {
-        flat_number: values.flat_number,
-        phone: values.phone,
+        ...values,
         society_id: selectedSociety.id,
         user_id: user?.id || crypto.randomUUID(),
-        email: values.email,
-        flat_owner_name: values.flat_owner_name,
-        wing_building_no: values.wing_building_no,
-        flat_type: values.flat_type,
-        flat_area_sqft: values.flat_area_sqft,
-        four_wheelers: values.four_wheelers,
-        has_maid: values.has_maid,
-        has_pet: values.has_pet,
-        has_share_certificate: values.has_share_certificate,
-        member_type: values.member_type || 'owner',
-        owner_contact: values.owner_contact,
-        tenant_contact: values.tenant_contact,
-        tenant_name: values.tenant_name,
-        two_wheelers: values.two_wheelers,
-        stilt: values.stilt,
-        remarks: values.remarks,
-        status: values.status || 'active'
       };
 
       const { error } = await supabase
@@ -193,9 +138,8 @@ const MembersPage = () => {
         throw error;
       }
 
-      toast.success("Member added successfully!");
+      toast.success(`${values.member_type === 'tenant' ? 'Tenant' : 'Owner'} added successfully!`);
       setIsAddDialogOpen(false);
-      form.reset();
       fetchMembers();
     } catch (error: any) {
       console.error("Error adding member:", error);
@@ -219,23 +163,32 @@ const MembersPage = () => {
               members={members}
               onImportComplete={fetchMembers} 
             />
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button 
-                    onClick={() => setIsAddDialogOpen(true)} 
-                    disabled={!selectedSociety}
-                    aria-label="Add new member"
-                  >
-                    <UserPlus className="h-4 w-4 mr-2" />
-                    Add Member
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>
-                  <p>Add a new society member</p>
-                </TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
+
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button disabled={!selectedSociety}>
+                  <Upload className="h-4 w-4 mr-2" />
+                  Add Bulk
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-40">
+                <DropdownMenuItem onClick={() => handleOpenAddDialog('tenant')}>
+                  Add Tenant
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => handleOpenAddDialog('owner')}>
+                  Add Owner
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+
+            <Button 
+              onClick={() => setIsAddDialogOpen(true)} 
+              disabled={!selectedSociety}
+              variant="default"
+            >
+              <Plus className="h-4 w-4 mr-2" />
+              Add Member
+            </Button>
           </div>
         </div>
 
@@ -274,77 +227,20 @@ const MembersPage = () => {
         </Table>
 
         <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
-          <DialogContent className="sm:max-w-md">
+          <DialogContent className="sm:max-w-3xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
-              <DialogTitle>Add New Member</DialogTitle>
+              <DialogTitle>
+                {isAddDialogOpen && currentMemberType === 'tenant' ? 'Add New Tenant' : 'Add New Member'}
+              </DialogTitle>
               <DialogDescription>
-                Add a new member to the society.
+                Fill in the details to add a new {currentMemberType === 'tenant' ? 'tenant' : 'member'} to the society.
               </DialogDescription>
             </DialogHeader>
-            <Form {...form}>
-              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                <FormField
-                  control={form.control}
-                  name="flat_number"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Flat Number</FormLabel>
-                      <FormControl>
-                        <Input placeholder="A-101" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="phone"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Phone Number</FormLabel>
-                      <FormControl>
-                        <Input placeholder="9876543210" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="email"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Email (Optional)</FormLabel>
-                      <FormControl>
-                        <Input placeholder="member@example.com" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="flat_owner_name"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Owner Name (Optional)</FormLabel>
-                      <FormControl>
-                        <Input placeholder="John Doe" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <DialogFooter>
-                  <Button variant="outline" onClick={() => setIsAddDialogOpen(false)}>
-                    Cancel
-                  </Button>
-                  <Button type="submit" disabled={!selectedSociety}>
-                    Add Member
-                  </Button>
-                </DialogFooter>
-              </form>
-            </Form>
+            
+            <MemberForm 
+              onSubmit={handleSubmit} 
+              memberType={currentMemberType} 
+            />
           </DialogContent>
         </Dialog>
 
