@@ -134,17 +134,17 @@ const MembersCsvTools: React.FC<MembersCsvToolsProps> = ({
       owner_contact: member.owner_contact || '',
       tenant_contact: member.tenant_contact || '',
       flat_type: member.flat_type || '',
-      flat_area_sqft: member.flat_area_sqft || 0,
+      flat_area_sqft: Number(member.flat_area_sqft || 0),
       member_type: member.member_type || 'owner',
       has_share_certificate: member.has_share_certificate ? 'true' : 'false',
       has_pet: member.has_pet ? 'true' : 'false',
       has_maid: member.has_maid ? 'true' : 'false',
       stilt: member.stilt ? 'true' : 'false',
-      four_wheelers: member.four_wheelers || 0,
-      two_wheelers: member.two_wheelers || 0,
-      maintenance_charge: member.maintenance_charge || 0,
-      parking_charges: member.parking_charges || 0,
-      outstanding: member.outstanding || 0,
+      four_wheelers: Number(member.four_wheelers || 0),
+      two_wheelers: Number(member.two_wheelers || 0),
+      maintenance_charge: Number(member.maintenance_charge || 0),
+      parking_charges: Number(member.parking_charges || 0),
+      outstanding: Number(member.outstanding || 0),
       remarks: member.remarks || '',
       status: member.status || 'active'
     }));
@@ -154,9 +154,32 @@ const MembersCsvTools: React.FC<MembersCsvToolsProps> = ({
   const getTemplate = (memberType?: string): ExportableMember[] => {
     const template = exportSocietyMembersTemplate();
     if (memberType) {
-      return template.map(item => ({...item, member_type: memberType})) as ExportableMember[];
+      // Ensure the returned template matches ExportableMember type with number values
+      return (template as Array<any>).map(item => {
+        const updatedItem = {
+          ...item,
+          member_type: memberType,
+          flat_area_sqft: Number(item.flat_area_sqft || 0),
+          four_wheelers: Number(item.four_wheelers || 0),
+          two_wheelers: Number(item.two_wheelers || 0),
+          maintenance_charge: Number(item.maintenance_charge || 0),
+          parking_charges: Number(item.parking_charges || 0),
+          outstanding: Number(item.outstanding || 0),
+        };
+        return updatedItem as ExportableMember;
+      });
     }
-    return template as ExportableMember[];
+    
+    // Same treatment for template without member type
+    return (template as Array<any>).map(item => ({
+      ...item,
+      flat_area_sqft: Number(item.flat_area_sqft || 0),
+      four_wheelers: Number(item.four_wheelers || 0),
+      two_wheelers: Number(item.two_wheelers || 0),
+      maintenance_charge: Number(item.maintenance_charge || 0),
+      parking_charges: Number(item.parking_charges || 0),
+      outstanding: Number(item.outstanding || 0),
+    })) as ExportableMember[];
   };
 
   return (
@@ -230,7 +253,7 @@ const MembersCsvTools: React.FC<MembersCsvToolsProps> = ({
         <DropdownMenuContent>
           <DropdownMenuItem>
             <CsvExporter
-              data={members as any[]}
+              data={[] as ExportableMember[]}
               filename={`self_occupied_members_${societyId}`}
               buttonText="Self Occupied Members"
               onBeforeExport={() => formatMembersForExport('self_occupied')}
@@ -238,7 +261,7 @@ const MembersCsvTools: React.FC<MembersCsvToolsProps> = ({
           </DropdownMenuItem>
           <DropdownMenuItem>
             <CsvExporter
-              data={members as any[]}
+              data={[] as ExportableMember[]}
               filename={`let_out_members_${societyId}`}
               buttonText="Let Out Members"
               onBeforeExport={() => formatMembersForExport('let_out')}
