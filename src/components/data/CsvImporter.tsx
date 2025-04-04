@@ -6,12 +6,7 @@ import { importFromCSV } from '@/utils/csvUtils';
 import { toast } from 'sonner';
 import { Upload, FileText, AlertTriangle } from 'lucide-react';
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
 } from '@/components/ui/dialog';
 
 interface CsvImporterProps<T> {
@@ -21,7 +16,6 @@ interface CsvImporterProps<T> {
   buttonText?: string;
   validationFn?: (data: T[]) => { valid: boolean; message?: string };
   className?: string;
-  // Remove openDialog and dialogOpen props
 }
 
 function CsvImporter<T extends Record<string, any>>({

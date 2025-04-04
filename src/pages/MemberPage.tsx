@@ -1,4 +1,3 @@
-
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { 
@@ -84,7 +83,7 @@ const memberFormSchema = z.object({
 
 type MemberFormValues = z.infer<typeof memberFormSchema>;
 
-// Define exportable member type
+// Define exportable member type - updated to match SocietyMember interface
 type ExportableMember = {
   flat_number: string;
   wing_building_no: string;
@@ -126,7 +125,6 @@ const MemberPage = () => {
   const [selectedSociety, setSelectedSociety] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   
-  // Form setup
   const form = useForm<MemberFormValues>({
     resolver: zodResolver(memberFormSchema),
     defaultValues: {
@@ -162,7 +160,6 @@ const MemberPage = () => {
 
   const memberType = form.watch('member_type');
 
-  // Fetch user info to get branch_id
   const { data: userData } = useQuery({
     queryKey: ['user-info'],
     queryFn: async () => {
@@ -180,13 +177,11 @@ const MemberPage = () => {
     enabled: !!user
   });
 
-  // Fetch societies data filtered by branch if admin
   const { data: societies, isLoading: loadingSocieties } = useQuery({
     queryKey: ['societies', userData?.branch_id],
     queryFn: async () => {
       let query = supabase.from('societies').select('*');
       
-      // Filter societies by branch if user is admin
       if (userData?.role === UserRole.ADMIN && userData?.branch_id) {
         query = query.eq('branch_id', userData.branch_id);
       }
@@ -199,7 +194,6 @@ const MemberPage = () => {
     enabled: !!userData
   });
 
-  // Fetch members data for the selected society
   const { data: members, isLoading: loadingMembers } = useQuery({
     queryKey: ['members', selectedSociety],
     queryFn: async () => {
@@ -217,7 +211,6 @@ const MemberPage = () => {
     enabled: !!selectedSociety,
   });
 
-  // Filter members based on search query
   const filteredMembers = members?.filter(member => {
     if (!searchQuery) return true;
     
@@ -232,16 +225,14 @@ const MemberPage = () => {
     );
   });
 
-  // Add member mutation
   const addMemberMutation = useMutation({
     mutationFn: async (values: MemberFormValues) => {
-      // Generate a random user ID for the member
       const user_id = crypto.randomUUID();
       
-      const memberData: any = {
+      const memberData = {
         ...values,
         user_id,
-        society_id: values.society_id, // Make sure we include society_id
+        society_id: values.society_id,
         status: 'active'
       };
       
@@ -265,7 +256,6 @@ const MemberPage = () => {
     }
   });
 
-  // Handle form submission
   const onSubmit = (values: MemberFormValues) => {
     if (!selectedSociety) {
       toast.error('Please select a society first');
@@ -278,7 +268,6 @@ const MemberPage = () => {
     });
   };
 
-  // Prepare data for CSV export
   const formatMembersForExport = (memberType: 'owner' | 'tenant'): ExportableMember[] => {
     if (!members) return [] as ExportableMember[];
     
@@ -304,7 +293,6 @@ const MemberPage = () => {
         stilt: Boolean(member.stilt),
         remarks: member.remarks || '',
         status: member.status || 'active',
-        // Tenant specific fields
         has_rent_agreement: Boolean(member.has_rent_agreement),
         has_police_verification: Boolean(member.has_police_verification),
         has_noc: Boolean(member.has_noc),
@@ -315,7 +303,6 @@ const MemberPage = () => {
       })) as ExportableMember[];
   };
 
-  // Get template data for CSV import
   const getTemplate = (memberType: 'owner' | 'tenant'): ExportableMember[] => {
     const baseTemplate = {
       flat_number: 'A-101',
@@ -357,9 +344,7 @@ const MemberPage = () => {
     return [baseTemplate] as ExportableMember[];
   };
 
-  // Validate imported data
   const validateImport = (data: any[]) => {
-    // Basic validation - check for required fields
     const requiredFields = ['flat_number', 'phone', 'flat_owner_name'];
     const valid = data.every(row => 
       requiredFields.every(field => row[field] && row[field].toString().trim() !== '')
@@ -371,7 +356,6 @@ const MemberPage = () => {
     };
   };
 
-  // Handle bulk import
   const handleBulkImport = async (data: any[]) => {
     if (!selectedSociety) {
       toast.error('Please select a society first');
@@ -379,9 +363,8 @@ const MemberPage = () => {
     }
     
     try {
-      // Format data for import
       const membersToImport = data.map(item => ({
-        society_id: selectedSociety, // Make sure society_id is included
+        society_id: selectedSociety,
         user_id: crypto.randomUUID(),
         member_type: importType || 'owner',
         flat_number: item.flat_number,
@@ -402,7 +385,6 @@ const MemberPage = () => {
         stilt: Boolean(item.stilt === 'true' || item.stilt === true),
         remarks: item.remarks || '',
         status: item.status || 'active',
-        // Tenant specific fields
         has_rent_agreement: Boolean(item.has_rent_agreement === 'true' || item.has_rent_agreement === true),
         has_police_verification: Boolean(item.has_police_verification === 'true' || item.has_police_verification === true),
         has_noc: Boolean(item.has_noc === 'true' || item.has_noc === true),
@@ -412,7 +394,6 @@ const MemberPage = () => {
         has_maintenance_receipt: Boolean(item.has_maintenance_receipt === 'true' || item.has_maintenance_receipt === true),
       }));
       
-      // Insert the data
       const { error } = await supabase
         .from('society_members')
         .insert(membersToImport);
@@ -428,7 +409,6 @@ const MemberPage = () => {
     }
   };
 
-  // Handle import dialog open
   const handleImportDialogOpen = (type: 'owner' | 'tenant') => {
     setImportType(type);
     setIsImportDialogOpen(true);
@@ -492,7 +472,6 @@ const MemberPage = () => {
         </div>
       </div>
       
-      {/* Search and Export */}
       <div className="flex justify-between items-center">
         <div className="relative w-72">
           <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
@@ -561,7 +540,6 @@ const MemberPage = () => {
         </div>
       </div>
       
-      {/* Members List */}
       <div className="bg-white rounded-lg shadow overflow-hidden">
         <table className="w-full text-sm">
           <thead className="bg-gray-50 text-gray-500">
@@ -632,7 +610,6 @@ const MemberPage = () => {
         </table>
       </div>
       
-      {/* Add Member Dialog */}
       <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
         <DialogContent className="sm:max-w-[600px] max-h-[800px] overflow-y-auto">
           <DialogHeader>
@@ -1083,7 +1060,6 @@ const MemberPage = () => {
         </DialogContent>
       </Dialog>
 
-      {/* CSV Import Dialog - Separated from dropdown to fix issue */}
       <Dialog open={isImportDialogOpen} onOpenChange={setIsImportDialogOpen}>
         <DialogContent>
           <DialogHeader>
