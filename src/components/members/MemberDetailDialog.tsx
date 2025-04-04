@@ -64,7 +64,7 @@ const MemberDetailDialog: React.FC<MemberDetailDialogProps> = ({
         <DialogHeader className="px-6 pt-6 pb-2">
           <DialogTitle className="text-xl flex items-center gap-2">
             Member Details: {member.wing_building_no} {member.flat_number}
-            <Badge variant={member.status === 'active' ? 'success' : 'secondary'}>
+            <Badge variant={member.status === 'active' ? 'default' : 'secondary'} className={member.status === 'active' ? 'bg-green-500 hover:bg-green-600' : ''}>
               {member.status}
             </Badge>
           </DialogTitle>
