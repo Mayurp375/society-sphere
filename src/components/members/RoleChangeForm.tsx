@@ -10,7 +10,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { useToast } from '@/hooks/use-toast';
+import { useToast } from '@/components/ui/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import { 
   Select,
@@ -72,18 +72,35 @@ const RoleChangeForm: React.FC<RoleChangeFormProps> = ({
       // Insert new role history entry
       const today = new Date().toISOString();
       
-      const { error } = await supabase
-        .from('role_history')
-        .insert([{
-          society_member_id: societyMemberId,
-          role: formData.role,
-          date: today,
-          remarks: formData.remarks || null,
-        }]);
+      // Use the role_history table that was just created
+      const { error } = await supabase.rpc('insert_role_history', {
+        p_society_member_id: societyMemberId,
+        p_role: formData.role,
+        p_date: today,
+        p_remarks: formData.remarks || null
+      });
       
       if (error) {
-        throw error;
+        // If the rpc function isn't available yet, use direct insert
+        const insertResult = await supabase
+          .from('role_history')
+          .insert({
+            society_member_id: societyMemberId,
+            role: formData.role,
+            date: today,
+            remarks: formData.remarks || null
+          });
+          
+        if (insertResult.error) throw insertResult.error;
       }
+      
+      // Also update the society_member record with the new role
+      const { error: updateError } = await supabase
+        .from('society_members')
+        .update({ member_type: formData.role })
+        .eq('id', societyMemberId);
+        
+      if (updateError) throw updateError;
       
       toast({
         title: "Role Updated",

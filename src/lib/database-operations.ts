@@ -1,0 +1,135 @@
+
+import { supabase } from '@/integrations/supabase/client';
+import { FamilyMember, OwnershipHistory, RoleHistory } from './database.types';
+
+// Family member functions
+export async function getFamilyMembers(societyMemberId: string) {
+  const { data, error } = await supabase
+    .from('family_members')
+    .select('*')
+    .eq('society_member_id', societyMemberId);
+    
+  if (error) {
+    console.error('Error fetching family members:', error);
+    throw error;
+  }
+  
+  return data as FamilyMember[];
+}
+
+export async function addFamilyMember(familyMember: Omit<FamilyMember, 'id' | 'created_at'>) {
+  const { data, error } = await supabase
+    .from('family_members')
+    .insert(familyMember)
+    .select();
+    
+  if (error) {
+    console.error('Error adding family member:', error);
+    throw error;
+  }
+  
+  return data[0] as FamilyMember;
+}
+
+export async function deleteFamilyMember(id: string) {
+  const { error } = await supabase
+    .from('family_members')
+    .delete()
+    .eq('id', id);
+    
+  if (error) {
+    console.error('Error deleting family member:', error);
+    throw error;
+  }
+  
+  return true;
+}
+
+// Ownership history functions
+export async function getOwnershipHistory(societyMemberId: string) {
+  const { data, error } = await supabase
+    .from('ownership_history')
+    .select('*')
+    .eq('society_member_id', societyMemberId)
+    .order('buying_date', { ascending: false });
+    
+  if (error) {
+    console.error('Error fetching ownership history:', error);
+    throw error;
+  }
+  
+  return data as OwnershipHistory[];
+}
+
+export async function addOwnershipRecord(ownershipRecord: Omit<OwnershipHistory, 'id' | 'created_at'>) {
+  const { data, error } = await supabase
+    .from('ownership_history')
+    .insert(ownershipRecord)
+    .select();
+    
+  if (error) {
+    console.error('Error adding ownership record:', error);
+    throw error;
+  }
+  
+  return data[0] as OwnershipHistory;
+}
+
+export async function updateOwnershipRecord(id: string, updateData: Partial<OwnershipHistory>) {
+  const { data, error } = await supabase
+    .from('ownership_history')
+    .update(updateData)
+    .eq('id', id)
+    .select();
+    
+  if (error) {
+    console.error('Error updating ownership record:', error);
+    throw error;
+  }
+  
+  return data[0] as OwnershipHistory;
+}
+
+// Role history functions
+export async function getRoleHistory(societyMemberId: string) {
+  const { data, error } = await supabase
+    .from('role_history')
+    .select('*')
+    .eq('society_member_id', societyMemberId)
+    .order('date', { ascending: false });
+    
+  if (error) {
+    console.error('Error fetching role history:', error);
+    throw error;
+  }
+  
+  return data as RoleHistory[];
+}
+
+export async function addRoleChange(roleChange: Omit<RoleHistory, 'id' | 'created_at'>) {
+  const { data, error } = await supabase
+    .from('role_history')
+    .insert(roleChange)
+    .select();
+    
+  if (error) {
+    console.error('Error adding role change:', error);
+    throw error;
+  }
+  
+  return data[0] as RoleHistory;
+}
+
+export async function updateMemberRole(societyMemberId: string, role: string) {
+  const { error } = await supabase
+    .from('society_members')
+    .update({ member_type: role })
+    .eq('id', societyMemberId);
+    
+  if (error) {
+    console.error('Error updating member role:', error);
+    throw error;
+  }
+  
+  return true;
+}

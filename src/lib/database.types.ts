@@ -1,4 +1,3 @@
-
 export interface Society {
   id: string;
   name: string;
@@ -94,4 +93,33 @@ export interface SocietyCharge {
   outstanding_charge: number;
   created_at?: string;
   updated_at?: string;
+}
+
+export interface FamilyMember {
+  id: string;
+  society_member_id: string;
+  name: string;
+  age: number;
+  sex: string;
+  relation: string;
+  created_at?: string;
+}
+
+export interface OwnershipHistory {
+  id: string;
+  society_member_id: string;
+  owner_name: string;
+  buying_date: string;
+  transfer_date?: string | null;
+  has_documents: boolean;
+  created_at?: string;
+}
+
+export interface RoleHistory {
+  id: string;
+  society_member_id: string;
+  role: string;
+  date: string;
+  remarks?: string | null;
+  created_at?: string;
 }

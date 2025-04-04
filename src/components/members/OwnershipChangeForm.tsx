@@ -1,5 +1,5 @@
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -10,179 +10,248 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { useToast } from '@/hooks/use-toast';
-import { supabase } from '@/integrations/supabase/client';
+import { useToast } from '@/components/ui/use-toast';
+import { OwnershipHistory } from '@/lib/database.types';
+import { addOwnershipRecord, getOwnershipHistory, updateOwnershipRecord } from '@/lib/database-operations';
 import { Checkbox } from '@/components/ui/checkbox';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow
+} from '@/components/ui/table';
 
 interface OwnershipChangeFormProps {
   isOpen: boolean;
   onClose: (refreshData: boolean) => void;
   societyMemberId: string;
-  currentOwnerName: string;
 }
 
 const OwnershipChangeForm: React.FC<OwnershipChangeFormProps> = ({
   isOpen,
   onClose,
-  societyMemberId,
-  currentOwnerName
+  societyMemberId
 }) => {
   const { toast } = useToast();
   
+  const [ownershipHistory, setOwnershipHistory] = useState<OwnershipHistory[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
   const [formData, setFormData] = useState({
     owner_name: '',
-    buying_date: new Date().toISOString().split('T')[0], // Today's date in YYYY-MM-DD
-    has_documents: false,
+    buying_date: '',
+    has_documents: false
   });
   
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { name, value } = e.target;
-    setFormData({
-      ...formData,
-      [name]: value,
-    });
-  };
-  
-  const handleCheckboxChange = (checked: boolean) => {
-    setFormData({
-      ...formData,
-      has_documents: checked,
-    });
-  };
-  
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    
+  const fetchOwnershipHistory = async () => {
+    setIsLoading(true);
     try {
-      // First, update any existing ownership records to add transfer date (today)
-      const today = new Date().toISOString().split('T')[0];
-      
-      // Check if there are any existing ownership records with null transfer_date
-      const { data: existingRecords, error: fetchError } = await supabase
-        .from('ownership_history')
-        .select('id')
-        .eq('society_member_id', societyMemberId)
-        .is('transfer_date', null);
-      
-      if (fetchError) {
-        throw fetchError;
-      }
-      
-      // Update any existing "current owner" records to add transfer date
-      if (existingRecords && existingRecords.length > 0) {
-        const { error: updateError } = await supabase
-          .from('ownership_history')
-          .update({ transfer_date: today })
-          .eq('society_member_id', societyMemberId)
-          .is('transfer_date', null);
-        
-        if (updateError) {
-          throw updateError;
-        }
-      }
-      
-      // Insert new ownership record
-      const { error: insertError } = await supabase
-        .from('ownership_history')
-        .insert([{
-          owner_name: formData.owner_name,
-          buying_date: formData.buying_date,
-          transfer_date: null, // null as this is the current owner
-          has_documents: formData.has_documents,
-          society_member_id: societyMemberId,
-        }]);
-      
-      if (insertError) {
-        throw insertError;
-      }
-      
-      // Update society_member with new owner name
-      const { error: updateMemberError } = await supabase
-        .from('society_members')
-        .update({
-          flat_owner_name: formData.owner_name
-        })
-        .eq('id', societyMemberId);
-      
-      if (updateMemberError) {
-        throw updateMemberError;
-      }
-      
-      toast({
-        title: "Ownership Updated",
-        description: "Ownership has been transferred successfully.",
-      });
-      
-      onClose(true);
+      const data = await getOwnershipHistory(societyMemberId);
+      setOwnershipHistory(data);
     } catch (error) {
-      console.error('Error changing ownership:', error);
+      console.error('Error fetching ownership history:', error);
       toast({
         title: "Error",
-        description: "Failed to update ownership information.",
+        description: "Failed to load ownership history.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+  
+  useEffect(() => {
+    if (isOpen && societyMemberId) {
+      fetchOwnershipHistory();
+    }
+  }, [isOpen, societyMemberId]);
+  
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const { name, value } = e.target;
+    setFormData(prev => ({ ...prev, [name]: value }));
+  };
+  
+  const handleAddOwnership = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    
+    if (!formData.owner_name || !formData.buying_date) {
+      toast({
+        title: "Missing Fields",
+        description: "Please fill in all required fields.",
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    try {
+      const newRecord = await addOwnershipRecord({
+        owner_name: formData.owner_name,
+        buying_date: formData.buying_date,
+        transfer_date: null,
+        has_documents: formData.has_documents,
+        society_member_id: societyMemberId
+      });
+      
+      // If there are previous ownership records, update the latest one with a transfer date
+      if (ownershipHistory.length > 0) {
+        const latestRecord = ownershipHistory[0];
+        await updateOwnershipRecord(latestRecord.id, {
+          transfer_date: formData.buying_date
+        });
+      }
+      
+      await fetchOwnershipHistory();
+      
+      // Reset form
+      setFormData({
+        owner_name: '',
+        buying_date: '',
+        has_documents: false
+      });
+      
+      toast({
+        title: "Success",
+        description: "Ownership record added successfully."
+      });
+    } catch (error) {
+      console.error('Error adding ownership record:', error);
+      toast({
+        title: "Error",
+        description: "Failed to add ownership record.",
         variant: "destructive",
       });
     }
   };
   
+  const handleUpdateTransferDate = async (id: string, transferDate: string) => {
+    try {
+      await updateOwnershipRecord(id, {
+        transfer_date: transferDate
+      });
+      await fetchOwnershipHistory();
+      toast({
+        title: "Success",
+        description: "Transfer date updated successfully."
+      });
+    } catch (error) {
+      console.error('Error updating transfer date:', error);
+      toast({
+        title: "Error",
+        description: "Failed to update transfer date.",
+        variant: "destructive",
+      });
+    }
+  };
+  
+  const formatDate = (dateStr: string | null | undefined) => {
+    if (!dateStr) return 'N/A';
+    return new Date(dateStr).toLocaleDateString();
+  };
+  
   return (
     <Dialog open={isOpen} onOpenChange={() => onClose(false)}>
-      <DialogContent className="sm:max-w-[500px]">
+      <DialogContent className="sm:max-w-[600px]">
         <DialogHeader>
-          <DialogTitle>Change Ownership</DialogTitle>
+          <DialogTitle>Ownership History</DialogTitle>
         </DialogHeader>
         
-        <form onSubmit={handleSubmit}>
-          <div className="grid gap-4 py-4">
-            <div className="grid gap-2">
-              <Label>Current Owner</Label>
-              <Input
-                value={currentOwnerName}
-                disabled
-              />
-            </div>
-            
-            <div className="grid gap-2">
-              <Label htmlFor="owner_name">New Owner Name</Label>
+        <form onSubmit={handleAddOwnership} className="space-y-4">
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <Label htmlFor="owner_name">Owner Name</Label>
               <Input
                 id="owner_name"
                 name="owner_name"
                 value={formData.owner_name}
-                onChange={handleChange}
-                required
+                onChange={handleInputChange}
+                placeholder="Owner's Name"
               />
             </div>
             
-            <div className="grid gap-2">
+            <div>
               <Label htmlFor="buying_date">Buying Date</Label>
               <Input
                 id="buying_date"
                 name="buying_date"
-                type="date"
                 value={formData.buying_date}
-                onChange={handleChange}
-                required
+                onChange={handleInputChange}
+                type="date"
+                max={new Date().toISOString().split('T')[0]}
               />
-            </div>
-            
-            <div className="flex items-center space-x-2">
-              <Checkbox
-                id="has_documents"
-                checked={formData.has_documents}
-                onCheckedChange={handleCheckboxChange}
-              />
-              <Label htmlFor="has_documents">Has Share Documents</Label>
             </div>
           </div>
           
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onClose(false)}>
-              Cancel
-            </Button>
-            <Button type="submit">
-              Change Ownership
-            </Button>
-          </DialogFooter>
+          <div className="flex items-center space-x-2">
+            <Checkbox 
+              id="has_documents" 
+              checked={formData.has_documents}
+              onCheckedChange={(checked) => 
+                setFormData(prev => ({ ...prev, has_documents: checked === true }))
+              }
+            />
+            <Label htmlFor="has_documents">Has Share Documents</Label>
+          </div>
+          
+          <Button type="submit" className="w-full">Add Ownership Record</Button>
         </form>
+        
+        <div className="border rounded-md mt-4">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Owner Name</TableHead>
+                <TableHead>Buying Date</TableHead>
+                <TableHead>Transfer Date</TableHead>
+                <TableHead>Documents</TableHead>
+                <TableHead>Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {isLoading ? (
+                <TableRow>
+                  <TableCell colSpan={5} className="text-center">Loading...</TableCell>
+                </TableRow>
+              ) : ownershipHistory.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={5} className="text-center">No ownership records found</TableCell>
+                </TableRow>
+              ) : (
+                ownershipHistory.map((record) => (
+                  <TableRow key={record.id}>
+                    <TableCell>{record.owner_name}</TableCell>
+                    <TableCell>{formatDate(record.buying_date)}</TableCell>
+                    <TableCell>{formatDate(record.transfer_date)}</TableCell>
+                    <TableCell>{record.has_documents ? 'Yes' : 'No'}</TableCell>
+                    <TableCell>
+                      {!record.transfer_date && record.id !== ownershipHistory[0]?.id && (
+                        <div className="flex items-center space-x-2">
+                          <Input 
+                            type="date" 
+                            className="w-32"
+                            max={new Date().toISOString().split('T')[0]}
+                            onChange={(e) => {
+                              if (e.target.value) {
+                                handleUpdateTransferDate(record.id, e.target.value);
+                              }
+                            }}
+                          />
+                          <Button size="sm">Set</Button>
+                        </div>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </div>
+        
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={() => onClose(false)}>
+            Close
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

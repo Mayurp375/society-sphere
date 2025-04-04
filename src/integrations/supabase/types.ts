@@ -199,6 +199,117 @@ export type Database = {
           },
         ]
       }
+      family_members: {
+        Row: {
+          age: number
+          created_at: string | null
+          id: string
+          name: string
+          relation: string
+          sex: string
+          society_member_id: string
+        }
+        Insert: {
+          age: number
+          created_at?: string | null
+          id?: string
+          name: string
+          relation: string
+          sex: string
+          society_member_id: string
+        }
+        Update: {
+          age?: number
+          created_at?: string | null
+          id?: string
+          name?: string
+          relation?: string
+          sex?: string
+          society_member_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "family_members_society_member_id_fkey"
+            columns: ["society_member_id"]
+            isOneToOne: false
+            referencedRelation: "society_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ownership_history: {
+        Row: {
+          buying_date: string
+          created_at: string | null
+          has_documents: boolean
+          id: string
+          owner_name: string
+          society_member_id: string
+          transfer_date: string | null
+        }
+        Insert: {
+          buying_date: string
+          created_at?: string | null
+          has_documents?: boolean
+          id?: string
+          owner_name: string
+          society_member_id: string
+          transfer_date?: string | null
+        }
+        Update: {
+          buying_date?: string
+          created_at?: string | null
+          has_documents?: boolean
+          id?: string
+          owner_name?: string
+          society_member_id?: string
+          transfer_date?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ownership_history_society_member_id_fkey"
+            columns: ["society_member_id"]
+            isOneToOne: false
+            referencedRelation: "society_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      role_history: {
+        Row: {
+          created_at: string | null
+          date: string
+          id: string
+          remarks: string | null
+          role: string
+          society_member_id: string
+        }
+        Insert: {
+          created_at?: string | null
+          date?: string
+          id?: string
+          remarks?: string | null
+          role: string
+          society_member_id: string
+        }
+        Update: {
+          created_at?: string | null
+          date?: string
+          id?: string
+          remarks?: string | null
+          role?: string
+          society_member_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "role_history_society_member_id_fkey"
+            columns: ["society_member_id"]
+            isOneToOne: false
+            referencedRelation: "society_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       societies: {
         Row: {
           address: string

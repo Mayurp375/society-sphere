@@ -10,111 +10,138 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { useToast } from '@/hooks/use-toast';
-import { supabase } from '@/integrations/supabase/client';
-import { FamilyMember } from './MemberDetailDialog';
-import { 
+import { useToast } from '@/components/ui/use-toast';
+import { FamilyMember } from '@/lib/database.types';
+import { addFamilyMember, deleteFamilyMember, getFamilyMembers } from '@/lib/database-operations';
+import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { Trash2 } from 'lucide-react';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow
+} from '@/components/ui/table';
 
 interface FamilyMemberFormProps {
   isOpen: boolean;
   onClose: (refreshData: boolean) => void;
   societyMemberId: string;
-  familyMember: FamilyMember | null;
 }
 
 const FamilyMemberForm: React.FC<FamilyMemberFormProps> = ({
   isOpen,
   onClose,
-  societyMemberId,
-  familyMember
+  societyMemberId
 }) => {
   const { toast } = useToast();
-  const isEditing = !!familyMember;
   
-  const [formData, setFormData] = useState<Partial<FamilyMember>>({
+  const [familyMembers, setFamilyMembers] = useState<FamilyMember[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [formData, setFormData] = useState({
     name: '',
-    age: 0,
+    age: '',
     sex: 'Male',
-    relation: 'Self',
-    society_member_id: societyMemberId,
+    relation: ''
   });
   
-  useEffect(() => {
-    if (familyMember) {
-      setFormData({
-        ...familyMember,
-      });
-    }
-  }, [familyMember]);
-  
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { name, value } = e.target;
-    setFormData({
-      ...formData,
-      [name]: name === 'age' ? parseInt(value, 10) || 0 : value,
-    });
-  };
-  
-  const handleSelectChange = (name: string, value: string) => {
-    setFormData({
-      ...formData,
-      [name]: value,
-    });
-  };
-  
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    
+  const fetchFamilyMembers = async () => {
+    setIsLoading(true);
     try {
-      let result;
-      
-      if (isEditing && familyMember) {
-        // Update existing family member
-        result = await supabase
-          .from('family_members')
-          .update({
-            name: formData.name,
-            age: formData.age,
-            sex: formData.sex,
-            relation: formData.relation,
-          })
-          .eq('id', familyMember.id);
-      } else {
-        // Create new family member
-        result = await supabase
-          .from('family_members')
-          .insert([{
-            name: formData.name,
-            age: formData.age,
-            sex: formData.sex,
-            relation: formData.relation,
-            society_member_id: societyMemberId,
-          }]);
-      }
-      
-      if (result.error) {
-        throw result.error;
-      }
-      
-      toast({
-        title: isEditing ? "Member Updated" : "Member Added",
-        description: isEditing
-          ? "Family member has been updated successfully."
-          : "New family member has been added successfully.",
-      });
-      
-      onClose(true);
+      const data = await getFamilyMembers(societyMemberId);
+      setFamilyMembers(data);
     } catch (error) {
-      console.error('Error saving family member:', error);
+      console.error('Error fetching family members:', error);
       toast({
         title: "Error",
-        description: "Failed to save family member.",
+        description: "Failed to load family members.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+  
+  useEffect(() => {
+    if (isOpen && societyMemberId) {
+      fetchFamilyMembers();
+    }
+  }, [isOpen, societyMemberId]);
+  
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const { name, value } = e.target;
+    setFormData(prev => ({ ...prev, [name]: value }));
+  };
+  
+  const handleSexChange = (value: string) => {
+    setFormData(prev => ({ ...prev, sex: value }));
+  };
+  
+  const handleAddMember = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    
+    if (!formData.name || !formData.age || !formData.relation) {
+      toast({
+        title: "Missing Fields",
+        description: "Please fill in all required fields.",
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    try {
+      const newMember = await addFamilyMember({
+        name: formData.name,
+        age: parseInt(formData.age),
+        sex: formData.sex,
+        relation: formData.relation,
+        society_member_id: societyMemberId
+      });
+      
+      setFamilyMembers(prev => [newMember, ...prev]);
+      
+      // Reset form
+      setFormData({
+        name: '',
+        age: '',
+        sex: 'Male',
+        relation: ''
+      });
+      
+      toast({
+        title: "Success",
+        description: "Family member added successfully."
+      });
+    } catch (error) {
+      console.error('Error adding family member:', error);
+      toast({
+        title: "Error",
+        description: "Failed to add family member.",
+        variant: "destructive",
+      });
+    }
+  };
+  
+  const handleDeleteMember = async (id: string) => {
+    try {
+      await deleteFamilyMember(id);
+      setFamilyMembers(prev => prev.filter(member => member.id !== id));
+      toast({
+        title: "Success",
+        description: "Family member removed successfully."
+      });
+    } catch (error) {
+      console.error('Error removing family member:', error);
+      toast({
+        title: "Error",
+        description: "Failed to remove family member.",
         variant: "destructive",
       });
     }
@@ -122,44 +149,47 @@ const FamilyMemberForm: React.FC<FamilyMemberFormProps> = ({
   
   return (
     <Dialog open={isOpen} onOpenChange={() => onClose(false)}>
-      <DialogContent className="sm:max-w-[500px]">
+      <DialogContent className="sm:max-w-[600px]">
         <DialogHeader>
-          <DialogTitle>{isEditing ? 'Edit Family Member' : 'Add Family Member'}</DialogTitle>
+          <DialogTitle>Family Members</DialogTitle>
         </DialogHeader>
         
-        <form onSubmit={handleSubmit}>
-          <div className="grid gap-4 py-4">
-            <div className="grid gap-2">
+        <form onSubmit={handleAddMember} className="space-y-4">
+          <div className="grid grid-cols-2 gap-4">
+            <div>
               <Label htmlFor="name">Name</Label>
               <Input
                 id="name"
                 name="name"
                 value={formData.name}
-                onChange={handleChange}
-                required
+                onChange={handleInputChange}
+                placeholder="Name"
               />
             </div>
             
-            <div className="grid gap-2">
+            <div>
               <Label htmlFor="age">Age</Label>
               <Input
                 id="age"
                 name="age"
-                type="number"
                 value={formData.age}
-                onChange={handleChange}
-                required
+                onChange={handleInputChange}
+                type="number"
+                placeholder="Age"
+                min="0"
               />
             </div>
-            
-            <div className="grid gap-2">
-              <Label htmlFor="sex">Gender</Label>
+          </div>
+          
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <Label htmlFor="sex">Sex</Label>
               <Select 
                 value={formData.sex} 
-                onValueChange={(value) => handleSelectChange('sex', value)}
+                onValueChange={handleSexChange}
               >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select Gender" />
+                <SelectTrigger id="sex">
+                  <SelectValue placeholder="Select Sex" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="Male">Male</SelectItem>
@@ -169,39 +199,69 @@ const FamilyMemberForm: React.FC<FamilyMemberFormProps> = ({
               </Select>
             </div>
             
-            <div className="grid gap-2">
+            <div>
               <Label htmlFor="relation">Relation</Label>
-              <Select 
-                value={formData.relation} 
-                onValueChange={(value) => handleSelectChange('relation', value)}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select Relation" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="Self">Self</SelectItem>
-                  <SelectItem value="Spouse">Spouse</SelectItem>
-                  <SelectItem value="Son">Son</SelectItem>
-                  <SelectItem value="Daughter">Daughter</SelectItem>
-                  <SelectItem value="Father">Father</SelectItem>
-                  <SelectItem value="Mother">Mother</SelectItem>
-                  <SelectItem value="Brother">Brother</SelectItem>
-                  <SelectItem value="Sister">Sister</SelectItem>
-                  <SelectItem value="Other">Other</SelectItem>
-                </SelectContent>
-              </Select>
+              <Input
+                id="relation"
+                name="relation"
+                value={formData.relation}
+                onChange={handleInputChange}
+                placeholder="e.g. Spouse, Son, Daughter"
+              />
             </div>
           </div>
           
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onClose(false)}>
-              Cancel
-            </Button>
-            <Button type="submit">
-              {isEditing ? 'Update' : 'Add'}
-            </Button>
-          </DialogFooter>
+          <Button type="submit" className="w-full">Add Family Member</Button>
         </form>
+        
+        <div className="border rounded-md mt-4">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Name</TableHead>
+                <TableHead>Age</TableHead>
+                <TableHead>Sex</TableHead>
+                <TableHead>Relation</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {isLoading ? (
+                <TableRow>
+                  <TableCell colSpan={5} className="text-center">Loading...</TableCell>
+                </TableRow>
+              ) : familyMembers.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={5} className="text-center">No family members added yet</TableCell>
+                </TableRow>
+              ) : (
+                familyMembers.map((member) => (
+                  <TableRow key={member.id}>
+                    <TableCell>{member.name}</TableCell>
+                    <TableCell>{member.age}</TableCell>
+                    <TableCell>{member.sex}</TableCell>
+                    <TableCell>{member.relation}</TableCell>
+                    <TableCell className="text-right">
+                      <Button 
+                        variant="ghost" 
+                        size="sm"
+                        onClick={() => handleDeleteMember(member.id)}
+                      >
+                        <Trash2 className="h-4 w-4 text-red-500" />
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </div>
+        
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={() => onClose(false)}>
+            Close
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );
