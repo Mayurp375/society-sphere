@@ -1,160 +1,163 @@
 
 import React, { useState } from 'react';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from '@/components/ui/dialog';
+import { z } from 'zod';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { useToast } from '@/components/ui/use-toast';
-import { 
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { addRoleChange, updateMemberRole } from '@/lib/database-operations';
+import { toast } from '@/hooks/use-toast';
 
+// Define the form schema
+const formSchema = z.object({
+  role: z.string(),
+  date: z.string(),
+  remarks: z.string().optional(),
+});
+
+type FormValues = z.infer<typeof formSchema>;
+
+// Define component props
 interface RoleChangeFormProps {
   isOpen: boolean;
-  onClose: (refreshData: boolean) => void;
+  onClose: () => void;
   societyMemberId: string;
   currentRole: string;
+  onRoleUpdated: () => void;
 }
 
-const RoleChangeForm: React.FC<RoleChangeFormProps> = ({
+const RoleChangeForm = ({
   isOpen,
   onClose,
   societyMemberId,
-  currentRole
-}) => {
-  const { toast } = useToast();
-  
-  const [formData, setFormData] = useState({
-    role: 'Regular Member',
-    remarks: '',
+  currentRole,
+  onRoleUpdated,
+}: RoleChangeFormProps) => {
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Initialize form
+  const form = useForm<FormValues>({
+    resolver: zodResolver(formSchema),
+    defaultValues: {
+      role: currentRole || '',
+      date: new Date().toISOString().split('T')[0],
+      remarks: '',
+    },
   });
-  
-  const handleTextChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    setFormData({
-      ...formData,
-      remarks: e.target.value,
-    });
-  };
-  
-  const handleSelectChange = (value: string) => {
-    setFormData({
-      ...formData,
-      role: value,
-    });
-  };
-  
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    
-    // Don't do anything if the role hasn't changed
-    if (formData.role === currentRole) {
-      toast({
-        title: "No Change",
-        description: "The selected role is the same as the current role.",
-      });
-      onClose(false);
-      return;
-    }
+
+  // Handle form submission
+  const onSubmit = async (data: FormValues) => {
+    setIsSubmitting(true);
     
     try {
-      // Insert new role history entry
-      const today = new Date().toISOString();
-      
-      // Add role history record
+      // Add role change record
       await addRoleChange({
         society_member_id: societyMemberId,
-        role: formData.role,
-        date: today,
-        remarks: formData.remarks || null
+        role: data.role,
+        date: data.date,
+        remarks: data.remarks || '',
       });
       
-      // Update society_member record with the new role
-      await updateMemberRole(societyMemberId, formData.role);
+      // Update member's current role
+      await updateMemberRole(societyMemberId, data.role);
       
-      toast({
-        title: "Role Updated",
-        description: "Member's role has been updated successfully.",
-        type: "success"
-      });
+      // Show success message
+      toast.success('Member role updated successfully');
       
-      onClose(true);
+      // Notify parent component
+      onRoleUpdated();
+      
+      // Close the dialog
+      onClose();
     } catch (error) {
-      console.error('Error changing role:', error);
-      toast({
-        title: "Error",
-        description: "Failed to update member's role.",
-        variant: "destructive",
-        type: "error"
-      });
+      console.error('Error updating role:', error);
+      toast.error('Failed to update member role. Please try again.');
+    } finally {
+      setIsSubmitting(false);
     }
   };
-  
+
   return (
-    <Dialog open={isOpen} onOpenChange={() => onClose(false)}>
-      <DialogContent className="sm:max-w-[500px]">
+    <Dialog open={isOpen} onOpenChange={onClose}>
+      <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
-          <DialogTitle>Change Role</DialogTitle>
+          <DialogTitle>Change Member Role</DialogTitle>
         </DialogHeader>
         
-        <form onSubmit={handleSubmit}>
-          <div className="grid gap-4 py-4">
-            <div className="grid gap-2">
-              <Label>Current Role</Label>
-              <Input
-                value={currentRole}
-                disabled
-              />
-            </div>
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+            <FormField
+              control={form.control}
+              name="role"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>New Role</FormLabel>
+                  <Select onValueChange={field.onChange} defaultValue={field.value}>
+                    <FormControl>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select role" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      <SelectItem value="OWNER">Owner</SelectItem>
+                      <SelectItem value="TENANT">Tenant</SelectItem>
+                      <SelectItem value="COMMITTEE">Committee Member</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
             
-            <div className="grid gap-2">
-              <Label htmlFor="role">New Role</Label>
-              <Select 
-                value={formData.role} 
-                onValueChange={handleSelectChange}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select Role" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="Regular Member">Regular Member</SelectItem>
-                  <SelectItem value="Committee Member">Committee Member</SelectItem>
-                  <SelectItem value="SCT">SCT</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
+            <FormField
+              control={form.control}
+              name="date"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Effective Date</FormLabel>
+                  <FormControl>
+                    <Input 
+                      type="date" 
+                      {...field} 
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
             
-            <div className="grid gap-2">
-              <Label htmlFor="remarks">Remarks</Label>
-              <Textarea
-                id="remarks"
-                value={formData.remarks}
-                onChange={handleTextChange}
-                placeholder="Optional notes about this role change"
-              />
+            <FormField
+              control={form.control}
+              name="remarks"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Remarks (optional)</FormLabel>
+                  <FormControl>
+                    <Textarea 
+                      placeholder="Add any additional notes" 
+                      className="resize-none" 
+                      {...field} 
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            
+            <div className="flex justify-end space-x-2 pt-4">
+              <Button type="button" variant="outline" onClick={onClose}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={isSubmitting}>
+                {isSubmitting ? 'Saving...' : 'Save Changes'}
+              </Button>
             </div>
-          </div>
-          
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onClose(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={formData.role === currentRole}>
-              Save Changes
-            </Button>
-          </DialogFooter>
-        </form>
+          </form>
+        </Form>
       </DialogContent>
     </Dialog>
   );

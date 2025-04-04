@@ -133,6 +133,35 @@ function dispatch(action: Action) {
 
 type Toast = Omit<ToasterToast, "id">;
 
+// Define toast function type including variant methods
+interface ToastFunction {
+  (props: Toast): {
+    id: string;
+    dismiss: () => void;
+    update: (props: ToasterToast) => void;
+  };
+  success: (props: Toast | string) => {
+    id: string;
+    dismiss: () => void;
+    update: (props: ToasterToast) => void;
+  };
+  error: (props: Toast | string) => {
+    id: string;
+    dismiss: () => void;
+    update: (props: ToasterToast) => void;
+  };
+  info: (props: Toast | string) => {
+    id: string;
+    dismiss: () => void;
+    update: (props: ToasterToast) => void;
+  };
+  warning: (props: Toast | string) => {
+    id: string;
+    dismiss: () => void;
+    update: (props: ToasterToast) => void;
+  };
+}
+
 function createToast(props: Toast) {
   const id = crypto.randomUUID();
 
@@ -164,31 +193,31 @@ function createToast(props: Toast) {
 }
 
 // Create the base toast function
-export const toast = (props: Toast) => createToast(props);
+const toast = ((props: Toast) => createToast(props)) as ToastFunction;
 
 // Add variant methods to toast
-toast.success = (props: string | Omit<Toast, "type">) => {
+toast.success = (props: Toast | string) => {
   if (typeof props === "string") {
     return createToast({ description: props, type: "success", variant: "default" });
   }
   return createToast({ ...props, type: "success", variant: "default" });
 };
 
-toast.error = (props: string | Omit<Toast, "type">) => {
+toast.error = (props: Toast | string) => {
   if (typeof props === "string") {
     return createToast({ description: props, type: "error", variant: "destructive" });
   }
   return createToast({ ...props, type: "error", variant: "destructive" });
 };
 
-toast.info = (props: string | Omit<Toast, "type">) => {
+toast.info = (props: Toast | string) => {
   if (typeof props === "string") {
     return createToast({ description: props, type: "info", variant: "default" });
   }
   return createToast({ ...props, type: "info", variant: "default" });
 };
 
-toast.warning = (props: string | Omit<Toast, "type">) => {
+toast.warning = (props: Toast | string) => {
   if (typeof props === "string") {
     return createToast({ description: props, type: "warning", variant: "default" });
   }
@@ -215,4 +244,4 @@ function useToast() {
   };
 }
 
-export { useToast };
+export { useToast, toast };
