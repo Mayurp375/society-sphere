@@ -61,12 +61,10 @@ const memberFormSchema = z.object({
   phone: z.string().min(10, 'Please enter a valid phone number'),
   email: z.string().email('Please enter a valid email').optional().or(z.literal('')),
   owner_contact: z.string().optional().or(z.literal('')),
+  flat_area_sqft: z.coerce.number().min(0).default(0),
   four_wheelers: z.coerce.number().min(0).default(0),
   two_wheelers: z.coerce.number().min(0).default(0),
   stilt: z.boolean().default(false),
-  parking_charges: z.coerce.number().min(0).default(0),
-  maintenance_charge: z.coerce.number().min(0).default(0),
-  outstanding: z.coerce.number().min(0).default(0),
   has_maid: z.boolean().default(false),
   has_pet: z.boolean().default(false),
   has_share_certificate: z.boolean().default(false),
@@ -105,9 +103,6 @@ type ExportableMember = {
   has_share_certificate: boolean;
   stilt: boolean;
   remarks: string;
-  maintenance_charge: number;
-  parking_charges: number;
-  outstanding: number;
   status: string;
   member_type: string;
   // Tenant specific fields
@@ -143,12 +138,10 @@ const MemberPage = () => {
       phone: '',
       email: '',
       owner_contact: '',
+      flat_area_sqft: 0,
       four_wheelers: 0,
       two_wheelers: 0,
       stilt: false,
-      parking_charges: 0,
-      maintenance_charge: 0,
-      outstanding: 0,
       has_maid: false,
       has_pet: false,
       has_share_certificate: false,
@@ -249,7 +242,8 @@ const MemberPage = () => {
         ...values,
         user_id,
         status: 'active',
-        flat_number: values.flat_number // Ensure flat_number is required
+        flat_number: values.flat_number,
+        phone: values.phone
       };
       
       const { data, error } = await supabase
@@ -310,18 +304,15 @@ const MemberPage = () => {
         has_share_certificate: member.has_share_certificate || false,
         stilt: member.stilt || false,
         remarks: member.remarks || '',
-        maintenance_charge: Number(member.maintenance_charge || 0),
-        parking_charges: Number(member.parking_charges || 0),
-        outstanding: Number(member.outstanding || 0),
         status: member.status || 'active',
         // Tenant specific fields
-        has_rent_agreement: member.has_rent_agreement,
-        has_police_verification: member.has_police_verification,
-        has_noc: member.has_noc,
-        has_id_proof: member.has_id_proof,
-        has_electricity_bill: member.has_electricity_bill,
-        has_property_tax: member.has_property_tax,
-        has_maintenance_receipt: member.has_maintenance_receipt,
+        has_rent_agreement: Boolean(member.has_rent_agreement),
+        has_police_verification: Boolean(member.has_police_verification),
+        has_noc: Boolean(member.has_noc),
+        has_id_proof: Boolean(member.has_id_proof),
+        has_electricity_bill: Boolean(member.has_electricity_bill),
+        has_property_tax: Boolean(member.has_property_tax),
+        has_maintenance_receipt: Boolean(member.has_maintenance_receipt),
       })) as ExportableMember[];
   };
 
@@ -344,9 +335,6 @@ const MemberPage = () => {
       member_type: memberType,
       stilt: false,
       remarks: 'Sample data',
-      maintenance_charge: 2000,
-      parking_charges: 500,
-      outstanding: 0,
       status: 'active',
       tenant_name: undefined,
       tenant_contact: undefined,
@@ -414,9 +402,6 @@ const MemberPage = () => {
         has_share_certificate: Boolean(item.has_share_certificate === 'true' || item.has_share_certificate === true),
         stilt: Boolean(item.stilt === 'true' || item.stilt === true),
         remarks: item.remarks || '',
-        maintenance_charge: Number(item.maintenance_charge || 0),
-        parking_charges: Number(item.parking_charges || 0),
-        outstanding: Number(item.outstanding || 0),
         status: item.status || 'active',
         // Tenant specific fields
         has_rent_agreement: Boolean(item.has_rent_agreement === 'true' || item.has_rent_agreement === true),
@@ -759,6 +744,22 @@ const MemberPage = () => {
                 
                 <FormField
                   control={form.control}
+                  name="flat_area_sqft"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Flat Area (sq.ft)</FormLabel>
+                      <FormControl>
+                        <Input type="number" min="0" placeholder="Area in sq.ft" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+              
+              <div className="grid grid-cols-2 gap-4">
+                <FormField
+                  control={form.control}
                   name="phone"
                   render={({ field }) => (
                     <FormItem>
@@ -770,9 +771,7 @@ const MemberPage = () => {
                     </FormItem>
                   )}
                 />
-              </div>
-              
-              <div className="grid grid-cols-2 gap-4">
+                
                 <FormField
                   control={form.control}
                   name="email"
@@ -786,21 +785,21 @@ const MemberPage = () => {
                     </FormItem>
                   )}
                 />
-                
-                <FormField
-                  control={form.control}
-                  name="owner_contact"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Owner Contact</FormLabel>
-                      <FormControl>
-                        <Input placeholder="Alternative contact" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
               </div>
+              
+              <FormField
+                control={form.control}
+                name="owner_contact"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Owner Contact</FormLabel>
+                    <FormControl>
+                      <Input placeholder="Alternative contact" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
               
               <div className="grid grid-cols-3 gap-4">
                 <FormField
@@ -843,50 +842,6 @@ const MemberPage = () => {
                         />
                       </FormControl>
                       <FormLabel>Stilt Parking</FormLabel>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
-              
-              <div className="grid grid-cols-3 gap-4">
-                <FormField
-                  control={form.control}
-                  name="maintenance_charge"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Maintenance</FormLabel>
-                      <FormControl>
-                        <Input type="number" min="0" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                
-                <FormField
-                  control={form.control}
-                  name="parking_charges"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Parking Charges</FormLabel>
-                      <FormControl>
-                        <Input type="number" min="0" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                
-                <FormField
-                  control={form.control}
-                  name="outstanding"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Outstanding</FormLabel>
-                      <FormControl>
-                        <Input type="number" min="0" {...field} />
-                      </FormControl>
                       <FormMessage />
                     </FormItem>
                   )}
@@ -1153,4 +1108,3 @@ const MemberPage = () => {
 };
 
 export default MemberPage;
-
