@@ -20,7 +20,7 @@ interface CsvImporterProps<T> {
   description?: string;
   buttonText?: string;
   validationFn?: (data: T[]) => { valid: boolean; message?: string };
-  className?: string;
+  className?: string; // Added className prop
 }
 
 function CsvImporter<T extends Record<string, any>>({

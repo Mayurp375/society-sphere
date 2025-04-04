@@ -1,4 +1,3 @@
-
 import React from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { 
@@ -133,6 +132,7 @@ export const AppSidebar: React.FC = () => {
         icon: Users,
         roles: [UserRole.ADMIN]
       },
+      // Keep the Members menu item but it will point to a non-existent page
       {
         title: 'Members',
         path: '/members',

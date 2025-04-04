@@ -18,7 +18,6 @@ import BranchesPage from "./pages/BranchesPage";
 import ProfilePage from "./pages/ProfilePage";
 import TicketsPage from "./pages/TicketsPage";
 import EventsPage from "./pages/EventsPage";
-import MembersPage from "./pages/MembersPage";
 import MaintenancePage from "./pages/MaintenancePage";
 import FinancePage from "./pages/FinancePage";
 import AdministrationPage from "./pages/AdministrationPage";
@@ -66,7 +65,7 @@ const App = () => (
               <Route element={<ProtectedRoute allowedRoles={[UserRole.ADMIN, UserRole.MANAGER]} />}>
                 <Route path="/societies" element={<SocietiesPage />} />
                 <Route path="/managers" element={<ManagersPage />} />
-                <Route path="/members" element={<MembersPage />} />
+                {/* Members page route removed */}
                 <Route path="/maintenance" element={<MaintenancePage />} />
                 <Route path="/finance" element={<FinancePage />} />
                 <Route path="/administration" element={<AdministrationPage />} />
