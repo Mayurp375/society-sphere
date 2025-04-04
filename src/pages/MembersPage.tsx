@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { UserPlus, Info, X, Plus, Upload, Users } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -164,32 +163,6 @@ const MembersPage = () => {
               onImportComplete={fetchMembers}
               onAddMemberClick={() => setIsAddDialogOpen(true)}
             />
-
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button disabled={!selectedSociety}>
-                  <Upload className="h-4 w-4 mr-2" />
-                  Add Bulk
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-40">
-                <DropdownMenuItem onClick={() => handleOpenAddDialog('tenant')}>
-                  Add Tenant
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => handleOpenAddDialog('owner')}>
-                  Add Owner
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-
-            <Button 
-              onClick={() => setIsAddDialogOpen(true)} 
-              disabled={!selectedSociety}
-              variant="default"
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              Add Member
-            </Button>
           </div>
         </div>
 

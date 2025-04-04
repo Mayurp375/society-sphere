@@ -197,7 +197,7 @@ const MembersCsvTools: React.FC<MembersCsvToolsProps> = ({
             <CsvExporter
               data={[] as ExportableMember[]}
               filename="self_occupied_members_template"
-              buttonText="Self Occupied Template"
+              buttonText="Owners Template"
               onBeforeExport={() => getTemplate('self_occupied')}
             />
           </DropdownMenuItem>
@@ -205,7 +205,7 @@ const MembersCsvTools: React.FC<MembersCsvToolsProps> = ({
             <CsvExporter
               data={[] as ExportableMember[]}
               filename="let_out_members_template"
-              buttonText="Let Out Template"
+              buttonText="Tenants Template"
               onBeforeExport={() => getTemplate('let_out')}
             />
           </DropdownMenuItem>
@@ -224,19 +224,19 @@ const MembersCsvTools: React.FC<MembersCsvToolsProps> = ({
           <DropdownMenuItem>
             <CsvImporter
               onImport={(data) => handleImport(data, 'self_occupied')}
-              title="Import Self Occupied Members"
-              description="Upload a CSV file to import self occupied members."
+              title="Import Owners"
+              description="Upload a CSV file to import owners."
               validationFn={validateImportData}
-              buttonText="Self Occupied"
+              buttonText="Import Owners"
             />
           </DropdownMenuItem>
           <DropdownMenuItem>
             <CsvImporter
               onImport={(data) => handleImport(data, 'let_out')}
-              title="Import Let Out Members"
-              description="Upload a CSV file to import let out members."
+              title="Import Tenants"
+              description="Upload a CSV file to import tenants."
               validationFn={validateImportData}
-              buttonText="Let Out"
+              buttonText="Import Tenants"
             />
           </DropdownMenuItem>
         </DropdownMenuContent>
@@ -254,16 +254,16 @@ const MembersCsvTools: React.FC<MembersCsvToolsProps> = ({
           <DropdownMenuItem>
             <CsvExporter
               data={[] as ExportableMember[]}
-              filename={`self_occupied_members_${societyId}`}
-              buttonText="Self Occupied Members"
+              filename={`owners_${societyId}`}
+              buttonText="Export Owners"
               onBeforeExport={() => formatMembersForExport('self_occupied')}
             />
           </DropdownMenuItem>
           <DropdownMenuItem>
             <CsvExporter
               data={[] as ExportableMember[]}
-              filename={`let_out_members_${societyId}`}
-              buttonText="Let Out Members"
+              filename={`tenants_${societyId}`}
+              buttonText="Export Tenants"
               onBeforeExport={() => formatMembersForExport('let_out')}
             />
           </DropdownMenuItem>
