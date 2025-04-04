@@ -1,765 +1,454 @@
-
-import { useEffect, useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/lib/types';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Building2, Users, TicketCheck, Calendar, Clock, CheckCircle2, Database, Wrench, Calculator, FileText, BellRing, Home } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
-import { Link } from 'react-router-dom';
-import { toast } from '@/hooks/use-toast';
-
-interface DashboardStats {
-  totalBranches: number;
-  activeClients: number;
-  totalUsers: number;
-  totalRevenue: number;
-  totalSocieties: number;
-  totalManagers: number;
-  totalMembers: number;
-  pendingMaintenance: number;
-  pendingPayments: number;
-  openTickets: number;
-  upcomingEvents: number;
-  availableFunds: number;
-  scheduledEvents: number;
-}
-
-interface RecentActivity {
-  id: string;
-  title: string;
-  description: string;
-  time: string;
-}
-
-interface Branch {
-  id: number;
-  name: string;
-  client_name: string;
-  status: string;
-  created_at?: string;
-}
-
-interface Payment {
-  id: string;
-  branch_id: number | null;
-  branch_name?: string;
-  amount: number;
-  payment_date: string;
-  payment_status: string;
-}
-
-interface Ticket {
-  id: string;
-  title: string;
-  description: string;
-  status: string;
-  created_at: string;
-}
-
-interface Event {
-  id: string;
-  title: string;
-  description: string;
-  start_date: string;
-  location: string;
-}
+import { toast } from '@/components/ui/use-toast';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Button } from '@/components/ui/button';
+import { Calendar, Clock, Users, Home, FileText, Bell, AlertTriangle } from 'lucide-react';
+import PageLayout from '@/components/layout/PageLayout';
+import { Society, SocietyMember, Event, Ticket } from '@/lib/database.types';
+import { formatDistanceToNow } from 'date-fns';
+import { useNavigate } from 'react-router-dom';
 
 const Dashboard = () => {
   const { user } = useAuth();
-  const [stats, setStats] = useState<DashboardStats>({
-    totalBranches: 0,
-    activeClients: 0,
-    totalUsers: 0,
-    totalRevenue: 0,
-    totalSocieties: 0,
-    totalManagers: 0,
-    totalMembers: 0,
-    pendingMaintenance: 0,
-    pendingPayments: 0,
-    openTickets: 0,
-    upcomingEvents: 0,
-    availableFunds: 0,
-    scheduledEvents: 0
-  });
-  const [recentBranches, setRecentBranches] = useState<Branch[]>([]);
-  const [recentPayments, setRecentPayments] = useState<Payment[]>([]);
-  const [recentTickets, setRecentTickets] = useState<Ticket[]>([]);
-  const [upcomingEvents, setUpcomingEvents] = useState<Event[]>([]);
-  const [loading, setLoading] = useState(true);
-  
+  const navigate = useNavigate();
+  const [isLoading, setIsLoading] = useState(true);
+  const [societies, setSocieties] = useState<Society[]>([]);
+  const [members, setMembers] = useState<SocietyMember[]>([]);
+  const [events, setEvents] = useState<Event[]>([]);
+  const [tickets, setTickets] = useState<Ticket[]>([]);
+  const [activeTab, setActiveTab] = useState('overview');
+
   useEffect(() => {
-    const fetchData = async () => {
-      if (!user) return;
-      
+    const fetchDashboardData = async () => {
+      setIsLoading(true);
       try {
-        setLoading(true);
+        // Fetch societies
+        const { data: societiesData, error: societiesError } = await supabase
+          .from('societies')
+          .select('*')
+          .eq('status', 'active');
         
-        // Common stats for all roles
-        const { count: ticketsCount } = await supabase
-          .from('tickets')
-          .select('*', { count: 'exact', head: true })
-          .eq('status', 'open');
+        if (societiesError) throw societiesError;
+        setSocieties(societiesData || []);
         
-        const { count: eventsCount } = await supabase
+        // Fetch members if user is manager or admin
+        if (user && (user.role === UserRole.MANAGER || user.role === UserRole.ADMIN || user.role === UserRole.SUPER_ADMIN)) {
+          const { data: membersData, error: membersError } = await supabase
+            .from('society_members')
+            .select('*')
+            .eq('status', 'active')
+            .limit(10);
+          
+          if (membersError) throw membersError;
+          setMembers(membersData || []);
+        }
+        
+        // Fetch upcoming events
+        const { data: eventsData, error: eventsError } = await supabase
           .from('events')
-          .select('*', { count: 'exact', head: true })
-          .gte('start_date', new Date().toISOString());
+          .select('*')
+          .gte('start_date', new Date().toISOString())
+          .order('start_date', { ascending: true })
+          .limit(5);
         
-        // Role-specific data
-        if (user.role === UserRole.SUPER_ADMIN) {
-          // Super Admin stats
-          const { count: branchCount } = await supabase
-            .from('branches')
-            .select('*', { count: 'exact', head: true });
-          
-          const { count: activeClientsCount } = await supabase
-            .from('branches')
-            .select('*', { count: 'exact', head: true })
-            .eq('status', 'active');
-          
-          const { count: userCount } = await supabase
-            .from('auth_users')
-            .select('*', { count: 'exact', head: true });
-          
-          const { data: payments } = await supabase
-            .from('subscription_payments')
-            .select('amount');
-          
-          const totalRevenue = payments?.reduce((sum, payment) => sum + Number(payment.amount), 0) || 0;
-          
-          setStats({
-            ...stats,
-            totalBranches: branchCount || 0,
-            activeClients: activeClientsCount || 0,
-            totalUsers: userCount || 0,
-            totalRevenue: totalRevenue,
-            openTickets: ticketsCount || 0,
-            upcomingEvents: eventsCount || 0
-          });
-          
-          // Recent branches
-          const { data: branches } = await supabase
-            .from('branches')
-            .select('*')
-            .order('id', { ascending: false })
-            .limit(3);
-          
-          setRecentBranches(branches || []);
-          
-          // Recent payments
-          const { data: recentPayments } = await supabase
-            .from('subscription_payments')
-            .select('*, branches(name)')
-            .order('payment_date', { ascending: false })
-            .limit(5);
-          
-          const formattedPayments = recentPayments?.map(payment => ({
-            id: payment.id,
-            branch_id: payment.branch_id,
-            branch_name: payment.branches?.name || 'Unknown Branch',
-            amount: payment.amount,
-            payment_date: payment.payment_date,
-            payment_status: payment.payment_status
-          })) || [];
-          
-          setRecentPayments(formattedPayments);
-        } 
-        else if (user.role === UserRole.ADMIN) {
-          // Admin stats - focus on societies and managers
-          const { count: societiesCount } = await supabase
-            .from('societies')
-            .select('*', { count: 'exact', head: true })
-            .eq('branch_id', user.branchId);
-          
-          const { count: managersCount } = await supabase
-            .from('auth_users')
-            .select('*', { count: 'exact', head: true })
-            .eq('role', 'MANAGER')
-            .eq('branch_id', user.branchId);
-          
-          const { count: membersCount } = await supabase
-            .from('society_members')
-            .select('*', { count: 'exact', head: true });
-          
-          setStats({
-            ...stats,
-            totalSocieties: societiesCount || 0,
-            totalManagers: managersCount || 0,
-            totalMembers: membersCount || 0,
-            openTickets: ticketsCount || 0,
-            upcomingEvents: eventsCount || 0
-          });
-          
-          // Fetch recent tickets
-          const { data: tickets } = await supabase
-            .from('tickets')
-            .select('*')
-            .order('created_at', { ascending: false })
-            .limit(5);
-          
-          setRecentTickets(tickets || []);
-          
-          // Fetch upcoming events
-          const { data: events } = await supabase
-            .from('events')
-            .select('*')
-            .gte('start_date', new Date().toISOString())
-            .order('start_date', { ascending: true })
-            .limit(3);
-          
-          setUpcomingEvents(events || []);
-        }
-        else if (user.role === UserRole.MANAGER) {
-          // Manager stats - focus on maintenance and members
-          const { count: membersCount } = await supabase
-            .from('society_members')
-            .select('*', { count: 'exact', head: true })
-            .eq('society_id', user.societyId);
-          
-          const { count: maintenanceCount } = await supabase
-            .from('tickets')
-            .select('*', { count: 'exact', head: true })
-            .eq('society_id', user.societyId)
-            .eq('category', 'maintenance')
-            .eq('status', 'open');
-          
-          setStats({
-            ...stats,
-            totalMembers: membersCount || 0,
-            pendingMaintenance: maintenanceCount || 0,
-            openTickets: ticketsCount || 0,
-            upcomingEvents: eventsCount || 0
-          });
-          
-          // Fetch recent tickets
-          const { data: tickets } = await supabase
-            .from('tickets')
-            .select('*')
-            .eq('society_id', user.societyId)
-            .order('created_at', { ascending: false })
-            .limit(5);
-          
-          setRecentTickets(tickets || []);
-          
-          // Fetch upcoming events
-          const { data: events } = await supabase
-            .from('events')
-            .select('*')
-            .eq('society_id', user.societyId)
-            .gte('start_date', new Date().toISOString())
-            .order('start_date', { ascending: true })
-            .limit(3);
-          
-          setUpcomingEvents(events || []);
-        }
-        else if (user.role === UserRole.SCT) {
-          // SCT stats - focus on funds and events
-          const { count: eventsScheduled } = await supabase
-            .from('events')
-            .select('*', { count: 'exact', head: true })
-            .eq('society_id', user.societyId)
-            .gte('start_date', new Date().toISOString());
-          
-          setStats({
-            ...stats,
-            openTickets: ticketsCount || 0,
-            availableFunds: 5000, // Placeholder - would come from a real funds table
-            scheduledEvents: eventsScheduled || 0
-          });
-          
-          // Fetch upcoming events
-          const { data: events } = await supabase
-            .from('events')
-            .select('*')
-            .eq('society_id', user.societyId)
-            .gte('start_date', new Date().toISOString())
-            .order('start_date', { ascending: true })
-            .limit(5);
-          
-          setUpcomingEvents(events || []);
-        }
-        else if (user.role === UserRole.COMMITTEE || user.role === UserRole.MEMBER) {
-          // Committee/Member stats - focus on events and maintenance
-          const { count: maintenanceCount } = await supabase
-            .from('tickets')
-            .select('*', { count: 'exact', head: true })
-            .eq('society_id', user.societyId)
-            .eq('category', 'maintenance')
-            .eq('status', 'open');
-          
-          const { count: eventsScheduled } = await supabase
-            .from('events')
-            .select('*', { count: 'exact', head: true })
-            .eq('society_id', user.societyId)
-            .gte('start_date', new Date().toISOString());
-          
-          setStats({
-            ...stats,
-            pendingMaintenance: maintenanceCount || 0,
-            scheduledEvents: eventsScheduled || 0,
-            openTickets: ticketsCount || 0
-          });
-          
-          // Fetch upcoming events
-          const { data: events } = await supabase
-            .from('events')
-            .select('*')
-            .eq('society_id', user.societyId)
-            .gte('start_date', new Date().toISOString())
-            .order('start_date', { ascending: true })
-            .limit(3);
-          
-          setUpcomingEvents(events || []);
-        }
+        if (eventsError) throw eventsError;
+        setEvents(eventsData || []);
+        
+        // Fetch open tickets
+        const { data: ticketsData, error: ticketsError } = await supabase
+          .from('tickets')
+          .select('*')
+          .in('status', ['open', 'in_progress'])
+          .order('created_at', { ascending: false })
+          .limit(5);
+        
+        if (ticketsError) throw ticketsError;
+        setTickets(ticketsData || []);
+        
       } catch (error) {
-        console.error("Error fetching dashboard data:", error);
-        toast.error("Failed to load dashboard data. Please try again later.");
+        console.error('Error fetching dashboard data:', error);
+        toast({
+          title: "Error",
+          description: "Failed to load dashboard data",
+          variant: "destructive",
+        });
       } finally {
-        setLoading(false);
+        setIsLoading(false);
       }
     };
     
-    fetchData();
+    fetchDashboardData();
   }, [user]);
-  
-  if (!user) return null;
-  
-  const getStatsCards = () => {
-    // Return different stats cards based on user role
-    if (user.role === UserRole.SUPER_ADMIN) {
-      return [
-        { 
-          title: 'Total Branches', 
-          value: stats.totalBranches.toString(), 
-          icon: Building2, 
-          color: 'text-blue-500',
-          link: '/branches'
-        },
-        { 
-          title: 'Active Clients', 
-          value: stats.activeClients.toString(), 
-          icon: Users, 
-          color: 'text-green-500',
-          link: '/branches'
-        },
-        { 
-          title: 'Total Users', 
-          value: stats.totalUsers.toString(), 
-          icon: Users, 
-          color: 'text-purple-500',
-          link: '/users'
-        },
-        { 
-          title: 'Revenue', 
-          value: `₹${stats.totalRevenue.toLocaleString()}`, 
-          icon: Database, 
-          color: 'text-amber-500',
-          link: '/payments'
-        },
-      ];
-    } else if (user.role === UserRole.ADMIN) {
-      return [
-        { 
-          title: 'Societies', 
-          value: stats.totalSocieties.toString(), 
-          icon: Home, 
-          color: 'text-blue-500',
-          link: '/societies'
-        },
-        { 
-          title: 'Managers', 
-          value: stats.totalManagers.toString(), 
-          icon: Users, 
-          color: 'text-green-500',
-          link: '/managers'
-        },
-        { 
-          title: 'Members', 
-          value: stats.totalMembers.toString(), 
-          icon: Users, 
-          color: 'text-purple-500',
-          link: '/members'
-        },
-        { 
-          title: 'Open Tickets', 
-          value: stats.openTickets.toString(), 
-          icon: TicketCheck, 
-          color: 'text-amber-500',
-          link: '/tickets'
-        },
-      ];
-    } else if (user.role === UserRole.MANAGER) {
-      return [
-        { 
-          title: 'Members', 
-          value: stats.totalMembers.toString(), 
-          icon: Users, 
-          color: 'text-blue-500',
-          link: '/members'
-        },
-        { 
-          title: 'Maintenance', 
-          value: stats.pendingMaintenance.toString(), 
-          icon: Wrench, 
-          color: 'text-amber-500',
-          link: '/maintenance'
-        },
-        { 
-          title: 'Open Tickets', 
-          value: stats.openTickets.toString(), 
-          icon: TicketCheck, 
-          color: 'text-red-500',
-          link: '/tickets'
-        },
-        { 
-          title: 'Upcoming Events', 
-          value: stats.upcomingEvents.toString(), 
-          icon: Calendar, 
-          color: 'text-green-500',
-          link: '/events'
-        },
-      ];
-    } else if (user.role === UserRole.SCT) {
-      return [
-        { 
-          title: 'Available Funds', 
-          value: `₹${stats.availableFunds.toLocaleString()}`, 
-          icon: Database, 
-          color: 'text-green-500',
-          link: '/funds'
-        },
-        { 
-          title: 'Events', 
-          value: stats.scheduledEvents.toString(), 
-          icon: Calendar, 
-          color: 'text-blue-500',
-          link: '/events'
-        },
-        { 
-          title: 'Open Tickets', 
-          value: stats.openTickets.toString(), 
-          icon: TicketCheck, 
-          color: 'text-amber-500',
-          link: '/tickets'
-        },
-      ];
-    } else if (user.role === UserRole.COMMITTEE) {
-      return [
-        { 
-          title: 'Events', 
-          value: stats.scheduledEvents.toString(), 
-          icon: Calendar, 
-          color: 'text-blue-500',
-          link: '/events'
-        },
-        { 
-          title: 'Maintenance Issues', 
-          value: stats.pendingMaintenance.toString(), 
-          icon: Wrench, 
-          color: 'text-amber-500',
-          link: '/maintenance'
-        },
-        { 
-          title: 'Emergency Contacts', 
-          value: '5', // Placeholder
-          icon: BellRing, 
-          color: 'text-red-500',
-          link: '/emergency'
-        },
-      ];
-    } else {
-      // Regular MEMBER
-      return [
-        { 
-          title: 'Upcoming Events', 
-          value: stats.scheduledEvents.toString(), 
-          icon: Calendar, 
-          color: 'text-amber-500', 
-          link: '/events' 
-        },
-        { 
-          title: 'Your Tickets', 
-          value: stats.openTickets.toString(), 
-          icon: TicketCheck, 
-          color: 'text-red-500', 
-          link: '/tickets' 
-        },
-        { 
-          title: 'Maintenance Issues', 
-          value: stats.pendingMaintenance.toString(), 
-          icon: Wrench, 
-          color: 'text-blue-500', 
-          link: '/maintenance' 
-        },
-        { 
-          title: 'Emergency Contacts', 
-          value: '5', // Placeholder
-          icon: BellRing, 
-          color: 'text-red-500',
-          link: '/emergency'
-        },
-      ];
+
+  const formatDate = (dateString: string) => {
+    return new Date(dateString).toLocaleDateString('en-US', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+    });
+  };
+
+  const getTimeAgo = (dateString: string) => {
+    return formatDistanceToNow(new Date(dateString), { addSuffix: true });
+  };
+
+  const getPriorityColor = (priority: string) => {
+    switch (priority.toLowerCase()) {
+      case 'high':
+        return 'text-red-500';
+      case 'medium':
+        return 'text-orange-500';
+      case 'low':
+        return 'text-green-500';
+      default:
+        return 'text-gray-500';
     }
   };
-  
-  const renderActivitySection = () => {
-    if (user.role === UserRole.SUPER_ADMIN) {
-      return (
-        <Card className="col-span-1">
-          <CardHeader>
-            <CardTitle>Recent Payments</CardTitle>
-            <CardDescription>
-              Last 5 payment transactions
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {loading ? (
-              <div className="space-y-4">
-                {[1, 2, 3, 4, 5].map((i) => (
-                  <div key={i} className="flex items-start space-x-4 animate-pulse">
-                    <div className="mt-1 rounded-full bg-muted p-2 h-8 w-8"></div>
-                    <div className="space-y-1 flex-1">
-                      <div className="h-4 bg-muted rounded w-2/3"></div>
-                      <div className="h-3 bg-muted rounded w-full"></div>
-                      <div className="h-3 bg-muted rounded w-1/3"></div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="space-y-4">
-                {recentPayments.length > 0 ? (
-                  recentPayments.map((payment) => (
-                    <div key={payment.id} className="flex items-start space-x-4">
-                      <div className="mt-1 rounded-full bg-green-100 p-1">
-                        <Database className="h-4 w-4 text-green-500" />
-                      </div>
-                      <div className="space-y-1">
-                        <p className="text-sm font-medium">
-                          ₹{Number(payment.amount).toLocaleString()}
-                        </p>
-                        <p className="text-sm text-muted-foreground">
-                          Branch: {payment.branch_name}
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          {new Date(payment.payment_date).toLocaleDateString()} - 
-                          <span className={payment.payment_status === 'completed' ? 'text-green-500 ml-1' : 'text-amber-500 ml-1'}>
-                            {payment.payment_status}
-                          </span>
-                        </p>
-                      </div>
-                    </div>
-                  ))
-                ) : (
-                  <p className="text-center text-muted-foreground py-4">No recent payments found</p>
-                )}
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      );
-    } else {
-      return (
-        <Card className="col-span-1">
-          <CardHeader>
-            <CardTitle>Upcoming Events</CardTitle>
-            <CardDescription>
-              Events scheduled in your society
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-4">
-              {loading ? (
-                <div className="space-y-4">
-                  {[1, 2, 3].map((i) => (
-                    <div key={i} className="flex items-start space-x-4 animate-pulse">
-                      <div className="mt-1 rounded-full bg-muted p-2 h-8 w-8"></div>
-                      <div className="space-y-1 flex-1">
-                        <div className="h-4 bg-muted rounded w-2/3"></div>
-                        <div className="h-3 bg-muted rounded w-full"></div>
-                        <div className="h-3 bg-muted rounded w-1/3"></div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : upcomingEvents.length > 0 ? (
-                upcomingEvents.map((event) => (
-                  <div key={event.id} className="flex items-start space-x-4">
-                    <div className="mt-1 rounded-full bg-amber-100 p-1">
-                      <Calendar className="h-4 w-4 text-amber-500" />
-                    </div>
-                    <div className="space-y-1">
-                      <p className="text-sm font-medium">{event.title}</p>
-                      <p className="text-sm text-muted-foreground">
-                        {event.description.substring(0, 50)}...
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {new Date(event.start_date).toLocaleDateString()} - {event.location}
-                      </p>
-                    </div>
-                  </div>
-                ))
-              ) : (
-                <div className="text-center p-8 text-muted-foreground">
-                  No upcoming events found
-                </div>
-              )}
-            </div>
-          </CardContent>
-        </Card>
-      );
-    }
-  };
-  
+
   return (
-    <div className="space-y-6">
-      <div>
-        <h2 className="text-3xl font-bold tracking-tight">Welcome back, {user.name}!</h2>
-        <p className="text-muted-foreground">
-          Here's an overview of your {user.role.replace('_', ' ').toLowerCase()} dashboard
-        </p>
-      </div>
-      
-      {loading ? (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-          {[1, 2, 3, 4].map((i) => (
-            <Card key={i} className="animate-pulse">
-              <CardHeader className="pb-2">
-                <CardTitle className="h-4 bg-muted rounded w-2/3"></CardTitle>
+    <PageLayout title="Dashboard" icon={<Home className="h-6 w-6" />}>
+      <Tabs defaultValue={activeTab} onValueChange={setActiveTab} className="space-y-4">
+        <TabsList>
+          <TabsTrigger value="overview">Overview</TabsTrigger>
+          <TabsTrigger value="societies">Societies</TabsTrigger>
+          <TabsTrigger value="events">Events</TabsTrigger>
+          <TabsTrigger value="tickets">Tickets</TabsTrigger>
+        </TabsList>
+        
+        <TabsContent value="overview" className="space-y-4">
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">
+                  Total Societies
+                </CardTitle>
+                <Home className="h-4 w-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>
-                <div className="h-7 bg-muted rounded w-1/3"></div>
+                <div className="text-2xl font-bold">{societies.length}</div>
+                <p className="text-xs text-muted-foreground">
+                  Active societies in the system
+                </p>
               </CardContent>
             </Card>
-          ))}
-        </div>
-      ) : (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-          {getStatsCards().map((stat, i) => (
-            <Link key={i} to={stat.link}>
-              <Card className="hover:bg-muted/50 transition-colors cursor-pointer">
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">
-                    {stat.title}
-                  </CardTitle>
-                  <stat.icon className={`h-5 w-5 ${stat.color}`} />
-                </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-bold">{stat.value}</div>
-                </CardContent>
-              </Card>
-            </Link>
-          ))}
-        </div>
-      )}
-      
-      <div className="grid gap-4 md:grid-cols-2">
-        {user.role === UserRole.SUPER_ADMIN ? (
-          <Card className="col-span-1">
-            <CardHeader>
-              <CardTitle>Recent Branches</CardTitle>
-              <CardDescription>
-                Last 3 newly added branches
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              {loading ? (
-                <div className="space-y-4">
-                  {[1, 2, 3].map((i) => (
-                    <div key={i} className="flex items-start space-x-4 animate-pulse">
-                      <div className="mt-1 rounded-full bg-muted p-2 h-8 w-8"></div>
-                      <div className="space-y-1 flex-1">
-                        <div className="h-4 bg-muted rounded w-2/3"></div>
-                        <div className="h-3 bg-muted rounded w-full"></div>
-                        <div className="h-3 bg-muted rounded w-1/3"></div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  {recentBranches.length > 0 ? (
-                    recentBranches.map((branch) => (
-                      <div key={branch.id} className="flex items-start space-x-4">
-                        <div className="mt-1 rounded-full bg-primary/10 p-1">
-                          <Building2 className="h-4 w-4 text-primary" />
+            
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">
+                  Total Members
+                </CardTitle>
+                <Users className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">{members.length}</div>
+                <p className="text-xs text-muted-foreground">
+                  Active society members
+                </p>
+              </CardContent>
+            </Card>
+            
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">
+                  Upcoming Events
+                </CardTitle>
+                <Calendar className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">{events.length}</div>
+                <p className="text-xs text-muted-foreground">
+                  Events scheduled in the future
+                </p>
+              </CardContent>
+            </Card>
+            
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">
+                  Open Tickets
+                </CardTitle>
+                <AlertTriangle className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">{tickets.length}</div>
+                <p className="text-xs text-muted-foreground">
+                  Tickets requiring attention
+                </p>
+              </CardContent>
+            </Card>
+          </div>
+          
+          <div className="grid gap-4 md:grid-cols-2">
+            <Card className="col-span-1">
+              <CardHeader>
+                <CardTitle>Recent Events</CardTitle>
+                <CardDescription>
+                  Upcoming events in your societies
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {isLoading ? (
+                  <div className="flex justify-center py-8">
+                    <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent"></div>
+                  </div>
+                ) : events.length > 0 ? (
+                  <div className="space-y-4">
+                    {events.slice(0, 3).map((event) => (
+                      <div key={event.id} className="flex items-center">
+                        <div className="mr-4 rounded-full bg-primary/10 p-2">
+                          <Calendar className="h-4 w-4 text-primary" />
                         </div>
                         <div className="space-y-1">
-                          <p className="text-sm font-medium">{branch.name}</p>
-                          <p className="text-sm text-muted-foreground">
-                            Client: {branch.client_name}
+                          <p className="text-sm font-medium leading-none">
+                            {event.title}
                           </p>
                           <p className="text-xs text-muted-foreground">
-                            Status: <span className={branch.status === 'active' ? 'text-green-500' : 'text-red-500'}>
-                              {branch.status}
+                            {formatDate(event.start_date)}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                    <Button 
+                      variant="outline" 
+                      className="w-full" 
+                      onClick={() => navigate('/events')}
+                    >
+                      View All Events
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="py-8 text-center text-muted-foreground">
+                    No upcoming events
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+            
+            <Card className="col-span-1">
+              <CardHeader>
+                <CardTitle>Recent Tickets</CardTitle>
+                <CardDescription>
+                  Latest support tickets
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {isLoading ? (
+                  <div className="flex justify-center py-8">
+                    <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent"></div>
+                  </div>
+                ) : tickets.length > 0 ? (
+                  <div className="space-y-4">
+                    {tickets.slice(0, 3).map((ticket) => (
+                      <div key={ticket.id} className="flex items-center">
+                        <div className="mr-4 rounded-full bg-primary/10 p-2">
+                          <FileText className="h-4 w-4 text-primary" />
+                        </div>
+                        <div className="space-y-1">
+                          <p className="text-sm font-medium leading-none">
+                            {ticket.title}
+                          </p>
+                          <p className="text-xs">
+                            <span className={getPriorityColor(ticket.priority)}>
+                              {ticket.priority.toUpperCase()}
+                            </span>
+                            {' · '}
+                            <span className="text-muted-foreground">
+                              {ticket.created_at ? getTimeAgo(ticket.created_at) : 'Recently'}
                             </span>
                           </p>
                         </div>
                       </div>
-                    ))
-                  ) : (
-                    <p className="text-center text-muted-foreground py-4">No recent branches found</p>
-                  )}
+                    ))}
+                    <Button 
+                      variant="outline" 
+                      className="w-full" 
+                      onClick={() => navigate('/tickets')}
+                    >
+                      View All Tickets
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="py-8 text-center text-muted-foreground">
+                    No open tickets
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        </TabsContent>
+        
+        <TabsContent value="societies" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle>Societies</CardTitle>
+              <CardDescription>
+                List of all societies in the system
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {isLoading ? (
+                <div className="flex justify-center py-8">
+                  <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent"></div>
+                </div>
+              ) : societies.length > 0 ? (
+                <div className="space-y-4">
+                  {societies.map((society) => (
+                    <div key={society.id} className="flex items-center justify-between">
+                      <div className="flex items-center">
+                        <div className="mr-4 rounded-full bg-primary/10 p-2">
+                          <Home className="h-4 w-4 text-primary" />
+                        </div>
+                        <div>
+                          <p className="text-sm font-medium">{society.name}</p>
+                          <p className="text-xs text-muted-foreground">{society.address}</p>
+                        </div>
+                      </div>
+                      <Button 
+                        variant="ghost" 
+                        size="sm"
+                        onClick={() => navigate(`/societies/${society.id}`)}
+                      >
+                        View
+                      </Button>
+                    </div>
+                  ))}
+                  <Button 
+                    variant="outline" 
+                    className="w-full" 
+                    onClick={() => navigate('/societies')}
+                  >
+                    View All Societies
+                  </Button>
+                </div>
+              ) : (
+                <div className="py-8 text-center text-muted-foreground">
+                  No societies found
                 </div>
               )}
             </CardContent>
           </Card>
-        ) : (
-          <Card className="col-span-1">
+        </TabsContent>
+        
+        <TabsContent value="events" className="space-y-4">
+          <Card>
             <CardHeader>
-              <CardTitle>Recent Activity</CardTitle>
+              <CardTitle>Upcoming Events</CardTitle>
               <CardDescription>
-                Latest updates in your society
+                Events scheduled in the near future
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="space-y-4">
-                {loading ? (
-                  <div className="space-y-4">
-                    {[1, 2, 3, 4].map((i) => (
-                      <div key={i} className="flex items-start space-x-4 animate-pulse">
-                        <div className="mt-1 rounded-full bg-muted p-2 h-8 w-8"></div>
-                        <div className="space-y-1 flex-1">
-                          <div className="h-4 bg-muted rounded w-2/3"></div>
-                          <div className="h-3 bg-muted rounded w-full"></div>
-                          <div className="h-3 bg-muted rounded w-1/3"></div>
+              {isLoading ? (
+                <div className="flex justify-center py-8">
+                  <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent"></div>
+                </div>
+              ) : events.length > 0 ? (
+                <div className="space-y-4">
+                  {events.map((event) => (
+                    <div key={event.id} className="flex items-center justify-between">
+                      <div className="flex items-center">
+                        <div className="mr-4 rounded-full bg-primary/10 p-2">
+                          <Calendar className="h-4 w-4 text-primary" />
+                        </div>
+                        <div>
+                          <p className="text-sm font-medium">{event.title}</p>
+                          <div className="flex items-center text-xs text-muted-foreground">
+                            <Clock className="mr-1 h-3 w-3" />
+                            {formatDate(event.start_date)}
+                          </div>
                         </div>
                       </div>
-                    ))}
-                  </div>
-                ) : recentTickets.length > 0 ? (
-                  recentTickets.map((ticket) => (
-                    <div key={ticket.id} className="flex items-start space-x-4">
-                      <div className="mt-1 rounded-full bg-primary/10 p-1">
-                        <TicketCheck className="h-4 w-4 text-primary" />
-                      </div>
-                      <div className="space-y-1">
-                        <p className="text-sm font-medium">{ticket.title}</p>
-                        <p className="text-sm text-muted-foreground">
-                          {ticket.description.substring(0, 50)}...
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          {new Date(ticket.created_at).toLocaleDateString()} - 
-                          <span className={ticket.status === 'open' ? 'text-amber-500 ml-1' : 'text-green-500 ml-1'}>
-                            {ticket.status}
-                          </span>
-                        </p>
-                      </div>
+                      <Button 
+                        variant="ghost" 
+                        size="sm"
+                        onClick={() => navigate(`/events/${event.id}`)}
+                      >
+                        View
+                      </Button>
                     </div>
-                  ))
-                ) : (
-                  <div className="text-center p-8 text-muted-foreground">
-                    No recent tickets found
-                  </div>
-                )}
-              </div>
+                  ))}
+                  <Button 
+                    variant="outline" 
+                    className="w-full" 
+                    onClick={() => navigate('/events')}
+                  >
+                    View All Events
+                  </Button>
+                </div>
+              ) : (
+                <div className="py-8 text-center text-muted-foreground">
+                  No upcoming events
+                </div>
+              )}
             </CardContent>
           </Card>
-        )}
+        </TabsContent>
         
-        {renderActivitySection()}
-      </div>
-    </div>
+        <TabsContent value="tickets" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle>Open Tickets</CardTitle>
+              <CardDescription>
+                Support tickets requiring attention
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {isLoading ? (
+                <div className="flex justify-center py-8">
+                  <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent"></div>
+                </div>
+              ) : tickets.length > 0 ? (
+                <div className="space-y-4">
+                  {tickets.map((ticket) => (
+                    <div key={ticket.id} className="flex items-center justify-between">
+                      <div className="flex items-center">
+                        <div className="mr-4 rounded-full bg-primary/10 p-2">
+                          <Bell className="h-4 w-4 text-primary" />
+                        </div>
+                        <div>
+                          <p className="text-sm font-medium">{ticket.title}</p>
+                          <div className="flex items-center text-xs">
+                            <span className={getPriorityColor(ticket.priority)}>
+                              {ticket.priority.toUpperCase()}
+                            </span>
+                            {' · '}
+                            <span className="text-muted-foreground">
+                              {ticket.created_at ? getTimeAgo(ticket.created_at) : 'Recently'}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                      <Button 
+                        variant="ghost" 
+                        size="sm"
+                        onClick={() => navigate(`/tickets/${ticket.id}`)}
+                      >
+                        View
+                      </Button>
+                    </div>
+                  ))}
+                  <Button 
+                    variant="outline" 
+                    className="w-full" 
+                    onClick={() => navigate('/tickets')}
+                  >
+                    View All Tickets
+                  </Button>
+                </div>
+              ) : (
+                <div className="py-8 text-center text-muted-foreground">
+                  No open tickets
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
+    </PageLayout>
   );
 };
 

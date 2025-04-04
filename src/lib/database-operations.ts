@@ -20,7 +20,13 @@ export async function getFamilyMembers(societyMemberId: string) {
 export async function addFamilyMember(familyMember: Omit<FamilyMember, 'id' | 'created_at'>) {
   const { data, error } = await supabase
     .from('family_members')
-    .insert(familyMember)
+    .insert({
+      society_member_id: familyMember.society_member_id,
+      name: familyMember.name,
+      age: familyMember.age,
+      sex: familyMember.sex,
+      relation: familyMember.relation
+    })
     .select();
     
   if (error) {
@@ -64,7 +70,13 @@ export async function getOwnershipHistory(societyMemberId: string) {
 export async function addOwnershipRecord(ownershipRecord: Omit<OwnershipHistory, 'id' | 'created_at'>) {
   const { data, error } = await supabase
     .from('ownership_history')
-    .insert(ownershipRecord)
+    .insert({
+      society_member_id: ownershipRecord.society_member_id,
+      owner_name: ownershipRecord.owner_name,
+      buying_date: ownershipRecord.buying_date,
+      transfer_date: ownershipRecord.transfer_date,
+      has_documents: ownershipRecord.has_documents
+    })
     .select();
     
   if (error) {
@@ -78,7 +90,10 @@ export async function addOwnershipRecord(ownershipRecord: Omit<OwnershipHistory,
 export async function updateOwnershipRecord(id: string, updateData: Partial<OwnershipHistory>) {
   const { data, error } = await supabase
     .from('ownership_history')
-    .update(updateData)
+    .update({
+      transfer_date: updateData.transfer_date,
+      has_documents: updateData.has_documents
+    })
     .eq('id', id)
     .select();
     
@@ -109,7 +124,12 @@ export async function getRoleHistory(societyMemberId: string) {
 export async function addRoleChange(roleChange: Omit<RoleHistory, 'id' | 'created_at'>) {
   const { data, error } = await supabase
     .from('role_history')
-    .insert(roleChange)
+    .insert({
+      society_member_id: roleChange.society_member_id,
+      role: roleChange.role,
+      date: roleChange.date,
+      remarks: roleChange.remarks
+    })
     .select();
     
   if (error) {
