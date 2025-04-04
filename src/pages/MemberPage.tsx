@@ -222,10 +222,7 @@ const MemberPage = () => {
 
   const addMemberMutation = useMutation({
     mutationFn: async (values: MemberFormValues) => {
-      const user_id = crypto.randomUUID();
-      
       const memberData = {
-        user_id,
         society_id: values.society_id,
         status: 'active',
         phone: values.phone,
@@ -384,7 +381,6 @@ const MemberPage = () => {
     try {
       const membersToImport = data.map(item => ({
         society_id: selectedSociety,
-        user_id: crypto.randomUUID(),
         member_type: importType || 'owner',
         flat_number: item.flat_number,
         wing_building_no: item.wing_building_no || '',

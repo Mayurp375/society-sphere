@@ -324,7 +324,7 @@ export type Database = {
           tenant_contact: string | null
           tenant_name: string | null
           two_wheelers: number | null
-          user_id: string
+          user_id: string | null
           wing_building_no: string | null
         }
         Insert: {
@@ -359,7 +359,7 @@ export type Database = {
           tenant_contact?: string | null
           tenant_name?: string | null
           two_wheelers?: number | null
-          user_id: string
+          user_id?: string | null
           wing_building_no?: string | null
         }
         Update: {
@@ -394,7 +394,7 @@ export type Database = {
           tenant_contact?: string | null
           tenant_name?: string | null
           two_wheelers?: number | null
-          user_id?: string
+          user_id?: string | null
           wing_building_no?: string | null
         }
         Relationships: [
@@ -403,13 +403,6 @@ export type Database = {
             columns: ["society_id"]
             isOneToOne: false
             referencedRelation: "societies"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "society_members_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "auth_users"
             referencedColumns: ["id"]
           },
         ]

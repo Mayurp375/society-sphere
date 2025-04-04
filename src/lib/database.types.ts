@@ -11,7 +11,7 @@ export interface Society {
 
 export interface SocietyMember {
   id: string;
-  user_id: string;
+  user_id: string | null;
   society_id: string;
   flat_number: string;
   phone: string;
