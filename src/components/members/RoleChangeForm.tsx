@@ -86,6 +86,7 @@ const RoleChangeForm: React.FC<RoleChangeFormProps> = ({
       toast({
         title: "Role Updated",
         description: "Member's role has been updated successfully.",
+        type: "success"
       });
       
       onClose(true);
@@ -95,6 +96,7 @@ const RoleChangeForm: React.FC<RoleChangeFormProps> = ({
         title: "Error",
         description: "Failed to update member's role.",
         variant: "destructive",
+        type: "error"
       });
     }
   };

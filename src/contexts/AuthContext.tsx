@@ -1,4 +1,3 @@
-
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from '@/components/ui/use-toast';
@@ -177,9 +176,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       
       // If this is the first login with the default password, suggest changing it
       if (password === 'Pass@123') {
-        toast.info('You are using the default password. Please change it in your profile.', {
-          duration: 6000,
-        });
+        toast.info('You are using the default password. Please change it in your profile.');
       }
       
       toast.success(`Welcome back, ${userInfo.name}!`);

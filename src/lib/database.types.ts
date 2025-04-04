@@ -123,3 +123,63 @@ export interface RoleHistory {
   remarks?: string | null;
   created_at?: string;
 }
+
+export interface Database {
+  public: {
+    Tables: {
+      society: {
+        Row: Society;
+        Insert: Omit<Society, 'id' | 'created_at'>;
+        Update: Partial<Omit<Society, 'id' | 'created_at'>>;
+      };
+      
+      society_member: {
+        Row: SocietyMember;
+        Insert: Omit<SocietyMember, 'id' | 'created_at'>;
+        Update: Partial<Omit<SocietyMember, 'id' | 'created_at'>>;
+      };
+      
+      event: {
+        Row: Event;
+        Insert: Omit<Event, 'id' | 'created_at'>;
+        Update: Partial<Omit<Event, 'id' | 'created_at'>>;
+      };
+      
+      ticket: {
+        Row: Ticket;
+        Insert: Omit<Ticket, 'id' | 'created_at'>;
+        Update: Partial<Omit<Ticket, 'id' | 'created_at'>>;
+      };
+      
+      contact: {
+        Row: Contact;
+        Insert: Omit<Contact, 'id' | 'created_at'>;
+        Update: Partial<Omit<Contact, 'id' | 'created_at'>>;
+      };
+      
+      society_charge: {
+        Row: SocietyCharge;
+        Insert: Omit<SocietyCharge, 'id' | 'created_at'>;
+        Update: Partial<Omit<SocietyCharge, 'id' | 'created_at'>>;
+      };
+      
+      family_members: {
+        Row: FamilyMember;
+        Insert: Omit<FamilyMember, 'id' | 'created_at'>;
+        Update: Partial<Omit<FamilyMember, 'id' | 'created_at'>>;
+      };
+      
+      ownership_history: {
+        Row: OwnershipHistory;
+        Insert: Omit<OwnershipHistory, 'id' | 'created_at'>;
+        Update: Partial<Omit<OwnershipHistory, 'id' | 'created_at'>>;
+      };
+      
+      role_history: {
+        Row: RoleHistory;
+        Insert: Omit<RoleHistory, 'id' | 'created_at'>;
+        Update: Partial<Omit<RoleHistory, 'id' | 'created_at'>>;
+      };
+    };
+  };
+}

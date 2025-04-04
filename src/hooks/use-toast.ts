@@ -1,7 +1,4 @@
 
-// This file re-exports components from Radix UI toast component
-// and adds the useToast hook
-
 import * as React from "react";
 import type {
   ToastActionElement, 
@@ -16,6 +13,7 @@ type ToasterToast = ToastProps & {
   title?: React.ReactNode;
   description?: React.ReactNode;
   action?: ToastActionElement;
+  type?: "default" | "success" | "error" | "info" | "warning";
 };
 
 const actionTypes = {
@@ -135,7 +133,7 @@ function dispatch(action: Action) {
 
 type Toast = Omit<ToasterToast, "id">;
 
-function toast({ ...props }: Toast) {
+function createToast(props: Toast) {
   const id = crypto.randomUUID();
 
   const update = (props: ToasterToast) =>
@@ -165,6 +163,38 @@ function toast({ ...props }: Toast) {
   };
 }
 
+// Create the base toast function
+export const toast = (props: Toast) => createToast(props);
+
+// Add variant methods to toast
+toast.success = (props: string | Omit<Toast, "type">) => {
+  if (typeof props === "string") {
+    return createToast({ description: props, type: "success", variant: "default" });
+  }
+  return createToast({ ...props, type: "success", variant: "default" });
+};
+
+toast.error = (props: string | Omit<Toast, "type">) => {
+  if (typeof props === "string") {
+    return createToast({ description: props, type: "error", variant: "destructive" });
+  }
+  return createToast({ ...props, type: "error", variant: "destructive" });
+};
+
+toast.info = (props: string | Omit<Toast, "type">) => {
+  if (typeof props === "string") {
+    return createToast({ description: props, type: "info", variant: "default" });
+  }
+  return createToast({ ...props, type: "info", variant: "default" });
+};
+
+toast.warning = (props: string | Omit<Toast, "type">) => {
+  if (typeof props === "string") {
+    return createToast({ description: props, type: "warning", variant: "default" });
+  }
+  return createToast({ ...props, type: "warning", variant: "default" });
+};
+
 function useToast() {
   const [state, setState] = React.useState<State>(memoryState);
 
@@ -185,4 +215,4 @@ function useToast() {
   };
 }
 
-export { useToast, toast };
+export { useToast };

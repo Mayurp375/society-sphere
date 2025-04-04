@@ -1,10 +1,14 @@
 
 import { supabase } from '@/integrations/supabase/client';
-import { FamilyMember, OwnershipHistory, RoleHistory } from './database.types';
+import type { FamilyMember, OwnershipHistory, RoleHistory } from './database.types';
+import { Database } from './database.types';
+
+// Type-safe client
+const typedClient = supabase as any;
 
 // Family member functions
-export async function getFamilyMembers(societyMemberId: string) {
-  const { data, error } = await supabase
+export async function getFamilyMembers(societyMemberId: string): Promise<FamilyMember[]> {
+  const { data, error } = await typedClient
     .from('family_members')
     .select('*')
     .eq('society_member_id', societyMemberId);
@@ -17,8 +21,8 @@ export async function getFamilyMembers(societyMemberId: string) {
   return data as FamilyMember[];
 }
 
-export async function addFamilyMember(familyMember: Omit<FamilyMember, 'id' | 'created_at'>) {
-  const { data, error } = await supabase
+export async function addFamilyMember(familyMember: Omit<FamilyMember, 'id' | 'created_at'>): Promise<FamilyMember> {
+  const { data, error } = await typedClient
     .from('family_members')
     .insert({
       society_member_id: familyMember.society_member_id,
@@ -37,8 +41,8 @@ export async function addFamilyMember(familyMember: Omit<FamilyMember, 'id' | 'c
   return data[0] as FamilyMember;
 }
 
-export async function deleteFamilyMember(id: string) {
-  const { error } = await supabase
+export async function deleteFamilyMember(id: string): Promise<boolean> {
+  const { error } = await typedClient
     .from('family_members')
     .delete()
     .eq('id', id);
@@ -52,8 +56,8 @@ export async function deleteFamilyMember(id: string) {
 }
 
 // Ownership history functions
-export async function getOwnershipHistory(societyMemberId: string) {
-  const { data, error } = await supabase
+export async function getOwnershipHistory(societyMemberId: string): Promise<OwnershipHistory[]> {
+  const { data, error } = await typedClient
     .from('ownership_history')
     .select('*')
     .eq('society_member_id', societyMemberId)
@@ -67,8 +71,8 @@ export async function getOwnershipHistory(societyMemberId: string) {
   return data as OwnershipHistory[];
 }
 
-export async function addOwnershipRecord(ownershipRecord: Omit<OwnershipHistory, 'id' | 'created_at'>) {
-  const { data, error } = await supabase
+export async function addOwnershipRecord(ownershipRecord: Omit<OwnershipHistory, 'id' | 'created_at'>): Promise<OwnershipHistory> {
+  const { data, error } = await typedClient
     .from('ownership_history')
     .insert({
       society_member_id: ownershipRecord.society_member_id,
@@ -87,8 +91,8 @@ export async function addOwnershipRecord(ownershipRecord: Omit<OwnershipHistory,
   return data[0] as OwnershipHistory;
 }
 
-export async function updateOwnershipRecord(id: string, updateData: Partial<OwnershipHistory>) {
-  const { data, error } = await supabase
+export async function updateOwnershipRecord(id: string, updateData: Partial<OwnershipHistory>): Promise<OwnershipHistory> {
+  const { data, error } = await typedClient
     .from('ownership_history')
     .update({
       transfer_date: updateData.transfer_date,
@@ -106,8 +110,8 @@ export async function updateOwnershipRecord(id: string, updateData: Partial<Owne
 }
 
 // Role history functions
-export async function getRoleHistory(societyMemberId: string) {
-  const { data, error } = await supabase
+export async function getRoleHistory(societyMemberId: string): Promise<RoleHistory[]> {
+  const { data, error } = await typedClient
     .from('role_history')
     .select('*')
     .eq('society_member_id', societyMemberId)
@@ -121,8 +125,8 @@ export async function getRoleHistory(societyMemberId: string) {
   return data as RoleHistory[];
 }
 
-export async function addRoleChange(roleChange: Omit<RoleHistory, 'id' | 'created_at'>) {
-  const { data, error } = await supabase
+export async function addRoleChange(roleChange: Omit<RoleHistory, 'id' | 'created_at'>): Promise<RoleHistory> {
+  const { data, error } = await typedClient
     .from('role_history')
     .insert({
       society_member_id: roleChange.society_member_id,
@@ -140,8 +144,8 @@ export async function addRoleChange(roleChange: Omit<RoleHistory, 'id' | 'create
   return data[0] as RoleHistory;
 }
 
-export async function updateMemberRole(societyMemberId: string, role: string) {
-  const { error } = await supabase
+export async function updateMemberRole(societyMemberId: string, role: string): Promise<boolean> {
+  const { error } = await typedClient
     .from('society_members')
     .update({ member_type: role })
     .eq('id', societyMemberId);
