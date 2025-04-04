@@ -238,12 +238,11 @@ const MemberPage = () => {
       // Generate a random user ID for the member
       const user_id = crypto.randomUUID();
       
-      const memberData = {
+      const memberData: any = {
         ...values,
         user_id,
-        status: 'active',
-        flat_number: values.flat_number,
-        phone: values.phone
+        society_id: values.society_id, // Make sure we include society_id
+        status: 'active'
       };
       
       const { data, error } = await supabase
@@ -299,10 +298,10 @@ const MemberPage = () => {
         four_wheelers: Number(member.four_wheelers || 0),
         two_wheelers: Number(member.two_wheelers || 0),
         member_type: member.member_type || 'owner',
-        has_maid: member.has_maid || false,
-        has_pet: member.has_pet || false,
-        has_share_certificate: member.has_share_certificate || false,
-        stilt: member.stilt || false,
+        has_maid: Boolean(member.has_maid),
+        has_pet: Boolean(member.has_pet),
+        has_share_certificate: Boolean(member.has_share_certificate),
+        stilt: Boolean(member.stilt),
         remarks: member.remarks || '',
         status: member.status || 'active',
         // Tenant specific fields
@@ -382,7 +381,7 @@ const MemberPage = () => {
     try {
       // Format data for import
       const membersToImport = data.map(item => ({
-        society_id: selectedSociety,
+        society_id: selectedSociety, // Make sure society_id is included
         user_id: crypto.randomUUID(),
         member_type: importType || 'owner',
         flat_number: item.flat_number,

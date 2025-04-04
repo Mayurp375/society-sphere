@@ -1,4 +1,3 @@
-
 export interface Society {
   id: string;
   name: string;
@@ -38,8 +37,9 @@ export interface SocietyMember {
   outstanding?: number | null;
   occupancy_status?: 'self_occupied' | 'let_out' | null;
   has_rent_agreement?: boolean | null;
-  has_noc?: boolean | null;
   has_police_verification?: boolean | null;
+  has_noc?: boolean | null;
+  has_id_proof?: boolean | null;
   has_electricity_bill?: boolean | null;
   has_property_tax?: boolean | null;
   has_maintenance_receipt?: boolean | null;
