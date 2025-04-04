@@ -13,7 +13,7 @@ export interface SocietyMember {
   id: string;
   user_id: string;
   society_id: string;
-  flat_number: string; // Required field
+  flat_number: string;
   phone: string;
   status: string;
   created_at: string | null;
@@ -33,7 +33,6 @@ export interface SocietyMember {
   two_wheelers?: number | null;
   stilt?: boolean | null;
   remarks?: string | null;
-  // Tenant specific fields
   has_rent_agreement?: boolean | null;
   has_police_verification?: boolean | null;
   has_noc?: boolean | null;

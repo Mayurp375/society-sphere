@@ -201,7 +201,7 @@ const MemberPage = () => {
         .order('flat_number');
 
       if (error) throw error;
-      return data;
+      return data as SocietyMember[];
     },
     enabled: !!selectedSociety,
   });
@@ -224,7 +224,7 @@ const MemberPage = () => {
     mutationFn: async (values: MemberFormValues) => {
       const user_id = crypto.randomUUID();
       
-      const memberData = {
+      const memberData: Partial<SocietyMember> = {
         ...values,
         user_id,
         society_id: values.society_id,
