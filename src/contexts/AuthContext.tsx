@@ -157,8 +157,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       
       // Get societyId if available
       let societyId = null;
-      if (data.society_members && data.society_members.length > 0) {
-        societyId = data.society_members[0]?.society_id;
+      if (data.society_members && Array.isArray(data.society_members) && data.society_members.length > 0) {
+        societyId = data.society_members[0]?.society_id || null;
       }
       
       // Create a user object, converting string role to UserRole enum
