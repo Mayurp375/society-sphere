@@ -300,8 +300,15 @@ export type Database = {
           flat_owner_name: string | null
           flat_type: string | null
           four_wheelers: number | null
+          has_electricity_bill: boolean | null
+          has_id_proof: boolean | null
           has_maid: boolean | null
+          has_maintenance_receipt: boolean | null
+          has_noc: boolean | null
           has_pet: boolean | null
+          has_police_verification: boolean | null
+          has_property_tax: boolean | null
+          has_rent_agreement: boolean | null
           has_share_certificate: boolean | null
           id: string
           maintenance_charge: number | null
@@ -328,8 +335,15 @@ export type Database = {
           flat_owner_name?: string | null
           flat_type?: string | null
           four_wheelers?: number | null
+          has_electricity_bill?: boolean | null
+          has_id_proof?: boolean | null
           has_maid?: boolean | null
+          has_maintenance_receipt?: boolean | null
+          has_noc?: boolean | null
           has_pet?: boolean | null
+          has_police_verification?: boolean | null
+          has_property_tax?: boolean | null
+          has_rent_agreement?: boolean | null
           has_share_certificate?: boolean | null
           id?: string
           maintenance_charge?: number | null
@@ -356,8 +370,15 @@ export type Database = {
           flat_owner_name?: string | null
           flat_type?: string | null
           four_wheelers?: number | null
+          has_electricity_bill?: boolean | null
+          has_id_proof?: boolean | null
           has_maid?: boolean | null
+          has_maintenance_receipt?: boolean | null
+          has_noc?: boolean | null
           has_pet?: boolean | null
+          has_police_verification?: boolean | null
+          has_property_tax?: boolean | null
+          has_rent_agreement?: boolean | null
           has_share_certificate?: boolean | null
           id?: string
           maintenance_charge?: number | null
