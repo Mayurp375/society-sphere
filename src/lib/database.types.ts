@@ -13,7 +13,7 @@ export interface SocietyMember {
   id: string;
   user_id: string;
   society_id: string;
-  flat_number: string;
+  flat_number: string; // Required field
   phone: string;
   status: string;
   created_at: string | null;

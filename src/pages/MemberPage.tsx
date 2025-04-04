@@ -233,7 +233,8 @@ const MemberPage = () => {
         ...values,
         user_id,
         society_id: values.society_id,
-        status: 'active'
+        status: 'active',
+        flat_number: values.flat_number
       };
       
       const { data, error } = await supabase
