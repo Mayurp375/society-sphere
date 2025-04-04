@@ -49,6 +49,7 @@ import * as z from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Checkbox } from '@/components/ui/checkbox';
 import { UserRole } from '@/lib/types';
+import MemberDetailDialog from '@/components/members/MemberDetailDialog';
 
 const memberFormSchema = z.object({
   member_type: z.enum(['owner', 'tenant']),
@@ -120,6 +121,8 @@ const MemberPage = () => {
   const [importType, setImportType] = useState<'owner' | 'tenant'>('owner');
   const [selectedSociety, setSelectedSociety] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [selectedMember, setSelectedMember] = useState<SocietyMember | null>(null);
+  const [isDetailDialogOpen, setIsDetailDialogOpen] = useState(false);
   
   const form = useForm<MemberFormValues>({
     resolver: zodResolver(memberFormSchema),
@@ -431,6 +434,16 @@ const MemberPage = () => {
     setIsImportDialogOpen(true);
   };
 
+  const handleRowClick = (member: SocietyMember) => {
+    setSelectedMember(member);
+    setIsDetailDialogOpen(true);
+  };
+
+  const handleCloseDetailDialog = () => {
+    setIsDetailDialogOpen(false);
+    setSelectedMember(null);
+  };
+
   return (
     <div className="container mx-auto py-6 space-y-6">
       <div className="flex justify-between items-center">
@@ -582,7 +595,11 @@ const MemberPage = () => {
               </tr>
             ) : (
               filteredMembers?.map((member) => (
-                <tr key={member.id} className="hover:bg-gray-50">
+                <tr 
+                  key={member.id} 
+                  className="hover:bg-gray-50 cursor-pointer"
+                  onClick={() => handleRowClick(member)}
+                >
                   <td className="px-4 py-3">
                     {member.wing_building_no} {member.flat_number}
                   </td>
@@ -608,13 +625,15 @@ const MemberPage = () => {
                       {member.status}
                     </span>
                   </td>
-                  <td className="px-4 py-3 text-right">
+                  <td className="px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
                     <DropdownMenu>
                       <DropdownMenuTrigger>
                         <MoreHorizontal className="h-5 w-5" />
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
-                        <DropdownMenuItem>View Details</DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => handleRowClick(member)}>
+                          View Details
+                        </DropdownMenuItem>
                         <DropdownMenuItem>Edit</DropdownMenuItem>
                         <DropdownMenuItem className="text-red-600">Delete</DropdownMenuItem>
                       </DropdownMenuContent>
@@ -1095,6 +1114,12 @@ const MemberPage = () => {
           />
         </DialogContent>
       </Dialog>
+
+      <MemberDetailDialog 
+        isOpen={isDetailDialogOpen} 
+        onClose={handleCloseDetailDialog} 
+        member={selectedMember} 
+      />
     </div>
   );
 };
