@@ -1,3 +1,4 @@
+
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as SonnerToaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -62,13 +63,9 @@ const App = () => (
               </Route>
               
               {/* Admin routes */}
-              <Route element={<ProtectedRoute allowedRoles={[UserRole.ADMIN]} />}>
+              <Route element={<ProtectedRoute allowedRoles={[UserRole.ADMIN, UserRole.MANAGER]} />}>
                 <Route path="/societies" element={<SocietiesPage />} />
                 <Route path="/managers" element={<ManagersPage />} />
-              </Route>
-              
-              {/* Admin and manager routes */}
-              <Route element={<ProtectedRoute allowedRoles={[UserRole.ADMIN, UserRole.MANAGER]} />}>
                 <Route path="/members" element={<MembersPage />} />
                 <Route path="/maintenance" element={<MaintenancePage />} />
                 <Route path="/finance" element={<FinancePage />} />
@@ -90,8 +87,8 @@ const App = () => (
                 <Route path="/funds" element={<FundsPage />} />
               </Route>
               
-              {/* Emergency Contacts - only for members and committee (removed from admin) */}
-              <Route element={<ProtectedRoute allowedRoles={[UserRole.MEMBER, UserRole.COMMITTEE]} />}>
+              {/* Emergency Contacts - for members and committee */}
+              <Route element={<ProtectedRoute allowedRoles={[UserRole.MEMBER, UserRole.COMMITTEE, UserRole.ADMIN, UserRole.MANAGER, UserRole.SCT]} />}>
                 <Route path="/emergency" element={<EmergencyPage />} />
               </Route>
               

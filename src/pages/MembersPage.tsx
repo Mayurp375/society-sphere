@@ -1,7 +1,7 @@
-
 import { useState, useEffect } from 'react';
-import { UserPlus, EditIcon, Trash2Icon } from 'lucide-react';
+import { UserPlus, Info, X } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { UserRole } from '@/lib/types';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { z } from 'zod';
@@ -9,12 +9,6 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import {
   Table,
   TableBody,
@@ -49,15 +43,15 @@ import {
 } from '@/components/ui/select';
 import PageLayout from '@/components/layout/PageLayout';
 import MembersCsvTools from '@/components/members/MembersCsvTools';
-import MemberDetailDialog from '@/components/members/MemberDetailDialog';
-import { SocietyMember } from '@/lib/database.types';
+import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter } from '@/components/ui/alert-dialog';
+import { TooltipProvider, Tooltip, TooltipTrigger, TooltipContent } from '@radix-ui/react-tooltip';
 
 const MembersPage = () => {
-  const [members, setMembers] = useState<SocietyMember[]>([]);
+  const [members, setMembers] = useState<any[]>([]);
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
-  const [selectedMember, setSelectedMember] = useState<SocietyMember | null>(null);
-  const [isDetailDialogOpen, setIsDetailDialogOpen] = useState(false);
   const [selectedSociety, setSelectedSociety] = useState<any>(null);
+  const [selectedMember, setSelectedMember] = useState<any>(null);
+  const [isDetailsDialogOpen, setIsDetailsDialogOpen] = useState(false);
   const { user } = useAuth();
 
   const formSchema = z.object({
@@ -67,14 +61,23 @@ const MembersPage = () => {
     phone: z.string().min(1, {
       message: "Phone number is required."
     }),
-    email: z.string().email("Invalid email format").optional().or(z.literal('')),
+    email: z.string().email("Invalid email format").optional(),
     flat_owner_name: z.string().optional(),
     wing_building_no: z.string().optional(),
-    member_type: z.string().default('self_occupied'),
-    tenant_name: z.string().optional(),
+    flat_type: z.string().optional(),
+    flat_area_sqft: z.number().optional(),
+    four_wheelers: z.number().optional(),
+    has_maid: z.boolean().optional(),
+    has_pet: z.boolean().optional(),
+    has_share_certificate: z.boolean().optional(),
+    member_type: z.string().optional(),
     owner_contact: z.string().optional(),
     tenant_contact: z.string().optional(),
-    status: z.string().default('active')
+    tenant_name: z.string().optional(),
+    two_wheelers: z.number().optional(),
+    stilt: z.boolean().optional(),
+    remarks: z.string().optional(),
+    status: z.string().optional()
   });
 
   const form = useForm({
@@ -85,10 +88,19 @@ const MembersPage = () => {
       email: "",
       flat_owner_name: "",
       wing_building_no: "",
-      member_type: "self_occupied",
-      tenant_name: "",
+      flat_type: "",
+      flat_area_sqft: 0,
+      four_wheelers: 0,
+      has_maid: false,
+      has_pet: false,
+      has_share_certificate: false,
+      member_type: "",
       owner_contact: "",
       tenant_contact: "",
+      tenant_name: "",
+      two_wheelers: 0,
+      stilt: false,
+      remarks: "",
       status: "active"
     },
   });
@@ -142,31 +154,6 @@ const MembersPage = () => {
     fetchMembers();
   }, [selectedSociety]);
 
-  const handleRowClick = (member: SocietyMember) => {
-    setSelectedMember(member);
-    setIsDetailDialogOpen(true);
-  };
-
-  const handleDelete = async (id: string, e: React.MouseEvent) => {
-    e.stopPropagation(); // Prevent row click
-    if (!window.confirm('Are you sure you want to delete this member?')) return;
-    
-    try {
-      const { error } = await supabase
-        .from('society_members')
-        .delete()
-        .eq('id', id);
-
-      if (error) throw error;
-      
-      toast.success('Member deleted successfully');
-      fetchMembers();
-    } catch (error: any) {
-      console.error("Error deleting member:", error);
-      toast.error(`Failed to delete member: ${error.message}`);
-    }
-  };
-
   const onSubmit = async (values: z.infer<typeof formSchema>) => {
     try {
       if (!selectedSociety) {
@@ -174,13 +161,33 @@ const MembersPage = () => {
         return;
       }
 
+      const memberData = {
+        flat_number: values.flat_number,
+        phone: values.phone,
+        society_id: selectedSociety.id,
+        user_id: user?.id || crypto.randomUUID(),
+        email: values.email,
+        flat_owner_name: values.flat_owner_name,
+        wing_building_no: values.wing_building_no,
+        flat_type: values.flat_type,
+        flat_area_sqft: values.flat_area_sqft,
+        four_wheelers: values.four_wheelers,
+        has_maid: values.has_maid,
+        has_pet: values.has_pet,
+        has_share_certificate: values.has_share_certificate,
+        member_type: values.member_type || 'owner',
+        owner_contact: values.owner_contact,
+        tenant_contact: values.tenant_contact,
+        tenant_name: values.tenant_name,
+        two_wheelers: values.two_wheelers,
+        stilt: values.stilt,
+        remarks: values.remarks,
+        status: values.status || 'active'
+      };
+
       const { error } = await supabase
         .from('society_members')
-        .insert({
-          ...values,
-          society_id: selectedSociety.id,
-          user_id: user?.id || crypto.randomUUID(),
-        });
+        .insert(memberData);
 
       if (error) {
         throw error;
@@ -196,14 +203,9 @@ const MembersPage = () => {
     }
   };
 
-  const getMemberType = (type: string | null | undefined) => {
-    switch(type) {
-      case 'self_occupied': return 'Self Occupied';
-      case 'let_out': return 'Let Out';
-      case 'owner': return 'Owner';
-      case 'tenant': return 'Tenant';
-      default: return 'Owner';
-    }
+  const handleRowClick = (member: any) => {
+    setSelectedMember(member);
+    setIsDetailsDialogOpen(true);
   };
 
   return (
@@ -211,73 +213,63 @@ const MembersPage = () => {
       <div className="space-y-6">
         <div className="flex justify-between items-center mb-4">
           <h3 className="font-medium">Society Members</h3>
-          <MembersCsvTools 
-            societyId={selectedSociety?.id || ''} 
-            members={members}
-            onImportComplete={fetchMembers}
-            onAddMemberClick={() => setIsAddDialogOpen(true)}
-          />
+          <div className="flex items-center space-x-2">
+            <MembersCsvTools 
+              societyId={selectedSociety?.id || ''} 
+              members={members}
+              onImportComplete={fetchMembers} 
+            />
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button 
+                    onClick={() => setIsAddDialogOpen(true)} 
+                    disabled={!selectedSociety}
+                    aria-label="Add new member"
+                  >
+                    <UserPlus className="h-4 w-4 mr-2" />
+                    Add Member
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>
+                  <p>Add a new society member</p>
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+          </div>
         </div>
 
-        <Table className="border">
+        <Table>
           <TableHeader>
             <TableRow>
               <TableHead>Flat Number</TableHead>
-              <TableHead>Member Type</TableHead>
-              <TableHead>Name</TableHead>
               <TableHead>Phone</TableHead>
               <TableHead>Email</TableHead>
-              <TableHead className="text-right">Actions</TableHead>
+              <TableHead>Owner Name</TableHead>
+              <TableHead>Actions</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {members.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={6} className="text-center py-10 text-muted-foreground">
-                  No members found. Add members using the buttons above.
+            {members.map((member) => (
+              <TableRow 
+                key={member.id}
+                className="cursor-pointer hover:bg-gray-50"
+                onClick={() => handleRowClick(member)}
+              >
+                <TableCell>{member.flat_number}</TableCell>
+                <TableCell>{member.phone}</TableCell>
+                <TableCell>{member.email}</TableCell>
+                <TableCell>{member.flat_owner_name}</TableCell>
+                <TableCell>
+                  <Button variant="ghost" size="sm" onClick={(e) => {
+                    e.stopPropagation();
+                    handleRowClick(member);
+                  }}>
+                    <Info className="h-4 w-4" />
+                  </Button>
                 </TableCell>
               </TableRow>
-            ) : (
-              members.map((member) => (
-                <TableRow 
-                  key={member.id}
-                  className="cursor-pointer hover:bg-muted/50"
-                  onClick={() => handleRowClick(member)}
-                >
-                  <TableCell className="font-medium">
-                    {member.wing_building_no ? `${member.wing_building_no}-${member.flat_number}` : member.flat_number}
-                  </TableCell>
-                  <TableCell>{getMemberType(member.member_type)}</TableCell>
-                  <TableCell>{member.flat_owner_name}</TableCell>
-                  <TableCell>{member.phone}</TableCell>
-                  <TableCell>{member.email}</TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex justify-end gap-2">
-                      <Button 
-                        variant="ghost" 
-                        size="icon"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleRowClick(member);
-                        }}
-                        title="Edit member"
-                      >
-                        <EditIcon className="h-4 w-4" />
-                      </Button>
-                      <Button 
-                        variant="ghost" 
-                        size="icon"
-                        className="text-destructive hover:text-destructive"
-                        onClick={(e) => handleDelete(member.id, e)}
-                        title="Delete member"
-                      >
-                        <Trash2Icon className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))
-            )}
+            ))}
           </TableBody>
         </Table>
 
@@ -291,63 +283,51 @@ const MembersPage = () => {
             </DialogHeader>
             <Form {...form}>
               <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                <div className="grid grid-cols-2 gap-4">
-                  <FormField
-                    control={form.control}
-                    name="flat_number"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Flat Number</FormLabel>
-                        <FormControl>
-                          <Input placeholder="A-101" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="wing_building_no"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Wing/Building</FormLabel>
-                        <FormControl>
-                          <Input placeholder="A" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                </div>
-
                 <FormField
                   control={form.control}
-                  name="member_type"
+                  name="flat_number"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Member Type</FormLabel>
-                      <Select onValueChange={field.onChange} defaultValue={field.value}>
-                        <FormControl>
-                          <SelectTrigger>
-                            <SelectValue placeholder="Select member type" />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          <SelectItem value="self_occupied">Self Occupied</SelectItem>
-                          <SelectItem value="let_out">Let Out</SelectItem>
-                        </SelectContent>
-                      </Select>
+                      <FormLabel>Flat Number</FormLabel>
+                      <FormControl>
+                        <Input placeholder="A-101" {...field} />
+                      </FormControl>
                       <FormMessage />
                     </FormItem>
                   )}
                 />
-
+                <FormField
+                  control={form.control}
+                  name="phone"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Phone Number</FormLabel>
+                      <FormControl>
+                        <Input placeholder="9876543210" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="email"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Email (Optional)</FormLabel>
+                      <FormControl>
+                        <Input placeholder="member@example.com" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
                 <FormField
                   control={form.control}
                   name="flat_owner_name"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Owner Name</FormLabel>
+                      <FormLabel>Owner Name (Optional)</FormLabel>
                       <FormControl>
                         <Input placeholder="John Doe" {...field} />
                       </FormControl>
@@ -355,69 +335,8 @@ const MembersPage = () => {
                     </FormItem>
                   )}
                 />
-
-                <div className="grid grid-cols-2 gap-4">
-                  <FormField
-                    control={form.control}
-                    name="phone"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Phone Number</FormLabel>
-                        <FormControl>
-                          <Input placeholder="9876543210" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="email"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Email (Optional)</FormLabel>
-                        <FormControl>
-                          <Input placeholder="member@example.com" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                </div>
-
-                {form.watch('member_type') === 'let_out' && (
-                  <>
-                    <FormField
-                      control={form.control}
-                      name="tenant_name"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Tenant Name</FormLabel>
-                          <FormControl>
-                            <Input placeholder="Tenant Name" {...field} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <FormField
-                      control={form.control}
-                      name="tenant_contact"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Tenant Contact</FormLabel>
-                          <FormControl>
-                            <Input placeholder="Tenant Contact" {...field} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  </>
-                )}
-
                 <DialogFooter>
-                  <Button variant="outline" type="button" onClick={() => setIsAddDialogOpen(false)}>
+                  <Button variant="outline" onClick={() => setIsAddDialogOpen(false)}>
                     Cancel
                   </Button>
                   <Button type="submit" disabled={!selectedSociety}>
@@ -429,12 +348,164 @@ const MembersPage = () => {
           </DialogContent>
         </Dialog>
 
-        <MemberDetailDialog 
-          member={selectedMember}
-          isOpen={isDetailDialogOpen}
-          onClose={() => setIsDetailDialogOpen(false)}
-          onSave={fetchMembers}
-        />
+        <AlertDialog open={isDetailsDialogOpen} onOpenChange={setIsDetailsDialogOpen}>
+          <AlertDialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+            <AlertDialogHeader>
+              <AlertDialogTitle className="flex justify-between items-center">
+                <span>Member Details</span>
+                <Button 
+                  variant="ghost" 
+                  size="sm" 
+                  onClick={() => setIsDetailsDialogOpen(false)}
+                  className="h-8 w-8 p-0"
+                >
+                  <X className="h-4 w-4" />
+                </Button>
+              </AlertDialogTitle>
+              <AlertDialogDescription>
+                Detailed information about the selected member.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            
+            {selectedMember && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+                <div className="space-y-2">
+                  <div>
+                    <h4 className="text-sm font-medium text-gray-500">Flat Information</h4>
+                    <div className="grid grid-cols-2 gap-2 mt-2">
+                      <div>
+                        <p className="text-xs text-gray-500">Flat Number</p>
+                        <p className="text-sm font-medium">{selectedMember.flat_number}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-gray-500">Wing/Building</p>
+                        <p className="text-sm font-medium">{selectedMember.wing_building_no || 'N/A'}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-gray-500">Flat Type</p>
+                        <p className="text-sm font-medium">{selectedMember.flat_type || 'N/A'}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-gray-500">Area (sq ft)</p>
+                        <p className="text-sm font-medium">{selectedMember.flat_area_sqft || 'N/A'}</p>
+                      </div>
+                    </div>
+                  </div>
+                  
+                  <div>
+                    <h4 className="text-sm font-medium text-gray-500">Owner Information</h4>
+                    <div className="grid grid-cols-2 gap-2 mt-2">
+                      <div className="col-span-2">
+                        <p className="text-xs text-gray-500">Owner Name</p>
+                        <p className="text-sm font-medium">{selectedMember.flat_owner_name || 'N/A'}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-gray-500">Phone</p>
+                        <p className="text-sm font-medium">{selectedMember.phone}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-gray-500">Email</p>
+                        <p className="text-sm font-medium">{selectedMember.email || 'N/A'}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-gray-500">Owner Contact</p>
+                        <p className="text-sm font-medium">{selectedMember.owner_contact || 'N/A'}</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                
+                <div className="space-y-2">
+                  <div>
+                    <h4 className="text-sm font-medium text-gray-500">Tenant Information</h4>
+                    <div className="grid grid-cols-2 gap-2 mt-2">
+                      <div className="col-span-2">
+                        <p className="text-xs text-gray-500">Tenant Name</p>
+                        <p className="text-sm font-medium">{selectedMember.tenant_name || 'N/A'}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-gray-500">Tenant Contact</p>
+                        <p className="text-sm font-medium">{selectedMember.tenant_contact || 'N/A'}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-gray-500">Member Type</p>
+                        <p className="text-sm font-medium capitalize">{selectedMember.member_type || 'Owner'}</p>
+                      </div>
+                    </div>
+                  </div>
+                  
+                  <div>
+                    <h4 className="text-sm font-medium text-gray-500">Additional Information</h4>
+                    <div className="grid grid-cols-2 gap-2 mt-2">
+                      <div>
+                        <p className="text-xs text-gray-500">Has Pet</p>
+                        <p className="text-sm font-medium">{selectedMember.has_pet ? 'Yes' : 'No'}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-gray-500">Has Maid</p>
+                        <p className="text-sm font-medium">{selectedMember.has_maid ? 'Yes' : 'No'}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-gray-500">Share Certificate</p>
+                        <p className="text-sm font-medium">{selectedMember.has_share_certificate ? 'Yes' : 'No'}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-gray-500">Stilt Parking</p>
+                        <p className="text-sm font-medium">{selectedMember.stilt ? 'Yes' : 'No'}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-gray-500">Four Wheelers</p>
+                        <p className="text-sm font-medium">{selectedMember.four_wheelers || 0}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-gray-500">Two Wheelers</p>
+                        <p className="text-sm font-medium">{selectedMember.two_wheelers || 0}</p>
+                      </div>
+                    </div>
+                  </div>
+                  
+                  <div>
+                    <h4 className="text-sm font-medium text-gray-500">Financial Information</h4>
+                    <div className="grid grid-cols-2 gap-2 mt-2">
+                      <div>
+                        <p className="text-xs text-gray-500">Maintenance Charge</p>
+                        <p className="text-sm font-medium">₹{selectedMember.maintenance_charge || 0}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-gray-500">Parking Charges</p>
+                        <p className="text-sm font-medium">₹{selectedMember.parking_charges || 0}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-gray-500">Outstanding Amount</p>
+                        <p className="text-sm font-medium">₹{selectedMember.outstanding || 0}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-gray-500">Status</p>
+                        <p className="text-sm font-medium capitalize">{selectedMember.status || 'Active'}</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                
+                {selectedMember.remarks && (
+                  <div className="col-span-1 md:col-span-2">
+                    <h4 className="text-sm font-medium text-gray-500">Remarks</h4>
+                    <p className="text-sm mt-1 border p-2 rounded-md">{selectedMember.remarks}</p>
+                  </div>
+                )}
+              </div>
+            )}
+            
+            <AlertDialogFooter className="mt-6">
+              <Button 
+                variant="outline" 
+                onClick={() => setIsDetailsDialogOpen(false)}
+              >
+                Close
+              </Button>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </div>
     </PageLayout>
   );
