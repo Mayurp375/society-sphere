@@ -20,7 +20,8 @@ interface CsvImporterProps<T> {
   description?: string;
   buttonText?: string;
   validationFn?: (data: T[]) => { valid: boolean; message?: string };
-  className?: string; // Added className prop
+  className?: string;
+  // Remove openDialog and dialogOpen props
 }
 
 function CsvImporter<T extends Record<string, any>>({
@@ -32,7 +33,6 @@ function CsvImporter<T extends Record<string, any>>({
   className
 }: CsvImporterProps<T>) {
   const [isLoading, setIsLoading] = useState(false);
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
 
@@ -75,9 +75,8 @@ function CsvImporter<T extends Record<string, any>>({
       // Process the import
       await onImport(data);
       
-      // Reset and close dialog
+      // Reset
       setSelectedFile(null);
-      setIsDialogOpen(false);
       toast.success('Data imported successfully');
     } catch (error: any) {
       console.error('Import error:', error);
@@ -88,69 +87,43 @@ function CsvImporter<T extends Record<string, any>>({
   };
 
   return (
-    <>
-      <Button 
-        variant="outline" 
-        onClick={() => setIsDialogOpen(true)}
-        className={`flex items-center gap-2 ${className || ''}`}
-      >
-        <Upload className="h-4 w-4" />
-        {buttonText}
-      </Button>
+    <div className="space-y-4 py-4">
+      <div className="grid w-full max-w-sm items-center gap-1.5">
+        <Input
+          type="file"
+          accept=".csv"
+          onChange={handleFileSelect}
+          disabled={isLoading}
+        />
+        <p className="text-xs text-muted-foreground">
+          Only CSV files are supported
+        </p>
+      </div>
       
-      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>{title}</DialogTitle>
-            <DialogDescription>{description}</DialogDescription>
-          </DialogHeader>
-          
-          <div className="space-y-4 py-4">
-            <div className="grid w-full max-w-sm items-center gap-1.5">
-              <Input
-                type="file"
-                accept=".csv"
-                onChange={handleFileSelect}
-                disabled={isLoading}
-              />
-              <p className="text-xs text-muted-foreground">
-                Only CSV files are supported
-              </p>
-            </div>
-            
-            {selectedFile && (
-              <div className="flex items-center gap-2 text-sm">
-                <FileText className="h-4 w-4 text-muted-foreground" />
-                <span>{selectedFile.name}</span>
-              </div>
-            )}
-            
-            {validationError && (
-              <div className="flex items-center gap-2 text-sm text-destructive rounded p-2 bg-destructive/10">
-                <AlertTriangle className="h-4 w-4" />
-                <span>{validationError}</span>
-              </div>
-            )}
-          </div>
-          
-          <DialogFooter className="gap-2 sm:gap-0">
-            <Button
-              variant="outline"
-              onClick={() => setIsDialogOpen(false)}
-              disabled={isLoading}
-            >
-              Cancel
-            </Button>
-            <Button
-              onClick={handleImport}
-              disabled={isLoading || !selectedFile}
-            >
-              {isLoading ? 'Importing...' : 'Import'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </>
+      {selectedFile && (
+        <div className="flex items-center gap-2 text-sm">
+          <FileText className="h-4 w-4 text-muted-foreground" />
+          <span>{selectedFile.name}</span>
+        </div>
+      )}
+      
+      {validationError && (
+        <div className="flex items-center gap-2 text-sm text-destructive rounded p-2 bg-destructive/10">
+          <AlertTriangle className="h-4 w-4" />
+          <span>{validationError}</span>
+        </div>
+      )}
+      
+      <DialogFooter className="gap-2 sm:gap-0">
+        <Button
+          onClick={handleImport}
+          disabled={isLoading || !selectedFile}
+          className="w-full"
+        >
+          {isLoading ? 'Importing...' : 'Import'}
+        </Button>
+      </DialogFooter>
+    </div>
   );
 }
 

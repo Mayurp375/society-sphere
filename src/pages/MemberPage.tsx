@@ -49,6 +49,7 @@ import { useForm } from 'react-hook-form';
 import * as z from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Checkbox } from '@/components/ui/checkbox';
+import { UserRole } from '@/lib/types';
 
 // Define the form schema for society members
 const memberFormSchema = z.object({
@@ -87,29 +88,28 @@ type MemberFormValues = z.infer<typeof memberFormSchema>;
 
 // Define exportable member type
 type ExportableMember = {
-  member_type: string;
   flat_number: string;
   wing_building_no: string;
   phone: string;
   email: string;
   flat_owner_name: string;
-  tenant_name: string;
+  tenant_name: string | undefined;
   owner_contact: string;
-  tenant_contact: string;
+  tenant_contact: string | undefined;
   flat_type: string;
   flat_area_sqft: number;
   four_wheelers: number;
+  two_wheelers: number;
   has_maid: boolean;
   has_pet: boolean;
   has_share_certificate: boolean;
-  member_type: string;
-  two_wheelers: number;
   stilt: boolean;
   remarks: string;
   maintenance_charge: number;
   parking_charges: number;
   outstanding: number;
   status: string;
+  member_type: string;
   // Tenant specific fields
   has_rent_agreement?: boolean;
   has_police_verification?: boolean;
@@ -126,6 +126,8 @@ const MemberPage = () => {
   const navigate = useNavigate();
   
   const [isAddOpen, setIsAddOpen] = useState(false);
+  const [isImportDialogOpen, setIsImportDialogOpen] = useState(false);
+  const [importType, setImportType] = useState<'owner' | 'tenant'>('owner');
   const [selectedSociety, setSelectedSociety] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   
@@ -167,18 +169,41 @@ const MemberPage = () => {
 
   const memberType = form.watch('member_type');
 
-  // Fetch societies data
-  const { data: societies, isLoading: loadingSocieties } = useQuery({
-    queryKey: ['societies'],
+  // Fetch user info to get branch_id
+  const { data: userData } = useQuery({
+    queryKey: ['user-info'],
     queryFn: async () => {
+      if (!user) return null;
+      
       const { data, error } = await supabase
-        .from('societies')
+        .from('auth_users')
         .select('*')
-        .order('name');
+        .eq('id', user.id)
+        .single();
+        
+      if (error) throw error;
+      return data;
+    },
+    enabled: !!user
+  });
+
+  // Fetch societies data filtered by branch if admin
+  const { data: societies, isLoading: loadingSocieties } = useQuery({
+    queryKey: ['societies', userData?.branch_id],
+    queryFn: async () => {
+      let query = supabase.from('societies').select('*');
+      
+      // Filter societies by branch if user is admin
+      if (userData?.role === UserRole.ADMIN && userData?.branch_id) {
+        query = query.eq('branch_id', userData.branch_id);
+      }
+      
+      const { data, error } = await query.order('name');
 
       if (error) throw error;
       return data;
-    }
+    },
+    enabled: !!userData
   });
 
   // Fetch members data for the selected society
@@ -223,7 +248,8 @@ const MemberPage = () => {
       const memberData = {
         ...values,
         user_id,
-        status: 'active'
+        status: 'active',
+        flat_number: values.flat_number // Ensure flat_number is required
       };
       
       const { data, error } = await supabase
@@ -271,9 +297,9 @@ const MemberPage = () => {
         phone: member.phone || '',
         email: member.email || '',
         flat_owner_name: member.flat_owner_name || '',
-        tenant_name: member.tenant_name || '',
+        tenant_name: member.tenant_name,
         owner_contact: member.owner_contact || '',
-        tenant_contact: member.tenant_contact || '',
+        tenant_contact: member.tenant_contact,
         flat_type: member.flat_type || '',
         flat_area_sqft: Number(member.flat_area_sqft || 0),
         four_wheelers: Number(member.four_wheelers || 0),
@@ -289,13 +315,13 @@ const MemberPage = () => {
         outstanding: Number(member.outstanding || 0),
         status: member.status || 'active',
         // Tenant specific fields
-        has_rent_agreement: member.has_rent_agreement || false,
-        has_police_verification: member.has_police_verification || false,
-        has_noc: member.has_noc || false,
-        has_id_proof: member.has_id_proof || false,
-        has_electricity_bill: member.has_electricity_bill || false,
-        has_property_tax: member.has_property_tax || false,
-        has_maintenance_receipt: member.has_maintenance_receipt || false,
+        has_rent_agreement: member.has_rent_agreement,
+        has_police_verification: member.has_police_verification,
+        has_noc: member.has_noc,
+        has_id_proof: member.has_id_proof,
+        has_electricity_bill: member.has_electricity_bill,
+        has_property_tax: member.has_property_tax,
+        has_maintenance_receipt: member.has_maintenance_receipt,
       })) as ExportableMember[];
   };
 
@@ -321,7 +347,9 @@ const MemberPage = () => {
       maintenance_charge: 2000,
       parking_charges: 500,
       outstanding: 0,
-      status: 'active'
+      status: 'active',
+      tenant_name: undefined,
+      tenant_contact: undefined,
     } as ExportableMember;
     
     if (memberType === 'tenant') {
@@ -368,7 +396,7 @@ const MemberPage = () => {
       const membersToImport = data.map(item => ({
         society_id: selectedSociety,
         user_id: crypto.randomUUID(),
-        member_type: item.member_type || 'owner',
+        member_type: importType || 'owner',
         flat_number: item.flat_number,
         wing_building_no: item.wing_building_no || '',
         phone: item.phone,
@@ -409,10 +437,17 @@ const MemberPage = () => {
       
       queryClient.invalidateQueries({ queryKey: ['members', selectedSociety] });
       toast.success(`Successfully imported ${membersToImport.length} members`);
+      setIsImportDialogOpen(false);
     } catch (error) {
       console.error('Import error:', error);
       toast.error('Failed to import members. Please check the data format and try again.');
     }
+  };
+
+  // Handle import dialog open
+  const handleImportDialogOpen = (type: 'owner' | 'tenant') => {
+    setImportType(type);
+    setIsImportDialogOpen(true);
   };
 
   return (
@@ -447,23 +482,11 @@ const MemberPage = () => {
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent>
-                <DropdownMenuItem>
-                  <CsvImporter
-                    onImport={handleBulkImport}
-                    validationFn={validateImport}
-                    title="Import Owners"
-                    description="Upload a CSV file with owner details"
-                    buttonText="Import Owners"
-                  />
+                <DropdownMenuItem onSelect={() => handleImportDialogOpen('owner')}>
+                  Import Owners
                 </DropdownMenuItem>
-                <DropdownMenuItem>
-                  <CsvImporter
-                    onImport={handleBulkImport}
-                    validationFn={validateImport}
-                    title="Import Tenants"
-                    description="Upload a CSV file with tenant details"
-                    buttonText="Import Tenants"
-                  />
+                <DropdownMenuItem onSelect={() => handleImportDialogOpen('tenant')}>
+                  Import Tenants
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -627,7 +650,7 @@ const MemberPage = () => {
       
       {/* Add Member Dialog */}
       <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-[600px] max-h-[800px] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Add New Member</DialogTitle>
             <DialogDescription>
@@ -1105,8 +1128,29 @@ const MemberPage = () => {
           </Form>
         </DialogContent>
       </Dialog>
+
+      {/* CSV Import Dialog - Separated from dropdown to fix issue */}
+      <Dialog open={isImportDialogOpen} onOpenChange={setIsImportDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Import {importType === 'owner' ? 'Owners' : 'Tenants'}</DialogTitle>
+            <DialogDescription>
+              Upload a CSV file with {importType === 'owner' ? 'owner' : 'tenant'} details
+            </DialogDescription>
+          </DialogHeader>
+          
+          <CsvImporter
+            onImport={handleBulkImport}
+            validationFn={validateImport}
+            title={`Import ${importType === 'owner' ? 'Owners' : 'Tenants'}`}
+            description={`Upload a CSV file with ${importType === 'owner' ? 'owner' : 'tenant'} details`}
+            buttonText={`Import ${importType === 'owner' ? 'Owners' : 'Tenants'}`}
+          />
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
 
 export default MemberPage;
+
