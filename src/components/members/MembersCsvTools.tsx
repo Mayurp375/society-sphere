@@ -14,6 +14,32 @@ import CsvImporter from '../data/CsvImporter';
 import { importSocietyMembers, exportSocietyMembersTemplate } from '@/integrations/supabase/client';
 import { SocietyMember } from '@/lib/database.types';
 
+// Define a type for the export member format
+interface ExportableMember {
+  flat_number: string;
+  wing_building_no: string;
+  phone: string;
+  email: string;
+  flat_owner_name: string;
+  tenant_name: string;
+  owner_contact: string;
+  tenant_contact: string;
+  flat_type: string;
+  flat_area_sqft: number;
+  member_type: string;
+  has_share_certificate: string;
+  has_pet: string;
+  has_maid: string;
+  stilt: string;
+  four_wheelers: number;
+  two_wheelers: number;
+  maintenance_charge: number;
+  parking_charges: number;
+  outstanding: number;
+  remarks: string;
+  status: string;
+}
+
 interface MembersCsvToolsProps {
   societyId: string;
   members: SocietyMember[];
@@ -76,7 +102,7 @@ const MembersCsvTools: React.FC<MembersCsvToolsProps> = ({
       return { valid: false, message: 'No data found in CSV file' };
     }
     
-    // Check for required fields - fixing the syntax error here
+    // Check for required fields
     for (let i = 0; i < data.length; i++) {
       if (!data[i].flat_number) {
         return { valid: false, message: `Row ${i+1}: Missing flat number` };
@@ -91,7 +117,7 @@ const MembersCsvTools: React.FC<MembersCsvToolsProps> = ({
   };
 
   // Format the data for export
-  const formatMembersForExport = (filter?: string) => {
+  const formatMembersForExport = (filter?: string): ExportableMember[] => {
     let filteredMembers = members;
     
     if (filter) {
@@ -125,12 +151,12 @@ const MembersCsvTools: React.FC<MembersCsvToolsProps> = ({
   };
 
   // Generate an empty template for users to fill
-  const getTemplate = (memberType?: string) => {
+  const getTemplate = (memberType?: string): ExportableMember[] => {
     const template = exportSocietyMembersTemplate();
     if (memberType) {
-      return template.map(item => ({...item, member_type: memberType}));
+      return template.map(item => ({...item, member_type: memberType})) as ExportableMember[];
     }
-    return template;
+    return template as ExportableMember[];
   };
 
   return (
@@ -146,20 +172,18 @@ const MembersCsvTools: React.FC<MembersCsvToolsProps> = ({
         <DropdownMenuContent>
           <DropdownMenuItem>
             <CsvExporter
-              data={[]}
+              data={[] as ExportableMember[]}
               filename="self_occupied_members_template"
               buttonText="Self Occupied Template"
               onBeforeExport={() => getTemplate('self_occupied')}
-              className="w-full justify-start"
             />
           </DropdownMenuItem>
           <DropdownMenuItem>
             <CsvExporter
-              data={[]}
+              data={[] as ExportableMember[]}
               filename="let_out_members_template"
               buttonText="Let Out Template"
               onBeforeExport={() => getTemplate('let_out')}
-              className="w-full justify-start"
             />
           </DropdownMenuItem>
         </DropdownMenuContent>
@@ -181,7 +205,6 @@ const MembersCsvTools: React.FC<MembersCsvToolsProps> = ({
               description="Upload a CSV file to import self occupied members."
               validationFn={validateImportData}
               buttonText="Self Occupied"
-              className="w-full justify-start"
             />
           </DropdownMenuItem>
           <DropdownMenuItem>
@@ -191,7 +214,6 @@ const MembersCsvTools: React.FC<MembersCsvToolsProps> = ({
               description="Upload a CSV file to import let out members."
               validationFn={validateImportData}
               buttonText="Let Out"
-              className="w-full justify-start"
             />
           </DropdownMenuItem>
         </DropdownMenuContent>
@@ -208,20 +230,18 @@ const MembersCsvTools: React.FC<MembersCsvToolsProps> = ({
         <DropdownMenuContent>
           <DropdownMenuItem>
             <CsvExporter
-              data={members}
+              data={members as any[]}
               filename={`self_occupied_members_${societyId}`}
               buttonText="Self Occupied Members"
               onBeforeExport={() => formatMembersForExport('self_occupied')}
-              className="w-full justify-start"
             />
           </DropdownMenuItem>
           <DropdownMenuItem>
             <CsvExporter
-              data={members}
+              data={members as any[]}
               filename={`let_out_members_${societyId}`}
               buttonText="Let Out Members"
               onBeforeExport={() => formatMembersForExport('let_out')}
-              className="w-full justify-start"
             />
           </DropdownMenuItem>
         </DropdownMenuContent>

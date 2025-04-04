@@ -161,7 +161,8 @@ const MembersPage = () => {
             <MembersCsvTools 
               societyId={selectedSociety?.id || ''} 
               members={members}
-              onImportComplete={fetchMembers} 
+              onImportComplete={fetchMembers}
+              onAddMemberClick={() => setIsAddDialogOpen(true)}
             />
 
             <DropdownMenu>

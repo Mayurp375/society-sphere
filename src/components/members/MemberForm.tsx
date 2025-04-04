@@ -112,13 +112,16 @@ const MemberForm: React.FC<MemberFormProps> = ({
   }, [initialValues, form, memberType]);
 
   const handleSubmit = (values: MemberFormValues) => {
-    // Convert boolean to number values for wheels
+    // Create a new object with number values for wheels
     const processedValues = {
       ...values,
+      // Convert boolean flags to numeric values (0 or 1) when submitting to database
       four_wheelers: values.four_wheelers ? 1 : 0,
       two_wheelers: values.two_wheelers ? 1 : 0
     };
-    onSubmit(processedValues);
+    
+    // Pass the processed values to the onSubmit callback
+    onSubmit(processedValues as any);
   };
 
   return (
