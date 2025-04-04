@@ -223,6 +223,7 @@ const MemberPage = () => {
   const addMemberMutation = useMutation({
     mutationFn: async (values: MemberFormValues) => {
       const memberData = {
+        user_id: null,
         society_id: values.society_id,
         status: 'active',
         phone: values.phone,
@@ -380,6 +381,7 @@ const MemberPage = () => {
     
     try {
       const membersToImport = data.map(item => ({
+        user_id: null,
         society_id: selectedSociety,
         member_type: importType || 'owner',
         flat_number: item.flat_number,
