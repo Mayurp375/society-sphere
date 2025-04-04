@@ -50,7 +50,6 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Checkbox } from '@/components/ui/checkbox';
 import { UserRole } from '@/lib/types';
 
-// Define the form schema for society members
 const memberFormSchema = z.object({
   member_type: z.enum(['owner', 'tenant']),
   flat_owner_name: z.string().min(2, 'Name must be at least 2 characters'),
@@ -69,7 +68,6 @@ const memberFormSchema = z.object({
   has_share_certificate: z.boolean().default(false),
   remarks: z.string().optional().or(z.literal('')),
   society_id: z.string(),
-  // Tenant specific fields
   tenant_name: z.string().optional(),
   tenant_contact: z.string().optional(),
   has_rent_agreement: z.boolean().optional(),
@@ -83,7 +81,6 @@ const memberFormSchema = z.object({
 
 type MemberFormValues = z.infer<typeof memberFormSchema>;
 
-// Define exportable member type - updated to match SocietyMember interface
 type ExportableMember = {
   flat_number: string;
   wing_building_no: string;
@@ -104,7 +101,6 @@ type ExportableMember = {
   remarks: string;
   status: string;
   member_type: string;
-  // Tenant specific fields
   has_rent_agreement?: boolean;
   has_police_verification?: boolean;
   has_noc?: boolean;
@@ -145,7 +141,6 @@ const MemberPage = () => {
       has_share_certificate: false,
       remarks: '',
       society_id: '',
-      // Tenant specific fields with defaults
       tenant_name: '',
       tenant_contact: '',
       has_rent_agreement: false,
@@ -234,6 +229,7 @@ const MemberPage = () => {
         user_id,
         society_id: values.society_id,
         status: 'active',
+        phone: values.phone,
         flat_number: values.flat_number
       };
       
