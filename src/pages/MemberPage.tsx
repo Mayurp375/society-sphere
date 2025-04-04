@@ -224,13 +224,35 @@ const MemberPage = () => {
     mutationFn: async (values: MemberFormValues) => {
       const user_id = crypto.randomUUID();
       
-      const memberData: Partial<SocietyMember> = {
-        ...values,
+      const memberData = {
         user_id,
         society_id: values.society_id,
         status: 'active',
         phone: values.phone,
-        flat_number: values.flat_number
+        flat_number: values.flat_number,
+        member_type: values.member_type,
+        flat_owner_name: values.flat_owner_name,
+        wing_building_no: values.wing_building_no,
+        flat_type: values.flat_type,
+        email: values.email,
+        owner_contact: values.owner_contact,
+        flat_area_sqft: values.flat_area_sqft,
+        four_wheelers: values.four_wheelers,
+        two_wheelers: values.two_wheelers,
+        stilt: values.stilt,
+        has_maid: values.has_maid,
+        has_pet: values.has_pet,
+        has_share_certificate: values.has_share_certificate,
+        tenant_name: values.tenant_name,
+        tenant_contact: values.tenant_contact,
+        remarks: values.remarks,
+        has_rent_agreement: values.has_rent_agreement,
+        has_police_verification: values.has_police_verification,
+        has_noc: values.has_noc,
+        has_id_proof: values.has_id_proof,
+        has_electricity_bill: values.has_electricity_bill,
+        has_property_tax: values.has_property_tax,
+        has_maintenance_receipt: values.has_maintenance_receipt,
       };
       
       const { data, error } = await supabase
