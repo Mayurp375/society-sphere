@@ -132,10 +132,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return true;
       }
       
-      // If not found by exact match, try Supabase login with case-insensitive email
+      // If not found by legacy, try Supabase login without the problematic join
       const { data, error } = await supabase
         .from('auth_users')
-        .select('*, society_members!left(society_id)')
+        .select('*')
         .ilike('email', userIdOrEmail)
         .eq('password', password)
         .eq('active', true)
@@ -154,12 +154,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         .update({ last_login: new Date().toISOString() })
         .eq('id', data.id);
       
-      // Get societyId if available
-      let societyId = null;
-      if (data.society_members && Array.isArray(data.society_members) && data.society_members.length > 0) {
-        societyId = data.society_members[0]?.society_id || null;
-      }
-      
       // Create a user object, converting string role to UserRole enum
       const userInfo = {
         id: data.id,
@@ -167,7 +161,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         name: data.name,
         role: mapStringToUserRole(data.role),
         branchId: data.branch_id,
-        societyId: societyId
+        societyId: data.society_id || null
       };
       
       // Store user in state and localStorage
