@@ -1,3 +1,4 @@
+
 import * as React from "react";
 import type {
   ToastActionElement, 
@@ -165,7 +166,10 @@ type ToastResult = ReturnType<typeof createToast>;
 
 type ToastFn = (props: Toast) => ToastResult;
 
-type ToastVariantFn = ((props: Toast) => ToastResult) & ((message: string) => ToastResult);
+interface ToastVariantFn {
+  (props: Toast): ToastResult;
+  (message: string): ToastResult;
+}
 
 interface ToastFunction extends ToastFn {
   success: ToastVariantFn;

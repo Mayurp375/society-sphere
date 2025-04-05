@@ -4,7 +4,7 @@ import {
   Plus, Upload, Download, MoreHorizontal, Search, 
   ChevronDown, CheckCircle2, XCircle
 } from 'lucide-react';
-import { toast } from 'sonner';
+import { toast } from '@/components/ui/use-toast';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { Button } from '@/components/ui/button';
@@ -17,6 +17,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetFooter,
+} from '@/components/ui/sheet';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -49,7 +56,16 @@ import * as z from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Checkbox } from '@/components/ui/checkbox';
 import { UserRole } from '@/lib/types';
-import MemberDetailDialog from '@/components/members/MemberDetailDialog';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import { Badge } from '@/components/ui/badge';
+import { Edit, UserPlus, History, ArrowDownUp, ClipboardCheck, X } from 'lucide-react';
 
 const memberFormSchema = z.object({
   member_type: z.enum(['owner', 'tenant']),
@@ -122,7 +138,14 @@ const MemberPage = () => {
   const [selectedSociety, setSelectedSociety] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedMember, setSelectedMember] = useState<SocietyMember | null>(null);
-  const [isDetailDialogOpen, setIsDetailDialogOpen] = useState(false);
+  const [isDetailSheetOpen, setIsDetailSheetOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState('details');
+  const [familyMembers, setFamilyMembers] = useState<any[]>([]);
+  const [ownershipHistory, setOwnershipHistory] = useState<any[]>([]);
+  const [roleHistory, setRoleHistory] = useState<any[]>([]);
+  const [isFamilyMemberFormOpen, setIsFamilyMemberFormOpen] = useState(false);
+  const [isOwnershipFormOpen, setIsOwnershipFormOpen] = useState(false);
+  const [isRoleChangeFormOpen, setIsRoleChangeFormOpen] = useState(false);
   
   const form = useForm<MemberFormValues>({
     resolver: zodResolver(memberFormSchema),
@@ -356,7 +379,7 @@ const MemberPage = () => {
         has_noc: true,
         has_id_proof: true,
         has_electricity_bill: true,
-        has_property_tax: false,
+        has_property_tax: true,
         has_maintenance_receipt: true,
       }] as ExportableMember[];
     }
@@ -436,12 +459,35 @@ const MemberPage = () => {
 
   const handleRowClick = (member: SocietyMember) => {
     setSelectedMember(member);
-    setIsDetailDialogOpen(true);
+    setIsDetailSheetOpen(true);
+    setActiveTab('details');
+    
+    // Load family members, ownership history, role history when needed
+    if (member) {
+      // In a real implementation, you would fetch this data from your database
+      // For now, we're using empty arrays
+      setFamilyMembers([]);
+      setOwnershipHistory([]);
+      setRoleHistory([]);
+    }
   };
 
-  const handleCloseDetailDialog = () => {
-    setIsDetailDialogOpen(false);
+  const handleCloseDetailSheet = () => {
+    setIsDetailSheetOpen(false);
     setSelectedMember(null);
+  };
+  
+  const formatDate = (dateString: string | null | undefined) => {
+    if (!dateString) return 'N/A';
+    return new Date(dateString).toLocaleDateString();
+  };
+  
+  const getBadgeVariant = (status: string) => {
+    return status === 'active' ? 'default' : 'outline';
+  };
+  
+  const getBadgeClassName = (status: string) => {
+    return status === 'active' ? 'bg-green-500 text-white hover:bg-green-600' : '';
   };
 
   return (
@@ -488,7 +534,10 @@ const MemberPage = () => {
             <Button 
               onClick={() => {
                 if (!selectedSociety) {
-                  toast.error('Please select a society first');
+                  toast({
+                    description: "Please select a society first",
+                    variant: "destructive"
+                  });
                   return;
                 }
                 setIsAddOpen(true);
@@ -843,285 +892,4 @@ const MemberPage = () => {
                 />
                 
                 <FormField
-                  control={form.control}
-                  name="stilt"
-                  render={({ field }) => (
-                    <FormItem className="flex flex-row items-end space-x-3 space-y-0 py-4">
-                      <FormControl>
-                        <Checkbox
-                          checked={field.value}
-                          onCheckedChange={field.onChange}
-                        />
-                      </FormControl>
-                      <FormLabel>Stilt Parking</FormLabel>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
-              
-              <div className="flex flex-row items-start space-x-3 space-y-0 py-4">
-                <FormField
-                  control={form.control}
-                  name="has_maid"
-                  render={({ field }) => (
-                    <FormItem className="flex flex-row items-end space-x-3 space-y-0">
-                      <FormControl>
-                        <Checkbox
-                          checked={field.value}
-                          onCheckedChange={field.onChange}
-                        />
-                      </FormControl>
-                      <FormLabel>Maid</FormLabel>
-                    </FormItem>
-                  )}
-                />
-                
-                <FormField
-                  control={form.control}
-                  name="has_pet"
-                  render={({ field }) => (
-                    <FormItem className="flex flex-row items-end space-x-3 space-y-0">
-                      <FormControl>
-                        <Checkbox
-                          checked={field.value}
-                          onCheckedChange={field.onChange}
-                        />
-                      </FormControl>
-                      <FormLabel>Pet</FormLabel>
-                    </FormItem>
-                  )}
-                />
-                
-                <FormField
-                  control={form.control}
-                  name="has_share_certificate"
-                  render={({ field }) => (
-                    <FormItem className="flex flex-row items-end space-x-3 space-y-0">
-                      <FormControl>
-                        <Checkbox
-                          checked={field.value}
-                          onCheckedChange={field.onChange}
-                        />
-                      </FormControl>
-                      <FormLabel>Share Certificate</FormLabel>
-                    </FormItem>
-                  )}
-                />
-              </div>
-              
-              {memberType === 'tenant' && (
-                <>
-                  <div className="border-t pt-4 mt-4">
-                    <h3 className="font-medium">Tenant Information</h3>
-                  </div>
-                  
-                  <div className="grid grid-cols-2 gap-4">
-                    <FormField
-                      control={form.control}
-                      name="tenant_name"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Tenant Name</FormLabel>
-                          <FormControl>
-                            <Input placeholder="Enter tenant name" {...field} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    
-                    <FormField
-                      control={form.control}
-                      name="tenant_contact"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Tenant Contact</FormLabel>
-                          <FormControl>
-                            <Input placeholder="Phone number" {...field} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  </div>
-                  
-                  <div className="border-t pt-4">
-                    <h3 className="font-medium mb-2">Document Verification</h3>
-                    <div className="grid grid-cols-2 gap-x-4 gap-y-2">
-                      <FormField
-                        control={form.control}
-                        name="has_rent_agreement"
-                        render={({ field }) => (
-                          <FormItem className="flex flex-row items-center space-x-3 space-y-0">
-                            <FormControl>
-                              <Checkbox
-                                checked={field.value}
-                                onCheckedChange={field.onChange}
-                              />
-                            </FormControl>
-                            <FormLabel>Rent Agreement</FormLabel>
-                          </FormItem>
-                        )}
-                      />
-                      
-                      <FormField
-                        control={form.control}
-                        name="has_police_verification"
-                        render={({ field }) => (
-                          <FormItem className="flex flex-row items-center space-x-3 space-y-0">
-                            <FormControl>
-                              <Checkbox
-                                checked={field.value}
-                                onCheckedChange={field.onChange}
-                              />
-                            </FormControl>
-                            <FormLabel>Police Verification</FormLabel>
-                          </FormItem>
-                        )}
-                      />
-                      
-                      <FormField
-                        control={form.control}
-                        name="has_noc"
-                        render={({ field }) => (
-                          <FormItem className="flex flex-row items-center space-x-3 space-y-0">
-                            <FormControl>
-                              <Checkbox
-                                checked={field.value}
-                                onCheckedChange={field.onChange}
-                              />
-                            </FormControl>
-                            <FormLabel>Previous Society NOC</FormLabel>
-                          </FormItem>
-                        )}
-                      />
-                      
-                      <FormField
-                        control={form.control}
-                        name="has_id_proof"
-                        render={({ field }) => (
-                          <FormItem className="flex flex-row items-center space-x-3 space-y-0">
-                            <FormControl>
-                              <Checkbox
-                                checked={field.value}
-                                onCheckedChange={field.onChange}
-                              />
-                            </FormControl>
-                            <FormLabel>ID Proof (Aadhaar/PAN)</FormLabel>
-                          </FormItem>
-                        )}
-                      />
-                      
-                      <FormField
-                        control={form.control}
-                        name="has_electricity_bill"
-                        render={({ field }) => (
-                          <FormItem className="flex flex-row items-center space-x-3 space-y-0">
-                            <FormControl>
-                              <Checkbox
-                                checked={field.value}
-                                onCheckedChange={field.onChange}
-                              />
-                            </FormControl>
-                            <FormLabel>Electricity Bill</FormLabel>
-                          </FormItem>
-                        )}
-                      />
-                      
-                      <FormField
-                        control={form.control}
-                        name="has_property_tax"
-                        render={({ field }) => (
-                          <FormItem className="flex flex-row items-center space-x-3 space-y-0">
-                            <FormControl>
-                              <Checkbox
-                                checked={field.value}
-                                onCheckedChange={field.onChange}
-                              />
-                            </FormControl>
-                            <FormLabel>Property Tax</FormLabel>
-                          </FormItem>
-                        )}
-                      />
-                      
-                      <FormField
-                        control={form.control}
-                        name="has_maintenance_receipt"
-                        render={({ field }) => (
-                          <FormItem className="flex flex-row items-center space-x-3 space-y-0">
-                            <FormControl>
-                              <Checkbox
-                                checked={field.value}
-                                onCheckedChange={field.onChange}
-                              />
-                            </FormControl>
-                            <FormLabel>Maintenance Receipt</FormLabel>
-                          </FormItem>
-                        )}
-                      />
-                    </div>
-                  </div>
-                </>
-              )}
-              
-              <FormField
-                control={form.control}
-                name="remarks"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Remarks</FormLabel>
-                    <FormControl>
-                      <Input placeholder="Any additional notes" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              
-              <DialogFooter>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setIsAddOpen(false)}
-                >
-                  Cancel
-                </Button>
-                <Button type="submit" disabled={addMemberMutation.isPending}>
-                  {addMemberMutation.isPending ? 'Saving...' : 'Save Member'}
-                </Button>
-              </DialogFooter>
-            </form>
-          </Form>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={isImportDialogOpen} onOpenChange={setIsImportDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Import {importType === 'owner' ? 'Owners' : 'Tenants'}</DialogTitle>
-            <DialogDescription>
-              Upload a CSV file with {importType === 'owner' ? 'owner' : 'tenant'} details
-            </DialogDescription>
-          </DialogHeader>
-          
-          <CsvImporter
-            onImport={handleBulkImport}
-            validationFn={validateImport}
-            title={`Import ${importType === 'owner' ? 'Owners' : 'Tenants'}`}
-            description={`Upload a CSV file with ${importType === 'owner' ? 'owner' : 'tenant'} details`}
-            buttonText={`Import ${importType === 'owner' ? 'Owners' : 'Tenants'}`}
-          />
-        </DialogContent>
-      </Dialog>
-
-      <MemberDetailDialog 
-        isOpen={isDetailDialogOpen} 
-        onClose={handleCloseDetailDialog} 
-        member={selectedMember} 
-      />
-    </div>
-  );
-};
-
-export default MemberPage;
+                  control
