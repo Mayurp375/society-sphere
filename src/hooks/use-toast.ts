@@ -163,52 +163,72 @@ function createToast(props: Toast) {
   };
 }
 
-// Fix the type definition for toast functions that accept string or Toast
-type ToastCreatorFunction = {
-  (props: Toast): ReturnType<typeof createToast>;
-  (props: string): ReturnType<typeof createToast>;
-};
+// Define return type for createToast to use in other type definitions
+type ToastResult = ReturnType<typeof createToast>;
 
-interface ToastFunction {
-  (props: Toast): ReturnType<typeof createToast>;
-  success: ToastCreatorFunction;
-  error: ToastCreatorFunction;
-  info: ToastCreatorFunction;
-  warning: ToastCreatorFunction;
+// Define proper function overloads for toast variant functions
+interface ToastSuccessFunction {
+  (props: Toast): ToastResult;
+  (message: string): ToastResult;
 }
 
-function success(props: Toast | string) {
+interface ToastErrorFunction {
+  (props: Toast): ToastResult;
+  (message: string): ToastResult;
+}
+
+interface ToastInfoFunction {
+  (props: Toast): ToastResult;
+  (message: string): ToastResult;
+}
+
+interface ToastWarningFunction {
+  (props: Toast): ToastResult;
+  (message: string): ToastResult;
+}
+
+// Define the main toast function interface
+interface ToastFunction {
+  (props: Toast): ToastResult;
+  success: ToastSuccessFunction;
+  error: ToastErrorFunction;
+  info: ToastInfoFunction;
+  warning: ToastWarningFunction;
+}
+
+// Implement the toast variant functions with proper typing
+function success(props: Toast | string): ToastResult {
   if (typeof props === "string") {
     return createToast({ description: props, variant: "default", type: "success" });
   }
   return createToast({ ...props, variant: "default", type: "success" });
 }
 
-function error(props: Toast | string) {
+function error(props: Toast | string): ToastResult {
   if (typeof props === "string") {
     return createToast({ description: props, variant: "destructive", type: "error" });
   }
   return createToast({ ...props, variant: "destructive", type: "error" });
 }
 
-function info(props: Toast | string) {
+function info(props: Toast | string): ToastResult {
   if (typeof props === "string") {
     return createToast({ description: props, variant: "default", type: "info" });
   }
   return createToast({ ...props, variant: "default", type: "info" });
 }
 
-function warning(props: Toast | string) {
+function warning(props: Toast | string): ToastResult {
   if (typeof props === "string") {
     return createToast({ description: props, variant: "default", type: "warning" });
   }
   return createToast({ ...props, variant: "default", type: "warning" });
 }
 
-// Create our base toast function
-const baseToast = (props: Toast) => createToast(props);
+// Create the base toast function
+const baseToast = (props: Toast): ToastResult => createToast(props);
 
-// Create the toast object with all its methods
+// Combine all toast functions together
 const toast = Object.assign(baseToast, { success, error, info, warning }) as ToastFunction;
 
 function useToast() {
