@@ -181,34 +181,39 @@ interface ToastFunction {
   warning: ToastCreatorFunction;
 }
 
+function success(props: Toast | string) {
+  if (typeof props === "string") {
+    return createToast({ description: props, variant: "default", type: "success" });
+  }
+  return createToast({ ...props, variant: "default", type: "success" });
+}
+
+function error(props: Toast | string) {
+  if (typeof props === "string") {
+    return createToast({ description: props, variant: "destructive", type: "error" });
+  }
+  return createToast({ ...props, variant: "destructive", type: "error" });
+}
+
+function info(props: Toast | string) {
+  if (typeof props === "string") {
+    return createToast({ description: props, variant: "default", type: "info" });
+  }
+  return createToast({ ...props, variant: "default", type: "info" });
+}
+
+function warning(props: Toast | string) {
+  if (typeof props === "string") {
+    return createToast({ description: props, variant: "default", type: "warning" });
+  }
+  return createToast({ ...props, variant: "default", type: "warning" });
+}
+
+// Create our base toast function
 const baseToast = (props: Toast) => createToast(props);
 
-const toast = Object.assign(baseToast, {
-  success: (props: Toast | string) => {
-    if (typeof props === "string") {
-      return createToast({ description: props, variant: "default", type: "success" });
-    }
-    return createToast({ ...props, variant: "default", type: "success" });
-  },
-  error: (props: Toast | string) => {
-    if (typeof props === "string") {
-      return createToast({ description: props, variant: "destructive", type: "error" });
-    }
-    return createToast({ ...props, variant: "destructive", type: "error" });
-  },
-  info: (props: Toast | string) => {
-    if (typeof props === "string") {
-      return createToast({ description: props, variant: "default", type: "info" });
-    }
-    return createToast({ ...props, variant: "default", type: "info" });
-  },
-  warning: (props: Toast | string) => {
-    if (typeof props === "string") {
-      return createToast({ description: props, variant: "default", type: "warning" });
-    }
-    return createToast({ ...props, variant: "default", type: "warning" });
-  },
-}) as ToastFunction;
+// Create the toast object with all its methods
+const toast = Object.assign(baseToast, { success, error, info, warning }) as ToastFunction;
 
 function useToast() {
   const [state, setState] = React.useState<State>(memoryState);
