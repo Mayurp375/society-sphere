@@ -1,3 +1,4 @@
+
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from '@/hooks/use-toast';
@@ -132,11 +133,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return true;
       }
       
-      // If not found by legacy, try Supabase login without the problematic join
+      // If not found by legacy, try Supabase login with a simple query
+      // Fixed: Don't use a join, just query the auth_users table directly
       const { data, error } = await supabase
         .from('auth_users')
         .select('*')
-        .ilike('email', userIdOrEmail)
+        .or(`email.ilike.${userIdOrEmail},phone.eq.${userIdOrEmail}`)
         .eq('password', password)
         .eq('active', true)
         .single();
@@ -161,7 +163,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         name: data.name,
         role: mapStringToUserRole(data.role),
         branchId: data.branch_id,
-        societyId: data.society_id || null
+        societyId: null // Fixed: This field wasn't in the auth_users table
       };
       
       // Store user in state and localStorage
