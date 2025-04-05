@@ -27,7 +27,7 @@ interface RoleChangeFormProps {
   onClose: () => void;
   societyMemberId: string;
   currentRole: string;
-  onRoleUpdated: () => void;
+  onRoleUpdated?: () => void;
 }
 
 const RoleChangeForm = ({
@@ -69,7 +69,9 @@ const RoleChangeForm = ({
       toast.success('Member role updated successfully');
       
       // Notify parent component
-      onRoleUpdated();
+      if (onRoleUpdated) {
+        onRoleUpdated();
+      }
       
       // Close the dialog
       onClose();

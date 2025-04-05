@@ -63,23 +63,26 @@ const MemberDetailDialog: React.FC<MemberDetailDialogProps> = ({
     }
   }, [isOpen, member, activeTab]);
   
-  const handleFamilyMemberFormClose = (refresh: boolean) => {
+  const handleFamilyMemberFormClose = () => {
     setIsFamilyMemberFormOpen(false);
-    if (refresh && member) {
+    if (member) {
       getFamilyMembers(member.id).then(setFamilyMembers);
     }
   };
   
-  const handleOwnershipFormClose = (refresh: boolean) => {
+  const handleOwnershipFormClose = () => {
     setIsOwnershipFormOpen(false);
-    if (refresh && member) {
+    if (member) {
       getOwnershipHistory(member.id).then(setOwnershipHistory);
     }
   };
   
-  const handleRoleChangeFormClose = (refresh: boolean) => {
+  const handleRoleChangeFormClose = () => {
     setIsRoleChangeFormOpen(false);
-    if (refresh && member) {
+  };
+  
+  const handleRoleUpdated = () => {
+    if (member) {
       getRoleHistory(member.id).then(setRoleHistory);
       // We should refresh the member data here, but for now we'll just close the dialog
       onClose();
@@ -405,6 +408,7 @@ const MemberDetailDialog: React.FC<MemberDetailDialogProps> = ({
             onClose={handleRoleChangeFormClose} 
             societyMemberId={member.id}
             currentRole={member.member_type || 'Regular Member'}
+            onRoleUpdated={handleRoleUpdated}
           />
         </>
       )}

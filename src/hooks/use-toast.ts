@@ -131,36 +131,7 @@ function dispatch(action: Action) {
   });
 }
 
-type Toast = Omit<ToasterToast, "id">;
-
-// Define toast function type including variant methods
-interface ToastFunction {
-  (props: Toast): {
-    id: string;
-    dismiss: () => void;
-    update: (props: ToasterToast) => void;
-  };
-  success: (props: Toast | string) => {
-    id: string;
-    dismiss: () => void;
-    update: (props: ToasterToast) => void;
-  };
-  error: (props: Toast | string) => {
-    id: string;
-    dismiss: () => void;
-    update: (props: ToasterToast) => void;
-  };
-  info: (props: Toast | string) => {
-    id: string;
-    dismiss: () => void;
-    update: (props: ToasterToast) => void;
-  };
-  warning: (props: Toast | string) => {
-    id: string;
-    dismiss: () => void;
-    update: (props: ToasterToast) => void;
-  };
-}
+export type Toast = Omit<ToasterToast, "id">;
 
 function createToast(props: Toast) {
   const id = crypto.randomUUID();
@@ -192,36 +163,64 @@ function createToast(props: Toast) {
   };
 }
 
-// Create the base toast function
-const toast = ((props: Toast) => createToast(props)) as ToastFunction;
+interface ToastFunction {
+  (props: Toast): {
+    id: string;
+    dismiss: () => void;
+    update: (props: ToasterToast) => void;
+  };
+  success: (props: Toast | string) => {
+    id: string;
+    dismiss: () => void;
+    update: (props: ToasterToast) => void;
+  };
+  error: (props: Toast | string) => {
+    id: string;
+    dismiss: () => void;
+    update: (props: ToasterToast) => void;
+  };
+  info: (props: Toast | string) => {
+    id: string;
+    dismiss: () => void;
+    update: (props: ToasterToast) => void;
+  };
+  warning: (props: Toast | string) => {
+    id: string;
+    dismiss: () => void;
+    update: (props: ToasterToast) => void;
+  };
+}
 
-// Add variant methods to toast
-toast.success = (props: Toast | string) => {
+const baseToast = (props: Toast) => createToast(props);
+
+const toast = baseToast as ToastFunction;
+
+toast.success = (props) => {
   if (typeof props === "string") {
-    return createToast({ description: props, type: "success", variant: "default" });
+    return createToast({ description: props, variant: "default", type: "success" });
   }
-  return createToast({ ...props, type: "success", variant: "default" });
+  return createToast({ ...props, variant: "default", type: "success" });
 };
 
-toast.error = (props: Toast | string) => {
+toast.error = (props) => {
   if (typeof props === "string") {
-    return createToast({ description: props, type: "error", variant: "destructive" });
+    return createToast({ description: props, variant: "destructive", type: "error" });
   }
-  return createToast({ ...props, type: "error", variant: "destructive" });
+  return createToast({ ...props, variant: "destructive", type: "error" });
 };
 
-toast.info = (props: Toast | string) => {
+toast.info = (props) => {
   if (typeof props === "string") {
-    return createToast({ description: props, type: "info", variant: "default" });
+    return createToast({ description: props, variant: "default", type: "info" });
   }
-  return createToast({ ...props, type: "info", variant: "default" });
+  return createToast({ ...props, variant: "default", type: "info" });
 };
 
-toast.warning = (props: Toast | string) => {
+toast.warning = (props) => {
   if (typeof props === "string") {
-    return createToast({ description: props, type: "warning", variant: "default" });
+    return createToast({ description: props, variant: "default", type: "warning" });
   }
-  return createToast({ ...props, type: "warning", variant: "default" });
+  return createToast({ ...props, variant: "default", type: "warning" });
 };
 
 function useToast() {
