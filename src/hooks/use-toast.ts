@@ -164,18 +164,12 @@ function createToast(props: Toast) {
 
 type ToastResult = ReturnType<typeof createToast>;
 
-type ToastFn = (props: Toast) => ToastResult;
-
-interface ToastVariantFn {
+interface ToastFn {
   (props: Toast): ToastResult;
-  (message: string): ToastResult;
-}
-
-interface ToastFunction extends ToastFn {
-  success: ToastVariantFn;
-  error: ToastVariantFn;
-  info: ToastVariantFn;
-  warning: ToastVariantFn;
+  success: (props: Toast | string) => ToastResult;
+  error: (props: Toast | string) => ToastResult;
+  info: (props: Toast | string) => ToastResult;
+  warning: (props: Toast | string) => ToastResult;
 }
 
 function success(props: Toast | string): ToastResult {
@@ -206,9 +200,9 @@ function warning(props: Toast | string): ToastResult {
   return createToast({ ...props, variant: "default", type: "warning" });
 }
 
-const baseToast: ToastFn = (props) => createToast(props);
+const baseToast = (props: Toast) => createToast(props);
 
-const toast = Object.assign(baseToast, { success, error, info, warning }) as ToastFunction;
+const toast = Object.assign(baseToast, { success, error, info, warning }) as ToastFn;
 
 function useToast() {
   const [state, setState] = React.useState<State>(memoryState);
