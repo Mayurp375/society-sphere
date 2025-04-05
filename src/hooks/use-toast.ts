@@ -163,18 +163,14 @@ function createToast(props: Toast) {
   };
 }
 
-type ToastCreatorFunction = (props: Toast | string) => {
-  id: string;
-  dismiss: () => void;
-  update: (props: ToasterToast) => void;
+// Fix the type definition for toast functions that accept string or Toast
+type ToastCreatorFunction = {
+  (props: Toast): ReturnType<typeof createToast>;
+  (props: string): ReturnType<typeof createToast>;
 };
 
 interface ToastFunction {
-  (props: Toast): {
-    id: string;
-    dismiss: () => void;
-    update: (props: ToasterToast) => void;
-  };
+  (props: Toast): ReturnType<typeof createToast>;
   success: ToastCreatorFunction;
   error: ToastCreatorFunction;
   info: ToastCreatorFunction;
