@@ -66,6 +66,7 @@ import {
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Edit, UserPlus, History, ArrowDownUp, ClipboardCheck, X } from 'lucide-react';
+import MemberDetailDialog from '@/components/members/MemberDetailDialog';
 
 const memberFormSchema = z.object({
   member_type: z.enum(['owner', 'tenant']),
@@ -892,4 +893,4 @@ const MemberPage = () => {
                   control={form.control}
                   name="stilt"
                   render={({ field }) => (
-                    <FormItem className="flex flex-row items-start space-x-3 space-y-
+                    <FormItem className="flex
