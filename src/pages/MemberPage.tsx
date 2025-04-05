@@ -893,4 +893,195 @@ const MemberPage = () => {
                   control={form.control}
                   name="stilt"
                   render={({ field }) => (
-                    <FormItem
+                    <FormItem>
+                      <FormLabel>Stilt Parking</FormLabel>
+                      <FormControl>
+                        <Checkbox 
+                          checked={field.value}
+                          onCheckedChange={field.onChange}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+              
+              <div className="grid grid-cols-3 gap-4">
+                <FormField
+                  control={form.control}
+                  name="has_maid"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Has Maid</FormLabel>
+                      <FormControl>
+                        <Checkbox 
+                          checked={field.value}
+                          onCheckedChange={field.onChange}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                
+                <FormField
+                  control={form.control}
+                  name="has_pet"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Has Pet</FormLabel>
+                      <FormControl>
+                        <Checkbox 
+                          checked={field.value}
+                          onCheckedChange={field.onChange}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                
+                <FormField
+                  control={form.control}
+                  name="has_share_certificate"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Share Certificate</FormLabel>
+                      <FormControl>
+                        <Checkbox 
+                          checked={field.value}
+                          onCheckedChange={field.onChange}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+              
+              {memberType === 'tenant' && (
+                <>
+                  <div className="grid grid-cols-2 gap-4">
+                    <FormField
+                      control={form.control}
+                      name="tenant_name"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Tenant Name</FormLabel>
+                          <FormControl>
+                            <Input placeholder="Tenant name" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    
+                    <FormField
+                      control={form.control}
+                      name="tenant_contact"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Tenant Contact</FormLabel>
+                          <FormControl>
+                            <Input placeholder="Tenant phone" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                  
+                  <div className="grid grid-cols-3 gap-4">
+                    <FormField
+                      control={form.control}
+                      name="has_rent_agreement"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Rent Agreement</FormLabel>
+                          <FormControl>
+                            <Checkbox 
+                              checked={field.value}
+                              onCheckedChange={field.onChange}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    
+                    <FormField
+                      control={form.control}
+                      name="has_police_verification"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Police Verification</FormLabel>
+                          <FormControl>
+                            <Checkbox 
+                              checked={field.value}
+                              onCheckedChange={field.onChange}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    
+                    <FormField
+                      control={form.control}
+                      name="has_noc"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>NOC</FormLabel>
+                          <FormControl>
+                            <Checkbox 
+                              checked={field.value}
+                              onCheckedChange={field.onChange}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                </>
+              )}
+              
+              <DialogFooter>
+                <Button type="submit" disabled={addMemberMutation.isPending}>
+                  {addMemberMutation.isPending ? 'Adding...' : 'Add Member'}
+                </Button>
+              </DialogFooter>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
+      
+      <Dialog open={isImportDialogOpen} onOpenChange={setIsImportDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              Import {importType === 'owner' ? 'Owners' : 'Tenants'}
+            </DialogTitle>
+            <DialogDescription>
+              Upload a CSV file with member data
+            </DialogDescription>
+          </DialogHeader>
+          
+          <CsvImporter
+            onImport={handleBulkImport}
+            validateData={validateImport}
+          />
+        </DialogContent>
+      </Dialog>
+      
+      <MemberDetailDialog
+        isOpen={isDetailSheetOpen}
+        onClose={handleCloseDetailSheet}
+        member={selectedMember}
+      />
+    </div>
+  );
+};
+
+export default MemberPage;
