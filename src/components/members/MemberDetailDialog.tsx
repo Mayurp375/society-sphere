@@ -1,6 +1,7 @@
+
 import { useState, useEffect } from 'react';
 import { SocietyMember } from '@/lib/database.types';
-import { getRoleHistory } from '@/lib/database-operations';
+import { getRoleHistory, getOwnershipHistory, getFamilyMembers } from '@/lib/database-operations';
 import { toast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 
@@ -21,6 +22,8 @@ import {
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import FamilyMemberForm from './FamilyMemberForm';
+import OwnershipChangeForm from './OwnershipChangeForm';
+import RoleChangeForm from './RoleChangeForm';
 import { 
   Edit, 
   UserPlus, 
@@ -53,29 +56,45 @@ export function MemberDetailDialog({ isOpen, onClose, member }: MemberDetailDial
 
   useEffect(() => {
     if (isOpen && member) {
+      // Fetch role history
       getRoleHistory(member.id).then(setRoleHistory).catch(error => {
         console.error('Failed to fetch role history:', error);
+      });
+      
+      // Fetch family members
+      getFamilyMembers(member.id).then(setFamilyMembers).catch(error => {
+        console.error('Failed to fetch family members:', error);
+      });
+      
+      // Fetch ownership history
+      getOwnershipHistory(member.id).then(setOwnershipHistory).catch(error => {
+        console.error('Failed to fetch ownership history:', error);
       });
       
       // Reset states when dialog opens
       setEditedMember(member);
       setIsEditMode(false);
-      // TODO: Add API calls to fetch family members and ownership history
     }
   }, [isOpen, member]);
 
-  const handleRoleChangeFormClose = () => {
+  const handleRoleChangeFormClose = (refreshData: boolean = false) => {
     setIsRoleChangeFormOpen(false);
-    if (member) {
+    if (refreshData && member) {
       getRoleHistory(member.id).then(setRoleHistory);
     }
   };
 
   const handleFamilyMemberFormClose = (refreshData: boolean = false) => {
     setIsFamilyMemberFormOpen(false);
-    if (refreshData) {
-      // In a real implementation, you would refresh family members data here
-      toast.success('Family member data updated successfully');
+    if (refreshData && member) {
+      getFamilyMembers(member.id).then(setFamilyMembers);
+    }
+  };
+  
+  const handleOwnershipFormClose = (refreshData: boolean = false) => {
+    setIsOwnershipFormOpen(false);
+    if (refreshData && member) {
+      getOwnershipHistory(member.id).then(setOwnershipHistory);
     }
   };
 
@@ -703,15 +722,30 @@ export function MemberDetailDialog({ isOpen, onClose, member }: MemberDetailDial
 
           {activeSection === 'ownership' && (
             <div className="space-y-4">
+              <div className="bg-muted p-4 rounded-md mb-4">
+                <h3 className="font-medium mb-2">Current Ownership Status</h3>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <span className="text-sm text-muted-foreground">Current Owner:</span>
+                    <p className="font-medium">{editedMember?.flat_owner_name || 'N/A'}</p>
+                  </div>
+                  <div>
+                    <span className="text-sm text-muted-foreground">Member Type:</span>
+                    <p className="font-medium capitalize">{editedMember?.member_type || 'Owner'}</p>
+                  </div>
+                </div>
+              </div>
+              
               {ownershipHistory.length > 0 ? (
                 <Table>
                   <TableHeader>
                     <TableRow>
                       <TableHead>Owner</TableHead>
-                      <TableHead>Buying Date</TableHead>
-                      <TableHead>Transfer Date</TableHead>
+                      <TableHead>Purchase Date</TableHead>
+                      <TableHead>Sale Date</TableHead>
+                      <TableHead>Status</TableHead>
                       <TableHead>Documents</TableHead>
-                      <TableHead>Actions</TableHead>
+                      <TableHead>Remarks</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -720,12 +754,11 @@ export function MemberDetailDialog({ isOpen, onClose, member }: MemberDetailDial
                         <TableCell>{record.owner_name}</TableCell>
                         <TableCell>{formatDate(record.buying_date)}</TableCell>
                         <TableCell>{formatDate(record.transfer_date)}</TableCell>
-                        <TableCell>{record.has_documents ? 'Yes' : 'No'}</TableCell>
                         <TableCell>
-                          <Button variant="ghost" size="sm">
-                            <Edit className="h-4 w-4" />
-                          </Button>
+                          {record.status ? record.status : (record.transfer_date ? 'Sold' : 'Current')}
                         </TableCell>
+                        <TableCell>{record.has_documents ? 'Yes' : 'No'}</TableCell>
+                        <TableCell>{record.remarks || '-'}</TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
@@ -740,6 +773,11 @@ export function MemberDetailDialog({ isOpen, onClose, member }: MemberDetailDial
 
           {activeSection === 'roles' && (
             <div className="space-y-4">
+              <div className="bg-muted p-4 rounded-md mb-4">
+                <h3 className="font-medium mb-2">Current Role</h3>
+                <p className="font-medium capitalize">{editedMember?.member_type || 'Regular Member'}</p>
+              </div>
+              
               {roleHistory.length > 0 ? (
                 <Table>
                   <TableHeader>
@@ -769,13 +807,27 @@ export function MemberDetailDialog({ isOpen, onClose, member }: MemberDetailDial
         </div>
       </DialogContent>
       
-      {/* Family member form dialog */}
+      {/* Form dialogs */}
       {member && (
-        <FamilyMemberForm 
-          isOpen={isFamilyMemberFormOpen}
-          onClose={handleFamilyMemberFormClose}
-          societyMemberId={member.id}
-        />
+        <>
+          <FamilyMemberForm 
+            isOpen={isFamilyMemberFormOpen}
+            onClose={handleFamilyMemberFormClose}
+            societyMemberId={member.id}
+          />
+          <OwnershipChangeForm
+            isOpen={isOwnershipFormOpen}
+            onClose={handleOwnershipFormClose}
+            societyMemberId={member.id}
+            currentOwnerName={editedMember?.flat_owner_name || ''}
+          />
+          <RoleChangeForm
+            isOpen={isRoleChangeFormOpen}
+            onClose={handleRoleChangeFormClose}
+            societyMemberId={member.id}
+            currentRole={editedMember?.member_type || ''}
+          />
+        </>
       )}
     </Dialog>
   );
