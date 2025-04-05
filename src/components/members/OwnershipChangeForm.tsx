@@ -205,6 +205,7 @@ const OwnershipChangeForm: React.FC<OwnershipChangeFormProps> = ({
                 <TableHead>Owner Name</TableHead>
                 <TableHead>Buying Date</TableHead>
                 <TableHead>Transfer Date</TableHead>
+                <TableHead>Status</TableHead>
                 <TableHead>Documents</TableHead>
                 <TableHead>Actions</TableHead>
               </TableRow>
@@ -212,11 +213,11 @@ const OwnershipChangeForm: React.FC<OwnershipChangeFormProps> = ({
             <TableBody>
               {isLoading ? (
                 <TableRow>
-                  <TableCell colSpan={5} className="text-center">Loading...</TableCell>
+                  <TableCell colSpan={6} className="text-center">Loading...</TableCell>
                 </TableRow>
               ) : ownershipHistory.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={5} className="text-center">No ownership records found</TableCell>
+                  <TableCell colSpan={6} className="text-center">No ownership records found</TableCell>
                 </TableRow>
               ) : (
                 ownershipHistory.map((record) => (
@@ -224,6 +225,9 @@ const OwnershipChangeForm: React.FC<OwnershipChangeFormProps> = ({
                     <TableCell>{record.owner_name}</TableCell>
                     <TableCell>{formatDate(record.buying_date)}</TableCell>
                     <TableCell>{formatDate(record.transfer_date)}</TableCell>
+                    <TableCell>
+                      {record.status ? record.status : (record.transfer_date ? 'Sold' : 'Current')}
+                    </TableCell>
                     <TableCell>{record.has_documents ? 'Yes' : 'No'}</TableCell>
                     <TableCell>
                       {!record.transfer_date && record.id !== ownershipHistory[0]?.id && (
@@ -240,6 +244,26 @@ const OwnershipChangeForm: React.FC<OwnershipChangeFormProps> = ({
                           />
                           <Button size="sm">Set</Button>
                         </div>
+                      )}
+                      {!record.transfer_date && record.id === ownershipHistory[0]?.id && (
+                        <Button 
+                          size="sm" 
+                          variant="outline"
+                          onClick={() => {
+                            // Pre-fill the ownership form with the next owner data
+                            setFormData(prev => ({
+                              ...prev,
+                              owner_name: '',
+                              buying_date: new Date().toISOString().split('T')[0]
+                            }));
+                            toast({
+                              title: "Transfer Ownership",
+                              description: "Please fill in the new owner details below",
+                            });
+                          }}
+                        >
+                          Transfer
+                        </Button>
                       )}
                     </TableCell>
                   </TableRow>

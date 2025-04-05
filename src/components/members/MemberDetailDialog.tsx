@@ -34,7 +34,8 @@ import {
   Home,
   Users,
   Clock,
-  ShieldCheck
+  ShieldCheck,
+  Trash2
 } from 'lucide-react';
 
 interface MemberDetailDialogProps {
@@ -53,6 +54,7 @@ export function MemberDetailDialog({ isOpen, onClose, member }: MemberDetailDial
   const [isRoleChangeFormOpen, setIsRoleChangeFormOpen] = useState(false);
   const [isEditMode, setIsEditMode] = useState(false);
   const [editedMember, setEditedMember] = useState<SocietyMember | null>(null);
+  const [editingFamilyMemberId, setEditingFamilyMemberId] = useState<string | null>(null);
 
   useEffect(() => {
     if (isOpen && member) {
@@ -86,6 +88,7 @@ export function MemberDetailDialog({ isOpen, onClose, member }: MemberDetailDial
 
   const handleFamilyMemberFormClose = (refreshData: boolean = false) => {
     setIsFamilyMemberFormOpen(false);
+    setEditingFamilyMemberId(null);
     if (refreshData && member) {
       getFamilyMembers(member.id).then(setFamilyMembers);
     }
@@ -147,6 +150,29 @@ export function MemberDetailDialog({ isOpen, onClose, member }: MemberDetailDial
     const { name, value } = e.target;
     if (editedMember) {
       setEditedMember({...editedMember, [name]: value});
+    }
+  };
+
+  const handleEditFamilyMember = (familyMemberId: string) => {
+    setEditingFamilyMemberId(familyMemberId);
+    setIsFamilyMemberFormOpen(true);
+  };
+
+  const handleDeleteFamilyMember = async (familyMemberId: string) => {
+    try {
+      const { error } = await supabase
+        .from('family_members')
+        .delete()
+        .eq('id', familyMemberId);
+        
+      if (error) throw error;
+      
+      // Update the local family members state
+      setFamilyMembers(familyMembers.filter(member => member.id !== familyMemberId));
+      toast.success('Family member deleted successfully');
+    } catch (error) {
+      console.error('Error deleting family member:', error);
+      toast.error('Failed to delete family member');
     }
   };
 
@@ -704,9 +730,23 @@ export function MemberDetailDialog({ isOpen, onClose, member }: MemberDetailDial
                         <TableCell className="capitalize">{familyMember.sex}</TableCell>
                         <TableCell>{familyMember.relation}</TableCell>
                         <TableCell>
-                          <Button variant="ghost" size="sm">
-                            <Edit className="h-4 w-4" />
-                          </Button>
+                          <div className="flex space-x-2">
+                            <Button 
+                              variant="ghost" 
+                              size="sm"
+                              onClick={() => handleEditFamilyMember(familyMember.id)}
+                            >
+                              <Edit className="h-4 w-4" />
+                            </Button>
+                            <Button 
+                              variant="ghost" 
+                              size="sm" 
+                              className="text-red-500 hover:text-red-700"
+                              onClick={() => handleDeleteFamilyMember(familyMember.id)}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </div>
                         </TableCell>
                       </TableRow>
                     ))}
@@ -745,7 +785,7 @@ export function MemberDetailDialog({ isOpen, onClose, member }: MemberDetailDial
                       <TableHead>Sale Date</TableHead>
                       <TableHead>Status</TableHead>
                       <TableHead>Documents</TableHead>
-                      <TableHead>Remarks</TableHead>
+                      <TableHead>Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -758,7 +798,20 @@ export function MemberDetailDialog({ isOpen, onClose, member }: MemberDetailDial
                           {record.status ? record.status : (record.transfer_date ? 'Sold' : 'Current')}
                         </TableCell>
                         <TableCell>{record.has_documents ? 'Yes' : 'No'}</TableCell>
-                        <TableCell>{record.remarks || '-'}</TableCell>
+                        <TableCell>
+                          {!record.transfer_date && (
+                            <Button 
+                              variant="outline" 
+                              size="sm" 
+                              className="text-blue-500 hover:text-blue-700"
+                              onClick={() => {
+                                setIsOwnershipFormOpen(true);
+                              }}
+                            >
+                              Transfer
+                            </Button>
+                          )}
+                        </TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
@@ -774,7 +827,7 @@ export function MemberDetailDialog({ isOpen, onClose, member }: MemberDetailDial
           {activeSection === 'roles' && (
             <div className="space-y-4">
               <div className="bg-muted p-4 rounded-md mb-4">
-                <h3 className="font-medium mb-2">Current Role</h3>
+                <h3 className="font-medium mb-2">User Role</h3>
                 <p className="font-medium capitalize">{editedMember?.member_type || 'Regular Member'}</p>
               </div>
               
@@ -814,6 +867,7 @@ export function MemberDetailDialog({ isOpen, onClose, member }: MemberDetailDial
             isOpen={isFamilyMemberFormOpen}
             onClose={handleFamilyMemberFormClose}
             societyMemberId={member.id}
+            familyMemberId={editingFamilyMemberId}
           />
           <OwnershipChangeForm
             isOpen={isOwnershipFormOpen}
