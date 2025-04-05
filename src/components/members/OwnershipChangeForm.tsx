@@ -27,7 +27,12 @@ interface OwnershipChangeFormProps {
   isOpen: boolean;
   onClose: (refreshData: boolean) => void;
   societyMemberId: string;
-  currentOwnerName?: string; // Added this prop to fix the TypeScript error
+  currentOwnerName?: string;
+}
+
+// Extend the OwnershipHistory type for our internal usage to include the status field
+interface ExtendedOwnershipHistory extends OwnershipHistory {
+  status?: string;
 }
 
 const OwnershipChangeForm: React.FC<OwnershipChangeFormProps> = ({
@@ -38,7 +43,7 @@ const OwnershipChangeForm: React.FC<OwnershipChangeFormProps> = ({
 }) => {
   const { toast } = useToast();
   
-  const [ownershipHistory, setOwnershipHistory] = useState<OwnershipHistory[]>([]);
+  const [ownershipHistory, setOwnershipHistory] = useState<ExtendedOwnershipHistory[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [formData, setFormData] = useState({
     owner_name: '',
@@ -226,7 +231,7 @@ const OwnershipChangeForm: React.FC<OwnershipChangeFormProps> = ({
                     <TableCell>{formatDate(record.buying_date)}</TableCell>
                     <TableCell>{formatDate(record.transfer_date)}</TableCell>
                     <TableCell>
-                      {record.status ? record.status : (record.transfer_date ? 'Sold' : 'Current')}
+                      {record.transfer_date ? 'Sold' : 'Current'}
                     </TableCell>
                     <TableCell>{record.has_documents ? 'Yes' : 'No'}</TableCell>
                     <TableCell>

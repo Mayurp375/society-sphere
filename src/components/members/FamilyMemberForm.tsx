@@ -34,12 +34,14 @@ interface FamilyMemberFormProps {
   isOpen: boolean;
   onClose: (refreshData: boolean) => void;
   societyMemberId: string;
+  familyMemberId?: string | null; // Added this prop to fix TypeScript error
 }
 
 const FamilyMemberForm: React.FC<FamilyMemberFormProps> = ({
   isOpen,
   onClose,
-  societyMemberId
+  societyMemberId,
+  familyMemberId = null // Default to null if not provided
 }) => {
   const { toast } = useToast();
   
