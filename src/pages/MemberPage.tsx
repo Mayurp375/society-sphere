@@ -4,7 +4,7 @@ import {
   Plus, Upload, Download, MoreHorizontal, Search, 
   ChevronDown, CheckCircle2, XCircle
 } from 'lucide-react';
-import { toast } from '@/components/ui/use-toast';
+import { toast } from '@/hooks/use-toast';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { Button } from '@/components/ui/button';
@@ -329,13 +329,13 @@ const MemberPage = () => {
         flat_area_sqft: Number(member.flat_area_sqft || 0),
         four_wheelers: Number(member.four_wheelers || 0),
         two_wheelers: Number(member.two_wheelers || 0),
-        member_type: member.member_type || 'owner',
         has_maid: Boolean(member.has_maid),
         has_pet: Boolean(member.has_pet),
         has_share_certificate: Boolean(member.has_share_certificate),
         stilt: Boolean(member.stilt),
         remarks: member.remarks || '',
         status: member.status || 'active',
+        member_type: member.member_type || 'owner',
         has_rent_agreement: Boolean(member.has_rent_agreement),
         has_police_verification: Boolean(member.has_police_verification),
         has_noc: Boolean(member.has_noc),
@@ -462,10 +462,7 @@ const MemberPage = () => {
     setIsDetailSheetOpen(true);
     setActiveTab('details');
     
-    // Load family members, ownership history, role history when needed
     if (member) {
-      // In a real implementation, you would fetch this data from your database
-      // For now, we're using empty arrays
       setFamilyMembers([]);
       setOwnershipHistory([]);
       setRoleHistory([]);
@@ -892,4 +889,517 @@ const MemberPage = () => {
                 />
                 
                 <FormField
-                  control
+                  control={form.control}
+                  name="stilt"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Stilt Parking</FormLabel>
+                      <FormControl>
+                        <Checkbox {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                
+                <FormField
+                  control={form.control}
+                  name="has_maid"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Has Maid</FormLabel>
+                      <FormControl>
+                        <Checkbox {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                
+                <FormField
+                  control={form.control}
+                  name="has_pet"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Has Pet</FormLabel>
+                      <FormControl>
+                        <Checkbox {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                
+                <FormField
+                  control={form.control}
+                  name="has_share_certificate"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Share Certificate</FormLabel>
+                      <FormControl>
+                        <Checkbox {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+              
+              <FormField
+                control={form.control}
+                name="remarks"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Remarks</FormLabel>
+                    <FormControl>
+                      <Input placeholder="Any additional notes" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              
+              {memberType === 'tenant' && (
+                <div className="space-y-4 border-t pt-4">
+                  <h3 className="font-medium">Tenant Information</h3>
+                  
+                  <FormField
+                    control={form.control}
+                    name="tenant_name"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Tenant Name</FormLabel>
+                        <FormControl>
+                          <Input placeholder="Tenant Name" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  
+                  <FormField
+                    control={form.control}
+                    name="tenant_contact"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Tenant Contact</FormLabel>
+                        <FormControl>
+                          <Input placeholder="Tenant Contact" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  
+                  <div className="space-y-4">
+                    <h4 className="text-sm font-medium">Document Verification</h4>
+                    
+                    <FormField
+                      control={form.control}
+                      name="has_rent_agreement"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Has Rent Agreement</FormLabel>
+                          <FormControl>
+                            <Checkbox {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    
+                    <FormField
+                      control={form.control}
+                      name="has_police_verification"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Has Police Verification</FormLabel>
+                          <FormControl>
+                            <Checkbox {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    
+                    <FormField
+                      control={form.control}
+                      name="has_noc"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Has NOC</FormLabel>
+                          <FormControl>
+                            <Checkbox {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    
+                    <FormField
+                      control={form.control}
+                      name="has_id_proof"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Has ID Proof</FormLabel>
+                          <FormControl>
+                            <Checkbox {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    
+                    <FormField
+                      control={form.control}
+                      name="has_electricity_bill"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Has Electricity Bill</FormLabel>
+                          <FormControl>
+                            <Checkbox {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    
+                    <FormField
+                      control={form.control}
+                      name="has_property_tax"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Has Property Tax</FormLabel>
+                          <FormControl>
+                            <Checkbox {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    
+                    <FormField
+                      control={form.control}
+                      name="has_maintenance_receipt"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Has Maintenance Receipt</FormLabel>
+                          <FormControl>
+                            <Checkbox {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                </div>
+              )}
+              
+              <DialogFooter>
+                <Button type="submit" disabled={addMemberMutation.isPending}>
+                  {addMemberMutation.isPending ? 'Adding...' : 'Add Member'}
+                </Button>
+              </DialogFooter>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
+      
+      <Dialog open={isImportDialogOpen} onOpenChange={setIsImportDialogOpen}>
+        <DialogContent className="sm:max-w-[600px]">
+          <DialogHeader>
+            <DialogTitle>Import {importType === 'owner' ? 'Owners' : 'Tenants'}</DialogTitle>
+            <DialogDescription>
+              Upload a CSV file with member data for bulk import.
+            </DialogDescription>
+          </DialogHeader>
+          
+          <CsvImporter
+            onImport={handleBulkImport}
+            validateData={validateImport}
+            templateData={getTemplate(importType)}
+          />
+        </DialogContent>
+      </Dialog>
+      
+      {selectedMember && (
+        <Sheet open={isDetailSheetOpen} onOpenChange={handleCloseDetailSheet}>
+          <SheetContent className="sm:max-w-2xl overflow-y-auto">
+            <SheetHeader className="mb-6">
+              <div className="flex justify-between items-center">
+                <SheetTitle>Member Details: {selectedMember.flat_number} {selectedMember.wing_building_no && `(${selectedMember.wing_building_no})`}</SheetTitle>
+                
+                <div className="flex items-center gap-2">
+                  <Badge variant={getBadgeVariant(selectedMember.status)} className={getBadgeClassName(selectedMember.status)}>
+                    {selectedMember.status}
+                  </Badge>
+                  
+                  <Button variant="outline" size="sm">
+                    <Edit className="h-4 w-4 mr-1" />
+                    Edit
+                  </Button>
+                  
+                  <Button variant="outline" size="sm" className={selectedMember.status === 'active' ? 'text-red-500' : 'text-green-500'}>
+                    {selectedMember.status === 'active' ? (
+                      <X className="h-4 w-4 mr-1" />
+                    ) : (
+                      <ClipboardCheck className="h-4 w-4 mr-1" />
+                    )}
+                    {selectedMember.status === 'active' ? 'Deactivate' : 'Activate'}
+                  </Button>
+                </div>
+              </div>
+            </SheetHeader>
+            
+            <div className="space-y-6">
+              <div className="flex border-b">
+                <button 
+                  className={`px-4 py-2 ${activeTab === 'details' ? 'border-b-2 border-primary font-medium' : ''}`}
+                  onClick={() => setActiveTab('details')}
+                >
+                  Details
+                </button>
+                <button 
+                  className={`px-4 py-2 ${activeTab === 'family' ? 'border-b-2 border-primary font-medium' : ''}`}
+                  onClick={() => setActiveTab('family')}
+                >
+                  Family Members
+                </button>
+                <button 
+                  className={`px-4 py-2 ${activeTab === 'ownership' ? 'border-b-2 border-primary font-medium' : ''}`}
+                  onClick={() => setActiveTab('ownership')}
+                >
+                  Ownership
+                </button>
+                <button 
+                  className={`px-4 py-2 ${activeTab === 'roles' ? 'border-b-2 border-primary font-medium' : ''}`}
+                  onClick={() => setActiveTab('roles')}
+                >
+                  Roles
+                </button>
+              </div>
+              
+              <div className="p-2">
+                {activeTab === 'details' && (
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <div>
+                        <h3 className="text-sm font-medium text-gray-500">Owner Name</h3>
+                        <p>{selectedMember.flat_owner_name || 'N/A'}</p>
+                      </div>
+                      
+                      <div>
+                        <h3 className="text-sm font-medium text-gray-500">Contact</h3>
+                        <p>{selectedMember.phone}</p>
+                      </div>
+                      
+                      <div>
+                        <h3 className="text-sm font-medium text-gray-500">Email</h3>
+                        <p>{selectedMember.email || 'N/A'}</p>
+                      </div>
+                      
+                      <div>
+                        <h3 className="text-sm font-medium text-gray-500">Owner Contact</h3>
+                        <p>{selectedMember.owner_contact || 'N/A'}</p>
+                      </div>
+                      
+                      <div>
+                        <h3 className="text-sm font-medium text-gray-500">Member Type</h3>
+                        <p className="capitalize">{selectedMember.member_type || 'Owner'}</p>
+                      </div>
+                    </div>
+                    
+                    <div className="space-y-2">
+                      {selectedMember.member_type === 'tenant' && (
+                        <>
+                          <div>
+                            <h3 className="text-sm font-medium text-gray-500">Tenant Name</h3>
+                            <p>{selectedMember.tenant_name || 'N/A'}</p>
+                          </div>
+                          
+                          <div>
+                            <h3 className="text-sm font-medium text-gray-500">Tenant Contact</h3>
+                            <p>{selectedMember.tenant_contact || 'N/A'}</p>
+                          </div>
+                        </>
+                      )}
+                      
+                      <div>
+                        <h3 className="text-sm font-medium text-gray-500">Flat Type</h3>
+                        <p>{selectedMember.flat_type || 'N/A'}</p>
+                      </div>
+                      
+                      <div>
+                        <h3 className="text-sm font-medium text-gray-500">Flat Area</h3>
+                        <p>{selectedMember.flat_area_sqft ? `${selectedMember.flat_area_sqft} sq.ft` : 'N/A'}</p>
+                      </div>
+                      
+                      <div>
+                        <h3 className="text-sm font-medium text-gray-500">Vehicles</h3>
+                        <p>
+                          {selectedMember.four_wheelers ? `${selectedMember.four_wheelers} Four-Wheeler${selectedMember.four_wheelers > 1 ? 's' : ''}, ` : ''}
+                          {selectedMember.two_wheelers ? `${selectedMember.two_wheelers} Two-Wheeler${selectedMember.two_wheelers > 1 ? 's' : ''}` : ''}
+                          {!selectedMember.four_wheelers && !selectedMember.two_wheelers ? 'None' : ''}
+                        </p>
+                      </div>
+                      
+                      <div>
+                        <h3 className="text-sm font-medium text-gray-500">Features</h3>
+                        <div className="flex flex-wrap gap-2 mt-1">
+                          {selectedMember.stilt && (
+                            <Badge variant="outline">Stilt Parking</Badge>
+                          )}
+                          {selectedMember.has_pet && (
+                            <Badge variant="outline">Has Pet</Badge>
+                          )}
+                          {selectedMember.has_maid && (
+                            <Badge variant="outline">Has Maid</Badge>
+                          )}
+                          {selectedMember.has_share_certificate && (
+                            <Badge variant="outline">Share Certificate</Badge>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+                
+                {activeTab === 'family' && (
+                  <div>
+                    <div className="flex justify-between mb-4">
+                      <h3 className="text-lg font-medium">Family Members</h3>
+                      <Button 
+                        size="sm" 
+                        onClick={() => setIsFamilyMemberFormOpen(true)}
+                      >
+                        <UserPlus className="h-4 w-4 mr-2" />
+                        Add Family Member
+                      </Button>
+                    </div>
+                    
+                    {familyMembers.length === 0 ? (
+                      <p className="text-center py-4 text-muted-foreground">No family members added yet</p>
+                    ) : (
+                      <div className="border rounded-md">
+                        <table className="min-w-full divide-y divide-gray-200">
+                          <thead className="bg-gray-50">
+                            <tr>
+                              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Name</th>
+                              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Age</th>
+                              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Sex</th>
+                              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Relation</th>
+                            </tr>
+                          </thead>
+                          <tbody className="bg-white divide-y divide-gray-200">
+                            {familyMembers.map((familyMember) => (
+                              <tr key={familyMember.id}>
+                                <td className="px-4 py-3 whitespace-nowrap">{familyMember.name}</td>
+                                <td className="px-4 py-3 whitespace-nowrap">{familyMember.age}</td>
+                                <td className="px-4 py-3 whitespace-nowrap">{familyMember.sex}</td>
+                                <td className="px-4 py-3 whitespace-nowrap">{familyMember.relation}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+                )}
+                
+                {activeTab === 'ownership' && (
+                  <div>
+                    <div className="flex justify-between mb-4">
+                      <h3 className="text-lg font-medium">Ownership History</h3>
+                      <Button 
+                        size="sm" 
+                        onClick={() => setIsOwnershipFormOpen(true)}
+                      >
+                        <ArrowDownUp className="h-4 w-4 mr-2" />
+                        Change Ownership
+                      </Button>
+                    </div>
+                    
+                    {ownershipHistory.length === 0 ? (
+                      <p className="text-center py-4 text-muted-foreground">No ownership history records found</p>
+                    ) : (
+                      <div className="border rounded-md">
+                        <table className="min-w-full divide-y divide-gray-200">
+                          <thead className="bg-gray-50">
+                            <tr>
+                              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Owner Name</th>
+                              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Buying Date</th>
+                              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Transfer Date</th>
+                              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Documents</th>
+                            </tr>
+                          </thead>
+                          <tbody className="bg-white divide-y divide-gray-200">
+                            {ownershipHistory.map((record) => (
+                              <tr key={record.id}>
+                                <td className="px-4 py-3 whitespace-nowrap">{record.owner_name}</td>
+                                <td className="px-4 py-3 whitespace-nowrap">{formatDate(record.buying_date)}</td>
+                                <td className="px-4 py-3 whitespace-nowrap">{formatDate(record.transfer_date)}</td>
+                                <td className="px-4 py-3 whitespace-nowrap">{record.has_documents ? 'Yes' : 'No'}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+                )}
+                
+                {activeTab === 'roles' && (
+                  <div>
+                    <div className="flex justify-between mb-4">
+                      <h3 className="text-lg font-medium">Role History</h3>
+                      <Button 
+                        size="sm" 
+                        onClick={() => setIsRoleChangeFormOpen(true)}
+                      >
+                        <History className="h-4 w-4 mr-2" />
+                        Change Role
+                      </Button>
+                    </div>
+                    
+                    {roleHistory.length === 0 ? (
+                      <p className="text-center py-4 text-muted-foreground">No role history records found</p>
+                    ) : (
+                      <div className="border rounded-md">
+                        <table className="min-w-full divide-y divide-gray-200">
+                          <thead className="bg-gray-50">
+                            <tr>
+                              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Role</th>
+                              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
+                              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Remarks</th>
+                            </tr>
+                          </thead>
+                          <tbody className="bg-white divide-y divide-gray-200">
+                            {roleHistory.map((record) => (
+                              <tr key={record.id}>
+                                <td className="px-4 py-3 whitespace-nowrap">{record.role}</td>
+                                <td className="px-4 py-3 whitespace-nowrap">{formatDate(record.date)}</td>
+                                <td className="px-4 py-3 whitespace-nowrap">{record.remarks || '-'}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+            
+            <SheetFooter>
+              <Button variant="outline" onClick={handleCloseDetailSheet}>
+                Close
+              </Button>
+            </SheetFooter>
+          </SheetContent>
+        </Sheet>
+      )}
+    </div>
+  );
+};
+
+export default MemberPage;

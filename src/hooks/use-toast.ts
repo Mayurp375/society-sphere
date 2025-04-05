@@ -178,33 +178,41 @@ interface ToastFunction extends ToastFn {
   warning: ToastVariantFn;
 }
 
-const success = ((props: Toast | string) => {
+function success(props: Toast): ToastResult;
+function success(message: string): ToastResult;
+function success(props: Toast | string): ToastResult {
   if (typeof props === "string") {
     return createToast({ description: props, variant: "default", type: "success" });
   }
   return createToast({ ...props, variant: "default", type: "success" });
-}) as ToastVariantFn;
+}
 
-const error = ((props: Toast | string) => {
+function error(props: Toast): ToastResult;
+function error(message: string): ToastResult;
+function error(props: Toast | string): ToastResult {
   if (typeof props === "string") {
     return createToast({ description: props, variant: "destructive", type: "error" });
   }
   return createToast({ ...props, variant: "destructive", type: "error" });
-}) as ToastVariantFn;
+}
 
-const info = ((props: Toast | string) => {
+function info(props: Toast): ToastResult;
+function info(message: string): ToastResult;
+function info(props: Toast | string): ToastResult {
   if (typeof props === "string") {
     return createToast({ description: props, variant: "default", type: "info" });
   }
   return createToast({ ...props, variant: "default", type: "info" });
-}) as ToastVariantFn;
+}
 
-const warning = ((props: Toast | string) => {
+function warning(props: Toast): ToastResult;
+function warning(message: string): ToastResult;
+function warning(props: Toast | string): ToastResult {
   if (typeof props === "string") {
     return createToast({ description: props, variant: "default", type: "warning" });
   }
   return createToast({ ...props, variant: "default", type: "warning" });
-}) as ToastVariantFn;
+}
 
 const baseToast: ToastFn = (props) => createToast(props);
 
