@@ -27,12 +27,14 @@ interface OwnershipChangeFormProps {
   isOpen: boolean;
   onClose: (refreshData: boolean) => void;
   societyMemberId: string;
+  currentOwnerName?: string; // Added this prop to fix the TypeScript error
 }
 
 const OwnershipChangeForm: React.FC<OwnershipChangeFormProps> = ({
   isOpen,
   onClose,
-  societyMemberId
+  societyMemberId,
+  currentOwnerName = '' // Default to empty string if not provided
 }) => {
   const { toast } = useToast();
   
