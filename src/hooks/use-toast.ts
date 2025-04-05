@@ -1,4 +1,3 @@
-
 import * as React from "react";
 import type {
   ToastActionElement, 
@@ -84,7 +83,6 @@ export const reducer = (state: State, action: Action): State => {
     case actionTypes.DISMISS_TOAST: {
       const { toastId } = action;
 
-      // ! Side effects ! - This could be extracted into a dismissToast() action
       if (toastId) {
         addToRemoveQueue(toastId);
       } else {
@@ -163,72 +161,49 @@ function createToast(props: Toast) {
   };
 }
 
-// Define return type for createToast to use in other type definitions
 type ToastResult = ReturnType<typeof createToast>;
 
-// Define proper function overloads for toast variant functions
-interface ToastSuccessFunction {
-  (props: Toast): ToastResult;
-  (message: string): ToastResult;
+type ToastFn = (props: Toast) => ToastResult;
+
+type ToastVariantFn = ((props: Toast) => ToastResult) & ((message: string) => ToastResult);
+
+interface ToastFunction extends ToastFn {
+  success: ToastVariantFn;
+  error: ToastVariantFn;
+  info: ToastVariantFn;
+  warning: ToastVariantFn;
 }
 
-interface ToastErrorFunction {
-  (props: Toast): ToastResult;
-  (message: string): ToastResult;
-}
-
-interface ToastInfoFunction {
-  (props: Toast): ToastResult;
-  (message: string): ToastResult;
-}
-
-interface ToastWarningFunction {
-  (props: Toast): ToastResult;
-  (message: string): ToastResult;
-}
-
-// Define the main toast function interface
-interface ToastFunction {
-  (props: Toast): ToastResult;
-  success: ToastSuccessFunction;
-  error: ToastErrorFunction;
-  info: ToastInfoFunction;
-  warning: ToastWarningFunction;
-}
-
-// Implement the toast variant functions with proper typing
-function success(props: Toast | string): ToastResult {
+const success = ((props: Toast | string) => {
   if (typeof props === "string") {
     return createToast({ description: props, variant: "default", type: "success" });
   }
   return createToast({ ...props, variant: "default", type: "success" });
-}
+}) as ToastVariantFn;
 
-function error(props: Toast | string): ToastResult {
+const error = ((props: Toast | string) => {
   if (typeof props === "string") {
     return createToast({ description: props, variant: "destructive", type: "error" });
   }
   return createToast({ ...props, variant: "destructive", type: "error" });
-}
+}) as ToastVariantFn;
 
-function info(props: Toast | string): ToastResult {
+const info = ((props: Toast | string) => {
   if (typeof props === "string") {
     return createToast({ description: props, variant: "default", type: "info" });
   }
   return createToast({ ...props, variant: "default", type: "info" });
-}
+}) as ToastVariantFn;
 
-function warning(props: Toast | string): ToastResult {
+const warning = ((props: Toast | string) => {
   if (typeof props === "string") {
     return createToast({ description: props, variant: "default", type: "warning" });
   }
   return createToast({ ...props, variant: "default", type: "warning" });
-}
+}) as ToastVariantFn;
 
-// Create the base toast function
-const baseToast = (props: Toast): ToastResult => createToast(props);
+const baseToast: ToastFn = (props) => createToast(props);
 
-// Combine all toast functions together
 const toast = Object.assign(baseToast, { success, error, info, warning }) as ToastFunction;
 
 function useToast() {
