@@ -1070,7 +1070,7 @@ const MemberPage = () => {
           
           <CsvImporter
             onImport={handleBulkImport}
-            validateData={validateImport}
+            validationFn={validateImport}
           />
         </DialogContent>
       </Dialog>

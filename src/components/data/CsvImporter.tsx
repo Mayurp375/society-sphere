@@ -15,6 +15,7 @@ interface CsvImporterProps<T> {
   description?: string;
   buttonText?: string;
   validationFn?: (data: T[]) => { valid: boolean; message?: string };
+  validateData?: (data: any[]) => { valid: boolean; message: string };  // Add this prop for backward compatibility
   className?: string;
 }
 
@@ -24,6 +25,7 @@ function CsvImporter<T extends Record<string, any>>({
   description = 'Upload a CSV file to import data',
   buttonText = 'Import CSV',
   validationFn,
+  validateData, // Add this prop
   className
 }: CsvImporterProps<T>) {
   const [isLoading, setIsLoading] = useState(false);
@@ -59,6 +61,14 @@ function CsvImporter<T extends Record<string, any>>({
       // Validate the data if validation function is provided
       if (validationFn) {
         const validation = validationFn(data);
+        if (!validation.valid) {
+          setValidationError(validation.message || 'Invalid data format');
+          setIsLoading(false);
+          return;
+        }
+      } else if (validateData) {
+        // Use the validateData prop if provided (for backward compatibility)
+        const validation = validateData(data);
         if (!validation.valid) {
           setValidationError(validation.message || 'Invalid data format');
           setIsLoading(false);
