@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { UserCog, Plus, User, Info, Edit, Trash } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -33,6 +32,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import ManagerDetailDialog from '@/components/managers/ManagerDetailDialog';
 
 // Form schema for manager creation
 const formSchema = z.object({
@@ -48,6 +48,7 @@ const ManagersPage = () => {
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [isInfoDialogOpen, setIsInfoDialogOpen] = useState(false);
+  const [isDetailDialogOpen, setIsDetailDialogOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [managers, setManagers] = useState<any[]>([]);
   const [selectedManager, setSelectedManager] = useState<any | null>(null);
@@ -77,12 +78,10 @@ const ManagersPage = () => {
     },
   });
 
-  // Fetch the admin's branch ID
   useEffect(() => {
     const fetchAdminBranch = async () => {
       if (user) {
         try {
-          // If user is an admin, use their branch ID
           if (user.role === UserRole.ADMIN) {
             const { data, error } = await supabase
               .from('auth_users')
@@ -92,13 +91,9 @@ const ManagersPage = () => {
             
             if (error) throw error;
             setAdminBranchId(data.branch_id);
-          } 
-          // If user is a super admin, they can see all branches unless they specifically set a branch filter
-          else if (user.role === UserRole.SUPER_ADMIN) {
-            setAdminBranchId(user.branchId); // This could be null for all branches
-          }
-          // For other users, use their assigned branch
-          else if (user.branchId) {
+          } else if (user.role === UserRole.SUPER_ADMIN) {
+            setAdminBranchId(user.branchId);
+          } else if (user.branchId) {
             setAdminBranchId(user.branchId);
           }
         } catch (error) {
@@ -114,7 +109,6 @@ const ManagersPage = () => {
     try {
       setIsLoading(true);
       
-      // For super admins without a branch filter, show all managers
       if (isSuperAdmin && !adminBranchId) {
         const { data, error } = await supabase
           .from('auth_users')
@@ -123,19 +117,15 @@ const ManagersPage = () => {
         
         if (error) throw error;
         setManagers(data || []);
-      } 
-      // For all other cases, filter by branch ID
-      else if (adminBranchId) {
+      } else if (adminBranchId) {
         const { data, error } = await getBranchUsers(adminBranchId);
         
         if (error) throw error;
         
-        // Filter for only MANAGER role
         const branchManagers = data?.filter(user => user.role === 'MANAGER') || [];
         console.log(`Found ${branchManagers.length} managers for branch ID: ${adminBranchId}`);
         setManagers(branchManagers);
       } else {
-        // If no branch ID is available, show no managers
         console.warn('No branch ID available for filtering managers');
         setManagers([]);
       }
@@ -154,7 +144,6 @@ const ManagersPage = () => {
         .select('*')
         .eq('manager_id', managerId);
       
-      // Add branch filter if not super admin or super admin with branch filter
       if (adminBranchId && (!isSuperAdmin || (isSuperAdmin && adminBranchId))) {
         query = query.eq('branch_id', adminBranchId);
       }
@@ -171,7 +160,6 @@ const ManagersPage = () => {
   };
 
   useEffect(() => {
-    // Only fetch if we have determined the branch context
     if (adminBranchId !== undefined) {
       fetchManagers();
     }
@@ -186,7 +174,6 @@ const ManagersPage = () => {
         return;
       }
       
-      // Insert the manager data as a user with MANAGER role and admin's branch ID
       const { error } = await supabase
         .from('auth_users')
         .insert({
@@ -195,7 +182,7 @@ const ManagersPage = () => {
           password: values.password,
           phone: values.phone,
           role: 'MANAGER',
-          branch_id: adminBranchId, // Automatically assign the admin's branch ID
+          branch_id: adminBranchId,
           active: true
         });
       
@@ -226,7 +213,6 @@ const ManagersPage = () => {
           email: values.email,
           password: values.password,
           phone: values.phone,
-          // We don't update branch_id here to maintain the manager's branch assignment
         })
         .eq('id', selectedManager.id);
       
@@ -264,6 +250,11 @@ const ManagersPage = () => {
     setSelectedManager(manager);
     await fetchManagerSocieties(manager.id);
     setIsInfoDialogOpen(true);
+  };
+
+  const handleRowClick = (manager: any) => {
+    setSelectedManager(manager);
+    setIsDetailDialogOpen(true);
   };
 
   const confirmDelete = async () => {
@@ -372,7 +363,11 @@ const ManagersPage = () => {
                 </thead>
                 <tbody>
                   {managers.map((manager) => (
-                    <tr key={manager.id} className="border-b last:border-0 hover:bg-muted/50">
+                    <tr 
+                      key={manager.id} 
+                      className="border-b last:border-0 hover:bg-muted/50 cursor-pointer" 
+                      onClick={() => handleRowClick(manager)}
+                    >
                       <td className="py-3 flex items-center">
                         <User className="h-4 w-4 mr-2 text-muted-foreground" />
                         {manager.name}
@@ -389,7 +384,7 @@ const ManagersPage = () => {
                       </td>
                       <td className="py-3">{manager.last_login ? new Date(manager.last_login).toLocaleDateString() : 'Never'}</td>
                       {isAdmin && (
-                        <td className="py-3">
+                        <td className="py-3" onClick={(e) => e.stopPropagation()}>
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
                               <Button variant="outline" size="sm">
@@ -421,6 +416,12 @@ const ManagersPage = () => {
           )}
         </div>
       </div>
+
+      <ManagerDetailDialog
+        isOpen={isDetailDialogOpen}
+        onClose={() => setIsDetailDialogOpen(false)}
+        manager={selectedManager}
+      />
 
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent className="sm:max-w-md">
@@ -617,68 +618,6 @@ const ManagersPage = () => {
               </Button>
               <Button variant="destructive" onClick={confirmDelete} disabled={isLoading}>
                 {isLoading ? 'Deleting...' : 'Delete Manager'}
-              </Button>
-            </DialogFooter>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={isInfoDialogOpen} onOpenChange={setIsInfoDialogOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Manager Information</DialogTitle>
-            <DialogDescription>
-              Details about the selected manager.
-            </DialogDescription>
-          </DialogHeader>
-          
-          <div className="py-4 space-y-4">
-            {selectedManager && (
-              <div className="space-y-2">
-                <h4 className="font-medium">Personal Information</h4>
-                <p><strong>Name:</strong> {selectedManager.name}</p>
-                <p><strong>Email:</strong> {selectedManager.email}</p>
-                <p><strong>Phone:</strong> {selectedManager.phone || 'Not provided'}</p>
-                <p><strong>Status:</strong> {selectedManager.active ? 'Active' : 'Pending'}</p>
-                <p><strong>Last Login:</strong> {selectedManager.last_login ? new Date(selectedManager.last_login).toLocaleString() : 'Never'}</p>
-                
-                <h4 className="font-medium mt-4">Assigned Societies</h4>
-                {managerSocieties.length > 0 ? (
-                  <div className="border rounded overflow-hidden">
-                    <table className="w-full text-sm">
-                      <thead className="bg-muted">
-                        <tr>
-                          <th className="px-4 py-2 text-left">Society Name</th>
-                          <th className="px-4 py-2 text-left">Status</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {managerSocieties.map(society => (
-                          <tr key={society.id} className="border-t">
-                            <td className="px-4 py-2">{society.name}</td>
-                            <td className="px-4 py-2">
-                              <span className={`inline-block px-2 py-1 rounded-full text-xs ${
-                                society.status === 'active' 
-                                  ? 'bg-green-100 text-green-800'
-                                  : 'bg-amber-100 text-amber-800'
-                              }`}>
-                                {society.status}
-                              </span>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                ) : (
-                  <p className="text-muted-foreground">No societies assigned to this manager.</p>
-                )}
-              </div>
-            )}
-            
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setIsInfoDialogOpen(false)}>
-                Close
               </Button>
             </DialogFooter>
           </div>

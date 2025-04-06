@@ -176,6 +176,18 @@ export function MemberDetailDialog({ isOpen, onClose, member }: MemberDetailDial
     }
   };
 
+  // Determine the current user role (SCT, COMMITTEE, MEMBER, etc.)
+  const getUserRole = () => {
+    if (!roleHistory || roleHistory.length === 0) return 'Regular Member';
+    
+    // Sort by date descending and get the most recent role
+    const sortedRoles = [...roleHistory].sort((a, b) => 
+      new Date(b.date).getTime() - new Date(a.date).getTime()
+    );
+    
+    return sortedRoles[0].role || 'Regular Member';
+  };
+
   const navigationItems = [
     { id: 'details', label: 'Flat Details', icon: Home },
     { id: 'family', label: 'Family Members', icon: Users },
@@ -795,7 +807,7 @@ export function MemberDetailDialog({ isOpen, onClose, member }: MemberDetailDial
                         <TableCell>{formatDate(record.buying_date)}</TableCell>
                         <TableCell>{formatDate(record.transfer_date)}</TableCell>
                         <TableCell>
-                          {record.status ? record.status : (record.transfer_date ? 'Sold' : 'Current')}
+                          {record.transfer_date ? 'Sold' : 'Current'}
                         </TableCell>
                         <TableCell>{record.has_documents ? 'Yes' : 'No'}</TableCell>
                         <TableCell>
@@ -825,12 +837,29 @@ export function MemberDetailDialog({ isOpen, onClose, member }: MemberDetailDial
           )}
 
           {activeSection === 'roles' && (
-            <div className="space-y-4">
-              <div className="bg-muted p-4 rounded-md mb-4">
-                <h3 className="font-medium mb-2">User Role</h3>
-                <p className="font-medium capitalize">{editedMember?.member_type || 'Regular Member'}</p>
+            <div className="space-y-6">
+              {/* Current Status Section */}
+              <div className="bg-muted p-4 rounded-md mb-4 space-y-4">
+                <div>
+                  <h3 className="font-medium mb-2">Current Owner Status</h3>
+                  <p className="font-medium capitalize">
+                    <Badge className="mr-2">
+                      {editedMember?.member_type || 'Owner'}
+                    </Badge>
+                  </p>
+                </div>
+                
+                <div>
+                  <h3 className="font-medium mb-2">User Role</h3>
+                  <p className="font-medium capitalize">
+                    <Badge variant="outline" className="mr-2">
+                      {getUserRole()}
+                    </Badge>
+                  </p>
+                </div>
               </div>
               
+              <h3 className="font-medium">Role History</h3>
               {roleHistory.length > 0 ? (
                 <Table>
                   <TableHeader>

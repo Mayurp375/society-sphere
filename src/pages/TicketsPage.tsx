@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from 'react';
 import { Ticket, Plus, MessageCircle, Clock } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -44,8 +45,27 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import {
+  Drawer,
+  DrawerTrigger,
+  DrawerContent,
+  DrawerHeader,
+  DrawerTitle,
+  DrawerDescription,
+  DrawerFooter,
+  DrawerClose,
+} from "@/components/ui/drawer";
 
-const formSchema = z.object({
+// Create separate schemas for different user roles
+const memberFormSchema = z.object({
+  title: z.string().min(5, { message: "Title must be at least 5 characters" }),
+  description: z.string().min(10, { message: "Description must be at least 10 characters" }),
+  location_of_issue: z.string().min(1, { message: "Location of issue is required" }),
+  wing_no: z.string().optional(),
+  flat_no: z.string().optional(),
+});
+
+const adminFormSchema = z.object({
   title: z.string().min(5, { message: "Title must be at least 5 characters" }),
   description: z.string().min(10, { message: "Description must be at least 10 characters" }),
   category: z.string().min(1, { message: "Category is required" }),
@@ -64,17 +84,25 @@ const TicketsPage = () => {
   const [filteredTickets, setFilteredTickets] = useState<TicketType[]>([]);
   const [societies, setSocieties] = useState<{ id: string; name: string }[]>([]);
   const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [selectedTicket, setSelectedTicket] = useState<TicketType | null>(null);
 
-  const isAdmin = user?.role === UserRole.ADMIN;
+  const isAdmin = user?.role === UserRole.ADMIN || user?.role === UserRole.MANAGER;
+  const isMember = user?.role === UserRole.SCT || user?.role === UserRole.COMMITTEE || user?.role === UserRole.MEMBER;
+
+  // Use the appropriate form schema based on user role
+  const formSchema = isAdmin ? adminFormSchema : memberFormSchema;
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
       title: '',
       description: '',
-      category: '',
-      priority: 'medium',
-      society_id: null,
+      ...(isAdmin ? { 
+        category: '',
+        priority: 'medium',
+        society_id: null 
+      } : {}),
       location_of_issue: '',
       wing_no: '',
       flat_no: '',
@@ -93,7 +121,7 @@ const TicketsPage = () => {
           society:society_id(id, name)
         `);
       
-      if (!isAdmin && user?.role !== UserRole.MANAGER) {
+      if (!isAdmin) {
         query = query.eq('created_by', user?.id || '');
       }
       
@@ -113,13 +141,25 @@ const TicketsPage = () => {
 
   const fetchSocieties = async () => {
     try {
-      const { data, error } = await getSocietiesTable()
-        .select('id, name')
-        .eq('status', 'active');
-      
-      if (error) throw error;
-      
-      setSocieties(data || []);
+      // For non-admin users, just fetch their society
+      if (isMember && user?.societyId) {
+        const { data, error } = await getSocietiesTable()
+          .select('id, name')
+          .eq('id', user.societyId)
+          .eq('status', 'active');
+        
+        if (error) throw error;
+        
+        setSocieties(data || []);
+      } else {
+        const { data, error } = await getSocietiesTable()
+          .select('id, name')
+          .eq('status', 'active');
+        
+        if (error) throw error;
+        
+        setSocieties(data || []);
+      }
     } catch (error: any) {
       console.error('Error fetching societies:', error);
     }
@@ -142,18 +182,30 @@ const TicketsPage = () => {
     try {
       setIsLoading(true);
       
-      const { error } = await getTicketsTable()
-        .insert({
-          title: values.title,
-          description: values.description,
-          category: values.category,
-          priority: values.priority,
-          society_id: values.society_id,
-          created_by: user?.id || '',
-          location_of_issue: values.location_of_issue,
-          wing_no: values.wing_no || null,
-          flat_no: values.flat_no || null,
-        });
+      const ticketData: any = {
+        title: values.title,
+        description: values.description,
+        created_by: user?.id || '',
+        location_of_issue: values.location_of_issue,
+        wing_no: values.wing_no || null,
+        flat_no: values.flat_no || null,
+      };
+      
+      // For admin users, add category, priority, and society_id
+      if (isAdmin) {
+        ticketData.category = (values as any).category;
+        ticketData.priority = (values as any).priority;
+        ticketData.society_id = (values as any).society_id;
+      } 
+      // For non-admin users, use their society ID
+      else if (isMember && user?.societyId) {
+        ticketData.society_id = user.societyId;
+        // Set default values that will be updated by managers later
+        ticketData.category = 'pending';
+        ticketData.priority = 'medium';
+      }
+      
+      const { error } = await getTicketsTable().insert(ticketData);
       
       if (error) throw error;
       
@@ -167,6 +219,11 @@ const TicketsPage = () => {
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const handleTicketClick = (ticket: TicketType) => {
+    setSelectedTicket(ticket);
+    setIsDrawerOpen(true);
   };
 
   const formatDate = (dateString: string | null) => {
@@ -266,7 +323,7 @@ const TicketsPage = () => {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {filteredTickets.map(ticket => (
-              <Card key={ticket.id} className="overflow-hidden">
+              <Card key={ticket.id} className="overflow-hidden cursor-pointer hover:bg-muted/50 transition-colors" onClick={() => handleTicketClick(ticket)}>
                 <CardHeader className="pb-3">
                   <div className="flex justify-between items-start">
                     <div>
@@ -361,92 +418,97 @@ const TicketsPage = () => {
                 )}
               />
               
-              <div className="grid grid-cols-2 gap-4">
-                <FormField
-                  control={form.control}
-                  name="category"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Category</FormLabel>
-                      <Select 
-                        value={field.value}
-                        onValueChange={field.onChange}
-                      >
-                        <FormControl>
-                          <SelectTrigger>
-                            <SelectValue placeholder="Select category" />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          <SelectItem value="maintenance">Maintenance</SelectItem>
-                          <SelectItem value="utility">Utility</SelectItem>
-                          <SelectItem value="security">Security</SelectItem>
-                          <SelectItem value="cleanliness">Cleanliness</SelectItem>
-                          <SelectItem value="noise">Noise Complaint</SelectItem>
-                          <SelectItem value="parking">Parking</SelectItem>
-                          <SelectItem value="other">Other</SelectItem>
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                
-                <FormField
-                  control={form.control}
-                  name="priority"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Priority</FormLabel>
-                      <Select 
-                        value={field.value}
-                        onValueChange={field.onChange}
-                      >
-                        <FormControl>
-                          <SelectTrigger>
-                            <SelectValue placeholder="Select priority" />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          <SelectItem value="low">Low</SelectItem>
-                          <SelectItem value="medium">Medium</SelectItem>
-                          <SelectItem value="high">High</SelectItem>
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
-              
-              <FormField
-                control={form.control}
-                name="society_id"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Society (Optional)</FormLabel>
-                    <Select 
-                      value={field.value || undefined}
-                      onValueChange={(value) => field.onChange(value === "none" ? null : value)}
-                    >
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select a society (optional)" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value="none">Not Society Specific</SelectItem>
-                        {societies.map((society) => (
-                          <SelectItem key={society.id} value={society.id}>
-                            {society.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+              {/* Only show category, priority and society fields for admin users */}
+              {isAdmin && (
+                <>
+                  <div className="grid grid-cols-2 gap-4">
+                    <FormField
+                      control={form.control}
+                      name="category"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Category</FormLabel>
+                          <Select 
+                            value={field.value}
+                            onValueChange={field.onChange}
+                          >
+                            <FormControl>
+                              <SelectTrigger>
+                                <SelectValue placeholder="Select category" />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              <SelectItem value="maintenance">Maintenance</SelectItem>
+                              <SelectItem value="utility">Utility</SelectItem>
+                              <SelectItem value="security">Security</SelectItem>
+                              <SelectItem value="cleanliness">Cleanliness</SelectItem>
+                              <SelectItem value="noise">Noise Complaint</SelectItem>
+                              <SelectItem value="parking">Parking</SelectItem>
+                              <SelectItem value="other">Other</SelectItem>
+                            </SelectContent>
+                          </Select>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    
+                    <FormField
+                      control={form.control}
+                      name="priority"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Priority</FormLabel>
+                          <Select 
+                            value={field.value}
+                            onValueChange={field.onChange}
+                          >
+                            <FormControl>
+                              <SelectTrigger>
+                                <SelectValue placeholder="Select priority" />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              <SelectItem value="low">Low</SelectItem>
+                              <SelectItem value="medium">Medium</SelectItem>
+                              <SelectItem value="high">High</SelectItem>
+                            </SelectContent>
+                          </Select>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                  
+                  <FormField
+                    control={form.control}
+                    name="society_id"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Society (Optional)</FormLabel>
+                        <Select 
+                          value={field.value || undefined}
+                          onValueChange={(value) => field.onChange(value === "none" ? null : value)}
+                        >
+                          <FormControl>
+                            <SelectTrigger>
+                              <SelectValue placeholder="Select a society (optional)" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="none">Not Society Specific</SelectItem>
+                            {societies.map((society) => (
+                              <SelectItem key={society.id} value={society.id}>
+                                {society.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </>
+              )}
               
               <FormField
                 control={form.control}
@@ -492,6 +554,12 @@ const TicketsPage = () => {
                 />
               </div>
               
+              {isMember && user?.societyId && (
+                <div className="text-sm bg-blue-50 text-blue-800 p-2 rounded">
+                  Your ticket will be automatically assigned to your society.
+                </div>
+              )}
+              
               <DialogFooter className="pt-4">
                 <Button variant="outline" type="button" onClick={() => setIsDialogOpen(false)} disabled={isLoading}>
                   Cancel
@@ -504,6 +572,128 @@ const TicketsPage = () => {
           </Form>
         </DialogContent>
       </Dialog>
+      
+      {/* Ticket Detail Drawer */}
+      <Drawer open={isDrawerOpen} onOpenChange={setIsDrawerOpen}>
+        <DrawerContent>
+          <div className="mx-auto w-full max-w-3xl">
+            <DrawerHeader>
+              <DrawerTitle className="text-xl font-semibold">{selectedTicket?.title}</DrawerTitle>
+              <DrawerDescription>
+                Ticket #{selectedTicket?.id?.substring(0, 8)}
+              </DrawerDescription>
+            </DrawerHeader>
+            
+            {selectedTicket && (
+              <div className="p-6">
+                <div className="flex justify-between items-center mb-4">
+                  <Badge className={getStatusColor(selectedTicket.status)}>
+                    {selectedTicket.status.charAt(0).toUpperCase() + selectedTicket.status.slice(1)}
+                  </Badge>
+                  <span className={`px-2 py-1 rounded-full text-sm ${getPriorityColor(selectedTicket.priority)}`}>
+                    {selectedTicket.priority}
+                  </span>
+                </div>
+                
+                <div className="space-y-6">
+                  <div>
+                    <h3 className="text-sm font-medium text-muted-foreground">Description</h3>
+                    <p className="mt-1">{selectedTicket.description}</p>
+                  </div>
+                  
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <h3 className="text-sm font-medium text-muted-foreground">Category</h3>
+                      <p className="mt-1 capitalize">
+                        {selectedTicket.category === 'pending' ? 'Pending Category' : selectedTicket.category}
+                      </p>
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-medium text-muted-foreground">Location</h3>
+                      <p className="mt-1">{selectedTicket.location_of_issue}</p>
+                    </div>
+                    
+                    {selectedTicket.wing_no && (
+                      <div>
+                        <h3 className="text-sm font-medium text-muted-foreground">Wing/Building</h3>
+                        <p className="mt-1">{selectedTicket.wing_no}</p>
+                      </div>
+                    )}
+                    
+                    {selectedTicket.flat_no && (
+                      <div>
+                        <h3 className="text-sm font-medium text-muted-foreground">Flat Number</h3>
+                        <p className="mt-1">{selectedTicket.flat_no}</p>
+                      </div>
+                    )}
+                    
+                    <div>
+                      <h3 className="text-sm font-medium text-muted-foreground">Created By</h3>
+                      <p className="mt-1">{(selectedTicket as any).creator?.name || 'Unknown'}</p>
+                    </div>
+                    
+                    <div>
+                      <h3 className="text-sm font-medium text-muted-foreground">Created On</h3>
+                      <p className="mt-1">{formatDate(selectedTicket.created_at)}</p>
+                    </div>
+                    
+                    <div>
+                      <h3 className="text-sm font-medium text-muted-foreground">Society</h3>
+                      <p className="mt-1">{(selectedTicket as any).society?.name || 'Not Specified'}</p>
+                    </div>
+                    
+                    <div>
+                      <h3 className="text-sm font-medium text-muted-foreground">Assigned To</h3>
+                      <p className="mt-1">{(selectedTicket as any).assignee?.name || 'Not Assigned'}</p>
+                    </div>
+                  </div>
+                  
+                  {isAdmin && (
+                    <div className="pt-4">
+                      <h3 className="text-sm font-medium mb-2">Manage Ticket</h3>
+                      <div className="flex space-x-2">
+                        {selectedTicket.status === 'open' && (
+                          <Button size="sm" variant="outline">
+                            Mark In Progress
+                          </Button>
+                        )}
+                        
+                        {(selectedTicket.status === 'open' || selectedTicket.status === 'in-progress') && (
+                          <Button size="sm" variant="outline" className="text-green-600">
+                            Mark Resolved
+                          </Button>
+                        )}
+                        
+                        {selectedTicket.status === 'resolved' && (
+                          <Button size="sm" variant="outline" className="text-gray-600">
+                            Close Ticket
+                          </Button>
+                        )}
+                        
+                        <Button size="sm" variant="outline" className="text-blue-600 ml-auto">
+                          Assign
+                        </Button>
+                        
+                        {selectedTicket.category === 'pending' && (
+                          <Button size="sm" variant="outline" className="text-amber-600">
+                            Set Category
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+            
+            <DrawerFooter>
+              <DrawerClose asChild>
+                <Button variant="outline">Close</Button>
+              </DrawerClose>
+            </DrawerFooter>
+          </div>
+        </DrawerContent>
+      </Drawer>
     </PageLayout>
   );
 };
