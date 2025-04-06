@@ -150,6 +150,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       
       console.log("Supabase login successful:", data);
       
+      // Find if user is associated with a society as a member
+      let societyId = null;
+      if (data.role === 'MEMBER' || data.role === 'SCT' || data.role === 'COMMITTEE') {
+        const { data: memberData } = await supabase
+          .from('society_members')
+          .select('society_id')
+          .eq('email', userIdOrEmail)
+          .limit(1);
+          
+        if (memberData && memberData.length > 0) {
+          societyId = memberData[0].society_id;
+          console.log("Found member's society:", societyId);
+        }
+      }
+      
       // Update last login timestamp
       await supabase
         .from('auth_users')
@@ -163,7 +178,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         name: data.name,
         role: mapStringToUserRole(data.role),
         branchId: data.branch_id,
-        societyId: null // Fixed: This field wasn't in the auth_users table
+        societyId: societyId
       };
       
       // Store user in state and localStorage

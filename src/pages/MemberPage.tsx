@@ -46,7 +46,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { supabase } from '@/integrations/supabase/client';
+import { supabase, registerMemberAsUser } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { SocietyMember } from '@/lib/database.types';
 import CsvImporter from '@/components/data/CsvImporter';
@@ -286,6 +286,24 @@ const MemberPage = () => {
         .select();
       
       if (error) throw error;
+      
+      if (values.email) {
+        const { data: societyData } = await supabase
+          .from('societies')
+          .select('branch_id')
+          .eq('id', values.society_id)
+          .single();
+          
+        if (societyData) {
+          await registerMemberAsUser({
+            email: values.email,
+            name: values.member_type === 'owner' ? values.flat_owner_name : values.tenant_name || values.flat_owner_name,
+            branch_id: societyData.branch_id,
+            society_id: values.society_id
+          });
+        }
+      }
+      
       return data[0];
     },
     onSuccess: () => {
@@ -443,6 +461,23 @@ const MemberPage = () => {
         .insert(membersToImport);
       
       if (error) throw error;
+      
+      const { data: societyData } = await supabase
+        .from('societies')
+        .select('branch_id')
+        .eq('id', selectedSociety)
+        .single();
+        
+      if (societyData) {
+        for (const member of membersToImport.filter(m => m.email)) {
+          await registerMemberAsUser({
+            email: member.email,
+            name: member.member_type === 'owner' ? member.flat_owner_name : member.tenant_name || member.flat_owner_name,
+            branch_id: societyData.branch_id,
+            society_id: selectedSociety
+          });
+        }
+      }
       
       queryClient.invalidateQueries({ queryKey: ['members', selectedSociety] });
       toast.success(`Successfully imported ${membersToImport.length} members`);
