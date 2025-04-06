@@ -39,9 +39,9 @@ const App = () => {
     <React.StrictMode>
       <QueryClientProvider client={queryClient}>
         <BrowserRouter>
-          <AuthProvider>
-            <SystemRulesProvider>
-              <TooltipProvider>
+          <TooltipProvider>
+            <AuthProvider>
+              <SystemRulesProvider>
                 <Toaster />
                 <SonnerToaster />
                 <Routes>
@@ -99,9 +99,9 @@ const App = () => {
                   {/* Catch-all route */}
                   <Route path="*" element={<NotFound />} />
                 </Routes>
-              </TooltipProvider>
-            </SystemRulesProvider>
-          </AuthProvider>
+              </SystemRulesProvider>
+            </AuthProvider>
+          </TooltipProvider>
         </BrowserRouter>
       </QueryClientProvider>
     </React.StrictMode>
