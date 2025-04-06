@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from 'react';
 import { Ticket, Plus, MessageCircle, Clock } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -55,24 +56,29 @@ import {
   DrawerClose,
 } from "@/components/ui/drawer";
 
-const memberFormSchema = z.object({
+// Define the base schema with fields common to all roles
+const baseFormSchema = {
   title: z.string().min(5, { message: "Title must be at least 5 characters" }),
   description: z.string().min(10, { message: "Description must be at least 10 characters" }),
   location_of_issue: z.string().min(1, { message: "Location of issue is required" }),
   wing_no: z.string().optional(),
   flat_no: z.string().optional(),
-});
+};
 
+// Member form schema only includes the base fields
+const memberFormSchema = z.object(baseFormSchema);
+
+// Admin form schema extends the base schema with additional fields
 const adminFormSchema = z.object({
-  title: z.string().min(5, { message: "Title must be at least 5 characters" }),
-  description: z.string().min(10, { message: "Description must be at least 10 characters" }),
+  ...baseFormSchema,
   category: z.string().min(1, { message: "Category is required" }),
   priority: z.string().min(1, { message: "Priority is required" }),
   society_id: z.string().nullable(),
-  location_of_issue: z.string().min(1, { message: "Location of issue is required" }),
-  wing_no: z.string().optional(),
-  flat_no: z.string().optional(),
 });
+
+// Separate types for member and admin forms
+type MemberFormValues = z.infer<typeof memberFormSchema>;
+type AdminFormValues = z.infer<typeof adminFormSchema>;
 
 const TicketsPage = () => {
   const { user } = useAuth();
@@ -88,25 +94,34 @@ const TicketsPage = () => {
   const isAdmin = user?.role === UserRole.ADMIN || user?.role === UserRole.MANAGER;
   const isMember = user?.role === UserRole.SCT || user?.role === UserRole.COMMITTEE || user?.role === UserRole.MEMBER;
 
-  const formSchema = isAdmin ? adminFormSchema : memberFormSchema;
-
-  type FormValues = z.infer<typeof formSchema>;
-
-  const form = useForm<FormValues>({
-    resolver: zodResolver(formSchema),
+  // Use the admin form for admin users and member form for members
+  const adminForm = useForm<AdminFormValues>({
+    resolver: zodResolver(adminFormSchema),
     defaultValues: {
       title: '',
       description: '',
-      ...(isAdmin ? { 
-        category: '',
-        priority: 'medium',
-        society_id: null 
-      } : {}),
+      category: '',
+      priority: 'medium',
+      society_id: null,
       location_of_issue: '',
       wing_no: '',
       flat_no: '',
     },
   });
+
+  const memberForm = useForm<MemberFormValues>({
+    resolver: zodResolver(memberFormSchema),
+    defaultValues: {
+      title: '',
+      description: '',
+      location_of_issue: '',
+      wing_no: '',
+      flat_no: '',
+    },
+  });
+
+  // Use the appropriate form based on user role
+  const form = isAdmin ? adminForm : memberForm;
 
   const fetchTickets = async () => {
     try {
@@ -176,10 +191,12 @@ const TicketsPage = () => {
     }
   }, [statusFilter, tickets]);
 
-  const onSubmit = async (values: FormValues) => {
+  // Handle form submission with proper typing
+  const onSubmit = async (values: MemberFormValues | AdminFormValues) => {
     try {
       setIsLoading(true);
       
+      // Create the base ticket data
       const ticketData: any = {
         title: values.title,
         description: values.description,
@@ -190,11 +207,14 @@ const TicketsPage = () => {
       };
       
       if (isAdmin) {
-        ticketData.category = (values as any).category;
-        ticketData.priority = (values as any).priority;
-        ticketData.society_id = (values as any).society_id;
+        // For admin form, add the admin-specific fields
+        const adminValues = values as AdminFormValues;
+        ticketData.category = adminValues.category;
+        ticketData.priority = adminValues.priority;
+        ticketData.society_id = adminValues.society_id;
       } 
       else if (isMember && user?.societyId) {
+        // For member form, set default values
         ticketData.society_id = user.societyId;
         ticketData.category = 'pending';
         ticketData.priority = 'medium';
@@ -417,7 +437,7 @@ const TicketsPage = () => {
                 <>
                   <div className="grid grid-cols-2 gap-4">
                     <FormField
-                      control={form.control}
+                      control={adminForm.control}
                       name="category"
                       render={({ field }) => (
                         <FormItem>
@@ -447,7 +467,7 @@ const TicketsPage = () => {
                     />
                     
                     <FormField
-                      control={form.control}
+                      control={adminForm.control}
                       name="priority"
                       render={({ field }) => (
                         <FormItem>
@@ -474,7 +494,7 @@ const TicketsPage = () => {
                   </div>
                   
                   <FormField
-                    control={form.control}
+                    control={adminForm.control}
                     name="society_id"
                     render={({ field }) => (
                       <FormItem>
