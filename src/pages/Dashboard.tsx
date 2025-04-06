@@ -26,45 +26,76 @@ const Dashboard = () => {
     const fetchDashboardData = async () => {
       setIsLoading(true);
       try {
-        // Fetch societies
-        const { data: societiesData, error: societiesError } = await supabase
-          .from('societies')
-          .select('*')
-          .eq('status', 'active');
+        let societiesQuery = supabase.from('societies').select('*');
+        
+        // Apply branch and role-based filtering
+        if (user) {
+          // For managers, only show societies assigned to them
+          if (user.role === UserRole.MANAGER && user.societyId) {
+            societiesQuery = societiesQuery.eq('id', user.societyId);
+          } 
+          // For admins or super admins with branch filter
+          else if ((user.role === UserRole.ADMIN || user.role === UserRole.SUPER_ADMIN) && user.branchId) {
+            societiesQuery = societiesQuery.eq('branch_id', user.branchId);
+          }
+          
+          // Only show active societies
+          societiesQuery = societiesQuery.eq('status', 'active');
+        }
+        
+        const { data: societiesData, error: societiesError } = await societiesQuery;
         
         if (societiesError) throw societiesError;
         setSocieties(societiesData || []);
         
-        // Fetch members if user is manager or admin
-        if (user && (user.role === UserRole.MANAGER || user.role === UserRole.ADMIN || user.role === UserRole.SUPER_ADMIN)) {
-          const { data: membersData, error: membersError } = await supabase
-            .from('society_members')
-            .select('*')
-            .eq('status', 'active')
-            .limit(10);
+        // Get society IDs for additional queries
+        const societyIds = societiesData?.map(society => society.id) || [];
+        
+        // Fetch members with filtering
+        if (user && societyIds.length > 0 && 
+            (user.role === UserRole.MANAGER || user.role === UserRole.ADMIN || 
+             user.role === UserRole.SUPER_ADMIN)) {
+          let membersQuery = supabase.from('society_members').select('*').eq('status', 'active');
+          
+          // Filter by societies
+          if (societyIds.length > 0) {
+            membersQuery = membersQuery.in('society_id', societyIds);
+          }
+          
+          const { data: membersData, error: membersError } = await membersQuery.limit(10);
           
           if (membersError) throw membersError;
           setMembers(membersData || []);
         }
         
-        // Fetch upcoming events
-        const { data: eventsData, error: eventsError } = await supabase
-          .from('events')
+        // Fetch upcoming events with filtering
+        let eventsQuery = supabase.from('events')
           .select('*')
           .gte('start_date', new Date().toISOString())
-          .order('start_date', { ascending: true })
-          .limit(5);
+          .order('start_date', { ascending: true });
+        
+        // Filter events by society if applicable
+        if (societyIds.length > 0) {
+          eventsQuery = eventsQuery.in('society_id', societyIds);
+        }
+        
+        const { data: eventsData, error: eventsError } = await eventsQuery.limit(5);
         
         if (eventsError) throw eventsError;
         setEvents(eventsData || []);
         
-        // Fetch open tickets
-        const { data: ticketsData, error: ticketsError } = await supabase
-          .from('tickets')
+        // Fetch open tickets with filtering
+        let ticketsQuery = supabase.from('tickets')
           .select('*')
           .in('status', ['open', 'in_progress'])
-          .order('created_at', { ascending: false })
-          .limit(5);
+          .order('created_at', { ascending: false });
+        
+        // Filter tickets by society if applicable
+        if (societyIds.length > 0) {
+          ticketsQuery = ticketsQuery.in('society_id', societyIds);
+        }
+        
+        const { data: ticketsData, error: ticketsError } = await ticketsQuery.limit(5);
         
         if (ticketsError) throw ticketsError;
         setTickets(ticketsData || []);
@@ -131,7 +162,11 @@ const Dashboard = () => {
               <CardContent>
                 <div className="text-2xl font-bold">{societies.length}</div>
                 <p className="text-xs text-muted-foreground">
-                  Active societies in the system
+                  {user?.role === UserRole.MANAGER 
+                    ? 'Societies assigned to you' 
+                    : user?.branchId 
+                      ? `Societies in branch ${user.branchId}` 
+                      : 'Active societies in the system'}
                 </p>
               </CardContent>
             </Card>
@@ -146,7 +181,11 @@ const Dashboard = () => {
               <CardContent>
                 <div className="text-2xl font-bold">{members.length}</div>
                 <p className="text-xs text-muted-foreground">
-                  Active society members
+                  {user?.role === UserRole.MANAGER 
+                    ? 'Members in your societies' 
+                    : user?.branchId 
+                      ? `Members in branch ${user.branchId} societies` 
+                      : 'Active society members'}
                 </p>
               </CardContent>
             </Card>
@@ -161,7 +200,11 @@ const Dashboard = () => {
               <CardContent>
                 <div className="text-2xl font-bold">{events.length}</div>
                 <p className="text-xs text-muted-foreground">
-                  Events scheduled in the future
+                  {user?.role === UserRole.MANAGER 
+                    ? 'Events in your societies' 
+                    : user?.branchId 
+                      ? `Events in branch ${user.branchId} societies` 
+                      : 'Events scheduled in the future'}
                 </p>
               </CardContent>
             </Card>
@@ -176,7 +219,11 @@ const Dashboard = () => {
               <CardContent>
                 <div className="text-2xl font-bold">{tickets.length}</div>
                 <p className="text-xs text-muted-foreground">
-                  Tickets requiring attention
+                  {user?.role === UserRole.MANAGER 
+                    ? 'Tickets in your societies' 
+                    : user?.branchId 
+                      ? `Tickets in branch ${user.branchId} societies` 
+                      : 'Tickets requiring attention'}
                 </p>
               </CardContent>
             </Card>
