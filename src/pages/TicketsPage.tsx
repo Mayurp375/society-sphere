@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { Ticket, Plus, MessageCircle, Clock } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -56,7 +55,6 @@ import {
   DrawerClose,
 } from "@/components/ui/drawer";
 
-// Create separate schemas for different user roles
 const memberFormSchema = z.object({
   title: z.string().min(5, { message: "Title must be at least 5 characters" }),
   description: z.string().min(10, { message: "Description must be at least 10 characters" }),
@@ -90,10 +88,11 @@ const TicketsPage = () => {
   const isAdmin = user?.role === UserRole.ADMIN || user?.role === UserRole.MANAGER;
   const isMember = user?.role === UserRole.SCT || user?.role === UserRole.COMMITTEE || user?.role === UserRole.MEMBER;
 
-  // Use the appropriate form schema based on user role
   const formSchema = isAdmin ? adminFormSchema : memberFormSchema;
 
-  const form = useForm<z.infer<typeof formSchema>>({
+  type FormValues = z.infer<typeof formSchema>;
+
+  const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
       title: '',
@@ -141,7 +140,6 @@ const TicketsPage = () => {
 
   const fetchSocieties = async () => {
     try {
-      // For non-admin users, just fetch their society
       if (isMember && user?.societyId) {
         const { data, error } = await getSocietiesTable()
           .select('id, name')
@@ -178,7 +176,7 @@ const TicketsPage = () => {
     }
   }, [statusFilter, tickets]);
 
-  const onSubmit = async (values: z.infer<typeof formSchema>) => {
+  const onSubmit = async (values: FormValues) => {
     try {
       setIsLoading(true);
       
@@ -191,16 +189,13 @@ const TicketsPage = () => {
         flat_no: values.flat_no || null,
       };
       
-      // For admin users, add category, priority, and society_id
       if (isAdmin) {
         ticketData.category = (values as any).category;
         ticketData.priority = (values as any).priority;
         ticketData.society_id = (values as any).society_id;
       } 
-      // For non-admin users, use their society ID
       else if (isMember && user?.societyId) {
         ticketData.society_id = user.societyId;
-        // Set default values that will be updated by managers later
         ticketData.category = 'pending';
         ticketData.priority = 'medium';
       }
@@ -418,7 +413,6 @@ const TicketsPage = () => {
                 )}
               />
               
-              {/* Only show category, priority and society fields for admin users */}
               {isAdmin && (
                 <>
                   <div className="grid grid-cols-2 gap-4">
@@ -573,7 +567,6 @@ const TicketsPage = () => {
         </DialogContent>
       </Dialog>
       
-      {/* Ticket Detail Drawer */}
       <Drawer open={isDrawerOpen} onOpenChange={setIsDrawerOpen}>
         <DrawerContent>
           <div className="mx-auto w-full max-w-3xl">
@@ -610,7 +603,7 @@ const TicketsPage = () => {
                     </div>
                     <div>
                       <h3 className="text-sm font-medium text-muted-foreground">Location</h3>
-                      <p className="mt-1">{selectedTicket.location_of_issue}</p>
+                      <p className="mt-1">{selectedTicket.location_of_issue || 'Not specified'}</p>
                     </div>
                     
                     {selectedTicket.wing_no && (

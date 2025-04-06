@@ -1,3 +1,4 @@
+
 export interface Society {
   id: string;
   name: string;
@@ -68,6 +69,9 @@ export interface Ticket {
   assigned_to: string | null;
   created_at: string | null;
   updated_at: string | null;
+  location_of_issue?: string | null;
+  wing_no?: string | null;
+  flat_no?: string | null;
 }
 
 export interface Contact {
