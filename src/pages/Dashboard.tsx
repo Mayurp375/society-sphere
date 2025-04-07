@@ -213,9 +213,6 @@ const Dashboard = () => {
     // Get society IDs for additional queries
     const societyIds = societiesData?.map(society => society.id) || [];
     
-    // Continue with members, events, tickets queries as in fetchAdminData
-    // ... similar code as in fetchAdminData but filtered by manager's societies
-    
     // Fetch members with filtering
     if (societyIds.length > 0) {
       let membersQuery = supabase.from('society_members').select('*').eq('status', 'active');
@@ -276,9 +273,6 @@ const Dashboard = () => {
     
     if (societiesError) throw societiesError;
     setSocieties(societiesData || []);
-    
-    // Similarly fetch other data filtered by society
-    // ... similar to fetchManagerData but filtered by user's society
     
     // Fetch members with filtering
     let membersQuery = supabase.from('society_members')
@@ -904,4 +898,15 @@ const Dashboard = () => {
                     <Button 
                       variant="ghost" 
                       size="sm"
-                      onClick={() => navigate(`/soci
+                      onClick={() => navigate(`/societies/${society.id}`)}
+                    >
+                      View
+                    </Button>
+                  </div>
+                ))}
+                <Button 
+                  variant="outline" 
+                  className="w-full" 
+                  onClick={() => navigate('/societies')}
+                >
+                  Manage Societies
