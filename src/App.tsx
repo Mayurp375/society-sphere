@@ -11,6 +11,7 @@ import { UserRole } from "./lib/types";
 import ProtectedRoute from "./components/ProtectedRoute";
 
 // Pages
+import Index from "./pages/Index";
 import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
 import NotFound from "./pages/NotFound";
@@ -45,8 +46,8 @@ const App = () => {
                 <Toaster />
                 <SonnerToaster />
                 <Routes>
-                  {/* Redirect root to login or dashboard based on auth */}
-                  <Route path="/" element={<Navigate to="/login" replace />} />
+                  {/* Index page */}
+                  <Route path="/" element={<Index />} />
                   
                   {/* Public routes */}
                   <Route path="/login" element={<Login />} />
