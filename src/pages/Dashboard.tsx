@@ -870,7 +870,7 @@ const Dashboard = () => {
         </div>
       </TabsContent>
       
-      {/* Societies, Events, and Tickets tabs for Admin */}
+      {/* Societies Tab */}
       <TabsContent value="societies" className="space-y-4">
         <Card>
           <CardHeader>
@@ -910,3 +910,4 @@ const Dashboard = () => {
                   onClick={() => navigate('/societies')}
                 >
                   Manage Societies
+                </Button>
