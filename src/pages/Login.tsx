@@ -127,13 +127,6 @@ const Login = () => {
           </CardFooter>
         </form>
       </Card>
-
-      <div className="mt-8 text-center text-sm text-muted-foreground">
-        <div>Test accounts:</div>
-        <div>Super Admin: AbhiVD / Abhi@321 or MayurVP / Mayur@321</div>
-        <div>Admin: admin1@example.com / 1</div>
-        <div>Other roles: manager1@example.com, sct1@example.com, committee1@example.com, member1@example.com (all with password: 1)</div>
-      </div>
     </div>
   );
 };
