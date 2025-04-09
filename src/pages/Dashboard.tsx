@@ -1,11 +1,15 @@
-
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/lib/types';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from '@/hooks/use-toast';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { 
+  Tabs as TabsComponent, 
+  TabsContent, 
+  TabsList, 
+  TabsTrigger 
+} from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { 
   Calendar, Clock, Users, Home, FileText, Bell, AlertTriangle, 
@@ -500,7 +504,7 @@ const Dashboard = () => {
   };
 
   const renderSuperAdminDashboard = () => (
-    <Tabs defaultValue={activeTab} onValueChange={setActiveTab} className="space-y-4">
+    <TabsComponent defaultValue={activeTab} onValueChange={setActiveTab} className="space-y-4">
       <TabsList>
         <TabsTrigger value="overview">Overview</TabsTrigger>
         <TabsTrigger value="branches">Branches</TabsTrigger>
@@ -813,11 +817,11 @@ const Dashboard = () => {
           </CardContent>
         </Card>
       </TabsContent>
-    </Tabs>
+    </TabsComponent>
   );
 
   const renderAdminDashboard = () => (
-    <Tabs defaultValue={activeTab} onValueChange={setActiveTab} className="space-y-4">
+    <TabsComponent defaultValue={activeTab} onValueChange={setActiveTab} className="space-y-4">
       <TabsList>
         <TabsTrigger value="overview">Overview</TabsTrigger>
         <TabsTrigger value="societies">Societies</TabsTrigger>
@@ -1338,11 +1342,11 @@ const Dashboard = () => {
           </CardContent>
         </Card>
       </TabsContent>
-    </Tabs>
+    </TabsComponent>
   );
 
   const renderSctCommitteeDashboard = () => (
-    <Tabs defaultValue={activeTab} onValueChange={setActiveTab} className="space-y-4">
+    <TabsComponent defaultValue={activeTab} onValueChange={setActiveTab} className="space-y-4">
       <TabsList>
         <TabsTrigger value="overview">Overview</TabsTrigger>
         <TabsTrigger value="societies">Societies</TabsTrigger>
@@ -1827,11 +1831,11 @@ const Dashboard = () => {
           </CardContent>
         </Card>
       </TabsContent>
-    </Tabs>
+    </TabsComponent>
   );
 
   const renderMemberDashboard = () => (
-    <Tabs defaultValue={activeTab} onValueChange={setActiveTab} className="space-y-4">
+    <TabsComponent defaultValue={activeTab} onValueChange={setActiveTab} className="space-y-4">
       <TabsList>
         <TabsTrigger value="overview">Overview</TabsTrigger>
         <TabsTrigger value="events">Events</TabsTrigger>
@@ -2141,7 +2145,7 @@ const Dashboard = () => {
           </CardContent>
         </Card>
       </TabsContent>
-    </Tabs>
+    </TabsComponent>
   );
 
   return (
