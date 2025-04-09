@@ -16,14 +16,12 @@ import { formatDistanceToNow } from 'date-fns';
 import { useNavigate } from 'react-router-dom';
 import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from '@/components/ui/table';
 
-// Loading component for better UX during data fetching
 const LoadingSpinner = () => (
   <div className="flex justify-center py-8">
     <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent"></div>
   </div>
 );
 
-// Empty state component
 const EmptyState = ({ message }) => (
   <div className="py-8 text-center text-muted-foreground">
     {message}
@@ -54,7 +52,6 @@ const Dashboard = () => {
       try {
         if (!user) return;
         
-        // Determine which data to fetch based on user role
         if (user.role === UserRole.SUPER_ADMIN) {
           await fetchSuperAdminData();
         } else if (user.role === UserRole.ADMIN) {
@@ -81,38 +78,31 @@ const Dashboard = () => {
     fetchDashboardData();
   }, [user]);
 
-  // Super Admin data fetching
   const fetchSuperAdminData = async () => {
-    // Fetch branch statistics
     const { data: activeBranchesData, error: activeBranchesError } = await supabase
       .from('branches')
       .select('id')
       .eq('status', 'active');
     
-    // Fetch all societies count
     const { data: societiesData, error: societiesError } = await supabase
       .from('societies')
       .select('id');
     
-    // Fetch all users count
     const { data: usersData, error: usersError } = await supabase
       .from('auth_users')
       .select('id');
     
-    // Fetch all open tickets count
     const { data: openTicketsData, error: ticketsError } = await supabase
       .from('tickets')
       .select('id')
       .in('status', ['open', 'in_progress']);
     
-    // Fetch recent branches
     const { data: branchesData, error: branchesError } = await supabase
       .from('branches')
       .select('*')
       .order('id', { ascending: false })
       .limit(5);
     
-    // Fetch recent payments
     const { data: paymentsData, error: paymentsError } = await supabase
       .from('subscription_payments')
       .select('*, branches(name)')
@@ -132,7 +122,6 @@ const Dashboard = () => {
     if (paymentsData) setPayments(paymentsData);
   };
 
-  // Admin data fetching (branch-specific)
   const fetchAdminData = async () => {
     if (!user?.branchId) return;
 
@@ -146,14 +135,11 @@ const Dashboard = () => {
     if (societiesError) throw societiesError;
     setSocieties(societiesData || []);
     
-    // Get society IDs for additional queries
     const societyIds = societiesData?.map(society => society.id) || [];
     
-    // Fetch members with filtering
     if (societyIds.length > 0) {
       let membersQuery = supabase.from('society_members').select('*').eq('status', 'active');
       
-      // Filter by societies
       membersQuery = membersQuery.in('society_id', societyIds);
       
       const { data: membersData, error: membersError } = await membersQuery.limit(10);
@@ -162,13 +148,11 @@ const Dashboard = () => {
       setMembers(membersData || []);
     }
     
-    // Fetch upcoming events with filtering
     let eventsQuery = supabase.from('events')
       .select('*')
       .gte('start_date', new Date().toISOString())
       .order('start_date', { ascending: true });
     
-    // Filter events by society if applicable
     if (societyIds.length > 0) {
       eventsQuery = eventsQuery.in('society_id', societyIds);
     }
@@ -178,13 +162,11 @@ const Dashboard = () => {
     if (eventsError) throw eventsError;
     setEvents(eventsData || []);
     
-    // Fetch open tickets with filtering
     let ticketsQuery = supabase.from('tickets')
       .select('*')
       .in('status', ['open', 'in_progress'])
       .order('created_at', { ascending: false });
     
-    // Filter tickets by society if applicable
     if (societyIds.length > 0) {
       ticketsQuery = ticketsQuery.in('society_id', societyIds);
     }
@@ -195,11 +177,9 @@ const Dashboard = () => {
     setTickets(ticketsData || []);
   };
 
-  // Manager data fetching (society-specific)
   const fetchManagerData = async () => {
     if (!user?.societyId) return;
 
-    // Fetch manager's societies
     let societiesQuery = supabase.from('societies')
       .select('*')
       .eq('manager_id', user.id)
@@ -210,14 +190,11 @@ const Dashboard = () => {
     if (societiesError) throw societiesError;
     setSocieties(societiesData || []);
     
-    // Get society IDs for additional queries
     const societyIds = societiesData?.map(society => society.id) || [];
     
-    // Fetch members with filtering
     if (societyIds.length > 0) {
       let membersQuery = supabase.from('society_members').select('*').eq('status', 'active');
       
-      // Filter by societies
       membersQuery = membersQuery.in('society_id', societyIds);
       
       const { data: membersData, error: membersError } = await membersQuery.limit(10);
@@ -226,13 +203,11 @@ const Dashboard = () => {
       setMembers(membersData || []);
     }
     
-    // Fetch upcoming events with filtering
     let eventsQuery = supabase.from('events')
       .select('*')
       .gte('start_date', new Date().toISOString())
       .order('start_date', { ascending: true });
     
-    // Filter events by society if applicable
     if (societyIds.length > 0) {
       eventsQuery = eventsQuery.in('society_id', societyIds);
     }
@@ -242,13 +217,11 @@ const Dashboard = () => {
     if (eventsError) throw eventsError;
     setEvents(eventsData || []);
     
-    // Fetch open tickets with filtering
     let ticketsQuery = supabase.from('tickets')
       .select('*')
       .in('status', ['open', 'in_progress'])
       .order('created_at', { ascending: false });
     
-    // Filter tickets by society if applicable
     if (societyIds.length > 0) {
       ticketsQuery = ticketsQuery.in('society_id', societyIds);
     }
@@ -259,11 +232,9 @@ const Dashboard = () => {
     setTickets(ticketsData || []);
   };
 
-  // SCT & Committee data fetching
   const fetchSctCommitteeData = async () => {
     if (!user?.societyId) return;
 
-    // Fetch SCT/Committee society
     let societiesQuery = supabase.from('societies')
       .select('*')
       .eq('id', user.societyId)
@@ -274,7 +245,6 @@ const Dashboard = () => {
     if (societiesError) throw societiesError;
     setSocieties(societiesData || []);
     
-    // Fetch members with filtering
     let membersQuery = supabase.from('society_members')
       .select('*')
       .eq('society_id', user.societyId)
@@ -285,7 +255,6 @@ const Dashboard = () => {
     if (membersError) throw membersError;
     setMembers(membersData || []);
     
-    // Fetch upcoming events with filtering
     let eventsQuery = supabase.from('events')
       .select('*')
       .eq('society_id', user.societyId)
@@ -297,7 +266,6 @@ const Dashboard = () => {
     if (eventsError) throw eventsError;
     setEvents(eventsData || []);
     
-    // Fetch open tickets with filtering
     let ticketsQuery = supabase.from('tickets')
       .select('*')
       .eq('society_id', user.societyId)
@@ -310,11 +278,9 @@ const Dashboard = () => {
     setTickets(ticketsData || []);
   };
 
-  // Regular member data fetching
   const fetchMemberData = async () => {
     if (!user?.societyId) return;
 
-    // Fetch events and tickets for member's society
     let eventsQuery = supabase.from('events')
       .select('*')
       .eq('society_id', user.societyId)
@@ -326,7 +292,6 @@ const Dashboard = () => {
     if (eventsError) throw eventsError;
     setEvents(eventsData || []);
     
-    // Fetch open tickets with filtering
     let ticketsQuery = supabase.from('tickets')
       .select('*')
       .eq('society_id', user.societyId)
@@ -364,7 +329,6 @@ const Dashboard = () => {
     }
   };
 
-  // Render content based on user role
   const renderDashboardContent = () => {
     if (!user) return null;
 
@@ -385,7 +349,6 @@ const Dashboard = () => {
     }
   };
 
-  // Super Admin Dashboard
   const renderSuperAdminDashboard = () => (
     <Tabs defaultValue={activeTab} onValueChange={setActiveTab} className="space-y-4">
       <TabsList>
@@ -703,7 +666,6 @@ const Dashboard = () => {
     </Tabs>
   );
 
-  // Admin Dashboard
   const renderAdminDashboard = () => (
     <Tabs defaultValue={activeTab} onValueChange={setActiveTab} className="space-y-4">
       <TabsList>
@@ -870,7 +832,6 @@ const Dashboard = () => {
         </div>
       </TabsContent>
       
-      {/* Societies Tab */}
       <TabsContent value="societies" className="space-y-4">
         <Card>
           <CardHeader>
@@ -911,3 +872,115 @@ const Dashboard = () => {
                 >
                   Manage Societies
                 </Button>
+              </div>
+            ) : (
+              <EmptyState message="No societies found" />
+            )}
+          </CardContent>
+        </Card>
+      </TabsContent>
+      
+      <TabsContent value="events" className="space-y-4">
+        <Card>
+          <CardHeader>
+            <CardTitle>Upcoming Events</CardTitle>
+            <CardDescription>
+              Events scheduled for your branch
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {isLoading ? (
+              <LoadingSpinner />
+            ) : events.length > 0 ? (
+              <div className="space-y-4">
+                {events.slice(0, 3).map((event) => (
+                  <div key={event.id} className="flex items-center">
+                    <div className="mr-4 rounded-full bg-primary/10 p-2">
+                      <Calendar className="h-4 w-4 text-primary" />
+                    </div>
+                    <div className="space-y-1">
+                      <p className="text-sm font-medium leading-none">
+                        {event.title}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {event.start_date ? formatDate(event.start_date) : 'N/A'}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+                <Button 
+                  variant="outline" 
+                  className="w-full" 
+                  onClick={() => navigate('/events')}
+                >
+                  View All Events
+                </Button>
+              </div>
+            ) : (
+              <EmptyState message="No upcoming events" />
+            )}
+          </CardContent>
+        </Card>
+      </TabsContent>
+      
+      <TabsContent value="tickets" className="space-y-4">
+        <Card>
+          <CardHeader>
+            <CardTitle>Open Tickets</CardTitle>
+            <CardDescription>
+              Tickets requiring attention
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {isLoading ? (
+              <LoadingSpinner />
+            ) : tickets.length > 0 ? (
+              <div className="space-y-4">
+                {tickets.slice(0, 3).map((ticket) => (
+                  <div key={ticket.id} className="flex items-center">
+                    <div className="mr-4 rounded-full bg-primary/10 p-2">
+                      <AlertTriangle className="h-4 w-4 text-primary" />
+                    </div>
+                    <div className="space-y-1">
+                      <p className="text-sm font-medium leading-none">
+                        {ticket.title}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {ticket.created_at ? getTimeAgo(ticket.created_at) : 'Recently'}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+                <Button 
+                  variant="outline" 
+                  className="w-full" 
+                  onClick={() => navigate('/tickets')}
+                >
+                  View All Tickets
+                </Button>
+              </div>
+            ) : (
+              <EmptyState message="No open tickets" />
+            )}
+          </CardContent>
+        </Card>
+      </TabsContent>
+    </Tabs>
+  );
+
+  return (
+    <PageLayout title="Dashboard" description="Welcome to your dashboard">
+      <div className="container mx-auto py-6">
+        {isLoading ? (
+          <div className="flex items-center justify-center h-96">
+            <LoadingSpinner />
+          </div>
+        ) : (
+          renderDashboardContent()
+        )}
+      </div>
+    </PageLayout>
+  );
+};
+
+export default Dashboard;
