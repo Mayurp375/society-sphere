@@ -15,8 +15,8 @@ import { Society, SocietyMember, Event } from '@/lib/database.types';
 import { formatDistanceToNow } from 'date-fns';
 import { useNavigate } from 'react-router-dom';
 import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from '@/components/ui/table';
+import { Skeleton } from '@/components/ui/skeleton';
 
-// Define Ticket interface to avoid duplicate identifier
 interface TicketItem {
   id: string;
   title: string;
@@ -94,7 +94,6 @@ const Dashboard = () => {
     fetchDashboardData();
   }, [user]);
 
-  // Custom loading content based on user role
   const getLoadingContentByRole = (role: UserRole) => {
     switch (role) {
       case UserRole.SUPER_ADMIN:
@@ -112,7 +111,6 @@ const Dashboard = () => {
     }
   };
 
-  // SuperAdmin specific loading content
   const renderSuperAdminLoadingContent = () => (
     <div className="space-y-6 animate-pulse">
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
@@ -174,7 +172,6 @@ const Dashboard = () => {
     </div>
   );
 
-  // Admin and Manager loading content
   const renderAdminLoadingContent = () => (
     <div className="space-y-6 animate-pulse">
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
@@ -222,7 +219,6 @@ const Dashboard = () => {
     </div>
   );
 
-  // SCT/Committee loading content
   const renderSctCommitteeLoadingContent = () => (
     <div className="space-y-6 animate-pulse">
       <div className="grid gap-4 md:grid-cols-2">
@@ -255,7 +251,6 @@ const Dashboard = () => {
     </div>
   );
 
-  // Member loading content
   const renderMemberLoadingContent = () => (
     <div className="space-y-6 animate-pulse">
       <Card>
@@ -864,3 +859,1302 @@ const Dashboard = () => {
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">
+              </CardHeader>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-3">
+                <div className="h-10 bg-muted rounded w-full"></div>
+                <div className="h-10 bg-muted rounded w-full"></div>
+                <div className="h-10 bg-muted rounded w-full"></div>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+        
+        <div className="grid gap-4 md:grid-cols-2">
+          <Card className="col-span-1">
+            <CardHeader>
+              <CardTitle>Recent Societies</CardTitle>
+              <CardDescription>
+                Recently added societies
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {isLoading ? (
+                <LoadingSpinner />
+              ) : societies.length > 0 ? (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Society ID</TableHead>
+                      <TableHead>Name</TableHead>
+                      <TableHead>Branch</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Expiry</TableHead>
+                      <TableHead>Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {societies.map((society: any) => (
+                      <TableRow key={society.id}>
+                        <TableCell>{society.id}</TableCell>
+                        <TableCell className="font-medium">{society.name}</TableCell>
+                        <TableCell>{society.branch_name || 'N/A'}</TableCell>
+                        <TableCell>
+                          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                            society.status === 'active' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
+                          }`}>
+                            {society.status}
+                          </span>
+                        </TableCell>
+                        <TableCell>{society.expiry_date ? formatDate(society.expiry_date) : 'N/A'}</TableCell>
+                        <TableCell>
+                          <Button 
+                            variant="ghost" 
+                            size="sm"
+                            onClick={() => navigate(`/societies/${society.id}`)}
+                          >
+                            View
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              ) : (
+                <EmptyState message="No societies found" />
+              )}
+              <div className="mt-4">
+                <Button 
+                  variant="outline" 
+                  className="w-full" 
+                  onClick={() => navigate('/societies')}
+                >
+                  Manage Societies
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+          
+          <Card className="col-span-1">
+            <CardHeader>
+              <CardTitle>Recent Members</CardTitle>
+              <CardDescription>
+                Recently added members
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {isLoading ? (
+                <LoadingSpinner />
+              ) : members.length > 0 ? (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Member ID</TableHead>
+                      <TableHead>Name</TableHead>
+                      <TableHead>Society</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {members.map((member: any) => (
+                      <TableRow key={member.id}>
+                        <TableCell>{member.id}</TableCell>
+                        <TableCell className="font-medium">{member.name}</TableCell>
+                        <TableCell>{member.society_name || 'N/A'}</TableCell>
+                        <TableCell>
+                          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                            member.status === 'active' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
+                          }`}>
+                            {member.status}
+                          </span>
+                        </TableCell>
+                        <TableCell>
+                          <Button 
+                            variant="ghost" 
+                            size="sm"
+                            onClick={() => navigate(`/members/${member.id}`)}
+                          >
+                            View
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              ) : (
+                <EmptyState message="No members found" />
+              )}
+              <div className="mt-4">
+                <Button 
+                  variant="outline" 
+                  className="w-full" 
+                  onClick={() => navigate('/members')}
+                >
+                  Manage Members
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+        
+        <Card>
+          <CardHeader>
+            <CardTitle>Event Activity</CardTitle>
+            <CardDescription>
+              Recent events
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {isLoading ? (
+              <LoadingSpinner />
+            ) : events.length > 0 ? (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Date</TableHead>
+                    <TableHead>Name</TableHead>
+                    <TableHead>Location</TableHead>
+                    <TableHead>Organizer</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {events.map((event: any) => (
+                    <TableRow key={event.id}>
+                      <TableCell>{formatDate(event.start_date)}</TableCell>
+                      <TableCell className="font-medium">{event.name}</TableCell>
+                      <TableCell>{event.location || 'N/A'}</TableCell>
+                      <TableCell>{event.organizer || 'N/A'}</TableCell>
+                      <TableCell>
+                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                          event.status === 'active' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
+                        }`}>
+                          {event.status}
+                        </span>
+                      </TableCell>
+                      <TableCell>
+                        <Button 
+                          variant="ghost" 
+                          size="sm"
+                          onClick={() => navigate(`/events/${event.id}`)}
+                        >
+                          View
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            ) : (
+              <EmptyState message="No events found" />
+            )}
+            <div className="mt-4">
+              <Button 
+                variant="outline" 
+                className="w-full" 
+                onClick={() => navigate('/events')}
+              >
+                Manage Events
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+        
+        <Card>
+          <CardHeader>
+            <CardTitle>Ticket Activity</CardTitle>
+            <CardDescription>
+              Recent tickets
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {isLoading ? (
+              <LoadingSpinner />
+            ) : tickets.length > 0 ? (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Date</TableHead>
+                    <TableHead>Title</TableHead>
+                    <TableHead>Priority</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {tickets.map((ticket: any) => (
+                    <TableRow key={ticket.id}>
+                      <TableCell>{formatDate(ticket.created_at)}</TableCell>
+                      <TableCell className="font-medium">{ticket.title}</TableCell>
+                      <TableCell>
+                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                          getPriorityColor(ticket.priority)
+                        }`}>
+                          {ticket.priority}
+                        </span>
+                      </TableCell>
+                      <TableCell>
+                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                          ticket.status === 'open' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
+                        }`}>
+                          {ticket.status}
+                        </span>
+                      </TableCell>
+                      <TableCell>
+                        <Button 
+                          variant="ghost" 
+                          size="sm"
+                          onClick={() => navigate(`/tickets/${ticket.id}`)}
+                        >
+                          View
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            ) : (
+              <EmptyState message="No tickets found" />
+            )}
+            <div className="mt-4">
+              <Button 
+                variant="outline" 
+                className="w-full" 
+                onClick={() => navigate('/tickets')}
+              >
+                Manage Tickets
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      </TabsContent>
+      
+      <TabsContent value="societies" className="space-y-4">
+        <Card>
+          <CardHeader>
+            <CardTitle>All Societies</CardTitle>
+            <CardDescription>
+              Overview of all societies in the system
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {isLoading ? (
+              <LoadingSpinner />
+            ) : societies.length > 0 ? (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Society ID</TableHead>
+                    <TableHead>Name</TableHead>
+                    <TableHead>Branch</TableHead>
+                    <TableHead>Client</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Expiry</TableHead>
+                    <TableHead>Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {societies.map((society: any) => (
+                    <TableRow key={society.id}>
+                      <TableCell>{society.id}</TableCell>
+                      <TableCell className="font-medium">{society.name}</TableCell>
+                      <TableCell>{society.branch_name || 'N/A'}</TableCell>
+                      <TableCell>{society.client_name || 'N/A'}</TableCell>
+                      <TableCell>
+                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                          society.status === 'active' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
+                        }`}>
+                          {society.status}
+                        </span>
+                      </TableCell>
+                      <TableCell>{society.expiry_date ? formatDate(society.expiry_date) : 'N/A'}</TableCell>
+                      <TableCell>
+                        <Button 
+                          variant="ghost" 
+                          size="sm"
+                          onClick={() => navigate(`/societies/${society.id}`)}
+                        >
+                          View
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            ) : (
+              <EmptyState message="No societies found" />
+            )}
+            <div className="mt-4">
+              <Button 
+                variant="outline" 
+                className="w-full" 
+                onClick={() => navigate('/societies')}
+              >
+                Manage Societies
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      </TabsContent>
+      
+      <TabsContent value="events" className="space-y-4">
+        <Card>
+          <CardHeader>
+            <CardTitle>Event History</CardTitle>
+            <CardDescription>
+              Recent events
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {isLoading ? (
+              <LoadingSpinner />
+            ) : events.length > 0 ? (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Date</TableHead>
+                    <TableHead>Name</TableHead>
+                    <TableHead>Location</TableHead>
+                    <TableHead>Organizer</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {events.map((event: any) => (
+                    <TableRow key={event.id}>
+                      <TableCell>{formatDate(event.start_date)}</TableCell>
+                      <TableCell className="font-medium">{event.name}</TableCell>
+                      <TableCell>{event.location || 'N/A'}</TableCell>
+                      <TableCell>{event.organizer || 'N/A'}</TableCell>
+                      <TableCell>
+                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                          event.status === 'active' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
+                        }`}>
+                          {event.status}
+                        </span>
+                      </TableCell>
+                      <TableCell>
+                        <Button 
+                          variant="ghost" 
+                          size="sm"
+                          onClick={() => navigate(`/events/${event.id}`)}
+                        >
+                          View
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            ) : (
+              <EmptyState message="No events found" />
+            )}
+            <div className="mt-4">
+              <Button 
+                variant="outline" 
+                className="w-full" 
+                onClick={() => navigate('/events')}
+              >
+                Manage Events
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      </TabsContent>
+      
+      <TabsContent value="tickets" className="space-y-4">
+        <Card>
+          <CardHeader>
+            <CardTitle>Ticket History</CardTitle>
+            <CardDescription>
+              Recent tickets
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {isLoading ? (
+              <LoadingSpinner />
+            ) : tickets.length > 0 ? (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Date</TableHead>
+                    <TableHead>Title</TableHead>
+                    <TableHead>Priority</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {tickets.map((ticket: any) => (
+                    <TableRow key={ticket.id}>
+                      <TableCell>{formatDate(ticket.created_at)}</TableCell>
+                      <TableCell className="font-medium">{ticket.title}</TableCell>
+                      <TableCell>
+                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                          getPriorityColor(ticket.priority)
+                        }`}>
+                          {ticket.priority}
+                        </span>
+                      </TableCell>
+                      <TableCell>
+                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                          ticket.status === 'open' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
+                        }`}>
+                          {ticket.status}
+                        </span>
+                      </TableCell>
+                      <TableCell>
+                        <Button 
+                          variant="ghost" 
+                          size="sm"
+                          onClick={() => navigate(`/tickets/${ticket.id}`)}
+                        >
+                          View
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            ) : (
+              <EmptyState message="No tickets found" />
+            )}
+            <div className="mt-4">
+              <Button 
+                variant="outline" 
+                className="w-full" 
+                onClick={() => navigate('/tickets')}
+              >
+                Manage Tickets
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      </TabsContent>
+    </Tabs>
+  );
+
+  const renderSctCommitteeDashboard = () => (
+    <Tabs defaultValue={activeTab} onValueChange={setActiveTab} className="space-y-4">
+      <TabsList>
+        <TabsTrigger value="overview">Overview</TabsTrigger>
+        <TabsTrigger value="societies">Societies</TabsTrigger>
+        <TabsTrigger value="events">Events</TabsTrigger>
+        <TabsTrigger value="tickets">Tickets</TabsTrigger>
+      </TabsList>
+      
+      <TabsContent value="overview" className="space-y-4">
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">
+                Total Societies
+              </CardTitle>
+              <Home className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{societies.length}</div>
+              <p className="text-xs text-muted-foreground">
+                {user?.societyId ? `Societies in society ${user.societyId}` : 'Active societies'}
+              </p>
+            </CardContent>
+          </Card>
+          
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">
+                Total Members
+              </CardTitle>
+              <Users className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{members.length}</div>
+              <p className="text-xs text-muted-foreground">
+                Active society members
+              </p>
+            </CardContent>
+          </Card>
+          
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">
+              </CardHeader>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-3">
+                <div className="h-10 bg-muted rounded w-full"></div>
+                <div className="h-10 bg-muted rounded w-full"></div>
+                <div className="h-10 bg-muted rounded w-full"></div>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+        
+        <div className="grid gap-4 md:grid-cols-2">
+          <Card className="col-span-1">
+            <CardHeader>
+              <CardTitle>Recent Societies</CardTitle>
+              <CardDescription>
+                Recently added societies
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {isLoading ? (
+                <LoadingSpinner />
+              ) : societies.length > 0 ? (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Society ID</TableHead>
+                      <TableHead>Name</TableHead>
+                      <TableHead>Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {societies.map((society: any) => (
+                      <TableRow key={society.id}>
+                        <TableCell>{society.id}</TableCell>
+                        <TableCell className="font-medium">{society.name}</TableCell>
+                        <TableCell>
+                          <Button 
+                            variant="ghost" 
+                            size="sm"
+                            onClick={() => navigate(`/societies/${society.id}`)}
+                          >
+                            View
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              ) : (
+                <EmptyState message="No societies found" />
+              )}
+              <div className="mt-4">
+                <Button 
+                  variant="outline" 
+                  className="w-full" 
+                  onClick={() => navigate('/societies')}
+                >
+                  Manage Societies
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+          
+          <Card className="col-span-1">
+            <CardHeader>
+              <CardTitle>Recent Members</CardTitle>
+              <CardDescription>
+                Recently added members
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {isLoading ? (
+                <LoadingSpinner />
+              ) : members.length > 0 ? (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Member ID</TableHead>
+                      <TableHead>Name</TableHead>
+                      <TableHead>Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {members.map((member: any) => (
+                      <TableRow key={member.id}>
+                        <TableCell>{member.id}</TableCell>
+                        <TableCell className="font-medium">{member.name}</TableCell>
+                        <TableCell>
+                          <Button 
+                            variant="ghost" 
+                            size="sm"
+                            onClick={() => navigate(`/members/${member.id}`)}
+                          >
+                            View
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              ) : (
+                <EmptyState message="No members found" />
+              )}
+              <div className="mt-4">
+                <Button 
+                  variant="outline" 
+                  className="w-full" 
+                  onClick={() => navigate('/members')}
+                >
+                  Manage Members
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+        
+        <Card>
+          <CardHeader>
+            <CardTitle>Event Activity</CardTitle>
+            <CardDescription>
+              Recent events
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {isLoading ? (
+              <LoadingSpinner />
+            ) : events.length > 0 ? (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Date</TableHead>
+                    <TableHead>Name</TableHead>
+                    <TableHead>Location</TableHead>
+                    <TableHead>Organizer</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {events.map((event: any) => (
+                    <TableRow key={event.id}>
+                      <TableCell>{formatDate(event.start_date)}</TableCell>
+                      <TableCell className="font-medium">{event.name}</TableCell>
+                      <TableCell>{event.location || 'N/A'}</TableCell>
+                      <TableCell>{event.organizer || 'N/A'}</TableCell>
+                      <TableCell>
+                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                          event.status === 'active' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
+                        }`}>
+                          {event.status}
+                        </span>
+                      </TableCell>
+                      <TableCell>
+                        <Button 
+                          variant="ghost" 
+                          size="sm"
+                          onClick={() => navigate(`/events/${event.id}`)}
+                        >
+                          View
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            ) : (
+              <EmptyState message="No events found" />
+            )}
+            <div className="mt-4">
+              <Button 
+                variant="outline" 
+                className="w-full" 
+                onClick={() => navigate('/events')}
+              >
+                Manage Events
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+        
+        <Card>
+          <CardHeader>
+            <CardTitle>Ticket Activity</CardTitle>
+            <CardDescription>
+              Recent tickets
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {isLoading ? (
+              <LoadingSpinner />
+            ) : tickets.length > 0 ? (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Date</TableHead>
+                    <TableHead>Title</TableHead>
+                    <TableHead>Priority</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {tickets.map((ticket: any) => (
+                    <TableRow key={ticket.id}>
+                      <TableCell>{formatDate(ticket.created_at)}</TableCell>
+                      <TableCell className="font-medium">{ticket.title}</TableCell>
+                      <TableCell>
+                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                          getPriorityColor(ticket.priority)
+                        }`}>
+                          {ticket.priority}
+                        </span>
+                      </TableCell>
+                      <TableCell>
+                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                          ticket.status === 'open' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
+                        }`}>
+                          {ticket.status}
+                        </span>
+                      </TableCell>
+                      <TableCell>
+                        <Button 
+                          variant="ghost" 
+                          size="sm"
+                          onClick={() => navigate(`/tickets/${ticket.id}`)}
+                        >
+                          View
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            ) : (
+              <EmptyState message="No tickets found" />
+            )}
+            <div className="mt-4">
+              <Button 
+                variant="outline" 
+                className="w-full" 
+                onClick={() => navigate('/tickets')}
+              >
+                Manage Tickets
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      </TabsContent>
+      
+      <TabsContent value="societies" className="space-y-4">
+        <Card>
+          <CardHeader>
+            <CardTitle>All Societies</CardTitle>
+            <CardDescription>
+              Overview of all societies in the system
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {isLoading ? (
+              <LoadingSpinner />
+            ) : societies.length > 0 ? (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Society ID</TableHead>
+                    <TableHead>Name</TableHead>
+                    <TableHead>Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {societies.map((society: any) => (
+                    <TableRow key={society.id}>
+                      <TableCell>{society.id}</TableCell>
+                      <TableCell className="font-medium">{society.name}</TableCell>
+                      <TableCell>
+                        <Button 
+                          variant="ghost" 
+                          size="sm"
+                          onClick={() => navigate(`/societies/${society.id}`)}
+                        >
+                          View
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            ) : (
+              <EmptyState message="No societies found" />
+            )}
+            <div className="mt-4">
+              <Button 
+                variant="outline" 
+                className="w-full" 
+                onClick={() => navigate('/societies')}
+              >
+                Manage Societies
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      </TabsContent>
+      
+      <TabsContent value="events" className="space-y-4">
+        <Card>
+          <CardHeader>
+            <CardTitle>Event History</CardTitle>
+            <CardDescription>
+              Recent events
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {isLoading ? (
+              <LoadingSpinner />
+            ) : events.length > 0 ? (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Date</TableHead>
+                    <TableHead>Name</TableHead>
+                    <TableHead>Location</TableHead>
+                    <TableHead>Organizer</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {events.map((event: any) => (
+                    <TableRow key={event.id}>
+                      <TableCell>{formatDate(event.start_date)}</TableCell>
+                      <TableCell className="font-medium">{event.name}</TableCell>
+                      <TableCell>{event.location || 'N/A'}</TableCell>
+                      <TableCell>{event.organizer || 'N/A'}</TableCell>
+                      <TableCell>
+                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                          event.status === 'active' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
+                        }`}>
+                          {event.status}
+                        </span>
+                      </TableCell>
+                      <TableCell>
+                        <Button 
+                          variant="ghost" 
+                          size="sm"
+                          onClick={() => navigate(`/events/${event.id}`)}
+                        >
+                          View
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            ) : (
+              <EmptyState message="No events found" />
+            )}
+            <div className="mt-4">
+              <Button 
+                variant="outline" 
+                className="w-full" 
+                onClick={() => navigate('/events')}
+              >
+                Manage Events
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      </TabsContent>
+      
+      <TabsContent value="tickets" className="space-y-4">
+        <Card>
+          <CardHeader>
+            <CardTitle>Ticket History</CardTitle>
+            <CardDescription>
+              Recent tickets
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {isLoading ? (
+              <LoadingSpinner />
+            ) : tickets.length > 0 ? (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Date</TableHead>
+                    <TableHead>Title</TableHead>
+                    <TableHead>Priority</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {tickets.map((ticket: any) => (
+                    <TableRow key={ticket.id}>
+                      <TableCell>{formatDate(ticket.created_at)}</TableCell>
+                      <TableCell className="font-medium">{ticket.title}</TableCell>
+                      <TableCell>
+                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                          getPriorityColor(ticket.priority)
+                        }`}>
+                          {ticket.priority}
+                        </span>
+                      </TableCell>
+                      <TableCell>
+                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                          ticket.status === 'open' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
+                        }`}>
+                          {ticket.status}
+                        </span>
+                      </TableCell>
+                      <TableCell>
+                        <Button 
+                          variant="ghost" 
+                          size="sm"
+                          onClick={() => navigate(`/tickets/${ticket.id}`)}
+                        >
+                          View
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            ) : (
+              <EmptyState message="No tickets found" />
+            )}
+            <div className="mt-4">
+              <Button 
+                variant="outline" 
+                className="w-full" 
+                onClick={() => navigate('/tickets')}
+              >
+                Manage Tickets
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      </TabsContent>
+    </Tabs>
+  );
+
+  const renderMemberDashboard = () => (
+    <Tabs defaultValue={activeTab} onValueChange={setActiveTab} className="space-y-4">
+      <TabsList>
+        <TabsTrigger value="overview">Overview</TabsTrigger>
+        <TabsTrigger value="events">Events</TabsTrigger>
+        <TabsTrigger value="tickets">Tickets</TabsTrigger>
+      </TabsList>
+      
+      <TabsContent value="overview" className="space-y-4">
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">
+                Total Events
+              </CardTitle>
+              <Home className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{events.length}</div>
+              <p className="text-xs text-muted-foreground">
+                Events in your society
+              </p>
+            </CardContent>
+          </Card>
+          
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">
+                Total Tickets
+              </CardTitle>
+              <Ticket className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{tickets.length}</div>
+              <p className="text-xs text-muted-foreground">
+                Tickets in your society
+              </p>
+            </CardContent>
+          </Card>
+        </div>
+        
+        <div className="grid gap-4 md:grid-cols-2">
+          <Card className="col-span-1">
+            <CardHeader>
+              <CardTitle>Recent Events</CardTitle>
+              <CardDescription>
+                Recently added events
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {isLoading ? (
+                <LoadingSpinner />
+              ) : events.length > 0 ? (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Date</TableHead>
+                      <TableHead>Name</TableHead>
+                      <TableHead>Location</TableHead>
+                      <TableHead>Organizer</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {events.map((event: any) => (
+                      <TableRow key={event.id}>
+                        <TableCell>{formatDate(event.start_date)}</TableCell>
+                        <TableCell className="font-medium">{event.name}</TableCell>
+                        <TableCell>{event.location || 'N/A'}</TableCell>
+                        <TableCell>{event.organizer || 'N/A'}</TableCell>
+                        <TableCell>
+                          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                            event.status === 'active' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
+                          }`}>
+                            {event.status}
+                          </span>
+                        </TableCell>
+                        <TableCell>
+                          <Button 
+                            variant="ghost" 
+                            size="sm"
+                            onClick={() => navigate(`/events/${event.id}`)}
+                          >
+                            View
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              ) : (
+                <EmptyState message="No events found" />
+              )}
+              <div className="mt-4">
+                <Button 
+                  variant="outline" 
+                  className="w-full" 
+                  onClick={() => navigate('/events')}
+                >
+                  Manage Events
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+          
+          <Card className="col-span-1">
+            <CardHeader>
+              <CardTitle>Recent Tickets</CardTitle>
+              <CardDescription>
+                Recently added tickets
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {isLoading ? (
+                <LoadingSpinner />
+              ) : tickets.length > 0 ? (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Date</TableHead>
+                      <TableHead>Title</TableHead>
+                      <TableHead>Priority</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {tickets.map((ticket: any) => (
+                      <TableRow key={ticket.id}>
+                        <TableCell>{formatDate(ticket.created_at)}</TableCell>
+                        <TableCell className="font-medium">{ticket.title}</TableCell>
+                        <TableCell>
+                          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                            getPriorityColor(ticket.priority)
+                          }`}>
+                            {ticket.priority}
+                          </span>
+                        </TableCell>
+                        <TableCell>
+                          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                            ticket.status === 'open' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
+                          }`}>
+                            {ticket.status}
+                          </span>
+                        </TableCell>
+                        <TableCell>
+                          <Button 
+                            variant="ghost" 
+                            size="sm"
+                            onClick={() => navigate(`/tickets/${ticket.id}`)}
+                          >
+                            View
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              ) : (
+                <EmptyState message="No tickets found" />
+              )}
+              <div className="mt-4">
+                <Button 
+                  variant="outline" 
+                  className="w-full" 
+                  onClick={() => navigate('/tickets')}
+                >
+                  Manage Tickets
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      </TabsContent>
+      
+      <TabsContent value="events" className="space-y-4">
+        <Card>
+          <CardHeader>
+            <CardTitle>Event History</CardTitle>
+            <CardDescription>
+              Recent events
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {isLoading ? (
+              <LoadingSpinner />
+            ) : events.length > 0 ? (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Date</TableHead>
+                    <TableHead>Name</TableHead>
+                    <TableHead>Location</TableHead>
+                    <TableHead>Organizer</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {events.map((event: any) => (
+                    <TableRow key={event.id}>
+                      <TableCell>{formatDate(event.start_date)}</TableCell>
+                      <TableCell className="font-medium">{event.name}</TableCell>
+                      <TableCell>{event.location || 'N/A'}</TableCell>
+                      <TableCell>{event.organizer || 'N/A'}</TableCell>
+                      <TableCell>
+                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                          event.status === 'active' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
+                        }`}>
+                          {event.status}
+                        </span>
+                      </TableCell>
+                      <TableCell>
+                        <Button 
+                          variant="ghost" 
+                          size="sm"
+                          onClick={() => navigate(`/events/${event.id}`)}
+                        >
+                          View
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            ) : (
+              <EmptyState message="No events found" />
+            )}
+            <div className="mt-4">
+              <Button 
+                variant="outline" 
+                className="w-full" 
+                onClick={() => navigate('/events')}
+              >
+                Manage Events
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      </TabsContent>
+      
+      <TabsContent value="tickets" className="space-y-4">
+        <Card>
+          <CardHeader>
+            <CardTitle>Ticket History</CardTitle>
+            <CardDescription>
+              Recent tickets
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {isLoading ? (
+              <LoadingSpinner />
+            ) : tickets.length > 0 ? (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Date</TableHead>
+                    <TableHead>Title</TableHead>
+                    <TableHead>Priority</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {tickets.map((ticket: any) => (
+                    <TableRow key={ticket.id}>
+                      <TableCell>{formatDate(ticket.created_at)}</TableCell>
+                      <TableCell className="font-medium">{ticket.title}</TableCell>
+                      <TableCell>
+                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                          getPriorityColor(ticket.priority)
+                        }`}>
+                          {ticket.priority}
+                        </span>
+                      </TableCell>
+                      <TableCell>
+                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                          ticket.status === 'open' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
+                        }`}>
+                          {ticket.status}
+                        </span>
+                      </TableCell>
+                      <TableCell>
+                        <Button 
+                          variant="ghost" 
+                          size="sm"
+                          onClick={() => navigate(`/tickets/${ticket.id}`)}
+                        >
+                          View
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            ) : (
+              <EmptyState message="No tickets found" />
+            )}
+            <div className="mt-4">
+              <Button 
+                variant="outline" 
+                className="w-full" 
+                onClick={() => navigate('/tickets')}
+              >
+                Manage Tickets
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      </TabsContent>
+    </Tabs>
+  );
+
+  return (
+    <PageLayout>
+      <div className="container mx-auto py-6 max-w-7xl">
+        <div className="flex flex-col space-y-6">
+          <div className="flex items-center justify-between">
+            <h1 className="text-3xl font-bold tracking-tight">Dashboard</h1>
+            <Button onClick={() => setIsLoading(!isLoading)} variant="outline">
+              {isLoading ? "Show Content" : "Show Loading State"}
+            </Button>
+          </div>
+          
+          {isLoading ? loadingContent : renderDashboardContent()}
+        </div>
+      </div>
+    </PageLayout>
+  );
+};
+
+export default Dashboard;
