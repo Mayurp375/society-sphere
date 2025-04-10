@@ -353,7 +353,8 @@ const Dashboard = () => {
     try {
       const { data: branchesData, error: branchesError } = await supabase
         .from('branches')
-        .select('*');
+        .select('*')
+        .limit(5);
 
       if (branchesError) {
         throw branchesError;
@@ -927,3 +928,508 @@ const Dashboard = () => {
               ) : members.length > 0 ? (
                 <Table>
                   <TableHeader>
+                    <TableRow>
+                      <TableHead>Name</TableHead>
+                      <TableHead>Society</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {members.map((member: any) => (
+                      <TableRow key={member.id}>
+                        <TableCell>{member.name || member.user_id}</TableCell>
+                        <TableCell>{member.societies?.name || 'N/A'}</TableCell>
+                        <TableCell>
+                          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                            member.status === 'active' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
+                          }`}>
+                            {member.status || 'N/A'}
+                          </span>
+                        </TableCell>
+                        <TableCell>
+                          <Button 
+                            variant="ghost" 
+                            size="sm"
+                            onClick={() => navigate(`/members/${member.id}`)}
+                          >
+                            View
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              ) : (
+                <EmptyState message="No members found" />
+              )}
+              <div className="mt-4">
+                <Button 
+                  variant="outline" 
+                  className="w-full" 
+                  onClick={() => navigate('/members')}
+                >
+                  Manage Members
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      </TabsContent>
+      
+      <TabsContent value="societies">
+        <div>
+          <h2>Societies Content</h2>
+        </div>
+      </TabsContent>
+      
+      <TabsContent value="events">
+        <div>
+          <h2>Events Content</h2>
+        </div>
+      </TabsContent>
+      
+      <TabsContent value="tickets">
+        <div>
+          <h2>Tickets Content</h2>
+        </div>
+      </TabsContent>
+    </Tabs>
+  );
+
+  const renderManagerDashboard = () => (
+    <Tabs defaultValue={activeTab} onValueChange={setActiveTab} className="space-y-4">
+      <TabsList>
+        <TabsTrigger value="overview">Overview</TabsTrigger>
+        <TabsTrigger value="events">Events</TabsTrigger>
+        <TabsTrigger value="tickets">Tickets</TabsTrigger>
+      </TabsList>
+      
+      <TabsContent value="overview" className="space-y-4">
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+          <Card className="h-[2.5cm] w-[4cm]">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">
+                Total Events
+              </CardTitle>
+              <Calendar className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{events.length}</div>
+              <p className="text-xs text-muted-foreground">
+                Upcoming events
+              </p>
+            </CardContent>
+          </Card>
+          
+          <Card className="h-[2.5cm] w-[4cm]">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">
+                Total Tickets
+              </CardTitle>
+              <Ticket className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{tickets.length}</div>
+              <p className="text-xs text-muted-foreground">
+                Tickets assigned to you
+              </p>
+            </CardContent>
+          </Card>
+        </div>
+        
+        <div className="grid gap-4 md:grid-cols-2">
+          <Card className="col-span-1">
+            <CardHeader>
+              <CardTitle>Recent Events</CardTitle>
+              <CardDescription>
+                Recently added events
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {isLoading ? (
+                <LoadingSpinner />
+              ) : events.length > 0 ? (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Name</TableHead>
+                      <TableHead>Date</TableHead>
+                      <TableHead>Time</TableHead>
+                      <TableHead>Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {events.map((event: any) => (
+                      <TableRow key={event.id}>
+                        <TableCell>{event.name}</TableCell>
+                        <TableCell>{event.date}</TableCell>
+                        <TableCell>{event.time}</TableCell>
+                        <TableCell>
+                          <Button 
+                            variant="ghost" 
+                            size="sm"
+                            onClick={() => navigate(`/events/${event.id}`)}
+                          >
+                            View
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              ) : (
+                <EmptyState message="No events found" />
+              )}
+              <div className="mt-4">
+                <Button 
+                  variant="outline" 
+                  className="w-full" 
+                  onClick={() => navigate('/events')}
+                >
+                  View All Events
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+          
+          <Card className="col-span-1">
+            <CardHeader>
+              <CardTitle>Recent Tickets</CardTitle>
+              <CardDescription>
+                Recently assigned tickets
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {isLoading ? (
+                <LoadingSpinner />
+              ) : tickets.length > 0 ? (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Title</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Priority</TableHead>
+                      <TableHead>Created At</TableHead>
+                      <TableHead>Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {tickets.map((ticket: TicketItem) => (
+                      <TableRow key={ticket.id}>
+                        <TableCell>{ticket.title}</TableCell>
+                        <TableCell>{ticket.status}</TableCell>
+                        <TableCell>{ticket.priority}</TableCell>
+                        <TableCell>{formatDate(ticket.created_at)}</TableCell>
+                        <TableCell>
+                          <Button 
+                            variant="ghost" 
+                            size="sm"
+                            onClick={() => navigate(`/tickets/${ticket.id}`)}
+                          >
+                            View
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              ) : (
+                <EmptyState message="No tickets found" />
+              )}
+              <div className="mt-4">
+                <Button 
+                  variant="outline" 
+                  className="w-full" 
+                  onClick={() => navigate('/tickets')}
+                >
+                  View All Tickets
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      </TabsContent>
+      
+      <TabsContent value="events">
+        <div>
+          <h2>Events Content</h2>
+        </div>
+      </TabsContent>
+      
+      <TabsContent value="tickets">
+        <div>
+          <h2>Tickets Content</h2>
+        </div>
+      </TabsContent>
+    </Tabs>
+  );
+
+  const renderSctCommitteeDashboard = () => (
+    <Tabs defaultValue={activeTab} onValueChange={setActiveTab} className="space-y-4">
+      <TabsList>
+        <TabsTrigger value="overview">Overview</TabsTrigger>
+        <TabsTrigger value="events">Events</TabsTrigger>
+        <TabsTrigger value="tickets">Tickets</TabsTrigger>
+      </TabsList>
+      
+      <TabsContent value="overview" className="space-y-4">
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+          <Card className="h-[2.5cm] w-[4cm]">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">
+                Total Events
+              </CardTitle>
+              <Calendar className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{events.length}</div>
+              <p className="text-xs text-muted-foreground">
+                Upcoming events
+              </p>
+            </CardContent>
+          </Card>
+          
+          <Card className="h-[2.5cm] w-[4cm]">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">
+                Total Tickets
+              </CardTitle>
+              <Ticket className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{tickets.length}</div>
+              <p className="text-xs text-muted-foreground">
+                Tickets assigned to you
+              </p>
+            </CardContent>
+          </Card>
+        </div>
+        
+        <div className="grid gap-4 md:grid-cols-2">
+          <Card className="col-span-1">
+            <CardHeader>
+              <CardTitle>Recent Events</CardTitle>
+              <CardDescription>
+                Recently added events
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {isLoading ? (
+                <LoadingSpinner />
+              ) : events.length > 0 ? (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Name</TableHead>
+                      <TableHead>Date</TableHead>
+                      <TableHead>Time</TableHead>
+                      <TableHead>Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {events.map((event: any) => (
+                      <TableRow key={event.id}>
+                        <TableCell>{event.name}</TableCell>
+                        <TableCell>{event.date}</TableCell>
+                        <TableCell>{event.time}</TableCell>
+                        <TableCell>
+                          <Button 
+                            variant="ghost" 
+                            size="sm"
+                            onClick={() => navigate(`/events/${event.id}`)}
+                          >
+                            View
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              ) : (
+                <EmptyState message="No events found" />
+              )}
+              <div className="mt-4">
+                <Button 
+                  variant="outline" 
+                  className="w-full" 
+                  onClick={() => navigate('/events')}
+                >
+                  View All Events
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+          
+          <Card className="col-span-1">
+            <CardHeader>
+              <CardTitle>Recent Tickets</CardTitle>
+              <CardDescription>
+                Recently assigned tickets
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {isLoading ? (
+                <LoadingSpinner />
+              ) : tickets.length > 0 ? (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Title</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Priority</TableHead>
+                      <TableHead>Created At</TableHead>
+                      <TableHead>Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {tickets.map((ticket: TicketItem) => (
+                      <TableRow key={ticket.id}>
+                        <TableCell>{ticket.title}</TableCell>
+                        <TableCell>{ticket.status}</TableCell>
+                        <TableCell>{ticket.priority}</TableCell>
+                        <TableCell>{formatDate(ticket.created_at)}</TableCell>
+                        <TableCell>
+                          <Button 
+                            variant="ghost" 
+                            size="sm"
+                            onClick={() => navigate(`/tickets/${ticket.id}`)}
+                          >
+                            View
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              ) : (
+                <EmptyState message="No tickets found" />
+              )}
+              <div className="mt-4">
+                <Button 
+                  variant="outline" 
+                  className="w-full" 
+                  onClick={() => navigate('/tickets')}
+                >
+                  View All Tickets
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      </TabsContent>
+      
+      <TabsContent value="events">
+        <div>
+          <h2>Events Content</h2>
+        </div>
+      </TabsContent>
+      
+      <TabsContent value="tickets">
+        <div>
+          <h2>Tickets Content</h2>
+        </div>
+      </TabsContent>
+    </Tabs>
+  );
+
+  const renderMemberDashboard = () => (
+    <Tabs defaultValue={activeTab} onValueChange={setActiveTab} className="space-y-4">
+      <TabsList>
+        <TabsTrigger value="overview">Overview</TabsTrigger>
+        <TabsTrigger value="tickets">Tickets</TabsTrigger>
+      </TabsList>
+      
+      <TabsContent value="overview" className="space-y-4">
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+          <Card className="h-[2.5cm] w-[4cm]">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">
+                Total Tickets
+              </CardTitle>
+              <Ticket className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{tickets.length}</div>
+              <p className="text-xs text-muted-foreground">
+                Tickets assigned to you
+              </p>
+            </CardContent>
+          </Card>
+        </div>
+        
+        <div className="grid gap-4 md:grid-cols-2">
+          <Card className="col-span-1">
+            <CardHeader>
+              <CardTitle>Recent Tickets</CardTitle>
+              <CardDescription>
+                Recently assigned tickets
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {isLoading ? (
+                <LoadingSpinner />
+              ) : tickets.length > 0 ? (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Title</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Priority</TableHead>
+                      <TableHead>Created At</TableHead>
+                      <TableHead>Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {tickets.map((ticket: TicketItem) => (
+                      <TableRow key={ticket.id}>
+                        <TableCell>{ticket.title}</TableCell>
+                        <TableCell>{ticket.status}</TableCell>
+                        <TableCell>{ticket.priority}</TableCell>
+                        <TableCell>{formatDate(ticket.created_at)}</TableCell>
+                        <TableCell>
+                          <Button 
+                            variant="ghost" 
+                            size="sm"
+                            onClick={() => navigate(`/tickets/${ticket.id}`)}
+                          >
+                            View
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              ) : (
+                <EmptyState message="No tickets found" />
+              )}
+              <div className="mt-4">
+                <Button 
+                  variant="outline" 
+                  className="w-full" 
+                  onClick={() => navigate('/tickets')}
+                >
+                  View All Tickets
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      </TabsContent>
+      
+      <TabsContent value="tickets">
+        <div>
+          <h2>Tickets Content</h2>
+        </div>
+      </TabsContent>
+    </Tabs>
+  );
+
+  return (
+    <PageLayout title="Dashboard" icon={<Home className="h-6 w-6" />}>
+      {isLoading ? loadingContent : renderDashboardContent()}
+    </PageLayout>
+  );
+};
+
+export default Dashboard;
