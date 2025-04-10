@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/lib/types';
@@ -17,6 +18,7 @@ import { useNavigate } from 'react-router-dom';
 import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from '@/components/ui/table';
 import { Skeleton } from '@/components/ui/skeleton';
 
+// Define type for ticket items
 interface TicketItem {
   id: string;
   title: string;
@@ -26,6 +28,7 @@ interface TicketItem {
   society_id: string;
 }
 
+// Define type for branch statistics
 interface BranchStatsData {
   activeBranches: number;
   totalSocieties: number;
@@ -33,6 +36,7 @@ interface BranchStatsData {
   openTickets: number;
 }
 
+// Define type for payment data
 interface PaymentData {
   id: string;
   amount: number;
@@ -42,17 +46,63 @@ interface PaymentData {
   };
 }
 
+// Loading spinner component
 const LoadingSpinner = () => (
   <div className="flex justify-center py-8">
     <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent"></div>
   </div>
 );
 
+// Empty state component
 const EmptyState = ({ message }: { message: string }) => (
   <div className="py-8 text-center text-muted-foreground">
     {message}
   </div>
 );
+
+// Status badge component to prevent type instantiation errors
+const StatusBadge = ({ status }: { status: string }) => {
+  let colorClass = '';
+  
+  if (status === 'active' || status === 'paid' || status === 'completed') {
+    colorClass = 'bg-green-100 text-green-800';
+  } else if (status === 'inactive' || status === 'pending') {
+    colorClass = 'bg-red-100 text-red-800';
+  } else if (status === 'open') {
+    colorClass = 'bg-blue-100 text-blue-800';
+  } else if (status === 'in-progress') {
+    colorClass = 'bg-yellow-100 text-yellow-800';
+  } else {
+    colorClass = 'bg-gray-100 text-gray-800';
+  }
+  
+  return (
+    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${colorClass}`}>
+      {status}
+    </span>
+  );
+};
+
+// Priority badge component to prevent type instantiation errors
+const PriorityBadge = ({ priority }: { priority: string }) => {
+  let colorClass = '';
+  
+  if (priority === 'high') {
+    colorClass = 'bg-red-100 text-red-800';
+  } else if (priority === 'medium') {
+    colorClass = 'bg-yellow-100 text-yellow-800';
+  } else if (priority === 'low') {
+    colorClass = 'bg-green-100 text-green-800';
+  } else {
+    colorClass = 'bg-gray-100 text-gray-800';
+  }
+  
+  return (
+    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${colorClass}`}>
+      {priority}
+    </span>
+  );
+};
 
 const Dashboard = () => {
   const { user } = useAuth();
@@ -361,7 +411,7 @@ const Dashboard = () => {
       // Get summary statistics
       const { data: statsData, error: statsError } = await supabase
         .from('branches')  // Using branches table as placeholder
-        .select('count(*)')
+        .select('count')
         .eq('status', 'active')
         .single();
 
@@ -369,8 +419,12 @@ const Dashboard = () => {
 
       // Set branches and stats
       setBranches(branchesData || []);
+      
+      // Fix for count property error - safely access stats data
+      const activeBranchCount = statsData?.count !== undefined ? Number(statsData.count) : 0;
+      
       setBranchStats({
-        activeBranches: statsData?.count || 0,
+        activeBranches: activeBranchCount,
         totalSocieties: 0,  // These would come from real queries
         totalUsers: 0,
         openTickets: 0
@@ -554,13 +608,6 @@ const Dashboard = () => {
     }
   };
 
-  const getPriorityColor = (priority: string): string => {
-    if (priority === 'high') return 'bg-red-100 text-red-800';
-    if (priority === 'medium') return 'bg-yellow-100 text-yellow-800';
-    if (priority === 'low') return 'bg-green-100 text-green-800';
-    return 'bg-gray-100 text-gray-800';
-  };
-
   const renderDashboardContent = () => {
     if (!user) {
       return <p>Please log in to view the dashboard.</p>;
@@ -678,11 +725,7 @@ const Dashboard = () => {
                       <TableRow key={branch.id}>
                         <TableCell>{branch.name}</TableCell>
                         <TableCell>
-                          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                            branch.status === 'active' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
-                          }`}>
-                            {branch.status}
-                          </span>
+                          <StatusBadge status={branch.status} />
                         </TableCell>
                       </TableRow>
                     ))}
@@ -728,11 +771,7 @@ const Dashboard = () => {
                         <TableCell>{payment.branches?.name || 'Unknown'}</TableCell>
                         <TableCell>₹{payment.amount}</TableCell>
                         <TableCell>
-                          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                            payment.payment_status === 'paid' ? 'bg-green-100 text-green-800' : 'bg-amber-100 text-amber-800'
-                          }`}>
-                            {payment.payment_status}
-                          </span>
+                          <StatusBadge status={payment.payment_status} />
                         </TableCell>
                       </TableRow>
                     ))}
@@ -839,11 +878,7 @@ const Dashboard = () => {
                         <TableCell className="font-medium">{society.name}</TableCell>
                         <TableCell>{society.address || 'N/A'}</TableCell>
                         <TableCell>
-                          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                            society.status === 'active' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
-                          }`}>
-                            {society.status}
-                          </span>
+                          <StatusBadge status={society.status} />
                         </TableCell>
                         <TableCell>
                           <Button 
@@ -907,11 +942,7 @@ const Dashboard = () => {
                         <TableCell>{member.name || member.user_id}</TableCell>
                         <TableCell>{member.societies?.name || 'N/A'}</TableCell>
                         <TableCell>
-                          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                            member.status === 'active' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
-                          }`}>
-                            {member.status || 'N/A'}
-                          </span>
+                          <StatusBadge status={member.status || 'N/A'} />
                         </TableCell>
                         <TableCell>
                           <Button 
@@ -1045,16 +1076,10 @@ const Dashboard = () => {
                     <TableRow key={ticket.id}>
                       <TableCell>{ticket.title}</TableCell>
                       <TableCell>
-                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                          ticket.status === 'open' ? 'bg-blue-100 text-blue-800' : 'bg-green-100 text-green-800'
-                        }`}>
-                          {ticket.status}
-                        </span>
+                        <StatusBadge status={ticket.status} />
                       </TableCell>
                       <TableCell>
-                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getPriorityColor(ticket.priority)}`}>
-                          {ticket.priority}
-                        </span>
+                        <PriorityBadge priority={ticket.priority} />
                       </TableCell>
                       <TableCell>{formatDate(ticket.created_at)}</TableCell>
                       <TableCell>
@@ -1167,16 +1192,10 @@ const Dashboard = () => {
                     <TableRow key={ticket.id}>
                       <TableCell>{ticket.title}</TableCell>
                       <TableCell>
-                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                          ticket.status === 'open' ? 'bg-blue-100 text-blue-800' : 'bg-green-100 text-green-800'
-                        }`}>
-                          {ticket.status}
-                        </span>
+                        <StatusBadge status={ticket.status} />
                       </TableCell>
                       <TableCell>
-                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getPriorityColor(ticket.priority)}`}>
-                          {ticket.priority}
-                        </span>
+                        <PriorityBadge priority={ticket.priority} />
                       </TableCell>
                       <TableCell>{formatDate(ticket.created_at)}</TableCell>
                       <TableCell>
@@ -1273,16 +1292,10 @@ const Dashboard = () => {
                     <TableRow key={ticket.id}>
                       <TableCell>{ticket.title}</TableCell>
                       <TableCell>
-                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                          ticket.status === 'open' ? 'bg-blue-100 text-blue-800' : 'bg-green-100 text-green-800'
-                        }`}>
-                          {ticket.status}
-                        </span>
+                        <StatusBadge status={ticket.status} />
                       </TableCell>
                       <TableCell>
-                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getPriorityColor(ticket.priority)}`}>
-                          {ticket.priority}
-                        </span>
+                        <PriorityBadge priority={ticket.priority} />
                       </TableCell>
                       <TableCell>{formatDate(ticket.created_at)}</TableCell>
                       <TableCell>
