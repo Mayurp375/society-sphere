@@ -386,7 +386,6 @@ const Dashboard = () => {
   const fetchAdminData = async () => {
     setIsLoading(true);
     try {
-      // Fetch societies for the admin's branch
       const { data: societiesData, error: societiesError } = await supabase
         .from('societies')
         .select('*, branches(name)')
@@ -396,7 +395,6 @@ const Dashboard = () => {
         throw societiesError;
       }
 
-      // Fetch members for the admin's branch
       const { data: membersData, error: membersError } = await supabase
         .from('society_members')
         .select('*, societies(name)')
@@ -406,7 +404,6 @@ const Dashboard = () => {
         throw membersError;
       }
 
-      // Fetch events for the admin's branch
       const { data: eventsData, error: eventsError } = await supabase
         .from('events')
         .select('*')
@@ -417,8 +414,7 @@ const Dashboard = () => {
         throw eventsError;
       }
 
-      // Fetch tickets for the admin's branch
-       const { data: ticketsData, error: ticketsError } = await supabase
+      const { data: ticketsData, error: ticketsError } = await supabase
         .from('tickets')
         .select('*')
         .eq('branch_id', user?.branchId)
@@ -447,7 +443,6 @@ const Dashboard = () => {
   const fetchManagerData = async () => {
     setIsLoading(true);
     try {
-      // Fetch events assigned to the manager
       const { data: eventsData, error: eventsError } = await supabase
         .from('events')
         .select('*')
@@ -458,7 +453,6 @@ const Dashboard = () => {
         throw eventsError;
       }
 
-      // Fetch tickets assigned to the manager
       const { data: ticketsData, error: ticketsError } = await supabase
         .from('tickets')
         .select('*')
@@ -486,7 +480,6 @@ const Dashboard = () => {
   const fetchSctCommitteeData = async () => {
     setIsLoading(true);
     try {
-      // Fetch events for the society
       const { data: eventsData, error: eventsError } = await supabase
         .from('events')
         .select('*')
@@ -497,7 +490,6 @@ const Dashboard = () => {
         throw eventsError;
       }
 
-      // Fetch tickets for the society
       const { data: ticketsData, error: ticketsError } = await supabase
         .from('tickets')
         .select('*')
@@ -525,7 +517,6 @@ const Dashboard = () => {
   const fetchMemberData = async () => {
     setIsLoading(true);
     try {
-      // Fetch tickets created by the member
       const { data: ticketsData, error: ticketsError } = await supabase
         .from('tickets')
         .select('*')
@@ -557,6 +548,19 @@ const Dashboard = () => {
     } catch (error) {
       console.error("Error formatting date:", error);
       return 'N/A';
+    }
+  };
+
+  const getPriorityColor = (priority: string) => {
+    switch (priority) {
+      case 'high':
+        return 'bg-red-100 text-red-800';
+      case 'medium':
+        return 'bg-yellow-100 text-yellow-800';
+      case 'low':
+        return 'bg-green-100 text-green-800';
+      default:
+        return 'bg-gray-100 text-gray-800';
     }
   };
 
@@ -828,9 +832,8 @@ const Dashboard = () => {
                   <TableHeader>
                     <TableRow>
                       <TableHead>Name</TableHead>
-                      <TableHead>Branch</TableHead>
+                      <TableHead>Address</TableHead>
                       <TableHead>Status</TableHead>
-                      <TableHead>Expiry</TableHead>
                       <TableHead>Assign Manager</TableHead>
                       <TableHead>Actions</TableHead>
                     </TableRow>
@@ -839,7 +842,7 @@ const Dashboard = () => {
                     {societies.map((society: any) => (
                       <TableRow key={society.id}>
                         <TableCell className="font-medium">{society.name}</TableCell>
-                        <TableCell>{society.branch_name || 'N/A'}</TableCell>
+                        <TableCell>{society.address || 'N/A'}</TableCell>
                         <TableCell>
                           <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
                             society.status === 'active' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
@@ -847,7 +850,6 @@ const Dashboard = () => {
                             {society.status}
                           </span>
                         </TableCell>
-                        <TableCell>{society.expiry_date ? formatDate(society.expiry_date) : 'N/A'}</TableCell>
                         <TableCell>
                           <Button 
                             variant="ghost" 
@@ -920,4 +922,206 @@ const Dashboard = () => {
                           <Button 
                             variant="ghost" 
                             size="sm"
-                            onClick={() => navigate(`/members/${member.id}`
+                            onClick={() => navigate(`/members/${member.id}`)}
+                          >
+                            View
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              ) : (
+                <EmptyState message="No members found" />
+              )}
+              <div className="mt-4">
+                <Button 
+                  variant="outline" 
+                  className="w-full" 
+                  onClick={() => navigate('/members')}
+                >
+                  Manage Members
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+        
+        <div className="grid gap-4 md:grid-cols-2">
+          <Card className="col-span-1">
+            <CardHeader>
+              <CardTitle>Recent Events</CardTitle>
+              <CardDescription>
+                Recently added events
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {isLoading ? (
+                <LoadingSpinner />
+              ) : events.length > 0 ? (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Name</TableHead>
+                      <TableHead>Date</TableHead>
+                      <TableHead>Time</TableHead>
+                      <TableHead>Location</TableHead>
+                      <TableHead>Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {events.map((event: any) => (
+                      <TableRow key={event.id}>
+                        <TableCell>{event.name}</TableCell>
+                        <TableCell>{event.date}</TableCell>
+                        <TableCell>{event.time}</TableCell>
+                        <TableCell>{event.location}</TableCell>
+                        <TableCell>
+                          <Button 
+                            variant="ghost" 
+                            size="sm"
+                            onClick={() => navigate(`/events/${event.id}`)}
+                          >
+                            View
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              ) : (
+                <EmptyState message="No events found" />
+              )}
+              <div className="mt-4">
+                <Button 
+                  variant="outline" 
+                  className="w-full" 
+                  onClick={() => navigate('/events')}
+                >
+                  Manage Events
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+          
+          <Card className="col-span-1">
+            <CardHeader>
+              <CardTitle>Recent Tickets</CardTitle>
+              <CardDescription>
+                Recently created tickets
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {isLoading ? (
+                <LoadingSpinner />
+              ) : tickets.length > 0 ? (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Title</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Priority</TableHead>
+                      <TableHead>Created At</TableHead>
+                      <TableHead>Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {tickets.map((ticket: any) => (
+                      <TableRow key={ticket.id}>
+                        <TableCell>{ticket.title}</TableCell>
+                        <TableCell>
+                          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                            getPriorityColor(ticket.priority)
+                          }`}>
+                            {ticket.status}
+                          </span>
+                        </TableCell>
+                        <TableCell>
+                          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                            getPriorityColor(ticket.priority)
+                          }`}>
+                            {ticket.priority}
+                          </span>
+                        </TableCell>
+                        <TableCell>{formatDate(ticket.created_at)}</TableCell>
+                        <TableCell>
+                          <Button 
+                            variant="ghost" 
+                            size="sm"
+                            onClick={() => navigate(`/tickets/${ticket.id}`)}
+                          >
+                            View
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              ) : (
+                <EmptyState message="No tickets found" />
+              )}
+              <div className="mt-4">
+                <Button 
+                  variant="outline" 
+                  className="w-full" 
+                  onClick={() => navigate('/tickets')}
+                >
+                  Manage Tickets
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      </TabsContent>
+      
+      <TabsContent value="societies">
+        <div>
+          <h2>Societies Content</h2>
+          {/* Add your societies content here */}
+        </div>
+      </TabsContent>
+      
+      <TabsContent value="events">
+        <div>
+          <h2>Events Content</h2>
+          {/* Add your events content here */}
+        </div>
+      </TabsContent>
+      
+      <TabsContent value="tickets">
+        <div>
+          <h2>Tickets Content</h2>
+          {/* Add your tickets content here */}
+        </div>
+      </TabsContent>
+    </Tabs>
+  );
+
+  const renderManagerDashboard = () => {
+    return <div>Manager Dashboard</div>;
+  };
+
+  const renderSctCommitteeDashboard = () => {
+    return <div>SCT/Committee Dashboard</div>;
+  };
+
+  const renderMemberDashboard = () => {
+    return <div>Member Dashboard</div>;
+  };
+
+  return (
+    <PageLayout title="Dashboard" icon={<Home className="h-6 w-6" />}>
+      <div className="container mx-auto py-6 max-w-7xl">
+        <div className="flex flex-col space-y-6">
+          <div className="flex items-center justify-between">
+            <h1 className="text-3xl font-bold tracking-tight">Dashboard</h1>
+          </div>
+          
+          {isLoading ? loadingContent : renderDashboardContent()}
+        </div>
+      </div>
+    </PageLayout>
+  );
+};
+
+export default Dashboard;
