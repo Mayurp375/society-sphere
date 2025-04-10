@@ -2149,7 +2149,7 @@ const Dashboard = () => {
   );
 
   return (
-    <PageLayout>
+    <PageLayout title="Dashboard" icon={<Home className="h-6 w-6" />}>
       <div className="container mx-auto py-6 max-w-7xl">
         <div className="flex flex-col space-y-6">
           <div className="flex items-center justify-between">
