@@ -193,7 +193,7 @@ const Dashboard = () => {
                       </TableHeader>
                       <TableBody>
                         {Array(3).fill(null).map((_, j) => (
-                          <TableRow key={`skeleton-table-row-${j}`}>
+                          <TableRow key={`skeleton-table-row-${j}`}>\
                             {Array(3).fill(null).map((_, k) => (
                               <TableCell key={`skeleton-table-cell-${k}`}><Skeleton className="h-4 w-24" /></TableCell>
                             ))}
@@ -345,6 +345,44 @@ const Dashboard = () => {
         );
       default:
         return <p>Loading...</p>;
+    }
+  };
+
+  const fetchSuperAdminData = async () => {
+    try {
+      // For simplicity, we'll just populate with dummy data since actual tables don't exist
+      const { data: branchesData, error: branchesError } = await supabase
+        .from('branches')
+        .select('*')
+        .limit(5);
+
+      if (branchesError) throw branchesError;
+
+      // Get summary statistics
+      const { data: statsData, error: statsError } = await supabase
+        .from('branches')  // Using branches table as placeholder
+        .select('count(*)')
+        .eq('status', 'active')
+        .single();
+
+      if (statsError) throw statsError;
+
+      // Set branches and stats
+      setBranches(branchesData || []);
+      setBranchStats({
+        activeBranches: statsData?.count || 0,
+        totalSocieties: 0,  // These would come from real queries
+        totalUsers: 0,
+        openTickets: 0
+      });
+
+    } catch (error: any) {
+      console.error("Error fetching super admin data:", error);
+      toast({
+        title: "Error",
+        description: `Failed to fetch data: ${error.message}`,
+        variant: "destructive",
+      });
     }
   };
 
@@ -516,18 +554,12 @@ const Dashboard = () => {
     }
   };
 
-  // Fix this function to avoid type instantiation issues
+  // Fixed function to avoid type instantiation issues
   const getPriorityColor = (priority: string): string => {
-    switch (priority) {
-      case 'high':
-        return 'bg-red-100 text-red-800';
-      case 'medium':
-        return 'bg-yellow-100 text-yellow-800';
-      case 'low':
-        return 'bg-green-100 text-green-800';
-      default:
-        return 'bg-gray-100 text-gray-800';
-    }
+    if (priority === 'high') return 'bg-red-100 text-red-800';
+    if (priority === 'medium') return 'bg-yellow-100 text-yellow-800';
+    if (priority === 'low') return 'bg-green-100 text-green-800';
+    return 'bg-gray-100 text-gray-800';
   };
 
   const renderDashboardContent = () => {
@@ -879,57 +911,4 @@ const Dashboard = () => {
                           <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
                             member.status === 'active' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
                           }`}>
-                            {member.status || 'N/A'}
-                          </span>
-                        </TableCell>
-                        <TableCell>
-                          <Button 
-                            variant="ghost" 
-                            size="sm"
-                            onClick={() => navigate(`/members/${member.id}`)}
-                          >
-                            View
-                          </Button>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              ) : (
-                <EmptyState message="No members found" />
-              )}
-              <div className="mt-4">
-                <Button 
-                  variant="outline" 
-                  className="w-full" 
-                  onClick={() => navigate('/members')}
-                >
-                  Manage Members
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-      </TabsContent>
-      
-      <TabsContent value="societies">
-        <div>
-          <h2>Societies Content</h2>
-        </div>
-      </TabsContent>
-      
-      <TabsContent value="events">
-        <div>
-          <h2>Events Content</h2>
-        </div>
-      </TabsContent>
-      
-      <TabsContent value="tickets">
-        <div>
-          <h2>Tickets Content</h2>
-        </div>
-      </TabsContent>
-    </Tabs>
-  );
-
-  const renderManagerDashboard
+                            {member.status || 'N
