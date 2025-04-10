@@ -26,6 +26,22 @@ interface TicketItem {
   society_id: string;
 }
 
+interface BranchStatsData {
+  activeBranches: number;
+  totalSocieties: number;
+  totalUsers: number;
+  openTickets: number;
+}
+
+interface PaymentData {
+  id: string;
+  amount: number;
+  payment_status: string;
+  branches?: {
+    name: string;
+  };
+}
+
 const LoadingSpinner = () => (
   <div className="flex justify-center py-8">
     <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent"></div>
@@ -46,14 +62,14 @@ const Dashboard = () => {
   const [members, setMembers] = useState<SocietyMember[]>([]);
   const [events, setEvents] = useState<Event[]>([]);
   const [tickets, setTickets] = useState<TicketItem[]>([]);
-  const [branchStats, setBranchStats] = useState({
+  const [branchStats, setBranchStats] = useState<BranchStatsData>({
     activeBranches: 0,
     totalSocieties: 0,
     totalUsers: 0,
     openTickets: 0
   });
-  const [branches, setBranches] = useState([]);
-  const [payments, setPayments] = useState([]);
+  const [branches, setBranches] = useState<any[]>([]);
+  const [payments, setPayments] = useState<PaymentData[]>([]);
   const [activeTab, setActiveTab] = useState('overview');
   const [loadingContent, setLoadingContent] = useState<React.ReactNode>(null);
 
@@ -346,7 +362,7 @@ const Dashboard = () => {
       setBranches(branchesData || []);
 
       const { data: paymentsData, error: paymentsError } = await supabase
-        .from('payments')
+        .from('subscription_payments')
         .select('*, branches(name)')
         .limit(5);
 
@@ -356,21 +372,35 @@ const Dashboard = () => {
 
       setPayments(paymentsData || []);
 
-      const { data: branchStatsData, error: branchStatsError } = await supabase
-        .from('branches_stats_view')
-        .select('*')
-        .single();
+      const { count: activeBranchesCount, error: activeBranchesError } = await supabase
+        .from('branches')
+        .select('*', { count: 'exact', head: true })
+        .eq('status', 'active');
+        
+      const { count: societiesCount, error: societiesError } = await supabase
+        .from('societies')
+        .select('*', { count: 'exact', head: true });
+      
+      const { count: usersCount, error: usersError } = await supabase
+        .from('auth_users')
+        .select('*', { count: 'exact', head: true });
+      
+      const { count: openTicketsCount, error: openTicketsError } = await supabase
+        .from('tickets')
+        .select('*', { count: 'exact', head: true })
+        .eq('status', 'open');
 
-      if (branchStatsError) {
-        throw branchStatsError;
+      if (activeBranchesError || societiesError || usersError || openTicketsError) {
+        throw new Error("Error fetching dashboard statistics");
       }
 
-      setBranchStats(branchStatsData || {
-        activeBranches: 0,
-        totalSocieties: 0,
-        totalUsers: 0,
-        openTickets: 0
+      setBranchStats({
+        activeBranches: activeBranchesCount || 0,
+        totalSocieties: societiesCount || 0,
+        totalUsers: usersCount || 0,
+        openTickets: openTicketsCount || 0
       });
+      
     } catch (error: any) {
       console.error("Error fetching super admin data:", error);
       toast({
@@ -677,7 +707,7 @@ const Dashboard = () => {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {branches.map((branch: any) => (
+                    {branches.slice(0, 5).map((branch: any) => (
                       <TableRow key={branch.id}>
                         <TableCell>{branch.name}</TableCell>
                         <TableCell>
@@ -726,7 +756,7 @@ const Dashboard = () => {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {payments.map((payment: any) => (
+                    {payments.map((payment: PaymentData) => (
                       <TableRow key={payment.id}>
                         <TableCell>{payment.branches?.name || 'Unknown'}</TableCell>
                         <TableCell>₹{payment.amount}</TableCell>
@@ -761,14 +791,12 @@ const Dashboard = () => {
       <TabsContent value="branches">
         <div>
           <h2>Branches Content</h2>
-          {/* Add your branches content here */}
         </div>
       </TabsContent>
       
       <TabsContent value="payments">
         <div>
           <h2>Payments Content</h2>
-          {/* Add your payments content here */}
         </div>
       </TabsContent>
     </Tabs>
@@ -899,229 +927,3 @@ const Dashboard = () => {
               ) : members.length > 0 ? (
                 <Table>
                   <TableHeader>
-                    <TableRow>
-                      <TableHead>Name</TableHead>
-                      <TableHead>Society</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead>Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {members.map((member: any) => (
-                      <TableRow key={member.id}>
-                        <TableCell className="font-medium">{member.name}</TableCell>
-                        <TableCell>{member.society_name || 'N/A'}</TableCell>
-                        <TableCell>
-                          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                            member.status === 'active' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
-                          }`}>
-                            {member.status}
-                          </span>
-                        </TableCell>
-                        <TableCell>
-                          <Button 
-                            variant="ghost" 
-                            size="sm"
-                            onClick={() => navigate(`/members/${member.id}`)}
-                          >
-                            View
-                          </Button>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              ) : (
-                <EmptyState message="No members found" />
-              )}
-              <div className="mt-4">
-                <Button 
-                  variant="outline" 
-                  className="w-full" 
-                  onClick={() => navigate('/members')}
-                >
-                  Manage Members
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-        
-        <div className="grid gap-4 md:grid-cols-2">
-          <Card className="col-span-1">
-            <CardHeader>
-              <CardTitle>Recent Events</CardTitle>
-              <CardDescription>
-                Recently added events
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              {isLoading ? (
-                <LoadingSpinner />
-              ) : events.length > 0 ? (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Name</TableHead>
-                      <TableHead>Date</TableHead>
-                      <TableHead>Time</TableHead>
-                      <TableHead>Location</TableHead>
-                      <TableHead>Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {events.map((event: any) => (
-                      <TableRow key={event.id}>
-                        <TableCell>{event.name}</TableCell>
-                        <TableCell>{event.date}</TableCell>
-                        <TableCell>{event.time}</TableCell>
-                        <TableCell>{event.location}</TableCell>
-                        <TableCell>
-                          <Button 
-                            variant="ghost" 
-                            size="sm"
-                            onClick={() => navigate(`/events/${event.id}`)}
-                          >
-                            View
-                          </Button>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              ) : (
-                <EmptyState message="No events found" />
-              )}
-              <div className="mt-4">
-                <Button 
-                  variant="outline" 
-                  className="w-full" 
-                  onClick={() => navigate('/events')}
-                >
-                  Manage Events
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-          
-          <Card className="col-span-1">
-            <CardHeader>
-              <CardTitle>Recent Tickets</CardTitle>
-              <CardDescription>
-                Recently created tickets
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              {isLoading ? (
-                <LoadingSpinner />
-              ) : tickets.length > 0 ? (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Title</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead>Priority</TableHead>
-                      <TableHead>Created At</TableHead>
-                      <TableHead>Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {tickets.map((ticket: any) => (
-                      <TableRow key={ticket.id}>
-                        <TableCell>{ticket.title}</TableCell>
-                        <TableCell>
-                          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                            getPriorityColor(ticket.priority)
-                          }`}>
-                            {ticket.status}
-                          </span>
-                        </TableCell>
-                        <TableCell>
-                          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                            getPriorityColor(ticket.priority)
-                          }`}>
-                            {ticket.priority}
-                          </span>
-                        </TableCell>
-                        <TableCell>{formatDate(ticket.created_at)}</TableCell>
-                        <TableCell>
-                          <Button 
-                            variant="ghost" 
-                            size="sm"
-                            onClick={() => navigate(`/tickets/${ticket.id}`)}
-                          >
-                            View
-                          </Button>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              ) : (
-                <EmptyState message="No tickets found" />
-              )}
-              <div className="mt-4">
-                <Button 
-                  variant="outline" 
-                  className="w-full" 
-                  onClick={() => navigate('/tickets')}
-                >
-                  Manage Tickets
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-      </TabsContent>
-      
-      <TabsContent value="societies">
-        <div>
-          <h2>Societies Content</h2>
-          {/* Add your societies content here */}
-        </div>
-      </TabsContent>
-      
-      <TabsContent value="events">
-        <div>
-          <h2>Events Content</h2>
-          {/* Add your events content here */}
-        </div>
-      </TabsContent>
-      
-      <TabsContent value="tickets">
-        <div>
-          <h2>Tickets Content</h2>
-          {/* Add your tickets content here */}
-        </div>
-      </TabsContent>
-    </Tabs>
-  );
-
-  const renderManagerDashboard = () => {
-    return <div>Manager Dashboard</div>;
-  };
-
-  const renderSctCommitteeDashboard = () => {
-    return <div>SCT/Committee Dashboard</div>;
-  };
-
-  const renderMemberDashboard = () => {
-    return <div>Member Dashboard</div>;
-  };
-
-  return (
-    <PageLayout title="Dashboard" icon={<Home className="h-6 w-6" />}>
-      <div className="container mx-auto py-6 max-w-7xl">
-        <div className="flex flex-col space-y-6">
-          <div className="flex items-center justify-between">
-            <h1 className="text-3xl font-bold tracking-tight">Dashboard</h1>
-          </div>
-          
-          {isLoading ? loadingContent : renderDashboardContent()}
-        </div>
-      </div>
-    </PageLayout>
-  );
-};
-
-export default Dashboard;
