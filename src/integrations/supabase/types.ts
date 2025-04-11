@@ -9,6 +9,74 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
+      annual_maintenance_contracts: {
+        Row: {
+          contact_email: string | null
+          contact_person: string | null
+          contact_phone: string | null
+          contract_value: number
+          created_at: string | null
+          created_by: string
+          description: string
+          document_url: string | null
+          end_date: string
+          id: string
+          payment_terms: string | null
+          service_type: string
+          society_id: string
+          start_date: string
+          status: string
+          updated_at: string | null
+          vendor_name: string
+        }
+        Insert: {
+          contact_email?: string | null
+          contact_person?: string | null
+          contact_phone?: string | null
+          contract_value: number
+          created_at?: string | null
+          created_by: string
+          description: string
+          document_url?: string | null
+          end_date: string
+          id?: string
+          payment_terms?: string | null
+          service_type: string
+          society_id: string
+          start_date: string
+          status: string
+          updated_at?: string | null
+          vendor_name: string
+        }
+        Update: {
+          contact_email?: string | null
+          contact_person?: string | null
+          contact_phone?: string | null
+          contract_value?: number
+          created_at?: string | null
+          created_by?: string
+          description?: string
+          document_url?: string | null
+          end_date?: string
+          id?: string
+          payment_terms?: string | null
+          service_type?: string
+          society_id?: string
+          start_date?: string
+          status?: string
+          updated_at?: string | null
+          vendor_name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "annual_maintenance_contracts_society_id_fkey"
+            columns: ["society_id"]
+            isOneToOne: false
+            referencedRelation: "societies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       auth_users: {
         Row: {
           active: boolean | null
@@ -233,6 +301,68 @@ export type Database = {
             columns: ["society_member_id"]
             isOneToOne: false
             referencedRelation: "society_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      maintenance_requests: {
+        Row: {
+          assigned_to: string | null
+          completion_date: string | null
+          created_at: string | null
+          created_by: string
+          description: string
+          flat_number: string | null
+          id: string
+          location_of_issue: string | null
+          priority: string
+          society_id: string | null
+          status: string
+          title: string
+          type: string
+          updated_at: string | null
+          wing_building_no: string | null
+        }
+        Insert: {
+          assigned_to?: string | null
+          completion_date?: string | null
+          created_at?: string | null
+          created_by: string
+          description: string
+          flat_number?: string | null
+          id?: string
+          location_of_issue?: string | null
+          priority: string
+          society_id?: string | null
+          status: string
+          title: string
+          type: string
+          updated_at?: string | null
+          wing_building_no?: string | null
+        }
+        Update: {
+          assigned_to?: string | null
+          completion_date?: string | null
+          created_at?: string | null
+          created_by?: string
+          description?: string
+          flat_number?: string | null
+          id?: string
+          location_of_issue?: string | null
+          priority?: string
+          society_id?: string | null
+          status?: string
+          title?: string
+          type?: string
+          updated_at?: string | null
+          wing_building_no?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "maintenance_requests_society_id_fkey"
+            columns: ["society_id"]
+            isOneToOne: false
+            referencedRelation: "societies"
             referencedColumns: ["id"]
           },
         ]

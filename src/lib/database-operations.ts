@@ -165,155 +165,195 @@ export async function updateMemberRole(societyMemberId: string, role: string): P
 
 // Maintenance request functions
 export async function getMaintenanceRequests(societyId: string): Promise<MaintenanceRequest[]> {
-  const { data, error } = await supabase
-    .from('maintenance_requests')
-    .select('*')
-    .eq('society_id', societyId)
-    .order('created_at', { ascending: false });
+  try {
+    const { data, error } = await supabase
+      .from('maintenance_requests')
+      .select('*')
+      .eq('society_id', societyId)
+      .order('created_at', { ascending: false });
+      
+    if (error) {
+      console.error('Error fetching maintenance requests:', error);
+      throw error;
+    }
     
-  if (error) {
-    console.error('Error fetching maintenance requests:', error);
+    return data as MaintenanceRequest[];
+  } catch (error) {
+    console.error('Error in getMaintenanceRequests:', error);
     throw error;
   }
-  
-  return data as MaintenanceRequest[];
 }
 
 export async function getMaintenanceRequestsByFlat(societyId: string, flatNumber: string): Promise<MaintenanceRequest[]> {
-  const { data, error } = await supabase
-    .from('maintenance_requests')
-    .select('*')
-    .eq('society_id', societyId)
-    .eq('flat_number', flatNumber)
-    .order('created_at', { ascending: false });
+  try {
+    const { data, error } = await supabase
+      .from('maintenance_requests')
+      .select('*')
+      .eq('society_id', societyId)
+      .eq('flat_number', flatNumber)
+      .order('created_at', { ascending: false });
+      
+    if (error) {
+      console.error('Error fetching maintenance requests by flat:', error);
+      throw error;
+    }
     
-  if (error) {
-    console.error('Error fetching maintenance requests by flat:', error);
+    return data as MaintenanceRequest[];
+  } catch (error) {
+    console.error('Error in getMaintenanceRequestsByFlat:', error);
     throw error;
   }
-  
-  return data as MaintenanceRequest[];
 }
 
 export async function addMaintenanceRequest(request: Omit<MaintenanceRequest, 'id' | 'created_at'>): DatabaseResult<MaintenanceRequest> {
-  const { data, error } = await supabase
-    .from('maintenance_requests')
-    .insert({
-      society_id: request.society_id,
-      flat_number: request.flat_number,
-      title: request.title,
-      description: request.description,
-      type: request.type,
-      priority: request.priority,
-      status: request.status,
-      assigned_to: request.assigned_to,
-      created_by: request.created_by,
-      wing_building_no: request.wing_building_no,
-      location_of_issue: request.location_of_issue
-    })
-    .select();
+  try {
+    const { data, error } = await supabase
+      .from('maintenance_requests')
+      .insert({
+        society_id: request.society_id,
+        flat_number: request.flat_number,
+        title: request.title,
+        description: request.description,
+        type: request.type,
+        priority: request.priority,
+        status: request.status,
+        assigned_to: request.assigned_to,
+        created_by: request.created_by,
+        wing_building_no: request.wing_building_no,
+        location_of_issue: request.location_of_issue
+      })
+      .select();
+      
+    if (error) {
+      console.error('Error adding maintenance request:', error);
+      throw error;
+    }
     
-  if (error) {
-    console.error('Error adding maintenance request:', error);
+    return data[0] as MaintenanceRequest;
+  } catch (error) {
+    console.error('Error in addMaintenanceRequest:', error);
     throw error;
   }
-  
-  return data[0] as MaintenanceRequest;
 }
 
 export async function updateMaintenanceRequest(id: string, updateData: Partial<MaintenanceRequest>): DatabaseResult<MaintenanceRequest> {
-  const { data, error } = await supabase
-    .from('maintenance_requests')
-    .update(updateData)
-    .eq('id', id)
-    .select();
+  try {
+    const { data, error } = await supabase
+      .from('maintenance_requests')
+      .update(updateData)
+      .eq('id', id)
+      .select();
+      
+    if (error) {
+      console.error('Error updating maintenance request:', error);
+      throw error;
+    }
     
-  if (error) {
-    console.error('Error updating maintenance request:', error);
+    return data[0] as MaintenanceRequest;
+  } catch (error) {
+    console.error('Error in updateMaintenanceRequest:', error);
     throw error;
   }
-  
-  return data[0] as MaintenanceRequest;
 }
 
 // AMC functions
 export async function getAnnualMaintenanceContracts(societyId: string): Promise<AnnualMaintenanceContract[]> {
-  const { data, error } = await supabase
-    .from('annual_maintenance_contracts')
-    .select('*')
-    .eq('society_id', societyId)
-    .order('end_date', { ascending: true });
+  try {
+    const { data, error } = await supabase
+      .from('annual_maintenance_contracts')
+      .select('*')
+      .eq('society_id', societyId)
+      .order('end_date', { ascending: true });
+      
+    if (error) {
+      console.error('Error fetching AMCs:', error);
+      throw error;
+    }
     
-  if (error) {
-    console.error('Error fetching AMCs:', error);
+    return data as AnnualMaintenanceContract[];
+  } catch (error) {
+    console.error('Error in getAnnualMaintenanceContracts:', error);
     throw error;
   }
-  
-  return data as AnnualMaintenanceContract[];
 }
 
 export async function getExpiringAMCs(days: number = 15): Promise<AnnualMaintenanceContract[]> {
-  // Calculate the date threshold (today + days)
-  const today = new Date();
-  const threshold = new Date();
-  threshold.setDate(today.getDate() + days);
-  
-  const { data, error } = await supabase
-    .from('annual_maintenance_contracts')
-    .select('*')
-    .eq('status', 'active')
-    .lt('end_date', threshold.toISOString())
-    .gte('end_date', today.toISOString())
-    .order('end_date', { ascending: true });
+  try {
+    // Calculate the date threshold (today + days)
+    const today = new Date();
+    const threshold = new Date();
+    threshold.setDate(today.getDate() + days);
     
-  if (error) {
-    console.error('Error fetching expiring AMCs:', error);
+    const { data, error } = await supabase
+      .from('annual_maintenance_contracts')
+      .select('*')
+      .eq('status', 'active')
+      .lt('end_date', threshold.toISOString())
+      .gte('end_date', today.toISOString())
+      .order('end_date', { ascending: true });
+      
+    if (error) {
+      console.error('Error fetching expiring AMCs:', error);
+      throw error;
+    }
+    
+    return data as AnnualMaintenanceContract[];
+  } catch (error) {
+    console.error('Error in getExpiringAMCs:', error);
     throw error;
   }
-  
-  return data as AnnualMaintenanceContract[];
 }
 
 export async function addAnnualMaintenanceContract(amc: Omit<AnnualMaintenanceContract, 'id' | 'created_at'>): DatabaseResult<AnnualMaintenanceContract> {
-  const { data, error } = await supabase
-    .from('annual_maintenance_contracts')
-    .insert({
-      society_id: amc.society_id,
-      vendor_name: amc.vendor_name,
-      service_type: amc.service_type,
-      description: amc.description,
-      start_date: amc.start_date,
-      end_date: amc.end_date,
-      contract_value: amc.contract_value,
-      payment_terms: amc.payment_terms,
-      status: amc.status,
-      contact_person: amc.contact_person,
-      contact_phone: amc.contact_phone,
-      contact_email: amc.contact_email,
-      created_by: amc.created_by,
-      document_url: amc.document_url
-    })
-    .select();
+  try {
+    const { data, error } = await supabase
+      .from('annual_maintenance_contracts')
+      .insert({
+        society_id: amc.society_id,
+        vendor_name: amc.vendor_name,
+        service_type: amc.service_type,
+        description: amc.description,
+        start_date: amc.start_date,
+        end_date: amc.end_date,
+        contract_value: amc.contract_value,
+        payment_terms: amc.payment_terms,
+        status: amc.status,
+        contact_person: amc.contact_person,
+        contact_phone: amc.contact_phone,
+        contact_email: amc.contact_email,
+        created_by: amc.created_by,
+        document_url: amc.document_url
+      })
+      .select();
+      
+    if (error) {
+      console.error('Error adding AMC:', error);
+      throw error;
+    }
     
-  if (error) {
-    console.error('Error adding AMC:', error);
+    return data[0] as AnnualMaintenanceContract;
+  } catch (error) {
+    console.error('Error in addAnnualMaintenanceContract:', error);
     throw error;
   }
-  
-  return data[0] as AnnualMaintenanceContract;
 }
 
 export async function updateAnnualMaintenanceContract(id: string, updateData: Partial<AnnualMaintenanceContract>): DatabaseResult<AnnualMaintenanceContract> {
-  const { data, error } = await supabase
-    .from('annual_maintenance_contracts')
-    .update(updateData)
-    .eq('id', id)
-    .select();
+  try {
+    const { data, error } = await supabase
+      .from('annual_maintenance_contracts')
+      .update(updateData)
+      .eq('id', id)
+      .select();
+      
+    if (error) {
+      console.error('Error updating AMC:', error);
+      throw error;
+    }
     
-  if (error) {
-    console.error('Error updating AMC:', error);
+    return data[0] as AnnualMaintenanceContract;
+  } catch (error) {
+    console.error('Error in updateAnnualMaintenanceContract:', error);
     throw error;
   }
-  
-  return data[0] as AnnualMaintenanceContract;
 }
