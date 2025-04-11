@@ -1,37 +1,305 @@
 
-import { Wrench } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Wrench, Calendar, Building2, AlertTriangle, Plus } from 'lucide-react';
+import { useAuth } from '@/contexts/AuthContext';
 import PageLayout from '@/components/layout/PageLayout';
+import AMCDialog from '@/components/maintenance/AMCDialog';
+import AMCTable from '@/components/maintenance/AMCTable';
+import CreateMaintenanceRequestDialog from '@/components/maintenance/CreateMaintenanceRequestDialog';
+import MaintenanceRequestTable from '@/components/maintenance/MaintenanceRequestTable';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Button } from '@/components/ui/button';
+import { Separator } from '@/components/ui/separator';
+import { 
+  Select, 
+  SelectContent, 
+  SelectItem, 
+  SelectTrigger, 
+  SelectValue 
+} from '@/components/ui/select';
+import { 
+  getAnnualMaintenanceContracts, 
+  getMaintenanceRequests,
+  getMaintenanceRequestsByFlat
+} from '@/lib/database-operations';
+import { supabase } from '@/integrations/supabase/client';
+import type { Society, SocietyMember } from '@/lib/database.types';
 
 const MaintenancePage = () => {
+  const { user } = useAuth();
+  const [selectedSocietyId, setSelectedSocietyId] = useState<string>('');
+  const [selectedFlatNumber, setSelectedFlatNumber] = useState<string>('');
+  const [societies, setSocieties] = useState<Society[]>([]);
+  const [members, setMembers] = useState<SocietyMember[]>([]);
+  const [isAMCDialogOpen, setIsAMCDialogOpen] = useState(false);
+  const [isRequestDialogOpen, setIsRequestDialogOpen] = useState(false);
+  
+  // Fetch societies
+  useEffect(() => {
+    const fetchSocieties = async () => {
+      try {
+        const { data, error } = await supabase
+          .from('societies')
+          .select('*')
+          .order('name');
+          
+        if (error) {
+          throw error;
+        }
+        
+        if (data && data.length > 0) {
+          setSocieties(data);
+          if (!selectedSocietyId) {
+            setSelectedSocietyId(data[0].id);
+          }
+        }
+      } catch (error) {
+        console.error('Error fetching societies:', error);
+      }
+    };
+    
+    fetchSocieties();
+  }, [selectedSocietyId]);
+  
+  // Fetch society members for the selected society
+  useEffect(() => {
+    if (!selectedSocietyId) return;
+    
+    const fetchMembers = async () => {
+      try {
+        const { data, error } = await supabase
+          .from('society_members')
+          .select('*')
+          .eq('society_id', selectedSocietyId)
+          .order('flat_number');
+          
+        if (error) {
+          throw error;
+        }
+        
+        if (data) {
+          setMembers(data);
+          if (data.length > 0 && !selectedFlatNumber) {
+            setSelectedFlatNumber(data[0].flat_number);
+          }
+        }
+      } catch (error) {
+        console.error('Error fetching society members:', error);
+      }
+    };
+    
+    fetchMembers();
+  }, [selectedSocietyId]);
+  
+  // Query for annual maintenance contracts
+  const { 
+    data: amcData, 
+    isLoading: amcLoading, 
+    refetch: refetchAMC 
+  } = useQuery({
+    queryKey: ['maintenance', 'amc', selectedSocietyId],
+    queryFn: () => getAnnualMaintenanceContracts(selectedSocietyId),
+    enabled: !!selectedSocietyId,
+  });
+  
+  // Query for maintenance requests (society-wise)
+  const { 
+    data: maintenanceRequests, 
+    isLoading: requestsLoading, 
+    refetch: refetchRequests 
+  } = useQuery({
+    queryKey: ['maintenance', 'requests', selectedSocietyId],
+    queryFn: () => getMaintenanceRequests(selectedSocietyId),
+    enabled: !!selectedSocietyId,
+  });
+  
+  // Query for maintenance requests (flat-wise)
+  const { 
+    data: flatMaintenanceRequests, 
+    isLoading: flatRequestsLoading, 
+    refetch: refetchFlatRequests 
+  } = useQuery({
+    queryKey: ['maintenance', 'requests', selectedSocietyId, selectedFlatNumber],
+    queryFn: () => getMaintenanceRequestsByFlat(selectedSocietyId, selectedFlatNumber),
+    enabled: !!selectedSocietyId && !!selectedFlatNumber,
+  });
+  
+  const handleSocietyChange = (societyId: string) => {
+    setSelectedSocietyId(societyId);
+    setSelectedFlatNumber('');
+  };
+  
+  const handleFlatChange = (flatNumber: string) => {
+    setSelectedFlatNumber(flatNumber);
+  };
+  
+  const handleAMCSuccess = () => {
+    refetchAMC();
+  };
+  
+  const handleRequestSuccess = () => {
+    refetchRequests();
+    refetchFlatRequests();
+  };
+  
   return (
     <PageLayout title="Maintenance" icon={<Wrench className="h-6 w-6" />}>
       <div className="space-y-6">
-        <p className="text-muted-foreground">
-          Manage maintenance requests and track their progress.
-        </p>
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div className="flex-1">
+            <p className="text-muted-foreground">
+              Manage maintenance requests and annual maintenance contracts for your society
+            </p>
+          </div>
+          
+          <div className="flex flex-col sm:flex-row gap-3">
+            <Select value={selectedSocietyId} onValueChange={handleSocietyChange}>
+              <SelectTrigger className="w-full sm:w-[200px]">
+                <SelectValue placeholder="Select Society" />
+              </SelectTrigger>
+              <SelectContent>
+                {societies.map((society) => (
+                  <SelectItem key={society.id} value={society.id}>
+                    {society.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
         
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="bg-card rounded-lg border p-6">
             <h3 className="font-medium mb-2">Pending Requests</h3>
-            <div className="text-3xl font-bold text-primary">0</div>
+            <div className="text-3xl font-bold text-primary">
+              {maintenanceRequests?.filter(r => r.status === 'pending').length || 0}
+            </div>
           </div>
           <div className="bg-card rounded-lg border p-6">
             <h3 className="font-medium mb-2">In Progress</h3>
-            <div className="text-3xl font-bold text-amber-500">0</div>
+            <div className="text-3xl font-bold text-amber-500">
+              {maintenanceRequests?.filter(r => r.status === 'in_progress').length || 0}
+            </div>
           </div>
           <div className="bg-card rounded-lg border p-6">
             <h3 className="font-medium mb-2">Completed</h3>
-            <div className="text-3xl font-bold text-green-500">0</div>
+            <div className="text-3xl font-bold text-green-500">
+              {maintenanceRequests?.filter(r => r.status === 'completed').length || 0}
+            </div>
           </div>
         </div>
         
-        <div className="bg-card rounded-lg border p-6">
-          <h3 className="font-medium mb-4">Recent Maintenance Requests</h3>
-          <div className="text-center p-8 text-muted-foreground">
-            No maintenance requests found. Create a new request to get started.
-          </div>
-        </div>
+        <Tabs defaultValue="society" className="w-full">
+          <TabsList className="grid w-full grid-cols-3">
+            <TabsTrigger value="society" className="flex items-center gap-1">
+              <Building2 className="h-4 w-4" />
+              <span>Society Maintenance</span>
+            </TabsTrigger>
+            <TabsTrigger value="flat" className="flex items-center gap-1">
+              <Building2 className="h-4 w-4" />
+              <span>Flat Maintenance</span>
+            </TabsTrigger>
+            <TabsTrigger value="amc" className="flex items-center gap-1">
+              <Calendar className="h-4 w-4" />
+              <span>AMC Tracking</span>
+            </TabsTrigger>
+          </TabsList>
+          
+          <TabsContent value="society" className="mt-6">
+            <div className="flex justify-between items-center mb-4">
+              <h2 className="text-xl font-semibold">Society Maintenance Requests</h2>
+              
+              <Button onClick={() => setIsRequestDialogOpen(true)}>
+                <Plus className="mr-2 h-4 w-4" />
+                New Request
+              </Button>
+            </div>
+            
+            <MaintenanceRequestTable 
+              requests={maintenanceRequests || []} 
+              onRefresh={refetchRequests}
+            />
+          </TabsContent>
+          
+          <TabsContent value="flat" className="mt-6">
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 gap-4">
+              <h2 className="text-xl font-semibold">Flat Maintenance Requests</h2>
+              
+              <div className="flex flex-wrap gap-3 items-center">
+                <Select 
+                  value={selectedFlatNumber} 
+                  onValueChange={handleFlatChange}
+                  disabled={!selectedSocietyId || members.length === 0}
+                >
+                  <SelectTrigger className="w-[180px]">
+                    <SelectValue placeholder="Select Flat" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {members.map((member) => (
+                      <SelectItem key={member.id} value={member.flat_number}>
+                        {member.wing_building_no 
+                          ? `${member.wing_building_no}-${member.flat_number}`
+                          : member.flat_number
+                        }
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                
+                <Button 
+                  onClick={() => setIsRequestDialogOpen(true)}
+                  disabled={!selectedSocietyId}
+                >
+                  <Plus className="mr-2 h-4 w-4" />
+                  New Request
+                </Button>
+              </div>
+            </div>
+            
+            <MaintenanceRequestTable 
+              requests={flatMaintenanceRequests || []} 
+              onRefresh={refetchFlatRequests}
+            />
+          </TabsContent>
+          
+          <TabsContent value="amc" className="mt-6">
+            <div className="flex justify-between items-center mb-4">
+              <h2 className="text-xl font-semibold">Annual Maintenance Contracts</h2>
+              
+              <Button 
+                onClick={() => setIsAMCDialogOpen(true)}
+                disabled={!selectedSocietyId}
+              >
+                <Plus className="mr-2 h-4 w-4" />
+                Add AMC Vendor
+              </Button>
+            </div>
+            
+            <AMCTable 
+              contracts={amcData || []} 
+              onRefresh={refetchAMC}
+            />
+          </TabsContent>
+        </Tabs>
       </div>
+      
+      {/* AMC Dialog */}
+      <AMCDialog 
+        open={isAMCDialogOpen} 
+        onOpenChange={setIsAMCDialogOpen} 
+        societyId={selectedSocietyId} 
+        onSuccess={handleAMCSuccess}
+      />
+      
+      {/* Maintenance Request Dialog */}
+      <CreateMaintenanceRequestDialog
+        open={isRequestDialogOpen}
+        onOpenChange={setIsRequestDialogOpen}
+        societyId={selectedSocietyId}
+        members={members}
+        onSuccess={handleRequestSuccess}
+      />
     </PageLayout>
   );
 };

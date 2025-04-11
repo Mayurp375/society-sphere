@@ -1,4 +1,3 @@
-
 export interface Society {
   id: string;
   name: string;
@@ -128,6 +127,43 @@ export interface RoleHistory {
   created_at?: string;
 }
 
+export interface MaintenanceRequest {
+  id: string;
+  society_id: string;
+  flat_number: string | null;
+  title: string;
+  description: string;
+  type: 'repair' | 'complaint' | 'service';
+  priority: 'low' | 'medium' | 'high';
+  status: 'pending' | 'in_progress' | 'completed' | 'cancelled';
+  assigned_to: string | null;
+  created_by: string;
+  created_at?: string;
+  updated_at?: string | null;
+  completion_date?: string | null;
+  wing_building_no?: string | null;
+}
+
+export interface AnnualMaintenanceContract {
+  id: string;
+  society_id: string;
+  vendor_name: string;
+  service_type: string;
+  description: string;
+  start_date: string;
+  end_date: string;
+  contract_value: number;
+  payment_terms: string | null;
+  status: 'active' | 'expired' | 'pending_renewal';
+  contact_person: string | null;
+  contact_phone: string | null;
+  contact_email: string | null;
+  created_by: string;
+  created_at?: string;
+  updated_at?: string | null;
+  document_url?: string | null;
+}
+
 export interface Database {
   public: {
     Tables: {
@@ -183,6 +219,18 @@ export interface Database {
         Row: RoleHistory;
         Insert: Omit<RoleHistory, 'id' | 'created_at'>;
         Update: Partial<Omit<RoleHistory, 'id' | 'created_at'>>;
+      };
+      
+      maintenance_requests: {
+        Row: MaintenanceRequest;
+        Insert: Omit<MaintenanceRequest, 'id' | 'created_at'>;
+        Update: Partial<Omit<MaintenanceRequest, 'id' | 'created_at'>>;
+      };
+      
+      annual_maintenance_contracts: {
+        Row: AnnualMaintenanceContract;
+        Insert: Omit<AnnualMaintenanceContract, 'id' | 'created_at'>;
+        Update: Partial<Omit<AnnualMaintenanceContract, 'id' | 'created_at'>>;
       };
     };
   };
