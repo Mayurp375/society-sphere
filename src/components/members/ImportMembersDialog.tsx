@@ -9,10 +9,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Papa } from 'papaparse';
+import Papa from 'papaparse';
 import { toast } from 'sonner';
 import { supabase, importSocietyMembers, exportSocietyMembersTemplate, registerMemberAsUser } from '@/integrations/supabase/client';
-import { downloadCsv } from '@/utils/csvUtils';
+import { importFromCSV, exportToCSV } from '@/utils/csvUtils';
 
 interface ImportMembersDialogProps {
   isOpen: boolean;
@@ -39,7 +39,7 @@ const ImportMembersDialog: React.FC<ImportMembersDialogProps> = ({
 
   const downloadTemplate = () => {
     const template = exportSocietyMembersTemplate();
-    downloadCsv(template, 'society_members_template.csv');
+    exportToCSV(template, 'society_members_template');
   };
 
   const handleImport = async () => {
