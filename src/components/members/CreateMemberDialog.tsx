@@ -1,4 +1,3 @@
-
 import React, { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -30,7 +29,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { supabase, registerMemberAsUser } from '@/integrations/supabase/client';
+import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 
 // Form schema
@@ -153,21 +152,26 @@ const CreateMemberDialog: React.FC<CreateMemberDialogProps> = ({
         
         if (societyError) throw societyError;
         
-        // Create member as user account with default password
+        // Create user account with default password
         const memberName = values.flat_owner_name || 
                          values.tenant_name || 
                          `Member ${values.flat_number}`;
                          
-        const { error: userError } = await registerMemberAsUser({
-          email: values.email,
-          name: memberName,
-          branch_id: societyData.branch_id,
-          society_id: societyId,
-          role: 'MEMBER'
-        });
+        const { data: userData, error: userError } = await supabase
+          .from('auth_users')
+          .insert({
+            email: values.email,
+            name: memberName,
+            password: 'Pass@123',
+            role: 'MEMBER',
+            branch_id: societyData.branch_id,
+            active: true
+          })
+          .select()
+          .single();
         
         if (userError) {
-          console.error('Error registering member as user:', userError);
+          console.error('Error creating user account:', userError);
           toast.error('Member created but login account could not be created');
         } else {
           toast.success('Member created with login access! Default password: Pass@123');
