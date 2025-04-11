@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { Building, Plus, Edit, Trash, CreditCard, FilePlus, Calculator } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -126,7 +125,6 @@ const SocietiesPage = () => {
     },
   });
   
-  // Dynamic column form handling
   const [dynamicFormValues, setDynamicFormValues] = useState<Record<string, number>>({});
 
   useEffect(() => {
@@ -157,7 +155,6 @@ const SocietiesPage = () => {
     try {
       setIsLoading(true);
       
-      // If user is admin and has a branch ID, only fetch societies for that branch
       if (isAdmin && adminBranchId) {
         const { data, error } = await getBranchSocieties(adminBranchId);
         
@@ -165,7 +162,6 @@ const SocietiesPage = () => {
         
         setSocieties(data || []);
       } else {
-        // For super admins or if no branch ID, fetch all societies
         const { data, error } = await getSocietiesTable()
           .select('*');
         
@@ -191,22 +187,18 @@ const SocietiesPage = () => {
       
       setSocietyCharges(data || []);
       
-      // Extract dynamic columns from the charges data
       if (data && data.length > 0) {
         const extractedColumns: DynamicChargeColumn[] = [];
         const columnValues: Record<string, Record<string, number>> = {};
         
-        // Iterate through each society's charges
         data.forEach(charge => {
           const societyId = charge.society_id;
           columnValues[societyId] = {};
           
-          // Look for keys that are not part of the standard schema
           Object.keys(charge).forEach(key => {
             if (!['id', 'society_id', 'maintenance_charge', 'stilt_charge', 'parking_charge', 
                  'fine_charge', 'outstanding_charge', 'sqft_rate', 'created_at', 'updated_at'].includes(key)) {
               
-              // Check if this column is already in extractedColumns
               const existingColumn = extractedColumns.find(col => col.id === key);
               if (!existingColumn) {
                 extractedColumns.push({
@@ -216,7 +208,6 @@ const SocietiesPage = () => {
                 });
               }
               
-              // Store the value for this society and column
               columnValues[societyId][key] = charge[key] || 0;
             }
           });
@@ -374,7 +365,6 @@ const SocietiesPage = () => {
       sqft_rate: existingCharges?.sqft_rate || 0,
     });
     
-    // Set dynamic form values
     const dynamicValues: Record<string, number> = {};
     dynamicColumns.forEach(column => {
       dynamicValues[column.id] = dynamicColumnValues[society.id]?.[column.id] || 0;
@@ -403,7 +393,6 @@ const SocietiesPage = () => {
         sqft_rate: values.sqft_rate,
       };
       
-      // Add dynamic columns to charge data
       const dynamicChargeData: Record<string, number> = {};
       Object.entries(dynamicFormValues).forEach(([columnId, value]) => {
         dynamicChargeData[columnId] = value;
@@ -446,13 +435,11 @@ const SocietiesPage = () => {
 
   const handleAddColumn = () => {
     if (newColumnName.trim()) {
-      // Generate a database-safe column ID
       const columnId = newColumnName.trim()
         .toLowerCase()
         .replace(/\s+/g, '_')
         .replace(/[^a-z0-9_]/g, '');
       
-      // Check if column ID already exists
       const exists = dynamicColumns.some(col => col.id === columnId);
       if (exists) {
         toast.error('A column with this name already exists');
@@ -469,7 +456,6 @@ const SocietiesPage = () => {
       setNewColumnName('');
       setIsAddColumnDialogOpen(false);
       
-      // Add this column to all society charges in the database
       toast.success('Column added successfully. Values will be updated when you save charges.');
     } else {
       toast.error('Column name cannot be empty');
@@ -480,11 +466,9 @@ const SocietiesPage = () => {
     try {
       setIsLoading(true);
       
-      // Remove column from UI state
       const updatedColumns = dynamicColumns.filter(col => col.id !== columnId);
       setDynamicColumns(updatedColumns);
       
-      // Update dynamicColumnValues to remove this column
       const updatedValues = { ...dynamicColumnValues };
       Object.keys(updatedValues).forEach(societyId => {
         if (updatedValues[societyId][columnId]) {
@@ -495,8 +479,6 @@ const SocietiesPage = () => {
       
       toast.success('Column removed successfully');
       
-      // We don't actually remove columns from the database here, as that would require schema changes
-      // But we'll set null values for this column in future updates
     } catch (error) {
       console.error('Error removing column:', error);
       toast.error('Failed to remove column');
@@ -998,7 +980,6 @@ const SocietiesPage = () => {
                 )}
               />
               
-              {/* Dynamic columns */}
               {dynamicColumns.map((column) => (
                 <FormItem key={`form-${column.id}`}>
                   <FormLabel>{column.name} (₹)</FormLabel>

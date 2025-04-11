@@ -1,3 +1,4 @@
+
 import React from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { 
@@ -68,7 +69,7 @@ export const AppSidebar: React.FC = () => {
         title: 'Dashboard',
         path: '/dashboard',
         icon: Home,
-        roles: [UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.MANAGER, UserRole.SCT, UserRole.COMMITTEE, UserRole.MEMBER]
+        roles: [UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.MANAGER]
       },
       {
         title: 'Profile',

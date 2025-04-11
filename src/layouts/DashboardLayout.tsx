@@ -1,3 +1,4 @@
+
 import { useState } from 'react';
 import { Link, useLocation, Navigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
@@ -79,7 +80,6 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
       icon: Users,
       roles: [UserRole.ADMIN]
     },
-    // Keep the Members entry but it will point to a non-existent page
     {
       title: 'Society Members',
       href: '/members',
@@ -101,13 +101,13 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
     {
       title: 'Maintenance',
       href: '/maintenance',
-      icon: FileText,
+      icon: Settings,
       roles: [UserRole.ADMIN, UserRole.MANAGER]
     },
     {
       title: 'Finance',
       href: '/finance',
-      icon: BriefcaseBusiness,
+      icon: FileText,
       roles: [UserRole.ADMIN, UserRole.MANAGER]
     },
     {
