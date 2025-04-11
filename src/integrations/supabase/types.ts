@@ -534,6 +534,7 @@ export type Database = {
       }
       society_members: {
         Row: {
+          auth_user_id: string | null
           created_at: string | null
           email: string | null
           flat_area_sqft: number | null
@@ -569,6 +570,7 @@ export type Database = {
           wing_building_no: string | null
         }
         Insert: {
+          auth_user_id?: string | null
           created_at?: string | null
           email?: string | null
           flat_area_sqft?: number | null
@@ -604,6 +606,7 @@ export type Database = {
           wing_building_no?: string | null
         }
         Update: {
+          auth_user_id?: string | null
           created_at?: string | null
           email?: string | null
           flat_area_sqft?: number | null
@@ -639,6 +642,13 @@ export type Database = {
           wing_building_no?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "society_members_auth_user_id_fkey"
+            columns: ["auth_user_id"]
+            isOneToOne: false
+            referencedRelation: "auth_users"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "society_members_society_id_fkey"
             columns: ["society_id"]
@@ -770,7 +780,15 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      get_member_data: {
+        Args: { user_id: string }
+        Returns: {
+          society_id: string
+          member_type: string
+          flat_number: string
+          status: string
+        }[]
+      }
     }
     Enums: {
       [_ in never]: never

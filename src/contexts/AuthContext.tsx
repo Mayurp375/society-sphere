@@ -13,6 +13,8 @@ interface User {
   role: UserRole;
   branchId?: number | null;
   societyId?: string | null;
+  flatNumber?: string | null;
+  memberType?: string | null;
 }
 
 // Auth context type
@@ -77,16 +79,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             
             // For legacy users who might not have the association data
             if (userData.role === 'MEMBER' || userData.role === 'COMMITTEE' || userData.role === 'SCT') {
-              // Fetch society member data to get society ID
+              // Fetch society member data to get society ID using the new relationship
               const { data: memberData } = await supabase
-                .from('society_members')
-                .select('society_id')
-                .eq('email', userData.userId)
-                .limit(1);
+                .rpc('get_member_data', { user_id: userData.id });
                 
               if (memberData && memberData.length > 0) {
                 userData.societyId = memberData[0].society_id;
-                console.log("Updated user with society ID:", userData.societyId);
+                userData.memberType = memberData[0].member_type;
+                userData.flatNumber = memberData[0].flat_number;
+                console.log("Updated user with society member data:", userData);
               }
             } else if (userData.role === 'ADMIN' || userData.role === 'MANAGER') {
               // Fetch auth user data to get branch ID
@@ -205,21 +206,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         console.log("Supabase login successful:", initialData);
       }
       
-      // Find if user is associated with a society as a member
-      let societyId = null;
-      if (userData.role === 'MEMBER' || userData.role === 'SCT' || userData.role === 'COMMITTEE') {
-        const { data: memberData, error: memberError } = await supabase
-          .from('society_members')
-          .select('society_id')
-          .ilike('email', userIdOrEmail)
-          .limit(1);
-          
-        if (memberError) {
-          console.error("Error finding member's society:", memberError);
-        } else if (memberData && memberData.length > 0) {
-          societyId = memberData[0].society_id;
-          console.log("Found member's society:", societyId);
-        }
+      // Find if user is associated with a society as a member using the new relationship
+      let memberData = null;
+      
+      // Use the new RPC function to get member data
+      const { data: memberInfo, error: memberError } = await supabase
+        .rpc('get_member_data', { user_id: userData.id });
+        
+      if (memberError) {
+        console.error("Error fetching member data:", memberError);
+      } else if (memberInfo && memberInfo.length > 0) {
+        memberData = memberInfo[0];
+        console.log("Found member data:", memberData);
       }
       
       // Update last login timestamp
@@ -235,7 +233,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         name: userData.name,
         role: mapStringToUserRole(userData.role),
         branchId: userData.branch_id,
-        societyId: societyId
+        societyId: memberData?.society_id || null,
+        flatNumber: memberData?.flat_number || null,
+        memberType: memberData?.member_type || null
       };
       
       // Store user in state and localStorage

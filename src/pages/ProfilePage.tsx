@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from 'react';
 import { UserCircle, Lock } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -47,6 +48,7 @@ const ProfilePage = () => {
     wingNo: 'Loading...',
     flatNo: 'Loading...',
     flatOwnerName: 'Loading...',
+    memberType: 'Loading...',
   });
   const [isLoading, setIsLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -85,6 +87,7 @@ const ProfilePage = () => {
       let branchData = null;
 
       if (user.societyId) {
+        // Use the new relationship between auth_users and society_members
         const { data: societyMember, error: memberError } = await supabase
           .from('society_members')
           .select(`
@@ -93,13 +96,33 @@ const ProfilePage = () => {
               name
             )
           `)
-          .eq('user_id', user.id)
+          .eq('auth_user_id', user.id)
           .eq('society_id', user.societyId)
           .single();
 
         if (!memberError && societyMember) {
           memberData = societyMember;
           societyData = societyMember.societies;
+          console.log("Found member data via auth_user_id:", memberData);
+        } else {
+          // Fallback to the old method for legacy data
+          const { data: legacyMember, error: legacyError } = await supabase
+            .from('society_members')
+            .select(`
+              *,
+              societies!inner (
+                name
+              )
+            `)
+            .eq('society_id', user.societyId)
+            .ilike('email', userData.email)
+            .single();
+
+          if (!legacyError && legacyMember) {
+            memberData = legacyMember;
+            societyData = legacyMember.societies;
+            console.log("Found member data via email match:", memberData);
+          }
         }
       }
 
@@ -122,8 +145,9 @@ const ProfilePage = () => {
         societyName: societyData?.name || 'Not available',
         branchName: branchData?.name || 'Not available',
         wingNo: memberData?.wing_building_no || 'Not available',
-        flatNo: memberData?.flat_number || 'Not available',
+        flatNo: memberData?.flat_number || user.flatNumber || 'Not available',
         flatOwnerName: memberData?.flat_owner_name || 'Not available',
+        memberType: memberData?.member_type || user.memberType || 'Not available',
       });
     } catch (error) {
       console.error('Error loading profile data:', error);
@@ -187,6 +211,12 @@ const ProfilePage = () => {
                 <div className="mt-2 px-3 py-1 bg-primary/10 text-primary text-xs rounded-full">
                   {user?.societyId ? `Society: ${profileData.societyName}` : ''}
                   {user?.branchId ? `Branch: ${profileData.branchName}` : ''}
+                </div>
+              )}
+
+              {user?.memberType && (
+                <div className="mt-2 px-3 py-1 bg-green-100 text-green-800 text-xs rounded-full">
+                  Member Type: {profileData.memberType}
                 </div>
               )}
 
@@ -311,6 +341,10 @@ const ProfilePage = () => {
                     <div>
                       <p className="text-sm text-muted-foreground">Flat Owner Name</p>
                       <p>{isLoading ? 'Loading...' : profileData.flatOwnerName}</p>
+                    </div>
+                    <div>
+                      <p className="text-sm text-muted-foreground">Member Type</p>
+                      <p>{isLoading ? 'Loading...' : profileData.memberType}</p>
                     </div>
                   </div>
                 </div>

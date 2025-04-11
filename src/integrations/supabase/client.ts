@@ -132,7 +132,15 @@ export const registerMemberAsUser = async (
       .single();
 
     if (existingUser) {
-      console.log('User already exists with this email, skipping registration');
+      console.log('User already exists with this email, updating society member link');
+      
+      // Update the society_members table to link to this auth_user
+      await supabase
+        .from('society_members')
+        .update({ auth_user_id: existingUser.id })
+        .eq('email', normalizedEmail)
+        .eq('society_id', memberData.society_id);
+      
       return { data: existingUser, error: null };
     }
 
@@ -157,7 +165,14 @@ export const registerMemberAsUser = async (
       return { data: null, error };
     }
 
-    console.log('Successfully registered member as user:', data);
+    // Update the society_members table to link to this new auth_user
+    await supabase
+      .from('society_members')
+      .update({ auth_user_id: data.id })
+      .eq('email', normalizedEmail)
+      .eq('society_id', memberData.society_id);
+
+    console.log('Successfully registered member as user and linked society member:', data);
     return { data, error: null };
   } catch (error) {
     console.error('Exception in registerMemberAsUser:', error);
@@ -330,7 +345,9 @@ export const importSocietyMembers = async (societyId: string, membersData: any[]
       parking_charges: parseFloat(member.parking_charges) || 0,
       outstanding: parseFloat(member.outstanding) || 0,
       remarks: member.remarks || '',
-      status: member.status || 'active'
+      status: member.status || 'active',
+      // If this member has an email, try to link them to an existing auth_user
+      auth_user_id: null // This will be updated by a separate operation after import
     }));
     
     // Import the data
@@ -339,6 +356,27 @@ export const importSocietyMembers = async (societyId: string, membersData: any[]
       .insert(formattedMembers);
     
     if (error) throw error;
+    
+    // Now try to link imported members with auth_users by email
+    for (const member of membersData) {
+      if (member.email) {
+        // Check if this email exists in auth_users
+        const { data: authUser } = await supabase
+          .from('auth_users')
+          .select('id')
+          .ilike('email', member.email.trim().toLowerCase())
+          .single();
+          
+        if (authUser) {
+          // Update the society_member with this auth_user_id
+          await supabase
+            .from('society_members')
+            .update({ auth_user_id: authUser.id })
+            .eq('email', member.email)
+            .eq('society_id', societyId);
+        }
+      }
+    }
     
     return { data, success: true };
   } catch (error) {
