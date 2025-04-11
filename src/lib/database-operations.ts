@@ -23,7 +23,7 @@ export async function getFamilyMembers(societyMemberId: string): Promise<FamilyM
     throw error;
   }
   
-  return data as unknown as FamilyMember[];
+  return data as FamilyMember[];
 }
 
 export async function addFamilyMember(familyMember: Omit<FamilyMember, 'id' | 'created_at'>): DatabaseResult<FamilyMember> {
@@ -43,7 +43,7 @@ export async function addFamilyMember(familyMember: Omit<FamilyMember, 'id' | 'c
     throw error;
   }
   
-  return data[0] as unknown as FamilyMember;
+  return data[0] as FamilyMember;
 }
 
 export async function deleteFamilyMember(id: string): Promise<boolean> {
@@ -73,7 +73,7 @@ export async function getOwnershipHistory(societyMemberId: string): Promise<Owne
     throw error;
   }
   
-  return data as unknown as OwnershipHistory[];
+  return data as OwnershipHistory[];
 }
 
 export async function addOwnershipRecord(ownershipRecord: Omit<OwnershipHistory, 'id' | 'created_at'>): DatabaseResult<OwnershipHistory> {
@@ -93,7 +93,7 @@ export async function addOwnershipRecord(ownershipRecord: Omit<OwnershipHistory,
     throw error;
   }
   
-  return data[0] as unknown as OwnershipHistory;
+  return data[0] as OwnershipHistory;
 }
 
 export async function updateOwnershipRecord(id: string, updateData: Partial<OwnershipHistory>): DatabaseResult<OwnershipHistory> {
@@ -111,7 +111,7 @@ export async function updateOwnershipRecord(id: string, updateData: Partial<Owne
     throw error;
   }
   
-  return data[0] as unknown as OwnershipHistory;
+  return data[0] as OwnershipHistory;
 }
 
 // Role history functions
@@ -127,7 +127,7 @@ export async function getRoleHistory(societyMemberId: string): Promise<RoleHisto
     throw error;
   }
   
-  return data as unknown as RoleHistory[];
+  return data as RoleHistory[];
 }
 
 export async function addRoleChange(roleChange: Omit<RoleHistory, 'id' | 'created_at'>): DatabaseResult<RoleHistory> {
@@ -146,7 +146,7 @@ export async function addRoleChange(roleChange: Omit<RoleHistory, 'id' | 'create
     throw error;
   }
   
-  return data[0] as unknown as RoleHistory;
+  return data[0] as RoleHistory;
 }
 
 export async function updateMemberRole(societyMemberId: string, role: string): Promise<boolean> {
@@ -166,7 +166,7 @@ export async function updateMemberRole(societyMemberId: string, role: string): P
 // Maintenance request functions
 export async function getMaintenanceRequests(societyId: string): Promise<MaintenanceRequest[]> {
   const { data, error } = await supabase
-    .from<any, MaintenanceRequest>('maintenance_requests')
+    .from('maintenance_requests')
     .select('*')
     .eq('society_id', societyId)
     .order('created_at', { ascending: false });
@@ -181,7 +181,7 @@ export async function getMaintenanceRequests(societyId: string): Promise<Mainten
 
 export async function getMaintenanceRequestsByFlat(societyId: string, flatNumber: string): Promise<MaintenanceRequest[]> {
   const { data, error } = await supabase
-    .from<any, MaintenanceRequest>('maintenance_requests')
+    .from('maintenance_requests')
     .select('*')
     .eq('society_id', societyId)
     .eq('flat_number', flatNumber)
@@ -197,7 +197,7 @@ export async function getMaintenanceRequestsByFlat(societyId: string, flatNumber
 
 export async function addMaintenanceRequest(request: Omit<MaintenanceRequest, 'id' | 'created_at'>): DatabaseResult<MaintenanceRequest> {
   const { data, error } = await supabase
-    .from<any, MaintenanceRequest>('maintenance_requests')
+    .from('maintenance_requests')
     .insert({
       society_id: request.society_id,
       flat_number: request.flat_number,
@@ -223,7 +223,7 @@ export async function addMaintenanceRequest(request: Omit<MaintenanceRequest, 'i
 
 export async function updateMaintenanceRequest(id: string, updateData: Partial<MaintenanceRequest>): DatabaseResult<MaintenanceRequest> {
   const { data, error } = await supabase
-    .from<any, MaintenanceRequest>('maintenance_requests')
+    .from('maintenance_requests')
     .update(updateData)
     .eq('id', id)
     .select();
@@ -239,7 +239,7 @@ export async function updateMaintenanceRequest(id: string, updateData: Partial<M
 // AMC functions
 export async function getAnnualMaintenanceContracts(societyId: string): Promise<AnnualMaintenanceContract[]> {
   const { data, error } = await supabase
-    .from<any, AnnualMaintenanceContract>('annual_maintenance_contracts')
+    .from('annual_maintenance_contracts')
     .select('*')
     .eq('society_id', societyId)
     .order('end_date', { ascending: true });
@@ -259,7 +259,7 @@ export async function getExpiringAMCs(days: number = 15): Promise<AnnualMaintena
   threshold.setDate(today.getDate() + days);
   
   const { data, error } = await supabase
-    .from<any, AnnualMaintenanceContract>('annual_maintenance_contracts')
+    .from('annual_maintenance_contracts')
     .select('*')
     .eq('status', 'active')
     .lt('end_date', threshold.toISOString())
@@ -276,7 +276,7 @@ export async function getExpiringAMCs(days: number = 15): Promise<AnnualMaintena
 
 export async function addAnnualMaintenanceContract(amc: Omit<AnnualMaintenanceContract, 'id' | 'created_at'>): DatabaseResult<AnnualMaintenanceContract> {
   const { data, error } = await supabase
-    .from<any, AnnualMaintenanceContract>('annual_maintenance_contracts')
+    .from('annual_maintenance_contracts')
     .insert({
       society_id: amc.society_id,
       vendor_name: amc.vendor_name,
@@ -305,7 +305,7 @@ export async function addAnnualMaintenanceContract(amc: Omit<AnnualMaintenanceCo
 
 export async function updateAnnualMaintenanceContract(id: string, updateData: Partial<AnnualMaintenanceContract>): DatabaseResult<AnnualMaintenanceContract> {
   const { data, error } = await supabase
-    .from<any, AnnualMaintenanceContract>('annual_maintenance_contracts')
+    .from('annual_maintenance_contracts')
     .update(updateData)
     .eq('id', id)
     .select();

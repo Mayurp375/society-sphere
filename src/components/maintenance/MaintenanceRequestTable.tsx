@@ -1,4 +1,3 @@
-
 import React, { useState } from 'react';
 import { format } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
@@ -159,7 +158,6 @@ const MaintenanceRequestTable: React.FC<MaintenanceRequestTableProps> = ({ reque
         </Table>
       </div>
       
-      {/* Request Details Dialog */}
       <Dialog open={detailsOpen} onOpenChange={setDetailsOpen}>
         <DialogContent className="sm:max-w-[600px]">
           <DialogHeader>
