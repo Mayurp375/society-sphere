@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Wrench, Calendar, Building2, AlertTriangle, Plus } from 'lucide-react';
@@ -24,6 +23,7 @@ import {
   getMaintenanceRequestsByFlat
 } from '@/lib/database-operations';
 import { supabase } from '@/integrations/supabase/client';
+import { UserRole } from '@/lib/types';
 import type { Society, SocietyMember } from '@/lib/database.types';
 
 const MaintenancePage = () => {
@@ -35,24 +35,43 @@ const MaintenancePage = () => {
   const [isAMCDialogOpen, setIsAMCDialogOpen] = useState(false);
   const [isRequestDialogOpen, setIsRequestDialogOpen] = useState(false);
   
-  // Fetch societies
   useEffect(() => {
     const fetchSocieties = async () => {
       try {
-        const { data, error } = await supabase
-          .from('societies')
-          .select('*')
-          .order('name');
-          
+        let query = supabase.from('societies').select('*');
+        
+        if (user) {
+          if (user.role === UserRole.MEMBER || user.role === UserRole.COMMITTEE || user.role === UserRole.SCT) {
+            if (user.societyId) {
+              query = query.eq('id', user.societyId);
+            } else {
+              console.warn('User has member-type role but no societyId');
+              setSocieties([]);
+              return;
+            }
+          } else if (user.role === UserRole.MANAGER) {
+            query = query.eq('manager_id', user.id);
+          } else if (user.role === UserRole.ADMIN && user.branchId) {
+            query = query.eq('branch_id', user.branchId);
+          }
+        }
+        
+        const { data, error } = await query.order('name');
+        
         if (error) {
           throw error;
         }
         
         if (data && data.length > 0) {
           setSocieties(data);
-          if (!selectedSocietyId) {
+          if (user?.societyId && data.some(s => s.id === user.societyId)) {
+            setSelectedSocietyId(user.societyId);
+          } else if (!selectedSocietyId || !data.some(s => s.id === selectedSocietyId)) {
             setSelectedSocietyId(data[0].id);
           }
+        } else {
+          setSocieties([]);
+          setSelectedSocietyId('');
         }
       } catch (error) {
         console.error('Error fetching societies:', error);
@@ -60,9 +79,8 @@ const MaintenancePage = () => {
     };
     
     fetchSocieties();
-  }, [selectedSocietyId]);
+  }, [user, selectedSocietyId]);
   
-  // Fetch society members for the selected society
   useEffect(() => {
     if (!selectedSocietyId) return;
     
@@ -92,7 +110,6 @@ const MaintenancePage = () => {
     fetchMembers();
   }, [selectedSocietyId]);
   
-  // Query for annual maintenance contracts
   const { 
     data: amcData, 
     isLoading: amcLoading, 
@@ -103,7 +120,6 @@ const MaintenancePage = () => {
     enabled: !!selectedSocietyId,
   });
   
-  // Query for maintenance requests (society-wise)
   const { 
     data: maintenanceRequests, 
     isLoading: requestsLoading, 
@@ -114,7 +130,6 @@ const MaintenancePage = () => {
     enabled: !!selectedSocietyId,
   });
   
-  // Query for maintenance requests (flat-wise)
   const { 
     data: flatMaintenanceRequests, 
     isLoading: flatRequestsLoading, 
@@ -143,6 +158,11 @@ const MaintenancePage = () => {
     refetchFlatRequests();
   };
   
+  const isSocietySelectionDisabled = user?.role === UserRole.MEMBER || 
+                                    user?.role === UserRole.COMMITTEE || 
+                                    user?.role === UserRole.SCT ||
+                                    societies.length === 0;
+  
   return (
     <PageLayout title="Maintenance" icon={<Wrench className="h-6 w-6" />}>
       <div className="space-y-6">
@@ -154,7 +174,11 @@ const MaintenancePage = () => {
           </div>
           
           <div className="flex flex-col sm:flex-row gap-3">
-            <Select value={selectedSocietyId} onValueChange={handleSocietyChange}>
+            <Select 
+              value={selectedSocietyId} 
+              onValueChange={handleSocietyChange} 
+              disabled={isSocietySelectionDisabled}
+            >
               <SelectTrigger className="w-full sm:w-[200px]">
                 <SelectValue placeholder="Select Society" />
               </SelectTrigger>
@@ -284,7 +308,6 @@ const MaintenancePage = () => {
         </Tabs>
       </div>
       
-      {/* AMC Dialog */}
       <AMCDialog 
         open={isAMCDialogOpen} 
         onOpenChange={setIsAMCDialogOpen} 
@@ -292,7 +315,6 @@ const MaintenancePage = () => {
         onSuccess={handleAMCSuccess}
       />
       
-      {/* Maintenance Request Dialog */}
       <CreateMaintenanceRequestDialog
         open={isRequestDialogOpen}
         onOpenChange={setIsRequestDialogOpen}

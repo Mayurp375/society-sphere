@@ -32,8 +32,9 @@ const Login = () => {
     setError(null);
     
     try {
-      console.log("Attempting login with:", { email, password });
-      const success = await login(email, password);
+      const trimmedEmail = email.trim(); // Trim whitespace from email
+      console.log("Attempting login with:", { email: trimmedEmail, password });
+      const success = await login(trimmedEmail, password);
       
       if (success) {
         // Login successful - navigation will be handled in AuthContext

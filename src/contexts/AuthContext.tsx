@@ -170,32 +170,50 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return true;
       }
       
-      // If not found by legacy, try Supabase login with a simple query
+      // If not found by legacy, try Supabase login
       const { data, error } = await supabase
         .from('auth_users')
         .select('*')
-        .or(`email.ilike.${userIdOrEmail},phone.eq.${userIdOrEmail}`)
+        .or(`email.eq.${userIdOrEmail},phone.eq.${userIdOrEmail}`)
         .eq('password', password)
         .eq('active', true)
         .single();
       
       if (error || !data) {
-        console.log("Supabase login failed:", error);
-        return false;
+        console.error("Supabase login failed:", error);
+        
+        // Try a more lenient search for the email (case insensitive)
+        const { data: lenientData, error: lenientError } = await supabase
+          .from('auth_users')
+          .select('*')
+          .ilike('email', userIdOrEmail)
+          .eq('password', password)
+          .eq('active', true)
+          .single();
+          
+        if (lenientError || !lenientData) {
+          console.error("Lenient email search also failed:", lenientError);
+          return false;
+        }
+        
+        console.log("Found user with case-insensitive email search:", lenientData);
+        data = lenientData;
+      } else {
+        console.log("Supabase login successful:", data);
       }
-      
-      console.log("Supabase login successful:", data);
       
       // Find if user is associated with a society as a member
       let societyId = null;
       if (data.role === 'MEMBER' || data.role === 'SCT' || data.role === 'COMMITTEE') {
-        const { data: memberData } = await supabase
+        const { data: memberData, error: memberError } = await supabase
           .from('society_members')
           .select('society_id')
-          .eq('email', userIdOrEmail)
+          .ilike('email', userIdOrEmail)
           .limit(1);
           
-        if (memberData && memberData.length > 0) {
+        if (memberError) {
+          console.error("Error finding member's society:", memberError);
+        } else if (memberData && memberData.length > 0) {
           societyId = memberData[0].society_id;
           console.log("Found member's society:", societyId);
         }
