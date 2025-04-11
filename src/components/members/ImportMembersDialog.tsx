@@ -1,0 +1,231 @@
+
+import React, { useState } from 'react';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Papa } from 'papaparse';
+import { toast } from 'sonner';
+import { supabase, importSocietyMembers, exportSocietyMembersTemplate, registerMemberAsUser } from '@/integrations/supabase/client';
+import { downloadCsv } from '@/utils/csvUtils';
+
+interface ImportMembersDialogProps {
+  isOpen: boolean;
+  setIsOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  societyId: string;
+  onSuccess: () => void;
+}
+
+const ImportMembersDialog: React.FC<ImportMembersDialogProps> = ({
+  isOpen,
+  setIsOpen,
+  societyId,
+  onSuccess,
+}) => {
+  const [file, setFile] = useState<File | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files.length > 0) {
+      setFile(e.target.files[0]);
+    }
+  };
+
+  const downloadTemplate = () => {
+    const template = exportSocietyMembersTemplate();
+    downloadCsv(template, 'society_members_template.csv');
+  };
+
+  const handleImport = async () => {
+    if (!file || !societyId) return;
+    
+    try {
+      setIsLoading(true);
+      
+      // Get the branch ID for the society
+      const { data: societyData, error: societyError } = await supabase
+        .from('societies')
+        .select('branch_id')
+        .eq('id', societyId)
+        .single();
+      
+      if (societyError) throw societyError;
+      const branchId = societyData.branch_id;
+      
+      // Parse CSV file
+      Papa.parse(file, {
+        header: true,
+        skipEmptyLines: true,
+        complete: async (results) => {
+          try {
+            // First import the members
+            const { data, success } = await importSocietyMembers(societyId, results.data);
+            
+            if (!success) {
+              throw new Error('Failed to import members');
+            }
+            
+            // Then create auth users for members with emails
+            setIsUploading(true);
+            let createdCount = 0;
+            let skippedCount = 0;
+            
+            // Process each member with an email to create auth users
+            for (const member of results.data) {
+              if (member.email) {
+                const memberName = member.flat_owner_name || 
+                                 member.tenant_name || 
+                                 `Member ${member.flat_number}`;
+                
+                // Register the member as a user
+                const { error: userError } = await registerMemberAsUser({
+                  email: member.email,
+                  name: memberName,
+                  branch_id: branchId,
+                  society_id: societyId,
+                  role: 'MEMBER'
+                });
+                
+                if (userError) {
+                  console.warn(`Couldn't create user account for ${member.email}:`, userError);
+                  skippedCount++;
+                } else {
+                  createdCount++;
+                }
+              }
+            }
+            
+            toast.success(`Successfully imported ${results.data.length} members!`);
+            
+            if (createdCount > 0) {
+              toast.info(`Created ${createdCount} member login accounts with default password: Pass@123`);
+            }
+            
+            if (skippedCount > 0) {
+              toast.warning(`Couldn't create ${skippedCount} member login accounts. See console for details.`);
+            }
+            
+            setFile(null);
+            setIsOpen(false);
+            onSuccess();
+          } catch (error) {
+            console.error('Error importing members:', error);
+            toast.error('Failed to import members');
+          } finally {
+            setIsLoading(false);
+            setIsUploading(false);
+          }
+        },
+        error: (error) => {
+          console.error('Error parsing CSV:', error);
+          toast.error('Failed to parse CSV file');
+          setIsLoading(false);
+        }
+      });
+    } catch (error) {
+      console.error('Error in import process:', error);
+      toast.error('Failed to import members');
+      setIsLoading(false);
+      setIsUploading(false);
+    }
+  };
+
+  return (
+    <Dialog open={isOpen} onOpenChange={setIsOpen}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Import Society Members</DialogTitle>
+          <DialogDescription>
+            Upload a CSV file containing member details. Make sure it follows the required format.
+          </DialogDescription>
+        </DialogHeader>
+        
+        <div className="space-y-4 py-4">
+          <div className="flex justify-between items-center">
+            <p className="text-sm text-muted-foreground">
+              Download the template to see the required format
+            </p>
+            <Button variant="outline" size="sm" onClick={downloadTemplate}>
+              Download Template
+            </Button>
+          </div>
+          
+          <div className="border-2 border-dashed rounded-md p-6 text-center">
+            <input
+              type="file"
+              accept=".csv"
+              onChange={handleFileChange}
+              className="hidden"
+              id="csv-upload"
+            />
+            {file ? (
+              <div className="space-y-2">
+                <p className="text-sm font-medium">{file.name}</p>
+                <p className="text-xs text-muted-foreground">
+                  {(file.size / 1024).toFixed(2)} KB
+                </p>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setFile(null)}
+                >
+                  Change File
+                </Button>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <p className="text-sm font-medium">
+                    Drag and drop your CSV file, or click to browse
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Maximum file size: 5MB
+                  </p>
+                </div>
+                <Button
+                  variant="outline"
+                  onClick={() => document.getElementById('csv-upload')?.click()}
+                >
+                  Select File
+                </Button>
+              </div>
+            )}
+          </div>
+          
+          <div className="text-sm text-muted-foreground space-y-2">
+            <p>Bulk import will:</p>
+            <ul className="list-disc pl-5 space-y-1">
+              <li>Add all members from the CSV to this society</li>
+              <li>For members with email addresses, create login accounts automatically with password: Pass@123</li>
+              <li>Skip duplicates if they exist</li>
+            </ul>
+          </div>
+        </div>
+        
+        <DialogFooter>
+          <Button variant="outline" onClick={() => setIsOpen(false)} disabled={isLoading || isUploading}>
+            Cancel
+          </Button>
+          <Button 
+            onClick={handleImport} 
+            disabled={!file || isLoading || isUploading}
+          >
+            {isLoading 
+              ? 'Importing...' 
+              : isUploading 
+                ? 'Creating user accounts...' 
+                : 'Import Members'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+};
+
+export default ImportMembersDialog;
