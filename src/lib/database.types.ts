@@ -1,3 +1,4 @@
+
 export interface Society {
   id: string;
   name: string;
@@ -142,6 +143,7 @@ export interface MaintenanceRequest {
   updated_at?: string | null;
   completion_date?: string | null;
   wing_building_no?: string | null;
+  location_of_issue?: string | null;
 }
 
 export interface AnnualMaintenanceContract {
@@ -235,3 +237,4 @@ export interface Database {
     };
   };
 }
+

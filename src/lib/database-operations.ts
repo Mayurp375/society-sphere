@@ -1,3 +1,4 @@
+
 import { supabase } from '@/integrations/supabase/client';
 import type { 
   FamilyMember, 
@@ -165,7 +166,7 @@ export async function updateMemberRole(societyMemberId: string, role: string): P
 // Maintenance request functions
 export async function getMaintenanceRequests(societyId: string): Promise<MaintenanceRequest[]> {
   const { data, error } = await supabase
-    .from('maintenance_requests')
+    .from<any, MaintenanceRequest>('maintenance_requests')
     .select('*')
     .eq('society_id', societyId)
     .order('created_at', { ascending: false });
@@ -175,12 +176,12 @@ export async function getMaintenanceRequests(societyId: string): Promise<Mainten
     throw error;
   }
   
-  return data as unknown as MaintenanceRequest[];
+  return data as MaintenanceRequest[];
 }
 
 export async function getMaintenanceRequestsByFlat(societyId: string, flatNumber: string): Promise<MaintenanceRequest[]> {
   const { data, error } = await supabase
-    .from('maintenance_requests')
+    .from<any, MaintenanceRequest>('maintenance_requests')
     .select('*')
     .eq('society_id', societyId)
     .eq('flat_number', flatNumber)
@@ -191,12 +192,12 @@ export async function getMaintenanceRequestsByFlat(societyId: string, flatNumber
     throw error;
   }
   
-  return data as unknown as MaintenanceRequest[];
+  return data as MaintenanceRequest[];
 }
 
 export async function addMaintenanceRequest(request: Omit<MaintenanceRequest, 'id' | 'created_at'>): DatabaseResult<MaintenanceRequest> {
   const { data, error } = await supabase
-    .from('maintenance_requests')
+    .from<any, MaintenanceRequest>('maintenance_requests')
     .insert({
       society_id: request.society_id,
       flat_number: request.flat_number,
@@ -207,7 +208,8 @@ export async function addMaintenanceRequest(request: Omit<MaintenanceRequest, 'i
       status: request.status,
       assigned_to: request.assigned_to,
       created_by: request.created_by,
-      wing_building_no: request.wing_building_no
+      wing_building_no: request.wing_building_no,
+      location_of_issue: request.location_of_issue
     })
     .select();
     
@@ -216,12 +218,12 @@ export async function addMaintenanceRequest(request: Omit<MaintenanceRequest, 'i
     throw error;
   }
   
-  return data[0] as unknown as MaintenanceRequest;
+  return data[0] as MaintenanceRequest;
 }
 
 export async function updateMaintenanceRequest(id: string, updateData: Partial<MaintenanceRequest>): DatabaseResult<MaintenanceRequest> {
   const { data, error } = await supabase
-    .from('maintenance_requests')
+    .from<any, MaintenanceRequest>('maintenance_requests')
     .update(updateData)
     .eq('id', id)
     .select();
@@ -231,13 +233,13 @@ export async function updateMaintenanceRequest(id: string, updateData: Partial<M
     throw error;
   }
   
-  return data[0] as unknown as MaintenanceRequest;
+  return data[0] as MaintenanceRequest;
 }
 
 // AMC functions
 export async function getAnnualMaintenanceContracts(societyId: string): Promise<AnnualMaintenanceContract[]> {
   const { data, error } = await supabase
-    .from('annual_maintenance_contracts')
+    .from<any, AnnualMaintenanceContract>('annual_maintenance_contracts')
     .select('*')
     .eq('society_id', societyId)
     .order('end_date', { ascending: true });
@@ -247,7 +249,7 @@ export async function getAnnualMaintenanceContracts(societyId: string): Promise<
     throw error;
   }
   
-  return data as unknown as AnnualMaintenanceContract[];
+  return data as AnnualMaintenanceContract[];
 }
 
 export async function getExpiringAMCs(days: number = 15): Promise<AnnualMaintenanceContract[]> {
@@ -257,7 +259,7 @@ export async function getExpiringAMCs(days: number = 15): Promise<AnnualMaintena
   threshold.setDate(today.getDate() + days);
   
   const { data, error } = await supabase
-    .from('annual_maintenance_contracts')
+    .from<any, AnnualMaintenanceContract>('annual_maintenance_contracts')
     .select('*')
     .eq('status', 'active')
     .lt('end_date', threshold.toISOString())
@@ -269,12 +271,12 @@ export async function getExpiringAMCs(days: number = 15): Promise<AnnualMaintena
     throw error;
   }
   
-  return data as unknown as AnnualMaintenanceContract[];
+  return data as AnnualMaintenanceContract[];
 }
 
 export async function addAnnualMaintenanceContract(amc: Omit<AnnualMaintenanceContract, 'id' | 'created_at'>): DatabaseResult<AnnualMaintenanceContract> {
   const { data, error } = await supabase
-    .from('annual_maintenance_contracts')
+    .from<any, AnnualMaintenanceContract>('annual_maintenance_contracts')
     .insert({
       society_id: amc.society_id,
       vendor_name: amc.vendor_name,
@@ -298,12 +300,12 @@ export async function addAnnualMaintenanceContract(amc: Omit<AnnualMaintenanceCo
     throw error;
   }
   
-  return data[0] as unknown as AnnualMaintenanceContract;
+  return data[0] as AnnualMaintenanceContract;
 }
 
 export async function updateAnnualMaintenanceContract(id: string, updateData: Partial<AnnualMaintenanceContract>): DatabaseResult<AnnualMaintenanceContract> {
   const { data, error } = await supabase
-    .from('annual_maintenance_contracts')
+    .from<any, AnnualMaintenanceContract>('annual_maintenance_contracts')
     .update(updateData)
     .eq('id', id)
     .select();
@@ -313,5 +315,5 @@ export async function updateAnnualMaintenanceContract(id: string, updateData: Pa
     throw error;
   }
   
-  return data[0] as unknown as AnnualMaintenanceContract;
+  return data[0] as AnnualMaintenanceContract;
 }
