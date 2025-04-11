@@ -1,4 +1,3 @@
-
 import { supabase } from '@/integrations/supabase/client';
 import type { 
   FamilyMember, 
@@ -7,9 +6,40 @@ import type {
   MaintenanceRequest, 
   AnnualMaintenanceContract 
 } from './database.types';
+import { useAuth } from '@/contexts/AuthContext';
 
 // Type for database operations
 type DatabaseResult<T> = Promise<T>;
+
+// Helper function to filter data by user's association
+export function filterByUserAssociation(query: any, user: any) {
+  if (!user) {
+    console.warn('No user data available for filtering');
+    return query;
+  }
+
+  // For super admins with branch filter
+  if (user.role === 'SUPER_ADMIN' && user.branchId) {
+    return query.eq('branch_id', user.branchId);
+  }
+  
+  // For users associated with a specific society
+  if (user.societyId) {
+    return query.eq('society_id', user.societyId);
+  }
+  
+  // For managers assigned to societies
+  if (user.role === 'MANAGER') {
+    return query.eq('manager_id', user.id);
+  }
+  
+  // For admin users assigned to a branch
+  if ((user.role === 'ADMIN' || user.role === 'MANAGER') && user.branchId) {
+    return query.eq('branch_id', user.branchId);
+  }
+
+  return query;
+}
 
 // Family member functions
 export async function getFamilyMembers(societyMemberId: string): Promise<FamilyMember[]> {

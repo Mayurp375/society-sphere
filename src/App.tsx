@@ -53,10 +53,14 @@ const App = () => {
                   <Route path="/login" element={<Login />} />
                   <Route path="/unauthorized" element={<Unauthorized />} />
                   
-                  {/* Protected routes */}
+                  {/* Protected routes for all authenticated users */}
                   <Route element={<ProtectedRoute />}>
                     <Route path="/dashboard" element={<Dashboard />} />
                     <Route path="/profile" element={<ProfilePage />} />
+                  </Route>
+                  
+                  {/* Routes requiring society association */}
+                  <Route element={<ProtectedRoute requiresSocietyId={true} />}>
                     <Route path="/tickets" element={<TicketsPage />} />
                   </Route>
                   
@@ -67,10 +71,14 @@ const App = () => {
                     <Route path="/payments" element={<PaymentsPage />} />
                   </Route>
                   
-                  {/* Admin routes */}
-                  <Route element={<ProtectedRoute allowedRoles={[UserRole.ADMIN, UserRole.MANAGER]} />}>
+                  {/* Admin routes with branch requirement */}
+                  <Route element={<ProtectedRoute allowedRoles={[UserRole.ADMIN, UserRole.MANAGER]} requiresBranchId={true} />}>
                     <Route path="/societies" element={<SocietiesPage />} />
                     <Route path="/managers" element={<ManagersPage />} />
+                  </Route>
+                  
+                  {/* Routes requiring society or branch association */}
+                  <Route element={<ProtectedRoute allowedRoles={[UserRole.ADMIN, UserRole.MANAGER]} />}>
                     <Route path="/members" element={<MemberPage />} />
                     <Route path="/maintenance" element={<MaintenancePage />} />
                     <Route path="/finance" element={<FinancePage />} />

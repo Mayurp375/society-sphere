@@ -7,9 +7,16 @@ import DashboardLayout from '@/layouts/DashboardLayout';
 interface ProtectedRouteProps {
   allowedRoles?: UserRole[];
   redirectPath?: string;
+  requiresSocietyId?: boolean;
+  requiresBranchId?: boolean;
 }
 
-const ProtectedRoute = ({ allowedRoles, redirectPath = "/unauthorized" }: ProtectedRouteProps) => {
+const ProtectedRoute = ({ 
+  allowedRoles, 
+  redirectPath = "/unauthorized",
+  requiresSocietyId = false,
+  requiresBranchId = false
+}: ProtectedRouteProps) => {
   const { user, isAuthenticated, isLoading, hasPermission } = useAuth();
   const location = useLocation();
 
@@ -30,6 +37,16 @@ const ProtectedRoute = ({ allowedRoles, redirectPath = "/unauthorized" }: Protec
   // If allowedRoles is specified, check permissions
   if (allowedRoles && !hasPermission(allowedRoles)) {
     return <Navigate to={redirectPath} replace />;
+  }
+
+  // Check for required society ID
+  if (requiresSocietyId && !user?.societyId) {
+    return <Navigate to="/unauthorized" state={{ message: "You need to be associated with a society to access this page" }} replace />;
+  }
+
+  // Check for required branch ID
+  if (requiresBranchId && !user?.branchId && user?.role !== 'SUPER_ADMIN') {
+    return <Navigate to="/unauthorized" state={{ message: "You need to be associated with a branch to access this page" }} replace />;
   }
 
   // Render the child routes within the dashboard layout

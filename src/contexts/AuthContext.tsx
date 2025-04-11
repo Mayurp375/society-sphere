@@ -23,7 +23,7 @@ interface AuthContextType {
   login: (userIdOrEmail: string, password: string) => Promise<boolean>;
   logout: () => void;
   hasPermission: (allowedRoles: UserRole[]) => boolean;
-  setBranchFilter: (branchId: number | null) => void; // New function to set branch filter
+  setBranchFilter: (branchId: number | null) => void;
 }
 
 // Create the auth context
@@ -69,7 +69,44 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const storedUser = localStorage.getItem('user');
         
         if (storedUser) {
-          setUser(JSON.parse(storedUser));
+          const userData = JSON.parse(storedUser);
+          
+          // Validate the user data has required association fields
+          if (!userData.branchId && !userData.societyId && userData.role !== 'SUPER_ADMIN') {
+            console.warn('User missing association data, fetching updated information');
+            
+            // For legacy users who might not have the association data
+            if (userData.role === 'MEMBER' || userData.role === 'COMMITTEE' || userData.role === 'SCT') {
+              // Fetch society member data to get society ID
+              const { data: memberData } = await supabase
+                .from('society_members')
+                .select('society_id')
+                .eq('email', userData.userId)
+                .limit(1);
+                
+              if (memberData && memberData.length > 0) {
+                userData.societyId = memberData[0].society_id;
+                console.log("Updated user with society ID:", userData.societyId);
+              }
+            } else if (userData.role === 'ADMIN' || userData.role === 'MANAGER') {
+              // Fetch auth user data to get branch ID
+              const { data: authData } = await supabase
+                .from('auth_users')
+                .select('branch_id')
+                .eq('id', userData.id)
+                .single();
+                
+              if (authData) {
+                userData.branchId = authData.branch_id;
+                console.log("Updated user with branch ID:", userData.branchId);
+              }
+            }
+            
+            // Update localStorage with the updated user data
+            localStorage.setItem('user', JSON.stringify(userData));
+          }
+          
+          setUser(userData);
         }
       } catch (error) {
         console.error("Error checking authentication:", error);
@@ -134,7 +171,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
       
       // If not found by legacy, try Supabase login with a simple query
-      // Fixed: Don't use a join, just query the auth_users table directly
       const { data, error } = await supabase
         .from('auth_users')
         .select('*')

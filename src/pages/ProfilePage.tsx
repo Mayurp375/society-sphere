@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { UserCircle, Lock } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -28,7 +27,6 @@ import { z } from 'zod';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 
-// Password schema for validation
 const passwordSchema = z.object({
   currentPassword: z.string().min(1, "Current password is required"),
   newPassword: z.string().min(6, "Password must be at least 6 characters"),
@@ -45,6 +43,7 @@ const ProfilePage = () => {
     email: 'Loading...',
     phone: 'Loading...',
     societyName: 'Loading...',
+    branchName: 'Loading...',
     wingNo: 'Loading...',
     flatNo: 'Loading...',
     flatOwnerName: 'Loading...',
@@ -53,7 +52,6 @@ const ProfilePage = () => {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [passwordChangeLoading, setPasswordChangeLoading] = useState(false);
 
-  // Password change form
   const form = useForm<z.infer<typeof passwordSchema>>({
     resolver: zodResolver(passwordSchema),
     defaultValues: {
@@ -74,7 +72,6 @@ const ProfilePage = () => {
     try {
       if (!user) return;
 
-      // Get user details from auth_users
       const { data: userData, error: userError } = await supabase
         .from('auth_users')
         .select('*')
@@ -84,7 +81,9 @@ const ProfilePage = () => {
       if (userError) throw userError;
 
       let memberData = null;
-      // If user has a societyId, get society member details
+      let societyData = null;
+      let branchData = null;
+
       if (user.societyId) {
         const { data: societyMember, error: memberError } = await supabase
           .from('society_members')
@@ -100,14 +99,28 @@ const ProfilePage = () => {
 
         if (!memberError && societyMember) {
           memberData = societyMember;
+          societyData = societyMember.societies;
+        }
+      }
+
+      if (user.branchId) {
+        const { data: branch, error: branchError } = await supabase
+          .from('branches')
+          .select('name')
+          .eq('id', user.branchId)
+          .single();
+
+        if (!branchError && branch) {
+          branchData = branch;
         }
       }
 
       setProfileData({
         name: userData?.name || 'Not available',
         email: userData?.email || 'Not available',
-        phone: memberData?.phone || 'Not available',
-        societyName: memberData?.societies?.name || 'Not available',
+        phone: memberData?.phone || userData?.phone || 'Not available',
+        societyName: societyData?.name || 'Not available',
+        branchName: branchData?.name || 'Not available',
         wingNo: memberData?.wing_building_no || 'Not available',
         flatNo: memberData?.flat_number || 'Not available',
         flatOwnerName: memberData?.flat_owner_name || 'Not available',
@@ -128,7 +141,6 @@ const ProfilePage = () => {
         return;
       }
 
-      // Verify current password
       const { data: userData, error: verifyError } = await supabase
         .from('auth_users')
         .select('*')
@@ -141,7 +153,6 @@ const ProfilePage = () => {
         return;
       }
 
-      // Update password
       const { error: updateError } = await supabase
         .from('auth_users')
         .update({ password: values.newPassword })
@@ -171,6 +182,13 @@ const ProfilePage = () => {
               </div>
               <h3 className="font-medium text-lg">{profileData.name}</h3>
               <p className="text-sm text-muted-foreground">{user?.role}</p>
+
+              {(user?.societyId || user?.branchId) && (
+                <div className="mt-2 px-3 py-1 bg-primary/10 text-primary text-xs rounded-full">
+                  {user?.societyId ? `Society: ${profileData.societyName}` : ''}
+                  {user?.branchId ? `Branch: ${profileData.branchName}` : ''}
+                </div>
+              )}
 
               <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
                 <DialogTrigger asChild>
@@ -263,11 +281,17 @@ const ProfilePage = () => {
                     <p className="text-sm text-muted-foreground">Role</p>
                     <p>{user?.role || 'Not available'}</p>
                   </div>
+                  {user?.branchId && (
+                    <div>
+                      <p className="text-sm text-muted-foreground">Branch</p>
+                      <p>{isLoading ? 'Loading...' : profileData.branchName}</p>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
             
-            {user?.role !== 'SUPER_ADMIN' && user?.role !== 'ADMIN' && (
+            {user?.societyId && (
               <div className="bg-card rounded-lg border p-6">
                 <h3 className="font-medium mb-4">Society Information</h3>
                 <div className="space-y-4">
