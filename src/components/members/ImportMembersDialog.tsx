@@ -13,6 +13,29 @@ import Papa from 'papaparse';
 import { toast } from 'sonner';
 import { supabase, importSocietyMembers, exportSocietyMembersTemplate, registerMemberAsUser } from '@/integrations/supabase/client';
 import { importFromCSV, exportToCSV } from '@/utils/csvUtils';
+import { SocietyMember } from '@/lib/database.types';
+
+// Define the interface for member CSV data
+interface MemberCsvData {
+  flat_number: string;
+  wing_building_no?: string;
+  flat_owner_name?: string;
+  owner_contact?: string;
+  tenant_name?: string;
+  tenant_contact?: string;
+  phone: string;
+  email?: string;
+  flat_type?: string;
+  flat_area_sqft?: string;
+  has_share_certificate?: string;
+  has_maid?: string;
+  has_pet?: string;
+  two_wheelers?: string;
+  four_wheelers?: string;
+  stilt?: string;
+  member_type?: string;
+  [key: string]: string | undefined;
+}
 
 interface ImportMembersDialogProps {
   isOpen: boolean;
@@ -59,7 +82,7 @@ const ImportMembersDialog: React.FC<ImportMembersDialogProps> = ({
       const branchId = societyData.branch_id;
       
       // Parse CSV file
-      Papa.parse(file, {
+      Papa.parse<MemberCsvData>(file, {
         header: true,
         skipEmptyLines: true,
         complete: async (results) => {
