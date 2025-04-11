@@ -193,11 +193,30 @@ const UsersPage = () => {
         branch_id_value = parseInt(data.branch_id);
       }
       
+      // Map the selected role from the form to the correct role value for auth_users
+      // This ensures the role is properly assigned based on who's creating the user
+      let assignedRole = data.role;
+      
+      // If user is being added by a manager, ensure proper role assignment
+      if (user?.role === UserRole.MANAGER) {
+        // Managers can only add MEMBER, COMMITTEE, or SCT users
+        if (!['MEMBER', 'COMMITTEE', 'SCT'].includes(assignedRole)) {
+          assignedRole = 'MEMBER'; // Default to member if invalid role selected
+          toast.info('Managers can only add members, committee members, or SCT users. Role set to MEMBER.');
+        }
+      }
+      
+      // If user is being added by an admin, ensure they can't add SUPER_ADMINs
+      if (user?.role === UserRole.ADMIN && assignedRole === 'SUPER_ADMIN') {
+        assignedRole = 'ADMIN'; // Downgrade to admin if admin tries to create a super admin
+        toast.info('Admins cannot create Super Admin users. Role set to ADMIN.');
+      }
+      
       console.log('Creating user with data:', {
         email: data.email,
         name: data.name,
         password: data.password,
-        role: data.role,
+        role: assignedRole,
         branch_id: branch_id_value,
         active: data.active,
         phone: data.phone || null
@@ -209,7 +228,7 @@ const UsersPage = () => {
           email: data.email,
           name: data.name,
           password: data.password,
-          role: data.role,
+          role: assignedRole,
           branch_id: branch_id_value,
           active: data.active,
           phone: data.phone || null
@@ -255,10 +274,36 @@ const UsersPage = () => {
         branch_id_value = parseInt(data.branch_id);
       }
       
+      // Map the selected role from the form to the correct role value for auth_users
+      let assignedRole = data.role;
+      
+      // If user is being edited by a manager, ensure proper role assignment
+      if (user?.role === UserRole.MANAGER) {
+        // Managers can only assign MEMBER, COMMITTEE, or SCT roles
+        if (!['MEMBER', 'COMMITTEE', 'SCT'].includes(assignedRole)) {
+          assignedRole = 'MEMBER'; // Default to member if invalid role selected
+          toast.info('Managers can only assign member, committee member, or SCT roles. Role set to MEMBER.');
+        }
+      }
+      
+      // If user is being edited by an admin, ensure they can't assign SUPER_ADMIN role
+      if (user?.role === UserRole.ADMIN && assignedRole === 'SUPER_ADMIN') {
+        assignedRole = 'ADMIN'; // Downgrade to admin if admin tries to assign super admin role
+        toast.info('Admins cannot assign Super Admin role. Role set to ADMIN.');
+      }
+      
+      // Prevent downgrading a SUPER_ADMIN unless you're a SUPER_ADMIN yourself
+      if (currentUser.role === UserRole.SUPER_ADMIN && 
+          user?.role !== UserRole.SUPER_ADMIN && 
+          assignedRole !== 'SUPER_ADMIN') {
+        assignedRole = 'SUPER_ADMIN'; // Keep as super admin
+        toast.info('You cannot change the role of a Super Admin user.');
+      }
+      
       const updates: any = {
         email: data.email,
         name: data.name,
-        role: data.role,
+        role: assignedRole,
         branch_id: branch_id_value,
         active: data.active,
         phone: data.phone || null

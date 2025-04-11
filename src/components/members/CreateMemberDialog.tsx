@@ -29,10 +29,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { supabase } from '@/integrations/supabase/client';
+import { supabase, registerMemberAsUser } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 
-// Form schema
 const formSchema = z.object({
   flat_number: z.string().min(1, { message: "Flat number is required" }),
   wing_building_no: z.string().optional(),
@@ -108,7 +107,6 @@ const CreateMemberDialog: React.FC<CreateMemberDialogProps> = ({
     try {
       setIsLoading(true);
       
-      // Step 1: Create the member in society_members table
       const { data: newMember, error: memberError } = await supabase
         .from('society_members')
         .insert({
@@ -141,9 +139,7 @@ const CreateMemberDialog: React.FC<CreateMemberDialogProps> = ({
       
       if (memberError) throw memberError;
       
-      // Step 2: If member has email, register them as a user in auth_users table
       if (values.email) {
-        // Get the branch ID for the society
         const { data: societyData, error: societyError } = await supabase
           .from('societies')
           .select('branch_id')
@@ -152,23 +148,20 @@ const CreateMemberDialog: React.FC<CreateMemberDialogProps> = ({
         
         if (societyError) throw societyError;
         
-        // Create user account with default password
-        const memberName = values.flat_owner_name || 
-                         values.tenant_name || 
-                         `Member ${values.flat_number}`;
-                         
-        const { data: userData, error: userError } = await supabase
-          .from('auth_users')
-          .insert({
-            email: values.email,
-            name: memberName,
-            password: 'Pass@123',
-            role: 'MEMBER',
-            branch_id: societyData.branch_id,
-            active: true
-          })
-          .select()
-          .single();
+        let userRole = 'MEMBER';
+        if (values.member_type === 'committee') {
+          userRole = 'COMMITTEE';
+        }
+        
+        const { data: userData, error: userError } = await registerMemberAsUser({
+          email: values.email,
+          name: values.flat_owner_name || 
+                 values.tenant_name || 
+                 `Member ${values.flat_number}`,
+          branch_id: societyData.branch_id,
+          society_id: societyId,
+          role: userRole
+        });
         
         if (userError) {
           console.error('Error creating user account:', userError);

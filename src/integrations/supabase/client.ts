@@ -104,7 +104,7 @@ export const updateSocietyChargesDynamicColumns = async (societyId: string, colu
   }
 };
 
-// New helper function to register a member in auth_users table
+// Helper function to register a member as user in auth_users table
 export const registerMemberAsUser = async (
   memberData: {
     email: string;
@@ -121,11 +121,14 @@ export const registerMemberAsUser = async (
       return { data: null, error: 'No email provided' };
     }
 
-    // Check if user already exists with this email
+    // Normalize email by trimming and converting to lowercase
+    const normalizedEmail = memberData.email.trim().toLowerCase();
+
+    // Check if user already exists with this email (case insensitive)
     const { data: existingUser, error: checkError } = await supabase
       .from('auth_users')
       .select('id')
-      .eq('email', memberData.email)
+      .ilike('email', normalizedEmail)
       .single();
 
     if (existingUser) {
@@ -134,13 +137,15 @@ export const registerMemberAsUser = async (
     }
 
     // Create new user in auth_users table
+    // Maps from member_type to role
+    // Use specified role if provided, otherwise default to MEMBER
     const { data, error } = await supabase
       .from('auth_users')
       .insert([{
-        email: memberData.email,
+        email: normalizedEmail,
         name: memberData.name,
         password: defaultPassword,
-        role: memberData.role || 'MEMBER', // Default to MEMBER if no role specified
+        role: memberData.role || 'MEMBER',
         branch_id: memberData.branch_id,
         active: true,
       }])
