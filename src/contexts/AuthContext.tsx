@@ -171,7 +171,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
       
       // If not found by legacy, try Supabase login
-      const { data, error } = await supabase
+      const { data: initialData, error: initialError } = await supabase
         .from('auth_users')
         .select('*')
         .or(`email.eq.${userIdOrEmail},phone.eq.${userIdOrEmail}`)
@@ -179,8 +179,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         .eq('active', true)
         .single();
       
-      if (error || !data) {
-        console.error("Supabase login failed:", error);
+      // Initialize userData variable to store the final user data
+      let userData = initialData;
+      
+      if (initialError || !initialData) {
+        console.error("Initial Supabase login failed:", initialError);
         
         // Try a more lenient search for the email (case insensitive)
         const { data: lenientData, error: lenientError } = await supabase
@@ -197,14 +200,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
         
         console.log("Found user with case-insensitive email search:", lenientData);
-        data = lenientData;
+        userData = lenientData;
       } else {
-        console.log("Supabase login successful:", data);
+        console.log("Supabase login successful:", initialData);
       }
       
       // Find if user is associated with a society as a member
       let societyId = null;
-      if (data.role === 'MEMBER' || data.role === 'SCT' || data.role === 'COMMITTEE') {
+      if (userData.role === 'MEMBER' || userData.role === 'SCT' || userData.role === 'COMMITTEE') {
         const { data: memberData, error: memberError } = await supabase
           .from('society_members')
           .select('society_id')
@@ -223,15 +226,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       await supabase
         .from('auth_users')
         .update({ last_login: new Date().toISOString() })
-        .eq('id', data.id);
+        .eq('id', userData.id);
       
       // Create a user object, converting string role to UserRole enum
       const userInfo = {
-        id: data.id,
-        userId: data.email,
-        name: data.name,
-        role: mapStringToUserRole(data.role),
-        branchId: data.branch_id,
+        id: userData.id,
+        userId: userData.email,
+        name: userData.name,
+        role: mapStringToUserRole(userData.role),
+        branchId: userData.branch_id,
         societyId: societyId
       };
       
