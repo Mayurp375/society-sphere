@@ -38,7 +38,7 @@ const userFormSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters'),
   email: z.string().email('Please enter a valid email'),
   phone: z.string().min(10, 'Please enter a valid phone number'),
-  role: z.enum(['MEMBER', 'ADMIN', 'MANAGER']),
+  role: z.enum(['MEMBER', 'ADMIN', 'MANAGER', 'SCT_MEMBER', 'COMMITTEE_MEMBER', 'REGULAR_MEMBER']),
   society_id: z.string().min(1, 'Please select a society'),
   flat_number: z.string().min(1, 'Flat number is required'),
   wing_building_no: z.string().min(1, 'Wing/Building is required'),
@@ -70,17 +70,39 @@ const AddUserDialog = ({ isOpen, onClose, onUserAdded }: AddUserDialogProps) => 
     }
   });
 
-  const { data: societies, isLoading: loadingSocieties } = useQuery({
-    queryKey: ['societies-for-user-dialog'],
+  const { data: userData } = useQuery({
+    queryKey: ['user-info-for-dialog'],
     queryFn: async () => {
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (!sessionData.session) return null;
+      
       const { data, error } = await supabase
-        .from('societies')
+        .from('auth_users')
         .select('*')
-        .order('name');
+        .eq('id', sessionData.session.user.id)
+        .single();
 
       if (error) throw error;
       return data;
     },
+  });
+
+  const { data: societies, isLoading: loadingSocieties } = useQuery({
+    queryKey: ['societies-for-user-dialog', userData?.branch_id],
+    queryFn: async () => {
+      let query = supabase.from('societies').select('*');
+      
+      // Filter societies by branch_id if the user has one
+      if (userData?.branch_id) {
+        query = query.eq('branch_id', userData.branch_id);
+      }
+      
+      const { data, error } = await query.order('name');
+
+      if (error) throw error;
+      return data;
+    },
+    enabled: !!userData,
   });
 
   const onSubmit = async (values: UserFormValues) => {
@@ -96,7 +118,8 @@ const AddUserDialog = ({ isOpen, onClose, onUserAdded }: AddUserDialogProps) => 
           phone: values.phone,
           role: values.role,
           password: values.password,
-          active: true
+          active: true,
+          branch_id: userData?.branch_id || null
         }])
         .select();
         
@@ -210,6 +233,9 @@ const AddUserDialog = ({ isOpen, onClose, onUserAdded }: AddUserDialogProps) => 
                     </FormControl>
                     <SelectContent>
                       <SelectItem value="MEMBER">Member</SelectItem>
+                      <SelectItem value="SCT_MEMBER">SCT Member</SelectItem>
+                      <SelectItem value="COMMITTEE_MEMBER">Committee Member</SelectItem>
+                      <SelectItem value="REGULAR_MEMBER">Regular Member</SelectItem>
                       <SelectItem value="ADMIN">Admin</SelectItem>
                       <SelectItem value="MANAGER">Manager</SelectItem>
                     </SelectContent>
