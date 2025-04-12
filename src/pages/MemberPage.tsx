@@ -67,6 +67,8 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Edit, UserPlus as UserPlusIcon, History, ArrowDownUp, ClipboardCheck, X } from 'lucide-react';
 import MemberDetailDialog from '@/components/members/MemberDetailDialog';
+import AddUserDialog from '@/components/members/AddUserDialog';
+import BulkUserImportDialog from '@/components/members/BulkUserImportDialog';
 
 const memberFormSchema = z.object({
   member_type: z.enum(['owner', 'tenant']),
@@ -147,7 +149,9 @@ const MemberPage = () => {
   const [isFamilyMemberFormOpen, setIsFamilyMemberFormOpen] = useState(false);
   const [isOwnershipFormOpen, setIsOwnershipFormOpen] = useState(false);
   const [isRoleChangeFormOpen, setIsRoleChangeFormOpen] = useState(false);
-  
+  const [isAddUserDialogOpen, setIsAddUserDialogOpen] = useState(false);
+  const [isBulkImportDialogOpen, setIsBulkImportDialogOpen] = useState(false);
+
   const form = useForm<MemberFormValues>({
     resolver: zodResolver(memberFormSchema),
     defaultValues: {
@@ -528,11 +532,15 @@ const MemberPage = () => {
                           user?.role === UserRole.SUPER_ADMIN;
 
   const handleAddUser = () => {
-    navigate("/users/new");
+    setIsAddUserDialogOpen(true);
   };
 
   const handleAddBulkUsers = () => {
-    navigate("/users/import");
+    setIsBulkImportDialogOpen(true);
+  };
+
+  const handleUserAdded = () => {
+    queryClient.invalidateQueries({ queryKey: ['members', selectedSociety] });
   };
 
   return (
@@ -1148,6 +1156,18 @@ const MemberPage = () => {
         isOpen={isDetailSheetOpen}
         onClose={handleCloseDetailSheet}
         member={selectedMember}
+      />
+      
+      <AddUserDialog 
+        isOpen={isAddUserDialogOpen} 
+        onClose={() => setIsAddUserDialogOpen(false)}
+        onUserAdded={handleUserAdded}
+      />
+      
+      <BulkUserImportDialog
+        isOpen={isBulkImportDialogOpen}
+        onClose={() => setIsBulkImportDialogOpen(false)}
+        onUsersImported={handleUserAdded}
       />
     </div>
   );
