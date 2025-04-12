@@ -1,11 +1,10 @@
-
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/lib/types';
 import { Home } from 'lucide-react';
 import ExpiringAMCWidget from '@/components/dashboard/ExpiringAMCWidget';
 import PageLayout from '@/components/layout/PageLayout';
-import { supabase, filterByUserAssociation } from '@/integrations/supabase/client';
+import { supabase } from '@/integrations/supabase/client';
 
 const Dashboard = () => {
   const { user } = useAuth();
@@ -16,7 +15,6 @@ const Dashboard = () => {
   });
   const [isLoading, setIsLoading] = useState(true);
   
-  // Admin, Manager and SCT roles can see the AMC widget
   const canSeeAMCWidget = user && [UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.MANAGER, UserRole.SCT].includes(user.role);
 
   useEffect(() => {
@@ -25,19 +23,15 @@ const Dashboard = () => {
       
       setIsLoading(true);
       try {
-        // Fetch societies count
         let query = supabase.from('societies').select('id', { count: 'exact', head: true });
         if (user.role !== UserRole.SUPER_ADMIN) {
-          // Filter by branch for ADMIN and MANAGER
           if (user.role === UserRole.ADMIN || user.role === UserRole.MANAGER) {
             query = query.eq('branch_id', user.branchId);
           }
-          // For society-level users, only show their society
           if ([UserRole.SCT, UserRole.COMMITTEE, UserRole.MEMBER].includes(user.role) && user.societyId) {
             query = query.eq('id', user.societyId);
           }
         } else if (user.branchId) {
-          // Super admin with branch filter
           query = query.eq('branch_id', user.branchId);
         }
         
@@ -47,13 +41,10 @@ const Dashboard = () => {
           console.error('Error fetching societies count:', societiesError);
         }
         
-        // Fetch members count
         let membersQuery = supabase.from('society_members').select('id', { count: 'exact', head: true });
         if (user.societyId) {
-          // If user is associated with a society, only show that society's members
           membersQuery = membersQuery.eq('society_id', user.societyId);
         } else if (user.role === UserRole.ADMIN || user.role === UserRole.MANAGER) {
-          // For Admin/Manager, we need to get society IDs for their branch first
           const { data: branchSocieties } = await supabase
             .from('societies')
             .select('id')
@@ -64,7 +55,6 @@ const Dashboard = () => {
             membersQuery = membersQuery.in('society_id', societyIds);
           }
         } else if (user.role === UserRole.SUPER_ADMIN && user.branchId) {
-          // Super admin with branch filter - get societies in that branch
           const { data: branchSocieties } = await supabase
             .from('societies')
             .select('id')
@@ -82,13 +72,10 @@ const Dashboard = () => {
           console.error('Error fetching members count:', membersError);
         }
         
-        // Fetch events count
         let eventsQuery = supabase.from('events').select('id', { count: 'exact', head: true });
         if (user.societyId) {
-          // If user is associated with a society, only show that society's events
           eventsQuery = eventsQuery.eq('society_id', user.societyId);
         } else if (user.role === UserRole.ADMIN || user.role === UserRole.MANAGER) {
-          // For Admin/Manager, we need to get society IDs for their branch first
           const { data: branchSocieties } = await supabase
             .from('societies')
             .select('id')
@@ -99,7 +86,6 @@ const Dashboard = () => {
             eventsQuery = eventsQuery.in('society_id', societyIds);
           }
         } else if (user.role === UserRole.SUPER_ADMIN && user.branchId) {
-          // Super admin with branch filter - get societies in that branch
           const { data: branchSocieties } = await supabase
             .from('societies')
             .select('id')
