@@ -20,7 +20,7 @@ export const checkError = (error: any) => {
 };
 
 // Type-safe table names
-export type TableName = 'auth_users' | 'branches' | 'contacts' | 'societies' | 'events' | 'society_members' | 'tickets' | 'society_charges' | 'maintenance_requests' | 'annual_maintenance_contracts';
+export type TableName = 'auth_users' | 'branches' | 'contacts' | 'societies' | 'events' | 'society_members' | 'tickets' | 'society_charges' | 'maintenance_requests' | 'annual_maintenance_contracts' | 'transactions';
 
 // Helper function for branch-filtered queries
 // Use type assertions to resolve TypeScript errors
@@ -446,4 +446,8 @@ export const getMaintenanceRequestsTable = () => {
 
 export const getAnnualMaintenanceContractsTable = () => {
   return supabase.from('annual_maintenance_contracts');
+};
+
+export const getTransactionsTable = () => {
+  return supabase.from('transactions');
 };

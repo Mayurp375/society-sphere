@@ -4,7 +4,8 @@ import type {
   OwnershipHistory, 
   RoleHistory, 
   MaintenanceRequest, 
-  AnnualMaintenanceContract 
+  AnnualMaintenanceContract, 
+  Transaction 
 } from './database.types';
 import { useAuth } from '@/contexts/AuthContext';
 
@@ -384,6 +385,107 @@ export async function updateAnnualMaintenanceContract(id: string, updateData: Pa
     return data[0] as AnnualMaintenanceContract;
   } catch (error) {
     console.error('Error in updateAnnualMaintenanceContract:', error);
+    throw error;
+  }
+}
+
+// Transaction functions
+export async function getTransactions(societyId: string): Promise<Transaction[]> {
+  try {
+    const { data, error } = await supabase
+      .from('transactions')
+      .select('*')
+      .eq('society_id', societyId)
+      .order('transaction_date', { ascending: false });
+      
+    if (error) {
+      console.error('Error fetching transactions:', error);
+      throw error;
+    }
+    
+    return data as Transaction[];
+  } catch (error) {
+    console.error('Error in getTransactions:', error);
+    throw error;
+  }
+}
+
+export async function getTransactionsByDate(societyId: string, startDate: string, endDate: string): Promise<Transaction[]> {
+  try {
+    const { data, error } = await supabase
+      .from('transactions')
+      .select('*')
+      .eq('society_id', societyId)
+      .gte('transaction_date', startDate)
+      .lte('transaction_date', endDate)
+      .order('transaction_date', { ascending: false });
+      
+    if (error) {
+      console.error('Error fetching transactions by date:', error);
+      throw error;
+    }
+    
+    return data as Transaction[];
+  } catch (error) {
+    console.error('Error in getTransactionsByDate:', error);
+    throw error;
+  }
+}
+
+export async function addTransaction(transaction: Omit<Transaction, 'id' | 'created_at'>): Promise<Transaction> {
+  try {
+    const { data, error } = await supabase
+      .from('transactions')
+      .insert(transaction)
+      .select();
+      
+    if (error) {
+      console.error('Error adding transaction:', error);
+      throw error;
+    }
+    
+    return data[0] as Transaction;
+  } catch (error) {
+    console.error('Error in addTransaction:', error);
+    throw error;
+  }
+}
+
+export async function updateTransaction(id: string, updateData: Partial<Transaction>): Promise<Transaction> {
+  try {
+    const { data, error } = await supabase
+      .from('transactions')
+      .update(updateData)
+      .eq('id', id)
+      .select();
+      
+    if (error) {
+      console.error('Error updating transaction:', error);
+      throw error;
+    }
+    
+    return data[0] as Transaction;
+  } catch (error) {
+    console.error('Error in updateTransaction:', error);
+    throw error;
+  }
+}
+
+export async function deleteTransaction(id: string): Promise<boolean> {
+  try {
+    const { error } = await supabase
+      .from('transactions')
+      .delete()
+      .eq('id', id);
+      
+    if (error) {
+      console.error('Error deleting transaction:', error);
+      throw error;
+    }
+    
+    return true;
+  } catch (error) {
+    console.error('Error in deleteTransaction:', error);
     throw error;
   }
 }

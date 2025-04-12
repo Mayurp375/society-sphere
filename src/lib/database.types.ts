@@ -1,4 +1,3 @@
-
 export interface Society {
   id: string;
   name: string;
@@ -166,6 +165,21 @@ export interface AnnualMaintenanceContract {
   document_url?: string | null;
 }
 
+export interface Transaction {
+  id: string;
+  society_id: string;
+  amount: number;
+  type: 'income' | 'expense';
+  description: string;
+  category: string;
+  transaction_date: string;
+  created_by: string;
+  created_at?: string;
+  updated_at?: string | null;
+  reference_number?: string | null;
+  payment_method?: string | null;
+}
+
 export interface Database {
   public: {
     Tables: {
@@ -233,6 +247,12 @@ export interface Database {
         Row: AnnualMaintenanceContract;
         Insert: Omit<AnnualMaintenanceContract, 'id' | 'created_at'>;
         Update: Partial<Omit<AnnualMaintenanceContract, 'id' | 'created_at'>>;
+      };
+      
+      transactions: {
+        Row: Transaction;
+        Insert: Omit<Transaction, 'id' | 'created_at'>;
+        Update: Partial<Omit<Transaction, 'id' | 'created_at'>>;
       };
     };
   };
