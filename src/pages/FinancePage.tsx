@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { BriefcaseBusiness, Plus, IndianRupee, Filter } from 'lucide-react';
 import PageLayout from '@/components/layout/PageLayout';
@@ -131,7 +130,7 @@ const FinancePage = () => {
           return;
         }
         
-        setTransactions(data || []);
+        setTransactions(data as Transaction[] || []);
       } catch (error) {
         console.error('Error fetching transactions:', error);
       } finally {
@@ -183,7 +182,7 @@ const FinancePage = () => {
         .eq('society_id', selectedSociety)
         .order('transaction_date', { ascending: false });
         
-      setTransactions(data || []);
+      setTransactions(data as Transaction[] || []);
     } catch (error) {
       console.error('Error adding transaction:', error);
       toast.error('Failed to add transaction');

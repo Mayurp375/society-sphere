@@ -775,6 +775,59 @@ export type Database = {
           },
         ]
       }
+      transactions: {
+        Row: {
+          amount: number
+          category: string
+          created_at: string | null
+          created_by: string
+          description: string
+          id: string
+          payment_method: string | null
+          reference_number: string | null
+          society_id: string
+          transaction_date: string
+          type: string
+          updated_at: string | null
+        }
+        Insert: {
+          amount: number
+          category: string
+          created_at?: string | null
+          created_by: string
+          description: string
+          id?: string
+          payment_method?: string | null
+          reference_number?: string | null
+          society_id: string
+          transaction_date: string
+          type: string
+          updated_at?: string | null
+        }
+        Update: {
+          amount?: number
+          category?: string
+          created_at?: string | null
+          created_by?: string
+          description?: string
+          id?: string
+          payment_method?: string | null
+          reference_number?: string | null
+          society_id?: string
+          transaction_date?: string
+          type?: string
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "transactions_society_id_fkey"
+            columns: ["society_id"]
+            isOneToOne: false
+            referencedRelation: "societies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
