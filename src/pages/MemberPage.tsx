@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { 
   Plus, Upload, Download, MoreHorizontal, Search, 
-  ChevronDown, CheckCircle2, XCircle
+  ChevronDown, CheckCircle2, XCircle, UserPlus, Users
 } from 'lucide-react';
 import { toast } from '@/hooks/use-toast';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -65,7 +65,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import { Edit, UserPlus, History, ArrowDownUp, ClipboardCheck, X } from 'lucide-react';
+import { Edit, UserPlus as UserPlusIcon, History, ArrowDownUp, ClipboardCheck, X } from 'lucide-react';
 import MemberDetailDialog from '@/components/members/MemberDetailDialog';
 
 const memberFormSchema = z.object({
@@ -523,6 +523,18 @@ const MemberPage = () => {
     return status === 'active' ? 'bg-green-500 text-white hover:bg-green-600' : '';
   };
 
+  const isAdminOrManager = user?.role === UserRole.ADMIN || 
+                          user?.role === UserRole.MANAGER || 
+                          user?.role === UserRole.SUPER_ADMIN;
+
+  const handleAddUser = () => {
+    navigate("/users/new");
+  };
+
+  const handleAddBulkUsers = () => {
+    navigate("/users/import");
+  };
+
   return (
     <div className="container mx-auto py-6 space-y-6">
       <div className="flex justify-between items-center">
@@ -546,6 +558,28 @@ const MemberPage = () => {
           </Select>
           
           <div className="flex items-center gap-2">
+            {isAdminOrManager && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline" className="flex items-center gap-2">
+                    <UserPlus className="h-4 w-4" />
+                    Add User
+                    <ChevronDown className="h-4 w-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent>
+                  <DropdownMenuItem onSelect={handleAddUser}>
+                    <UserPlus className="h-4 w-4 mr-2" />
+                    Add User
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={handleAddBulkUsers}>
+                    <Users className="h-4 w-4 mr-2" />
+                    Add Bulk Users
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+            
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline" className="flex items-center gap-2">
