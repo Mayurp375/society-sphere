@@ -1,5 +1,5 @@
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Clock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
@@ -16,43 +16,6 @@ const ClockInOutButton = ({ onSuccess }: ClockInOutButtonProps) => {
   const { user } = useAuth();
   const [isLoading, setIsLoading] = useState(false);
   const [isClockedIn, setIsClockedIn] = useState(false);
-  const [lastClockInTime, setLastClockInTime] = useState<string | null>(null);
-  
-  useEffect(() => {
-    if (!user?.id) return;
-    
-    const checkClockInStatus = async () => {
-      try {
-        const today = format(new Date(), 'yyyy-MM-dd');
-        
-        // Check if there's an attendance record for today
-        const { data, error } = await supabase
-          .from('attendance')
-          .select('*')
-          .eq('user_id', user.id)
-          .eq('date', today)
-          .single();
-        
-        if (error && error.code !== 'PGRST116') throw error;
-        
-        if (data) {
-          // User has a record for today
-          setIsClockedIn(Boolean(data.clock_in) && !data.clock_out);
-          if (data.clock_in) {
-            setLastClockInTime(data.clock_in);
-          }
-        } else {
-          // No record for today
-          setIsClockedIn(false);
-          setLastClockInTime(null);
-        }
-      } catch (error) {
-        console.error('Error checking clock-in status:', error);
-      }
-    };
-    
-    checkClockInStatus();
-  }, [user?.id]);
   
   const handleClockInOut = async () => {
     if (!user?.id) return;
@@ -101,7 +64,6 @@ const ClockInOutButton = ({ onSuccess }: ClockInOutButtonProps) => {
         
         toast.success('Clocked in successfully!');
         setIsClockedIn(true);
-        setLastClockInTime(now);
       } else {
         // Clock out
         if (existingAttendance) {
@@ -128,29 +90,16 @@ const ClockInOutButton = ({ onSuccess }: ClockInOutButtonProps) => {
     }
   };
   
-  // Format clock-in time
-  const formattedClockInTime = lastClockInTime 
-    ? format(new Date(lastClockInTime), 'h:mm a')
-    : null;
-  
   return (
-    <div className="space-y-4">
-      {formattedClockInTime && isClockedIn && (
-        <div className="text-sm text-muted-foreground">
-          You clocked in at <span className="font-medium">{formattedClockInTime}</span>
-        </div>
-      )}
-      
-      <Button 
-        onClick={handleClockInOut} 
-        disabled={isLoading}
-        variant={isClockedIn ? "destructive" : "default"}
-        className="w-full"
-      >
-        <Clock className="h-4 w-4 mr-2" />
-        {isLoading ? 'Processing...' : (isClockedIn ? 'Clock Out' : 'Clock In')}
-      </Button>
-    </div>
+    <Button 
+      onClick={handleClockInOut} 
+      disabled={isLoading}
+      variant={isClockedIn ? "destructive" : "default"}
+      className="w-full"
+    >
+      <Clock className="h-4 w-4 mr-2" />
+      {isClockedIn ? 'Clock Out' : 'Clock In'}
+    </Button>
   );
 };
 

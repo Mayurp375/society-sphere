@@ -1,4 +1,3 @@
-
 export interface Society {
   id: string;
   name: string;
@@ -276,18 +275,6 @@ export interface Database {
         Row: Transaction;
         Insert: Omit<Transaction, 'id' | 'created_at'>;
         Update: Partial<Omit<Transaction, 'id' | 'created_at'>>;
-      };
-      
-      timesheets: {
-        Row: Timesheet;
-        Insert: Omit<Timesheet, 'id' | 'created_at'>;
-        Update: Partial<Omit<Timesheet, 'id' | 'created_at'>>;
-      };
-      
-      attendance: {
-        Row: Attendance;
-        Insert: Omit<Attendance, 'id' | 'created_at'>;
-        Update: Partial<Omit<Attendance, 'id' | 'created_at'>>;
       };
     };
   };

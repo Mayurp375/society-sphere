@@ -1,23 +1,21 @@
 
-import { Navigate, useLocation } from 'react-router-dom';
+import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/lib/types';
-import React from 'react';
+import DashboardLayout from '@/layouts/DashboardLayout';
 
 interface ProtectedRouteProps {
   allowedRoles?: UserRole[];
   redirectPath?: string;
   requiresSocietyId?: boolean;
   requiresBranchId?: boolean;
-  children: React.ReactNode;
 }
 
 const ProtectedRoute = ({ 
   allowedRoles, 
   redirectPath = "/unauthorized",
   requiresSocietyId = false,
-  requiresBranchId = false,
-  children
+  requiresBranchId = false
 }: ProtectedRouteProps) => {
   const { user, isAuthenticated, isLoading, hasPermission } = useAuth();
   const location = useLocation();
@@ -51,8 +49,12 @@ const ProtectedRoute = ({
     return <Navigate to="/unauthorized" state={{ message: "You need to be associated with a branch to access this page" }} replace />;
   }
 
-  // If all checks pass, render the protected content
-  return <>{children}</>;
+  // Render the child routes within the dashboard layout
+  return (
+    <DashboardLayout>
+      <Outlet />
+    </DashboardLayout>
+  );
 };
 
 export default ProtectedRoute;

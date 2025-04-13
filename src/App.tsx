@@ -1,216 +1,120 @@
 
-import { Routes, Route } from 'react-router-dom';
-import { Layout } from '@/components/layout/Layout';
-import ProtectedRoute from '@/components/ProtectedRoute';
-import { UserRole } from '@/lib/types';
+import React from 'react';
+import { Toaster } from "@/components/ui/toaster";
+import { Toaster as SonnerToaster } from "@/components/ui/sonner";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { AuthProvider } from "./contexts/AuthContext";
+import { SystemRulesProvider } from "./contexts/SystemRulesContext";
+import { UserRole } from "./lib/types";
+import ProtectedRoute from "./components/ProtectedRoute";
 
 // Pages
-import Dashboard from '@/pages/Dashboard';
-import Index from '@/pages/Index';
-import Login from '@/pages/Login';
-import NotFound from '@/pages/NotFound';
-import Unauthorized from '@/pages/Unauthorized';
-import ProfilePage from '@/pages/ProfilePage';
-import BranchesPage from '@/pages/BranchesPage';
-import UsersPage from '@/pages/UsersPage';
-import SocietiesPage from '@/pages/SocietiesPage';
-import ManagersPage from '@/pages/ManagersPage';
-import MemberPage from '@/pages/MemberPage';
-import EventsPage from '@/pages/EventsPage';
-import TicketsPage from '@/pages/TicketsPage';
-import MaintenancePage from '@/pages/MaintenancePage';
-import FinancePage from '@/pages/FinancePage';
-import AdministrationPage from '@/pages/AdministrationPage';
-import EmergencyPage from '@/pages/EmergencyPage';
-import FundsPage from '@/pages/FundsPage';
-import PaymentsPage from '@/pages/PaymentsPage';
-import TimesheetPage from '@/pages/TimesheetPage';
-import TimesheetAdminPage from '@/pages/TimesheetAdminPage';
+import Index from "./pages/Index";
+import Login from "./pages/Login";
+import Dashboard from "./pages/Dashboard";
+import NotFound from "./pages/NotFound";
+import Unauthorized from "./pages/Unauthorized";
+import BranchesPage from "./pages/BranchesPage";
+import ProfilePage from "./pages/ProfilePage";
+import TicketsPage from "./pages/TicketsPage";
+import EventsPage from "./pages/EventsPage";
+import MaintenancePage from "./pages/MaintenancePage";
+import FinancePage from "./pages/FinancePage";
+import AdministrationPage from "./pages/AdministrationPage";
+import TimesheetPage from "./pages/TimesheetPage";
+import FundsPage from "./pages/FundsPage";
+import EmergencyPage from "./pages/EmergencyPage";
+import SocietiesPage from "./pages/SocietiesPage";
+import ManagersPage from "./pages/ManagersPage";
+import UsersPage from "./pages/UsersPage";
+import PaymentsPage from "./pages/PaymentsPage";
+import MemberPage from "./pages/MemberPage";
 
-function App() {
+// Create a new QueryClient instance
+const queryClient = new QueryClient();
+
+const App = () => {
   return (
-    <Routes>
-      <Route path="/" element={<Index />} />
-      <Route path="/login" element={<Login />} />
-      <Route path="/unauthorized" element={<Unauthorized />} />
-      
-      {/* Protected Routes */}
-      <Route element={<Layout />}>
-        {/* Dashboard */}
-        <Route 
-          path="/dashboard" 
-          element={
-            <ProtectedRoute allowedRoles={[UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.MANAGER]}>
-              <Dashboard />
-            </ProtectedRoute>
-          } 
-        />
-        
-        {/* Branch Management (Super Admin only) */}
-        <Route 
-          path="/branches" 
-          element={
-            <ProtectedRoute allowedRoles={[UserRole.SUPER_ADMIN]}>
-              <BranchesPage />
-            </ProtectedRoute>
-          } 
-        />
-        
-        {/* Users (Super Admin only) */}
-        <Route 
-          path="/users" 
-          element={
-            <ProtectedRoute allowedRoles={[UserRole.SUPER_ADMIN]}>
-              <UsersPage />
-            </ProtectedRoute>
-          } 
-        />
-        
-        {/* Payment Management (Super Admin only) */}
-        <Route 
-          path="/payments" 
-          element={
-            <ProtectedRoute allowedRoles={[UserRole.SUPER_ADMIN]}>
-              <PaymentsPage />
-            </ProtectedRoute>
-          } 
-        />
-        
-        {/* Societies (Admin only) */}
-        <Route 
-          path="/societies" 
-          element={
-            <ProtectedRoute allowedRoles={[UserRole.ADMIN]}>
-              <SocietiesPage />
-            </ProtectedRoute>
-          } 
-        />
-        
-        {/* Managers (Admin only) */}
-        <Route 
-          path="/managers" 
-          element={
-            <ProtectedRoute allowedRoles={[UserRole.ADMIN]}>
-              <ManagersPage />
-            </ProtectedRoute>
-          } 
-        />
-        
-        {/* Members (Admin & Manager) */}
-        <Route 
-          path="/members" 
-          element={
-            <ProtectedRoute allowedRoles={[UserRole.ADMIN, UserRole.MANAGER]}>
-              <MemberPage />
-            </ProtectedRoute>
-          } 
-        />
-        
-        {/* Events (Admin, Manager, SCT, Committee) */}
-        <Route 
-          path="/events" 
-          element={
-            <ProtectedRoute allowedRoles={[UserRole.ADMIN, UserRole.MANAGER, UserRole.SCT, UserRole.COMMITTEE]}>
-              <EventsPage />
-            </ProtectedRoute>
-          } 
-        />
-        
-        {/* Tickets (All authenticated users) */}
-        <Route 
-          path="/tickets" 
-          element={
-            <ProtectedRoute allowedRoles={[UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.MANAGER, UserRole.SCT, UserRole.COMMITTEE, UserRole.MEMBER]}>
-              <TicketsPage />
-            </ProtectedRoute>
-          } 
-        />
-        
-        {/* Maintenance (Admin & Manager) */}
-        <Route 
-          path="/maintenance" 
-          element={
-            <ProtectedRoute allowedRoles={[UserRole.ADMIN, UserRole.MANAGER]}>
-              <MaintenancePage />
-            </ProtectedRoute>
-          } 
-        />
-        
-        {/* Finance (Admin & Manager) */}
-        <Route 
-          path="/finance" 
-          element={
-            <ProtectedRoute allowedRoles={[UserRole.ADMIN, UserRole.MANAGER]}>
-              <FinancePage />
-            </ProtectedRoute>
-          } 
-        />
-        
-        {/* Administration (Admin & Manager) */}
-        <Route 
-          path="/administration" 
-          element={
-            <ProtectedRoute allowedRoles={[UserRole.ADMIN, UserRole.MANAGER]}>
-              <AdministrationPage />
-            </ProtectedRoute>
-          } 
-        />
-        
-        {/* Timesheet (Manager) */}
-        <Route 
-          path="/timesheet" 
-          element={
-            <ProtectedRoute allowedRoles={[UserRole.MANAGER]}>
-              <TimesheetPage />
-            </ProtectedRoute>
-          } 
-        />
-        
-        {/* Timesheet Admin (Admin) */}
-        <Route 
-          path="/timesheet-admin" 
-          element={
-            <ProtectedRoute allowedRoles={[UserRole.ADMIN]}>
-              <TimesheetAdminPage />
-            </ProtectedRoute>
-          } 
-        />
-        
-        {/* Society Funds (SCT) */}
-        <Route 
-          path="/funds" 
-          element={
-            <ProtectedRoute allowedRoles={[UserRole.SCT]}>
-              <FundsPage />
-            </ProtectedRoute>
-          } 
-        />
-        
-        {/* Emergency Contacts (All authenticated users) */}
-        <Route 
-          path="/emergency" 
-          element={
-            <ProtectedRoute allowedRoles={[UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.MANAGER, UserRole.SCT, UserRole.COMMITTEE, UserRole.MEMBER]}>
-              <EmergencyPage />
-            </ProtectedRoute>
-          } 
-        />
-        
-        {/* User Profile (All authenticated users) */}
-        <Route 
-          path="/profile" 
-          element={
-            <ProtectedRoute allowedRoles={[UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.MANAGER, UserRole.SCT, UserRole.COMMITTEE, UserRole.MEMBER]}>
-              <ProfilePage />
-            </ProtectedRoute>
-          } 
-        />
-      </Route>
-      
-      {/* 404 Page */}
-      <Route path="*" element={<NotFound />} />
-    </Routes>
+    <React.StrictMode>
+      <QueryClientProvider client={queryClient}>
+        <BrowserRouter>
+          <TooltipProvider>
+            <AuthProvider>
+              <SystemRulesProvider>
+                <Toaster />
+                <SonnerToaster />
+                <Routes>
+                  {/* Index page */}
+                  <Route path="/" element={<Index />} />
+                  
+                  {/* Public routes */}
+                  <Route path="/login" element={<Login />} />
+                  <Route path="/unauthorized" element={<Unauthorized />} />
+                  
+                  {/* Protected routes for all authenticated users */}
+                  <Route element={<ProtectedRoute />}>
+                    <Route path="/dashboard" element={<Dashboard />} />
+                    <Route path="/profile" element={<ProfilePage />} />
+                  </Route>
+                  
+                  {/* Routes requiring society association */}
+                  <Route element={<ProtectedRoute requiresSocietyId={true} />}>
+                    <Route path="/tickets" element={<TicketsPage />} />
+                  </Route>
+                  
+                  {/* Super admin routes */}
+                  <Route element={<ProtectedRoute allowedRoles={[UserRole.SUPER_ADMIN]} />}>
+                    <Route path="/branches" element={<BranchesPage />} />
+                    <Route path="/users" element={<UsersPage />} />
+                    <Route path="/payments" element={<PaymentsPage />} />
+                  </Route>
+                  
+                  {/* Admin routes with branch requirement */}
+                  <Route element={<ProtectedRoute allowedRoles={[UserRole.ADMIN, UserRole.MANAGER]} requiresBranchId={true} />}>
+                    <Route path="/societies" element={<SocietiesPage />} />
+                    <Route path="/managers" element={<ManagersPage />} />
+                  </Route>
+                  
+                  {/* Routes requiring society or branch association */}
+                  <Route element={<ProtectedRoute allowedRoles={[UserRole.ADMIN, UserRole.MANAGER]} />}>
+                    <Route path="/members" element={<MemberPage />} />
+                    <Route path="/maintenance" element={<MaintenancePage />} />
+                    <Route path="/finance" element={<FinancePage />} />
+                    <Route path="/administration" element={<AdministrationPage />} />
+                  </Route>
+                  
+                  {/* Admin, manager, SCT, committee routes */}
+                  <Route element={<ProtectedRoute allowedRoles={[UserRole.ADMIN, UserRole.MANAGER, UserRole.SCT, UserRole.COMMITTEE]} />}>
+                    <Route path="/events" element={<EventsPage />} />
+                  </Route>
+                  
+                  {/* Manager only routes */}
+                  <Route element={<ProtectedRoute allowedRoles={[UserRole.MANAGER]} />}>
+                    <Route path="/timesheet" element={<TimesheetPage />} />
+                  </Route>
+                  
+                  {/* SCT only routes */}
+                  <Route element={<ProtectedRoute allowedRoles={[UserRole.SCT]} />}>
+                    <Route path="/funds" element={<FundsPage />} />
+                  </Route>
+                  
+                  {/* Emergency Contacts - for members and committee */}
+                  <Route element={<ProtectedRoute allowedRoles={[UserRole.MEMBER, UserRole.COMMITTEE, UserRole.ADMIN, UserRole.MANAGER, UserRole.SCT]} />}>
+                    <Route path="/emergency" element={<EmergencyPage />} />
+                  </Route>
+                  
+                  {/* Catch-all route */}
+                  <Route path="*" element={<NotFound />} />
+                </Routes>
+              </SystemRulesProvider>
+            </AuthProvider>
+          </TooltipProvider>
+        </BrowserRouter>
+      </QueryClientProvider>
+    </React.StrictMode>
   );
-}
+};
 
 export default App;

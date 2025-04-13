@@ -17,10 +17,10 @@ import { format, parseISO } from 'date-fns';
 import { Timesheet } from '@/lib/database.types';
 
 interface TimesheetHistoryProps {
-  refreshTrigger?: number;
+  refreshTrigger: number;
 }
 
-const TimesheetHistory = ({ refreshTrigger = 0 }: TimesheetHistoryProps) => {
+const TimesheetHistory = ({ refreshTrigger }: TimesheetHistoryProps) => {
   const { user } = useAuth();
   const [timesheets, setTimesheets] = useState<Timesheet[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -65,7 +65,7 @@ const TimesheetHistory = ({ refreshTrigger = 0 }: TimesheetHistoryProps) => {
       // Update the local state
       setTimesheets(prevTimesheets =>
         prevTimesheets.map(ts =>
-          ts.id === id ? { ...ts, status: 'approved' as 'approved' } : ts
+          ts.id === id ? { ...ts, status: 'approved' } : ts
         )
       );
     } catch (error) {
@@ -87,7 +87,7 @@ const TimesheetHistory = ({ refreshTrigger = 0 }: TimesheetHistoryProps) => {
       // Update the local state
       setTimesheets(prevTimesheets =>
         prevTimesheets.map(ts =>
-          ts.id === id ? { ...ts, status: 'rejected' as 'rejected' } : ts
+          ts.id === id ? { ...ts, status: 'rejected' } : ts
         )
       );
     } catch (error) {

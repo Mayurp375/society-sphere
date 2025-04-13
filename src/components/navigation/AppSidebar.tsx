@@ -14,8 +14,7 @@ import {
   LogOut,
   UserPlus,
   CreditCard,
-  Database,
-  ClipboardCheck
+  Database
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/lib/types';
@@ -41,10 +40,12 @@ export const AppSidebar: React.FC = () => {
   const { user, logout } = useAuth();
   const { setOpen, isMobile } = useSidebar();
 
+  // Check if the current path matches the given path
   const isActive = (path: string) => {
     return location.pathname === path || location.pathname.startsWith(`${path}/`);
   };
 
+  // Handle navigation with sidebar closing for mobile
   const handleNavigate = (path: string) => {
     navigate(path);
     if (isMobile) {
@@ -52,6 +53,7 @@ export const AppSidebar: React.FC = () => {
     }
   };
 
+  // Handle logout with sidebar closing for mobile
   const handleLogout = () => {
     if (isMobile) {
       setOpen(false);
@@ -59,7 +61,9 @@ export const AppSidebar: React.FC = () => {
     logout();
   };
 
+  // Get menu items based on user role
   const getMenuItems = () => {
+    // Common menu items for all users
     const commonItems = [
       {
         title: 'Dashboard',
@@ -87,6 +91,7 @@ export const AppSidebar: React.FC = () => {
       }
     ];
 
+    // Super Admin items
     const superAdminItems = [
       {
         title: 'Branches',
@@ -114,6 +119,7 @@ export const AppSidebar: React.FC = () => {
       }
     ];
 
+    // Admin & Management items
     const adminItems = [
       {
         title: 'Societies',
@@ -127,6 +133,7 @@ export const AppSidebar: React.FC = () => {
         icon: Users,
         roles: [UserRole.ADMIN]
       },
+      // Keep the Members menu item but it will point to a non-existent page
       {
         title: 'Members',
         path: '/members',
@@ -156,15 +163,10 @@ export const AppSidebar: React.FC = () => {
         path: '/administration',
         icon: Settings,
         roles: [UserRole.ADMIN, UserRole.MANAGER]
-      },
-      {
-        title: 'Manager Timesheets',
-        path: '/timesheet-admin',
-        icon: ClipboardCheck,
-        roles: [UserRole.ADMIN]
       }
     ];
 
+    // Role-specific items
     const roleSpecificItems = [
       {
         title: 'Timesheet',
@@ -180,6 +182,7 @@ export const AppSidebar: React.FC = () => {
       }
     ];
 
+    // Filter items based on user's role
     const filteredCommonItems = commonItems.filter(item => 
       user && item.roles.includes(user.role)
     );
@@ -216,6 +219,7 @@ export const AppSidebar: React.FC = () => {
       </SidebarHeader>
 
       <SidebarContent>
+        {/* Common navigation items */}
         <SidebarGroup>
           <SidebarGroupLabel>General</SidebarGroupLabel>
           <SidebarGroupContent>
@@ -236,6 +240,7 @@ export const AppSidebar: React.FC = () => {
           </SidebarGroupContent>
         </SidebarGroup>
 
+        {/* Super Admin items */}
         {superAdminItems.length > 0 && (
           <>
             <SidebarSeparator />
@@ -261,6 +266,7 @@ export const AppSidebar: React.FC = () => {
           </>
         )}
 
+        {/* Admin & Management items */}
         {adminItems.length > 0 && (
           <>
             <SidebarSeparator />
@@ -286,6 +292,7 @@ export const AppSidebar: React.FC = () => {
           </>
         )}
 
+        {/* Role-specific items */}
         {roleSpecificItems.length > 0 && (
           <>
             <SidebarSeparator />

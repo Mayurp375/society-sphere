@@ -1,12 +1,9 @@
-
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/lib/types';
 import { Home } from 'lucide-react';
-import PageLayout from '@/components/layout/PageLayout';
-import AdminDashboard from '@/components/dashboard/AdminDashboard';
-import ManagerDashboard from '@/components/dashboard/ManagerDashboard';
 import ExpiringAMCWidget from '@/components/dashboard/ExpiringAMCWidget';
+import PageLayout from '@/components/layout/PageLayout';
 import { supabase } from '@/integrations/supabase/client';
 
 const Dashboard = () => {
@@ -18,12 +15,7 @@ const Dashboard = () => {
   });
   const [isLoading, setIsLoading] = useState(true);
   
-  const isAdmin = user?.role === UserRole.ADMIN;
-  const isManager = user?.role === UserRole.MANAGER;
-  const isSuperAdmin = user?.role === UserRole.SUPER_ADMIN;
-  
   const canSeeAMCWidget = user && [UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.MANAGER, UserRole.SCT].includes(user.role);
-  const canSeeAdminDashboard = isAdmin || isManager || isSuperAdmin;
 
   useEffect(() => {
     const fetchDashboardStats = async () => {
@@ -129,58 +121,44 @@ const Dashboard = () => {
   return (
     <PageLayout title="Dashboard" icon={<Home className="h-6 w-6" />}>
       <div className="space-y-6">
-        {canSeeAdminDashboard ? (
-          isManager ? <ManagerDashboard /> : <AdminDashboard />
-        ) : (
-          <>
-            <p className="text-muted-foreground">
-              Welcome to SocietySphere, your comprehensive society management solution.
-            </p>
-            
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="bg-card rounded-lg border p-6">
-                <h3 className="font-medium mb-2">Societies</h3>
-                <div className="text-3xl font-bold text-primary">
-                  {isLoading ? (
-                    <div className="h-8 w-8 rounded-full border-2 border-primary border-t-transparent animate-spin" />
-                  ) : (
-                    stats.societies
-                  )}
-                </div>
-              </div>
-              <div className="bg-card rounded-lg border p-6">
-                <h3 className="font-medium mb-2">Members</h3>
-                <div className="text-3xl font-bold text-primary">
-                  {isLoading ? (
-                    <div className="h-8 w-8 rounded-full border-2 border-primary border-t-transparent animate-spin" />
-                  ) : (
-                    stats.members
-                  )}
-                </div>
-              </div>
-              <div className="bg-card rounded-lg border p-6">
-                <h3 className="font-medium mb-2">Events</h3>
-                <div className="text-3xl font-bold text-primary">
-                  {isLoading ? (
-                    <div className="h-8 w-8 rounded-full border-2 border-primary border-t-transparent animate-spin" />
-                  ) : (
-                    stats.events
-                  )}
-                </div>
-              </div>
-            </div>
-          </>
-        )}
+        <p className="text-muted-foreground">
+          Welcome to SocietySphere, your comprehensive society management solution.
+        </p>
         
-        {canSeeAMCWidget && !canSeeAdminDashboard && (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="md:col-span-1">
-              <ExpiringAMCWidget />
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="bg-card rounded-lg border p-6">
+            <h3 className="font-medium mb-2">Societies</h3>
+            <div className="text-3xl font-bold text-primary">
+              {isLoading ? (
+                <div className="h-8 w-8 rounded-full border-2 border-primary border-t-transparent animate-spin" />
+              ) : (
+                stats.societies
+              )}
             </div>
           </div>
-        )}
-
-        {canSeeAMCWidget && canSeeAdminDashboard && (
+          <div className="bg-card rounded-lg border p-6">
+            <h3 className="font-medium mb-2">Members</h3>
+            <div className="text-3xl font-bold text-primary">
+              {isLoading ? (
+                <div className="h-8 w-8 rounded-full border-2 border-primary border-t-transparent animate-spin" />
+              ) : (
+                stats.members
+              )}
+            </div>
+          </div>
+          <div className="bg-card rounded-lg border p-6">
+            <h3 className="font-medium mb-2">Events</h3>
+            <div className="text-3xl font-bold text-primary">
+              {isLoading ? (
+                <div className="h-8 w-8 rounded-full border-2 border-primary border-t-transparent animate-spin" />
+              ) : (
+                stats.events
+              )}
+            </div>
+          </div>
+        </div>
+        
+        {canSeeAMCWidget && (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="md:col-span-1">
               <ExpiringAMCWidget />
