@@ -53,10 +53,14 @@ const TimesheetForm = ({ onSuccess }: TimesheetFormProps) => {
           // No existing timesheet found
           setExistingTimesheet(null);
         } else {
-          // Existing timesheet found
-          setExistingTimesheet(data);
-          setHoursWorked(data.hours_worked.toString());
-          setTasksCompleted(data.tasks_completed);
+          // Existing timesheet found - need to type assert to ensure correct status type
+          const typedTimesheet = {
+            ...data,
+            status: data.status as "pending" | "approved" | "rejected"
+          };
+          setExistingTimesheet(typedTimesheet);
+          setHoursWorked(typedTimesheet.hours_worked.toString());
+          setTasksCompleted(typedTimesheet.tasks_completed);
         }
       } catch (error) {
         console.error('Error checking existing timesheet:', error);
@@ -94,12 +98,12 @@ const TimesheetForm = ({ onSuccess }: TimesheetFormProps) => {
         
         toast.success('Timesheet updated successfully!');
         
-        // Update local state
+        // Update local state with properly typed status
         setExistingTimesheet({
           ...existingTimesheet,
           hours_worked: Number(hoursWorked),
           tasks_completed: tasksCompleted,
-          status: 'pending',
+          status: "pending",
           updated_at: new Date().toISOString()
         });
       } else {
@@ -120,8 +124,13 @@ const TimesheetForm = ({ onSuccess }: TimesheetFormProps) => {
         
         toast.success('Timesheet submitted successfully!');
         
-        // Update local state
-        setExistingTimesheet(data);
+        // Update local state with properly typed status
+        if (data) {
+          setExistingTimesheet({
+            ...data,
+            status: "pending" // Ensure correct type
+          });
+        }
       }
       
       onSuccess();

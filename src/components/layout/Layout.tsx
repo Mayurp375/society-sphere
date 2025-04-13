@@ -3,9 +3,9 @@ import React, { useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import AppSidebar from '@/components/navigation/AppSidebar';
-import { useLocation } from 'react-router-dom';
+import { useLocation, Outlet } from 'react-router-dom';
 
-export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+export const Layout: React.FC = () => {
   const { user } = useAuth();
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = React.useState(true);
@@ -43,10 +43,12 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
         <AppSidebar />
         <div className="flex-1 w-full overflow-y-auto">
           <main className="px-4 py-6">
-            {children}
+            <Outlet />
           </main>
         </div>
       </div>
     </SidebarProvider>
   );
 };
+
+export default Layout;

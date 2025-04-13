@@ -16,10 +16,10 @@ import { format, parseISO } from 'date-fns';
 import { Attendance } from '@/lib/database.types';
 
 interface AttendanceHistoryProps {
-  refreshTrigger: number;
+  refreshTrigger?: number;
 }
 
-const AttendanceHistory = ({ refreshTrigger }: AttendanceHistoryProps) => {
+const AttendanceHistory = ({ refreshTrigger = 0 }: AttendanceHistoryProps) => {
   const { user } = useAuth();
   const [attendance, setAttendance] = useState<Attendance[]>([]);
   const [isLoading, setIsLoading] = useState(false);

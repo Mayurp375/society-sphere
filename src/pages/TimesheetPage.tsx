@@ -53,8 +53,8 @@ const TimesheetPage = () => {
             </TabsContent>
             
             <TabsContent value="history" className="space-y-6 mt-6">
-              <AttendanceHistory key={`attendance-${refreshKey}`} />
-              <TimesheetHistory key={`timesheet-${refreshKey}`} />
+              <AttendanceHistory key={`attendance-${refreshKey}`} refreshTrigger={refreshKey} />
+              <TimesheetHistory key={`timesheet-${refreshKey}`} refreshTrigger={refreshKey} />
             </TabsContent>
             
             {isAdmin && (
