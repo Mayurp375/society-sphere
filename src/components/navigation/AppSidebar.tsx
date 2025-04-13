@@ -1,3 +1,4 @@
+
 import React from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { 
@@ -157,7 +158,7 @@ export const AppSidebar: React.FC = () => {
         roles: [UserRole.ADMIN, UserRole.MANAGER]
       },
       {
-        title: 'Timesheets',
+        title: 'Manager Timesheets',
         path: '/timesheet-admin',
         icon: ClipboardCheck,
         roles: [UserRole.ADMIN]

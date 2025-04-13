@@ -1,9 +1,11 @@
+
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/lib/types';
 import { Home } from 'lucide-react';
 import PageLayout from '@/components/layout/PageLayout';
 import AdminDashboard from '@/components/dashboard/AdminDashboard';
+import ManagerDashboard from '@/components/dashboard/ManagerDashboard';
 import ExpiringAMCWidget from '@/components/dashboard/ExpiringAMCWidget';
 import { supabase } from '@/integrations/supabase/client';
 
@@ -16,8 +18,12 @@ const Dashboard = () => {
   });
   const [isLoading, setIsLoading] = useState(true);
   
+  const isAdmin = user?.role === UserRole.ADMIN;
+  const isManager = user?.role === UserRole.MANAGER;
+  const isSuperAdmin = user?.role === UserRole.SUPER_ADMIN;
+  
   const canSeeAMCWidget = user && [UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.MANAGER, UserRole.SCT].includes(user.role);
-  const canSeeAdminDashboard = user && [UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.MANAGER].includes(user.role);
+  const canSeeAdminDashboard = isAdmin || isManager || isSuperAdmin;
 
   useEffect(() => {
     const fetchDashboardStats = async () => {
@@ -124,7 +130,7 @@ const Dashboard = () => {
     <PageLayout title="Dashboard" icon={<Home className="h-6 w-6" />}>
       <div className="space-y-6">
         {canSeeAdminDashboard ? (
-          <AdminDashboard />
+          isManager ? <ManagerDashboard /> : <AdminDashboard />
         ) : (
           <>
             <p className="text-muted-foreground">
