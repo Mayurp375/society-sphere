@@ -180,6 +180,28 @@ export interface Transaction {
   payment_method?: string | null;
 }
 
+export interface Timesheet {
+  id: string;
+  user_id: string;
+  date: string;
+  hours_worked: number;
+  tasks_completed: string;
+  status: 'pending' | 'approved' | 'rejected';
+  comments: string | null;
+  created_at: string | null;
+  updated_at: string | null;
+}
+
+export interface Attendance {
+  id: string;
+  user_id: string;
+  date: string;
+  clock_in: string | null;
+  clock_out: string | null;
+  status: 'present' | 'absent' | 'half-day' | 'leave';
+  created_at: string | null;
+}
+
 export interface Database {
   public: {
     Tables: {
