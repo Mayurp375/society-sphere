@@ -1,4 +1,3 @@
-
 import React from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { 
@@ -14,7 +13,8 @@ import {
   LogOut,
   UserPlus,
   CreditCard,
-  Database
+  Database,
+  Clock
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/lib/types';
@@ -163,6 +163,13 @@ export const AppSidebar: React.FC = () => {
         path: '/administration',
         icon: Settings,
         roles: [UserRole.ADMIN, UserRole.MANAGER]
+      },
+      // New item for Admin to access Manager Timesheets
+      {
+        title: 'Manager Timesheets',
+        path: '/manager-timesheets',
+        icon: Clock,
+        roles: [UserRole.ADMIN]
       }
     ];
 
