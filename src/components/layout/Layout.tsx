@@ -5,7 +5,11 @@ import { SidebarProvider } from '@/components/ui/sidebar';
 import AppSidebar from '@/components/navigation/AppSidebar';
 import { useLocation, Outlet } from 'react-router-dom';
 
-export const Layout: React.FC = () => {
+interface LayoutProps {
+  children?: React.ReactNode;
+}
+
+export const Layout: React.FC<LayoutProps> = ({ children }) => {
   const { user } = useAuth();
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = React.useState(true);
@@ -43,7 +47,7 @@ export const Layout: React.FC = () => {
         <AppSidebar />
         <div className="flex-1 w-full overflow-y-auto">
           <main className="px-4 py-6">
-            <Outlet />
+            {children || <Outlet />}
           </main>
         </div>
       </div>
