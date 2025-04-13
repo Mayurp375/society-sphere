@@ -1,100 +1,102 @@
 
 import { useState } from 'react';
-import { Clock, Calendar, FileText, FileClock } from 'lucide-react';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { FileText } from 'lucide-react';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import PageLayout from '@/components/layout/PageLayout';
 import ClockInOutButton from '@/components/timesheet/ClockInOutButton';
 import TimesheetForm from '@/components/timesheet/TimesheetForm';
-import TimesheetHistory from '@/components/timesheet/TimesheetHistory';
 import AttendanceHistory from '@/components/timesheet/AttendanceHistory';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import TimesheetHistory from '@/components/timesheet/TimesheetHistory';
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/lib/types';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import TimesheetAdminPanel from '@/components/timesheet/TimesheetAdminPanel';
 
 const TimesheetPage = () => {
   const { user } = useAuth();
-  const [refreshTrigger, setRefreshTrigger] = useState(0);
-  const isAdmin = user?.role === UserRole.ADMIN || user?.role === UserRole.SUPER_ADMIN;
+  const [refreshKey, setRefreshKey] = useState(0);
   
-  const handleDataRefresh = () => {
-    setRefreshTrigger(prev => prev + 1);
+  const refreshData = () => {
+    setRefreshKey(prev => prev + 1);
   };
   
+  const isAdmin = user?.role === UserRole.ADMIN || user?.role === UserRole.SUPER_ADMIN;
+  
   return (
-    <PageLayout title="Timesheet" icon={<Clock className="h-6 w-6" />}>
-      <div className="space-y-6">
+    <PageLayout title="Timesheet" icon={<FileText className="h-6 w-6" />}>
+      <div className="mb-6">
         <p className="text-muted-foreground">
-          Track and manage work hours, attendance, and timesheets.
+          Record your daily attendance and submit timesheets for approval.
         </p>
-        
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="bg-card rounded-lg border p-6">
-            <h3 className="font-medium mb-2">Today's Status</h3>
-            <div className="mt-4">
-              <ClockInOutButton onSuccess={handleDataRefresh} />
-            </div>
-          </div>
-          <div className="bg-card rounded-lg border p-6">
-            <h3 className="font-medium mb-2">This Week</h3>
-            <div className="flex items-center mt-2">
-              <Calendar className="h-5 w-5 text-primary mr-2" />
-              <span>View weekly summary in the History tab</span>
-            </div>
-          </div>
-          <div className="bg-card rounded-lg border p-6">
-            <h3 className="font-medium mb-2">Pending Approval</h3>
-            <div className="flex items-center mt-2">
-              <FileClock className="h-5 w-5 text-amber-500 mr-2" />
-              <span>Submit your timesheet for approval</span>
-            </div>
-          </div>
+      </div>
+      
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="md:col-span-2">
+          <Tabs defaultValue="current" className="w-full">
+            <TabsList>
+              <TabsTrigger value="current">Today's Entry</TabsTrigger>
+              <TabsTrigger value="history">History</TabsTrigger>
+              {isAdmin && <TabsTrigger value="admin">Admin</TabsTrigger>}
+            </TabsList>
+            
+            <TabsContent value="current" className="space-y-6 mt-6">
+              <Card>
+                <CardHeader>
+                  <CardTitle>Attendance</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <ClockInOutButton onSuccess={refreshData} />
+                </CardContent>
+              </Card>
+              
+              <TimesheetForm onSuccess={refreshData} />
+            </TabsContent>
+            
+            <TabsContent value="history" className="space-y-6 mt-6">
+              <AttendanceHistory key={`attendance-${refreshKey}`} />
+              <TimesheetHistory key={`timesheet-${refreshKey}`} />
+            </TabsContent>
+            
+            {isAdmin && (
+              <TabsContent value="admin" className="space-y-6 mt-6">
+                <TimesheetAdminPanel />
+              </TabsContent>
+            )}
+          </Tabs>
         </div>
         
-        <Tabs defaultValue="submit">
-          <TabsList className="grid grid-cols-3 w-full max-w-md mb-4">
-            <TabsTrigger value="submit">
-              <FileText className="h-4 w-4 mr-2" />
-              Submit
-            </TabsTrigger>
-            <TabsTrigger value="attendance">
-              <Calendar className="h-4 w-4 mr-2" />
-              Attendance
-            </TabsTrigger>
-            <TabsTrigger value="history">
-              <Clock className="h-4 w-4 mr-2" />
-              Timesheets
-            </TabsTrigger>
-          </TabsList>
-          
-          <TabsContent value="submit" className="mt-0">
-            <TimesheetForm onSuccess={handleDataRefresh} />
-          </TabsContent>
-          
-          <TabsContent value="attendance" className="mt-0">
-            <AttendanceHistory refreshTrigger={refreshTrigger} />
-          </TabsContent>
-          
-          <TabsContent value="history" className="mt-0">
-            <TimesheetHistory refreshTrigger={refreshTrigger} />
-          </TabsContent>
-        </Tabs>
-        
-        {isAdmin && (
+        <div className="md:col-span-1">
           <Card>
             <CardHeader>
-              <CardTitle>Admin Actions</CardTitle>
-              <CardDescription>
-                Review and approve timesheets submitted by managers
-              </CardDescription>
+              <CardTitle>Instructions</CardTitle>
             </CardHeader>
-            <CardContent>
-              <p className="text-sm text-muted-foreground mb-4">
-                As an admin, you can review and approve/reject timesheets submitted by managers. 
-                Use the Timesheets tab to view all submissions.
-              </p>
+            <CardContent className="space-y-4">
+              <div>
+                <h4 className="font-medium">Clock In/Out</h4>
+                <p className="text-sm text-muted-foreground">
+                  Use the "Clock In" button when you start your workday and "Clock Out" 
+                  when you finish. This helps in tracking your attendance.
+                </p>
+              </div>
+              
+              <div>
+                <h4 className="font-medium">Daily Timesheet</h4>
+                <p className="text-sm text-muted-foreground">
+                  Record your productive hours and tasks completed during the day.
+                  Ensure you submit your timesheet before the end of the day.
+                </p>
+              </div>
+              
+              <div>
+                <h4 className="font-medium">Approval Process</h4>
+                <p className="text-sm text-muted-foreground">
+                  All submitted timesheets will be reviewed by an administrator.
+                  You can check the status in the history tab.
+                </p>
+              </div>
             </CardContent>
           </Card>
-        )}
+        </div>
       </div>
     </PageLayout>
   );
