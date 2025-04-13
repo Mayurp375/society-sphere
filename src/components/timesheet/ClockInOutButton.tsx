@@ -6,6 +6,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
+import { Attendance } from '@/lib/database.types';
 
 interface ClockInOutButtonProps {
   onSuccess: () => void;
@@ -25,27 +26,31 @@ const ClockInOutButton = ({ onSuccess }: ClockInOutButtonProps) => {
       const now = new Date().toISOString();
       
       // Check if there's an attendance record for today
-      const { data: existingAttendance } = await supabase
+      const { data: existingAttendance, error: fetchError } = await supabase
         .from('attendance')
         .select('*')
         .eq('user_id', user.id)
         .eq('date', today)
-        .maybeSingle();
+        .single();
+      
+      if (fetchError && fetchError.code !== 'PGRST116') throw fetchError;
       
       if (!isClockedIn) {
         // Clock in
         if (existingAttendance) {
           // Update existing record
-          await supabase
+          const { error } = await supabase
             .from('attendance')
             .update({
               clock_in: now,
               status: 'present'
             })
             .eq('id', existingAttendance.id);
+          
+          if (error) throw error;
         } else {
           // Create new record
-          await supabase
+          const { error } = await supabase
             .from('attendance')
             .insert({
               user_id: user.id,
@@ -53,18 +58,23 @@ const ClockInOutButton = ({ onSuccess }: ClockInOutButtonProps) => {
               clock_in: now,
               status: 'present'
             });
+          
+          if (error) throw error;
         }
+        
         toast.success('Clocked in successfully!');
         setIsClockedIn(true);
       } else {
         // Clock out
         if (existingAttendance) {
-          await supabase
+          const { error } = await supabase
             .from('attendance')
             .update({
               clock_out: now
             })
             .eq('id', existingAttendance.id);
+          
+          if (error) throw error;
           
           toast.success('Clocked out successfully!');
           setIsClockedIn(false);

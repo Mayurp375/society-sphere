@@ -33,24 +33,14 @@ const TimesheetHistory = ({ refreshTrigger }: TimesheetHistoryProps) => {
       try {
         setIsLoading(true);
         
-        let query = supabase
+        const { data, error } = await supabase
           .from('timesheets')
-          .select(`
-            *,
-            user:user_id(id, name)
-          `)
+          .select('*')
           .order('date', { ascending: false });
-        
-        // If not admin, only show user's own timesheets
-        if (!isAdmin) {
-          query = query.eq('user_id', user.id);
-        }
-        
-        const { data, error } = await query;
         
         if (error) throw error;
         
-        setTimesheets(data || []);
+        setTimesheets(data as Timesheet[]);
       } catch (error) {
         console.error('Error fetching timesheets:', error);
       } finally {
@@ -59,16 +49,18 @@ const TimesheetHistory = ({ refreshTrigger }: TimesheetHistoryProps) => {
     };
     
     fetchTimesheets();
-  }, [user?.id, isAdmin, refreshTrigger]);
+  }, [user?.id, refreshTrigger]);
   
   const handleApprove = async (id: string) => {
     if (!isAdmin) return;
     
     try {
-      await supabase
+      const { error } = await supabase
         .from('timesheets')
         .update({ status: 'approved' })
         .eq('id', id);
+      
+      if (error) throw error;
       
       // Update the local state
       setTimesheets(prevTimesheets =>
@@ -85,10 +77,12 @@ const TimesheetHistory = ({ refreshTrigger }: TimesheetHistoryProps) => {
     if (!isAdmin) return;
     
     try {
-      await supabase
+      const { error } = await supabase
         .from('timesheets')
         .update({ status: 'rejected' })
         .eq('id', id);
+      
+      if (error) throw error;
       
       // Update the local state
       setTimesheets(prevTimesheets =>
@@ -153,9 +147,6 @@ const TimesheetHistory = ({ refreshTrigger }: TimesheetHistoryProps) => {
                   <h4 className="font-medium">
                     {format(parseISO(timesheet.date), 'MMMM d, yyyy')}
                   </h4>
-                  <p className="text-sm text-muted-foreground">
-                    By {(timesheet as any).user?.name || 'Unknown'}
-                  </p>
                 </div>
                 {getStatusBadge(timesheet.status)}
               </div>

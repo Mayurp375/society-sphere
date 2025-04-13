@@ -77,6 +77,36 @@ export type Database = {
           },
         ]
       }
+      attendance: {
+        Row: {
+          clock_in: string | null
+          clock_out: string | null
+          created_at: string | null
+          date: string
+          id: string
+          status: string
+          user_id: string
+        }
+        Insert: {
+          clock_in?: string | null
+          clock_out?: string | null
+          created_at?: string | null
+          date: string
+          id?: string
+          status?: string
+          user_id: string
+        }
+        Update: {
+          clock_in?: string | null
+          clock_out?: string | null
+          created_at?: string | null
+          date?: string
+          id?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       auth_users: {
         Row: {
           active: boolean | null
@@ -774,6 +804,42 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      timesheets: {
+        Row: {
+          comments: string | null
+          created_at: string | null
+          date: string
+          hours_worked: number
+          id: string
+          status: string
+          tasks_completed: string
+          updated_at: string | null
+          user_id: string
+        }
+        Insert: {
+          comments?: string | null
+          created_at?: string | null
+          date: string
+          hours_worked: number
+          id?: string
+          status?: string
+          tasks_completed: string
+          updated_at?: string | null
+          user_id: string
+        }
+        Update: {
+          comments?: string | null
+          created_at?: string | null
+          date?: string
+          hours_worked?: number
+          id?: string
+          status?: string
+          tasks_completed?: string
+          updated_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
       }
       transactions: {
         Row: {

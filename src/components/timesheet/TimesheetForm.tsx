@@ -17,6 +17,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
+import { Timesheet } from '@/lib/database.types';
 
 interface TimesheetFormProps {
   onSuccess: () => void;
@@ -38,16 +39,18 @@ const TimesheetForm = ({ onSuccess }: TimesheetFormProps) => {
       const today = format(new Date(), 'yyyy-MM-dd');
       
       // Check if a timesheet already exists for today
-      const { data: existingTimesheet } = await supabase
+      const { data: existingTimesheet, error: fetchError } = await supabase
         .from('timesheets')
         .select('*')
         .eq('user_id', user.id)
         .eq('date', today)
-        .maybeSingle();
+        .single();
+      
+      if (fetchError && fetchError.code !== 'PGRST116') throw fetchError;
       
       if (existingTimesheet) {
         // Update existing timesheet
-        await supabase
+        const { error } = await supabase
           .from('timesheets')
           .update({
             hours_worked: Number(hoursWorked),
@@ -57,10 +60,12 @@ const TimesheetForm = ({ onSuccess }: TimesheetFormProps) => {
           })
           .eq('id', existingTimesheet.id);
         
+        if (error) throw error;
+        
         toast.success('Timesheet updated successfully!');
       } else {
         // Create new timesheet
-        await supabase
+        const { error } = await supabase
           .from('timesheets')
           .insert({
             user_id: user.id,
@@ -69,6 +74,8 @@ const TimesheetForm = ({ onSuccess }: TimesheetFormProps) => {
             tasks_completed: tasksCompleted,
             status: 'pending'
           });
+        
+        if (error) throw error;
         
         toast.success('Timesheet submitted successfully!');
       }

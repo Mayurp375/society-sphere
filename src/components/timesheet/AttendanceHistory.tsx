@@ -32,24 +32,14 @@ const AttendanceHistory = ({ refreshTrigger }: AttendanceHistoryProps) => {
       try {
         setIsLoading(true);
         
-        let query = supabase
+        const { data, error } = await supabase
           .from('attendance')
-          .select(`
-            *,
-            user:user_id(id, name)
-          `)
+          .select('*')
           .order('date', { ascending: false });
-        
-        // If not admin, only show user's own attendance
-        if (!isAdmin) {
-          query = query.eq('user_id', user.id);
-        }
-        
-        const { data, error } = await query;
         
         if (error) throw error;
         
-        setAttendance(data || []);
+        setAttendance(data as Attendance[]);
       } catch (error) {
         console.error('Error fetching attendance:', error);
       } finally {
@@ -58,7 +48,7 @@ const AttendanceHistory = ({ refreshTrigger }: AttendanceHistoryProps) => {
     };
     
     fetchAttendance();
-  }, [user?.id, isAdmin, refreshTrigger]);
+  }, [user?.id, refreshTrigger]);
   
   const getStatusBadge = (status: string) => {
     switch (status) {
@@ -116,9 +106,6 @@ const AttendanceHistory = ({ refreshTrigger }: AttendanceHistoryProps) => {
                   <h4 className="font-medium">
                     {format(parseISO(record.date), 'MMMM d, yyyy')}
                   </h4>
-                  <p className="text-sm text-muted-foreground">
-                    {(record as any).user?.name || 'Unknown'}
-                  </p>
                 </div>
                 {getStatusBadge(record.status)}
               </div>
