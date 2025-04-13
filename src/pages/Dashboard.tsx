@@ -160,12 +160,6 @@ const Dashboard = () => {
     { name: 'Sophia Williams', score: 90 },
   ];
 
-  const getColorForProgress = (value) => {
-    if (value >= 90) return 'bg-green-500';
-    if (value >= 80) return 'bg-yellow-500';
-    return 'bg-red-500';
-  };
-
   // Format time for the footer
   const getCurrentTime = () => {
     const now = new Date();
@@ -309,7 +303,8 @@ const Dashboard = () => {
                         <Progress 
                           value={(item.count / 600) * 100} 
                           className="h-2"
-                          style={{ backgroundColor: '#333', '--tw-progress-bar': item.color }}
+                          style={{ backgroundColor: '#333' }}
+                          // Fix: Remove the invalid CSS variable approach
                         />
                       </div>
                     ))}
@@ -333,8 +328,8 @@ const Dashboard = () => {
                         </div>
                         <Progress 
                           value={qa.score} 
-                          className="h-2"
-                          indicator={getColorForProgress(qa.score)}
+                          className={`h-2 ${qa.score >= 90 ? 'bg-green-500' : (qa.score >= 80 ? 'bg-yellow-500' : 'bg-red-500')}`}
+                          // Fix: Remove the invalid indicator prop
                         />
                       </div>
                     ))}
