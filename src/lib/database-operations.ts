@@ -1,3 +1,4 @@
+
 import { supabase } from '@/integrations/supabase/client';
 import type { 
   FamilyMember, 
@@ -494,25 +495,27 @@ export async function getTicketsByStatus(branchId?: number, managerId?: string) 
       throw error;
     }
     
-    const statusCounts: Record<string, number> = {};
+    // First declaration - object to count tickets by status
+    const statusCountsObj: Record<string, number> = {};
     
     if (tickets && Array.isArray(tickets)) {
       tickets.forEach(ticket => {
         if (ticket.status) {
           const status = ticket.status.toLowerCase();
-          statusCounts[status] = (statusCounts[status] || 0) + 1;
+          statusCountsObj[status] = (statusCountsObj[status] || 0) + 1;
         }
       });
     }
     
-    const statusCounts = [
-      { status: 'Open', count: statusCounts['open'] || 0, color: '#F97316' },
-      { status: 'Pending', count: statusCounts['pending'] || 0, color: '#EAB308' },
-      { status: 'Resolved', count: statusCounts['resolved'] || 0, color: '#22C55E' },
-      { status: 'Closed', count: statusCounts['closed'] || 0, color: '#3B82F6' },
+    // Second declaration - formatted array for UI display
+    const formattedStatusCounts = [
+      { status: 'Open', count: statusCountsObj['open'] || 0, color: '#F97316' },
+      { status: 'Pending', count: statusCountsObj['pending'] || 0, color: '#EAB308' },
+      { status: 'Resolved', count: statusCountsObj['resolved'] || 0, color: '#22C55E' },
+      { status: 'Closed', count: statusCountsObj['closed'] || 0, color: '#3B82F6' },
     ];
     
-    return statusCounts;
+    return formattedStatusCounts;
   } catch (error) {
     console.error('Error in getTicketsByStatus:', error);
     return [
