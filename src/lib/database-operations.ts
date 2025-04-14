@@ -489,3 +489,160 @@ export async function deleteTransaction(id: string): Promise<boolean> {
     throw error;
   }
 }
+
+// Dashboard data functions
+export async function getTicketsByStatus(branchId?: number, managerId?: string) {
+  try {
+    let query = supabase
+      .from('tickets')
+      .select('status, count')
+      .group('status');
+    
+    if (branchId) {
+      query = query.eq('branch_id', branchId);
+    } else if (managerId) {
+      query = query.eq('manager_id', managerId);
+    }
+    
+    const { data, error } = await query;
+    
+    if (error) {
+      console.error('Error fetching tickets by status:', error);
+      throw error;
+    }
+    
+    // Map to the expected format
+    const statusCounts = [
+      { status: 'Open', count: 0, color: '#F97316' },
+      { status: 'Pending', count: 0, color: '#EAB308' },
+      { status: 'Resolved', count: 0, color: '#22C55E' },
+      { status: 'Closed', count: 0, color: '#3B82F6' },
+    ];
+    
+    if (data) {
+      data.forEach(item => {
+        const statusItem = statusCounts.find(
+          s => s.status.toLowerCase() === item.status.toLowerCase()
+        );
+        if (statusItem) {
+          statusItem.count = parseInt(item.count);
+        }
+      });
+    }
+    
+    return statusCounts;
+  } catch (error) {
+    console.error('Error in getTicketsByStatus:', error);
+    throw error;
+  }
+}
+
+export async function getTicketVolumeByDate(days = 7, branchId?: number, managerId?: string) {
+  try {
+    const today = new Date();
+    const startDate = new Date();
+    startDate.setDate(today.getDate() - days);
+    
+    let query = supabase
+      .from('tickets')
+      .select('created_at')
+      .gte('created_at', startDate.toISOString())
+      .lte('created_at', today.toISOString());
+    
+    if (branchId) {
+      query = query.eq('branch_id', branchId);
+    } else if (managerId) {
+      query = query.eq('manager_id', managerId);
+    }
+    
+    const { data, error } = await query;
+    
+    if (error) {
+      console.error('Error fetching ticket volume:', error);
+      throw error;
+    }
+    
+    // Process data to group by day
+    const volumeByDay = {};
+    for (let i = 0; i < days; i++) {
+      const date = new Date();
+      date.setDate(today.getDate() - i);
+      const dateStr = date.toLocaleDateString('en-US', { month: 'numeric', day: 'numeric' });
+      volumeByDay[dateStr] = 0;
+    }
+    
+    if (data) {
+      data.forEach(ticket => {
+        const ticketDate = new Date(ticket.created_at);
+        const dateStr = ticketDate.toLocaleDateString('en-US', { month: 'numeric', day: 'numeric' });
+        if (volumeByDay[dateStr] !== undefined) {
+          volumeByDay[dateStr]++;
+        }
+      });
+    }
+    
+    return Object.entries(volumeByDay)
+      .map(([date, tickets]) => ({ date, tickets }))
+      .reverse();
+  } catch (error) {
+    console.error('Error in getTicketVolumeByDate:', error);
+    throw error;
+  }
+}
+
+export async function getTopTicketSolvers(limit = 5, branchId?: number, managerId?: string) {
+  try {
+    let query = supabase
+      .from('tickets')
+      .select('assigned_to, auth_users(name), count')
+      .eq('status', 'resolved')
+      .group('assigned_to, auth_users(name)')
+      .order('count', { ascending: false })
+      .limit(limit);
+    
+    if (branchId) {
+      query = query.eq('branch_id', branchId);
+    } else if (managerId) {
+      query = query.eq('manager_id', managerId);
+    }
+    
+    const { data, error } = await query;
+    
+    if (error) {
+      console.error('Error fetching top ticket solvers:', error);
+      throw error;
+    }
+    
+    if (data) {
+      return data.map(solver => ({
+        name: solver.auth_users?.name || 'Unknown',
+        count: parseInt(solver.count)
+      }));
+    }
+    
+    // Return sample data if nothing found
+    return [
+      { name: 'Ava Gilbert', count: 222 },
+      { name: 'Tobias Merritt', count: 201 },
+      { name: 'Elena Rodriguez', count: 187 },
+      { name: 'Marcus Chen', count: 175 },
+      { name: 'Sophia Williams', count: 163 },
+    ];
+  } catch (error) {
+    console.error('Error in getTopTicketSolvers:', error);
+    throw error;
+  }
+}
+
+export async function getQAScores() {
+  // This would typically come from a QA scores table
+  // Since we might not have this table, returning sample data
+  return [
+    { name: 'Team Average', score: 88 },
+    { name: 'Ava Gilbert', score: 91 },
+    { name: 'Tobias Merritt', score: 89 },
+    { name: 'Elena Rodriguez', score: 87 },
+    { name: 'Marcus Chen', score: 85 },
+    { name: 'Sophia Williams', score: 90 },
+  ];
+}

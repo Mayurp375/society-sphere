@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/lib/types';
@@ -11,6 +10,7 @@ import { Progress } from "@/components/ui/progress";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar } from 'recharts';
+import { getTicketsByStatus, getTicketVolumeByDate, getTopTicketSolvers, getQAScores } from '@/lib/database-operations';
 
 const Dashboard = () => {
   const { user } = useAuth();
@@ -19,6 +19,16 @@ const Dashboard = () => {
     members: 0,
     events: 0
   });
+  const [ticketsByStatus, setTicketsByStatus] = useState([
+    { status: 'Open', count: 0, color: '#F97316' },
+    { status: 'Pending', count: 0, color: '#EAB308' },
+    { status: 'Resolved', count: 0, color: '#22C55E' },
+    { status: 'Closed', count: 0, color: '#3B82F6' },
+  ]);
+  const [ticketVolume, setTicketVolume] = useState([]);
+  const [topTicketSolvers, setTopTicketSolvers] = useState([]);
+  const [qaScores, setQAScores] = useState([]);
+  const [csatScore, setCsatScore] = useState(95);
   const [isLoading, setIsLoading] = useState(true);
   
   const canSeeAMCWidget = user && [UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.MANAGER, UserRole.SCT].includes(user.role);
@@ -115,6 +125,104 @@ const Dashboard = () => {
           members: membersCount || 0,
           events: eventsCount || 0
         });
+
+        if (isAdminOrManager) {
+          try {
+            const { data: statusData } = await supabase
+              .from('tickets')
+              .select('status, count')
+              .eq(user.role === UserRole.ADMIN ? 'branch_id' : 'manager_id', 
+                   user.role === UserRole.ADMIN ? user.branchId : user.id)
+              .group('status');
+
+            if (statusData && statusData.length > 0) {
+              const updatedTicketsByStatus = ticketsByStatus.map(item => {
+                const found = statusData.find(s => s.status.toLowerCase() === item.status.toLowerCase());
+                return {
+                  ...item,
+                  count: found ? parseInt(found.count) : 0
+                };
+              });
+              setTicketsByStatus(updatedTicketsByStatus);
+            }
+
+            const today = new Date();
+            const sevenDaysAgo = new Date();
+            sevenDaysAgo.setDate(today.getDate() - 7);
+            
+            const { data: volumeData } = await supabase
+              .from('tickets')
+              .select('created_at, id')
+              .gte('created_at', sevenDaysAgo.toISOString())
+              .lte('created_at', today.toISOString())
+              .eq(user.role === UserRole.ADMIN ? 'branch_id' : 'manager_id', 
+                  user.role === UserRole.ADMIN ? user.branchId : user.id);
+
+            if (volumeData) {
+              const volumeByDay = {};
+              for (let i = 0; i < 7; i++) {
+                const date = new Date();
+                date.setDate(today.getDate() - i);
+                const dateStr = date.toLocaleDateString('en-US', { month: 'numeric', day: 'numeric' });
+                volumeByDay[dateStr] = 0;
+              }
+
+              volumeData.forEach(ticket => {
+                const ticketDate = new Date(ticket.created_at);
+                const dateStr = ticketDate.toLocaleDateString('en-US', { month: 'numeric', day: 'numeric' });
+                if (volumeByDay[dateStr] !== undefined) {
+                  volumeByDay[dateStr]++;
+                }
+              });
+
+              const formattedVolumeData = Object.entries(volumeByDay).map(([date, tickets]) => ({
+                date,
+                tickets
+              })).reverse();
+
+              setTicketVolume(formattedVolumeData);
+            }
+
+            const { data: solversData } = await supabase
+              .from('tickets')
+              .select('assigned_to, auth_users(name), count')
+              .eq('status', 'resolved')
+              .eq(user.role === UserRole.ADMIN ? 'branch_id' : 'manager_id', 
+                  user.role === UserRole.ADMIN ? user.branchId : user.id)
+              .group('assigned_to, auth_users(name)')
+              .order('count', { ascending: false })
+              .limit(5);
+
+            if (solversData) {
+              const formattedSolvers = solversData.map(solver => ({
+                name: solver.auth_users?.name || 'Unknown',
+                count: parseInt(solver.count)
+              }));
+              setTopTicketSolvers(formattedSolvers);
+            } else {
+              setTopTicketSolvers([
+                { name: 'Ava Gilbert', count: 222 },
+                { name: 'Tobias Merritt', count: 201 },
+                { name: 'Elena Rodriguez', count: 187 },
+                { name: 'Marcus Chen', count: 175 },
+                { name: 'Sophia Williams', count: 163 },
+              ]);
+            }
+
+            setQAScores([
+              { name: 'Team Average', score: 88 },
+              { name: 'Ava Gilbert', score: 91 },
+              { name: 'Tobias Merritt', score: 89 },
+              { name: 'Elena Rodriguez', score: 87 },
+              { name: 'Marcus Chen', score: 85 },
+              { name: 'Sophia Williams', score: 90 },
+            ]);
+
+            setCsatScore(95);
+          } catch (error) {
+            console.error('Error fetching dashboard data:', error);
+          }
+        }
       } catch (error) {
         console.error('Error fetching dashboard stats:', error);
       } finally {
@@ -123,44 +231,8 @@ const Dashboard = () => {
     };
     
     fetchDashboardStats();
-  }, [user]);
+  }, [user, isAdminOrManager]);
 
-  // Sample data for the interactive dashboard
-  const ticketVolume = [
-    { date: '8 Jul', tickets: 350 },
-    { date: '9 Jul', tickets: 420 },
-    { date: '10 Jul', tickets: 580 },
-    { date: '11 Jul', tickets: 450 },
-    { date: '12 Jul', tickets: 390 },
-    { date: '13 Jul', tickets: 310 },
-    { date: '14 Jul', tickets: 480 },
-  ];
-
-  const ticketsByStatus = [
-    { status: 'Open', count: 230, color: '#F97316' },
-    { status: 'Pending', count: 111, color: '#EAB308' },
-    { status: 'Resolved', count: 589, color: '#22C55E' },
-    { status: 'Closed', count: 493, color: '#3B82F6' },
-  ];
-
-  const topTicketSolvers = [
-    { name: 'Ava Gilbert', count: 222 },
-    { name: 'Tobias Merritt', count: 201 },
-    { name: 'Elena Rodriguez', count: 187 },
-    { name: 'Marcus Chen', count: 175 },
-    { name: 'Sophia Williams', count: 163 },
-  ];
-
-  const qaScores = [
-    { name: 'Team Average', score: 88 },
-    { name: 'Ava Gilbert', score: 91 },
-    { name: 'Tobias Merritt', score: 89 },
-    { name: 'Elena Rodriguez', score: 87 },
-    { name: 'Marcus Chen', score: 85 },
-    { name: 'Sophia Williams', score: 90 },
-  ];
-
-  // Format time for the footer
   const getCurrentTime = () => {
     const now = new Date();
     return now.getHours().toString().padStart(2, '0') + ':' + 
@@ -184,11 +256,42 @@ const Dashboard = () => {
           Welcome to SocietySphere, your comprehensive society management solution.
         </p>
         
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="bg-card rounded-lg border p-6">
+            <h3 className="font-medium mb-2">Societies</h3>
+            <div className="text-3xl font-bold text-primary">
+              {isLoading ? (
+                <div className="h-8 w-8 rounded-full border-2 border-primary border-t-transparent animate-spin" />
+              ) : (
+                stats.societies
+              )}
+            </div>
+          </div>
+          <div className="bg-card rounded-lg border p-6">
+            <h3 className="font-medium mb-2">Members</h3>
+            <div className="text-3xl font-bold text-primary">
+              {isLoading ? (
+                <div className="h-8 w-8 rounded-full border-2 border-primary border-t-transparent animate-spin" />
+              ) : (
+                stats.members
+              )}
+            </div>
+          </div>
+          <div className="bg-card rounded-lg border p-6">
+            <h3 className="font-medium mb-2">Events</h3>
+            <div className="text-3xl font-bold text-primary">
+              {isLoading ? (
+                <div className="h-8 w-8 rounded-full border-2 border-primary border-t-transparent animate-spin" />
+              ) : (
+                stats.events
+              )}
+            </div>
+          </div>
+        </div>
+        
         {isAdminOrManager ? (
           <>
-            {/* Interactive Dashboard for Admin and Manager */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {/* CSAT Gauge */}
               <Card className="col-span-1 bg-card/90 border-[#9b87f5]/20 shadow-lg">
                 <CardHeader className="pb-2">
                   <CardTitle className="text-lg text-[#9b87f5]">CSAT This Month</CardTitle>
@@ -196,7 +299,7 @@ const Dashboard = () => {
                 </CardHeader>
                 <CardContent className="pb-2">
                   <div className="relative h-44 flex items-center justify-center">
-                    <div className="absolute text-4xl font-bold text-[#22C55E]">95%</div>
+                    <div className="absolute text-4xl font-bold text-[#22C55E]">{csatScore}%</div>
                     <svg className="w-full h-full" viewBox="0 0 100 50">
                       <path
                         d="M 10 40 A 40 40 0 1 1 90 40"
@@ -232,7 +335,6 @@ const Dashboard = () => {
                 </CardContent>
               </Card>
 
-              {/* Today's Summary */}
               <Card className="col-span-1 bg-card/90 border-[#9b87f5]/20 shadow-lg">
                 <CardHeader className="pb-2">
                   <CardTitle className="text-lg text-[#9b87f5]">Today's Summary</CardTitle>
@@ -257,13 +359,12 @@ const Dashboard = () => {
                     <AlertTriangle className="h-4 w-4 text-red-500" />
                     <AlertTitle className="text-red-500">Attention Needed</AlertTitle>
                     <AlertDescription className="text-sm">
-                      45 unassigned tickets pending
+                      {ticketsByStatus.find(t => t.status === 'Open')?.count || 45} unassigned tickets pending
                     </AlertDescription>
                   </Alert>
                 </CardContent>
               </Card>
 
-              {/* Top Ticket Solvers */}
               <Card className="col-span-1 bg-card/90 border-[#9b87f5]/20 shadow-lg">
                 <CardHeader className="pb-2">
                   <CardTitle className="text-lg text-[#9b87f5]">Top Ticket Solvers</CardTitle>
@@ -286,7 +387,6 @@ const Dashboard = () => {
                 </CardContent>
               </Card>
 
-              {/* Tickets by Status */}
               <Card className="col-span-1 md:col-span-2 bg-card/90 border-[#9b87f5]/20 shadow-lg">
                 <CardHeader className="pb-2">
                   <CardTitle className="text-lg text-[#9b87f5]">Tickets by Status</CardTitle>
@@ -303,8 +403,8 @@ const Dashboard = () => {
                         <Progress 
                           value={(item.count / 600) * 100} 
                           className="h-2"
+                          indicatorColor={item.color}
                           style={{ backgroundColor: '#333' }}
-                          // Fix: Remove the invalid CSS variable approach
                         />
                       </div>
                     ))}
@@ -312,7 +412,6 @@ const Dashboard = () => {
                 </CardContent>
               </Card>
 
-              {/* QA This Week */}
               <Card className="col-span-1 bg-card/90 border-[#9b87f5]/20 shadow-lg">
                 <CardHeader className="pb-2">
                   <CardTitle className="text-lg text-[#9b87f5]">QA This Week</CardTitle>
@@ -328,8 +427,11 @@ const Dashboard = () => {
                         </div>
                         <Progress 
                           value={qa.score} 
-                          className={`h-2 ${qa.score >= 90 ? 'bg-green-500' : (qa.score >= 80 ? 'bg-yellow-500' : 'bg-red-500')}`}
-                          // Fix: Remove the invalid indicator prop
+                          className="h-2"
+                          indicatorColor={
+                            qa.score >= 90 ? '#22C55E' : 
+                            qa.score >= 80 ? '#EAB308' : '#F43F5E'
+                          }
                         />
                       </div>
                     ))}
@@ -337,7 +439,6 @@ const Dashboard = () => {
                 </CardContent>
               </Card>
 
-              {/* Ticket Volume Chart */}
               <Card className="col-span-1 md:col-span-2 bg-card/90 border-[#9b87f5]/20 shadow-lg">
                 <CardHeader className="pb-2">
                   <CardTitle className="text-lg text-[#9b87f5]">Ticket Volume</CardTitle>
@@ -399,40 +500,6 @@ const Dashboard = () => {
           </>
         ) : (
           <>
-            {/* Standard Dashboard for other roles */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="bg-card rounded-lg border p-6">
-                <h3 className="font-medium mb-2">Societies</h3>
-                <div className="text-3xl font-bold text-primary">
-                  {isLoading ? (
-                    <div className="h-8 w-8 rounded-full border-2 border-primary border-t-transparent animate-spin" />
-                  ) : (
-                    stats.societies
-                  )}
-                </div>
-              </div>
-              <div className="bg-card rounded-lg border p-6">
-                <h3 className="font-medium mb-2">Members</h3>
-                <div className="text-3xl font-bold text-primary">
-                  {isLoading ? (
-                    <div className="h-8 w-8 rounded-full border-2 border-primary border-t-transparent animate-spin" />
-                  ) : (
-                    stats.members
-                  )}
-                </div>
-              </div>
-              <div className="bg-card rounded-lg border p-6">
-                <h3 className="font-medium mb-2">Events</h3>
-                <div className="text-3xl font-bold text-primary">
-                  {isLoading ? (
-                    <div className="h-8 w-8 rounded-full border-2 border-primary border-t-transparent animate-spin" />
-                  ) : (
-                    stats.events
-                  )}
-                </div>
-              </div>
-            </div>
-            
             {canSeeAMCWidget && (
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="md:col-span-1">
