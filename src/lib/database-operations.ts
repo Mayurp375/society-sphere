@@ -1,4 +1,3 @@
-
 import { supabase } from '@/integrations/supabase/client';
 import type { 
   FamilyMember, 
@@ -480,44 +479,37 @@ export async function deleteTransaction(id: string): Promise<boolean> {
 
 export async function getTicketsByStatus(branchId?: number, managerId?: string) {
   try {
-    // Define an explicit type for the query to prevent deep instantiation
-    const query = supabase
-      .from('tickets')
-      .select('status, count');
+    let baseQuery = supabase.from('tickets').select('status');
     
-    // Apply filters conditionally
-    const filteredQuery = branchId 
-      ? query.eq('branch_id', branchId) 
-      : managerId 
-        ? query.eq('manager_id', managerId) 
-        : query;
+    if (branchId) {
+      baseQuery = baseQuery.eq('branch_id', branchId);
+    } else if (managerId) {
+      baseQuery = baseQuery.eq('manager_id', managerId);
+    }
     
-    // Use a more explicit type assertion
-    const response = await filteredQuery;
-    const data = response.data;
-    const error = response.error;
+    const { data: tickets, error } = await baseQuery as any;
     
     if (error) {
       console.error('Error fetching tickets by status:', error);
       throw error;
     }
     
-    const counts: Record<string, number> = {};
+    const statusCounts: Record<string, number> = {};
     
-    if (data && Array.isArray(data)) {
-      data.forEach(item => {
-        if (item.status && typeof item.count === 'number') {
-          const status = item.status.toLowerCase();
-          counts[status] = (counts[status] || 0) + item.count;
+    if (tickets && Array.isArray(tickets)) {
+      tickets.forEach(ticket => {
+        if (ticket.status) {
+          const status = ticket.status.toLowerCase();
+          statusCounts[status] = (statusCounts[status] || 0) + 1;
         }
       });
     }
     
     const statusCounts = [
-      { status: 'Open', count: counts['open'] || 0, color: '#F97316' },
-      { status: 'Pending', count: counts['pending'] || 0, color: '#EAB308' },
-      { status: 'Resolved', count: counts['resolved'] || 0, color: '#22C55E' },
-      { status: 'Closed', count: counts['closed'] || 0, color: '#3B82F6' },
+      { status: 'Open', count: statusCounts['open'] || 0, color: '#F97316' },
+      { status: 'Pending', count: statusCounts['pending'] || 0, color: '#EAB308' },
+      { status: 'Resolved', count: statusCounts['resolved'] || 0, color: '#22C55E' },
+      { status: 'Closed', count: statusCounts['closed'] || 0, color: '#3B82F6' },
     ];
     
     return statusCounts;
@@ -538,24 +530,19 @@ export async function getTicketVolumeByDate(days = 7, branchId?: number, manager
     const startDate = new Date();
     startDate.setDate(today.getDate() - days);
     
-    // Define the query with explicit typing
-    const query = supabase
+    let baseQuery = supabase
       .from('tickets')
       .select('created_at')
       .gte('created_at', startDate.toISOString())
       .lte('created_at', today.toISOString());
     
-    // Apply filters conditionally
-    const filteredQuery = branchId 
-      ? query.eq('branch_id', branchId) 
-      : managerId 
-        ? query.eq('manager_id', managerId) 
-        : query;
+    if (branchId) {
+      baseQuery = baseQuery.eq('branch_id', branchId);
+    } else if (managerId) {
+      baseQuery = baseQuery.eq('manager_id', managerId);
+    }
     
-    // Use a more explicit approach to handle the response
-    const response = await filteredQuery;
-    const data = response.data;
-    const error = response.error;
+    const { data: tickets, error } = await baseQuery as any;
     
     if (error) {
       console.error('Error fetching ticket volume:', error);
@@ -570,8 +557,8 @@ export async function getTicketVolumeByDate(days = 7, branchId?: number, manager
       volumeByDay[dateStr] = 0;
     }
     
-    if (data) {
-      data.forEach(ticket => {
+    if (tickets) {
+      tickets.forEach((ticket: any) => {
         const ticketDate = new Date(ticket.created_at);
         const dateStr = ticketDate.toLocaleDateString('en-US', { month: 'numeric', day: 'numeric' });
         if (volumeByDay[dateStr] !== undefined) {
