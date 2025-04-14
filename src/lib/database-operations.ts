@@ -489,8 +489,7 @@ export async function getTicketsByStatus(branchId?: number, managerId?: string) 
       query = query.eq('manager_id', managerId);
     }
     
-    const result = await query as unknown as { data: any[], error: any };
-    const { data, error } = result;
+    const { data, error } = await query as unknown as { data: any[], error: any };
     
     if (error) {
       console.error('Error fetching tickets by status:', error);
@@ -545,8 +544,7 @@ export async function getTicketVolumeByDate(days = 7, branchId?: number, manager
       query = query.eq('manager_id', managerId);
     }
     
-    const result = await query as unknown as { data: any[], error: any };
-    const { data, error } = result;
+    const { data, error } = await query as unknown as { data: any[], error: any };
     
     if (error) {
       console.error('Error fetching ticket volume:', error);
