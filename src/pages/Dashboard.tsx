@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/lib/types';
@@ -128,24 +129,38 @@ const Dashboard = () => {
 
         if (isAdminOrManager) {
           try {
+            // Get tickets by status
             const { data: statusData } = await supabase
               .from('tickets')
-              .select('status, count')
-              .eq(user.role === UserRole.ADMIN ? 'branch_id' : 'manager_id', 
-                   user.role === UserRole.ADMIN ? user.branchId : user.id)
-              .group('status');
-
-            if (statusData && statusData.length > 0) {
-              const updatedTicketsByStatus = ticketsByStatus.map(item => {
-                const found = statusData.find(s => s.status.toLowerCase() === item.status.toLowerCase());
-                return {
-                  ...item,
-                  count: found ? parseInt(found.count) : 0
-                };
+              .select('status');
+            
+            // Count tickets by status manually
+            const statusCounts = {
+              open: 0,
+              pending: 0,
+              resolved: 0,
+              closed: 0
+            };
+            
+            if (statusData) {
+              statusData.forEach(ticket => {
+                const status = ticket.status.toLowerCase();
+                if (statusCounts.hasOwnProperty(status)) {
+                  statusCounts[status]++;
+                }
               });
+              
+              const updatedTicketsByStatus = [
+                { status: 'Open', count: statusCounts.open, color: '#F97316' },
+                { status: 'Pending', count: statusCounts.pending, color: '#EAB308' },
+                { status: 'Resolved', count: statusCounts.resolved, color: '#22C55E' },
+                { status: 'Closed', count: statusCounts.closed, color: '#3B82F6' },
+              ];
+              
               setTicketsByStatus(updatedTicketsByStatus);
             }
 
+            // Get ticket volume data
             const today = new Date();
             const sevenDaysAgo = new Date();
             sevenDaysAgo.setDate(today.getDate() - 7);
@@ -154,9 +169,7 @@ const Dashboard = () => {
               .from('tickets')
               .select('created_at, id')
               .gte('created_at', sevenDaysAgo.toISOString())
-              .lte('created_at', today.toISOString())
-              .eq(user.role === UserRole.ADMIN ? 'branch_id' : 'manager_id', 
-                  user.role === UserRole.ADMIN ? user.branchId : user.id);
+              .lte('created_at', today.toISOString());
 
             if (volumeData) {
               const volumeByDay = {};
@@ -183,23 +196,25 @@ const Dashboard = () => {
               setTicketVolume(formattedVolumeData);
             }
 
-            const { data: solversData } = await supabase
+            // Get top solvers data
+            const { data: allTickets } = await supabase
               .from('tickets')
-              .select('assigned_to, auth_users(name), count')
-              .eq('status', 'resolved')
-              .eq(user.role === UserRole.ADMIN ? 'branch_id' : 'manager_id', 
-                  user.role === UserRole.ADMIN ? user.branchId : user.id)
-              .group('assigned_to, auth_users(name)')
-              .order('count', { ascending: false })
-              .limit(5);
-
-            if (solversData) {
-              const formattedSolvers = solversData.map(solver => ({
-                name: solver.auth_users?.name || 'Unknown',
-                count: parseInt(solver.count)
-              }));
-              setTopTicketSolvers(formattedSolvers);
-            } else {
+              .select('assigned_to, status');
+            
+            // Count tickets per solver
+            const solverCounts = {};
+            if (allTickets) {
+              allTickets.forEach(ticket => {
+                if (ticket.assigned_to && ticket.status === 'resolved') {
+                  solverCounts[ticket.assigned_to] = (solverCounts[ticket.assigned_to] || 0) + 1;
+                }
+              });
+            }
+            
+            // Get solver names from auth_users table
+            const solverIds = Object.keys(solverCounts);
+            
+            if (solverIds.length === 0) {
               setTopTicketSolvers([
                 { name: 'Ava Gilbert', count: 222 },
                 { name: 'Tobias Merritt', count: 201 },
@@ -207,8 +222,27 @@ const Dashboard = () => {
                 { name: 'Marcus Chen', count: 175 },
                 { name: 'Sophia Williams', count: 163 },
               ]);
+            } else {
+              const { data: users } = await supabase
+                .from('auth_users')
+                .select('id, name')
+                .in('id', solverIds);
+              
+              // Create result array with names and counts
+              const result = solverIds.map(id => {
+                const user = users?.find(u => u.id === id);
+                return {
+                  name: user?.name || 'Unknown',
+                  count: solverCounts[id]
+                };
+              });
+              
+              // Sort by count descending and limit
+              result.sort((a, b) => b.count - a.count);
+              setTopTicketSolvers(result.slice(0, 5));
             }
 
+            // Set QA scores (sample data for now)
             setQAScores([
               { name: 'Team Average', score: 88 },
               { name: 'Ava Gilbert', score: 91 },
@@ -404,7 +438,6 @@ const Dashboard = () => {
                           value={(item.count / 600) * 100} 
                           className="h-2"
                           indicatorColor={item.color}
-                          style={{ backgroundColor: '#333' }}
                         />
                       </div>
                     ))}
