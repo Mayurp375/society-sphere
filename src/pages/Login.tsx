@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { toast } from '@/hooks/use-toast';
+import { loginSocietyMember } from '@/lib/database-operations';
 
 const Login = () => {
   const [email, setEmail] = useState('');
@@ -34,15 +35,27 @@ const Login = () => {
     try {
       const trimmedEmail = email.trim(); // Trim whitespace from email
       console.log("Attempting login with:", { email: trimmedEmail, password });
+      
+      // First try the regular login
       const success = await login(trimmedEmail, password);
       
       if (success) {
         // Login successful - navigation will be handled in AuthContext
-        console.log("Login successful");
+        console.log("Login successful via AuthContext");
       } else {
-        // If login explicitly returns false (invalid credentials)
-        setError('Invalid credentials. Please try again.');
-        toast.error('Invalid credentials. Please try again.');
+        // If regular login failed, try society member login
+        console.log("Regular login failed, trying society member login");
+        const societyMemberLoginSuccess = await loginSocietyMember(trimmedEmail, password);
+        
+        if (societyMemberLoginSuccess) {
+          console.log("Society member login successful");
+          // Refresh the page to update the auth state
+          window.location.href = '/dashboard';
+        } else {
+          // If both login methods failed
+          setError('Invalid credentials. Please try again.');
+          toast.error('Invalid credentials. Please try again.');
+        }
       }
     } catch (error: any) {
       console.error('Login error:', error);

@@ -1,3 +1,4 @@
+
 import React, { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -107,6 +108,59 @@ const CreateMemberDialog: React.FC<CreateMemberDialogProps> = ({
     try {
       setIsLoading(true);
       
+      // Create an auth user first if email is provided
+      let authUserId = null;
+      
+      if (values.email) {
+        const { data: societyData, error: societyError } = await supabase
+          .from('societies')
+          .select('branch_id')
+          .eq('id', societyId)
+          .single();
+        
+        if (societyError) throw societyError;
+        
+        // Determine the role based on member_type
+        let userRole = 'MEMBER';
+        if (values.member_type === 'committee') {
+          userRole = 'COMMITTEE';
+        } else if (values.member_type === 'sct') {
+          userRole = 'SCT';
+        }
+        
+        // Check if user exists
+        const { data: existingUser, error: existingUserError } = await supabase
+          .from('auth_users')
+          .select('id')
+          .ilike('email', values.email.trim().toLowerCase())
+          .single();
+          
+        if (!existingUserError && existingUser) {
+          // User exists, use their ID
+          authUserId = existingUser.id;
+          console.log("Using existing auth user:", authUserId);
+        } else {
+          // Create new auth user
+          const { data: newUser, error: newUserError } = await supabase
+            .from('auth_users')
+            .insert({
+              email: values.email.trim().toLowerCase(),
+              name: values.flat_owner_name || values.tenant_name || `Member ${values.flat_number}`,
+              password: 'Pass@123', // Default password
+              role: userRole,
+              branch_id: societyData.branch_id,
+              active: true
+            })
+            .select()
+            .single();
+            
+          if (newUserError) throw newUserError;
+          authUserId = newUser.id;
+          console.log("Created new auth user:", authUserId);
+        }
+      }
+      
+      // Now create the society member
       const { data: newMember, error: memberError } = await supabase
         .from('society_members')
         .insert({
@@ -114,7 +168,7 @@ const CreateMemberDialog: React.FC<CreateMemberDialogProps> = ({
           flat_number: values.flat_number,
           wing_building_no: values.wing_building_no || '',
           phone: values.phone,
-          email: values.email || '',
+          email: values.email ? values.email.trim().toLowerCase() : '',
           flat_owner_name: values.flat_owner_name || '',
           tenant_name: values.tenant_name || '',
           owner_contact: values.owner_contact || '',
@@ -133,6 +187,7 @@ const CreateMemberDialog: React.FC<CreateMemberDialogProps> = ({
           outstanding: values.outstanding,
           remarks: values.remarks || '',
           status: values.status,
+          auth_user_id: authUserId
         })
         .select()
         .single();
@@ -140,34 +195,10 @@ const CreateMemberDialog: React.FC<CreateMemberDialogProps> = ({
       if (memberError) throw memberError;
       
       if (values.email) {
-        const { data: societyData, error: societyError } = await supabase
-          .from('societies')
-          .select('branch_id')
-          .eq('id', societyId)
-          .single();
-        
-        if (societyError) throw societyError;
-        
-        let userRole = 'MEMBER';
-        if (values.member_type === 'committee') {
-          userRole = 'COMMITTEE';
-        }
-        
-        const { data: userData, error: userError } = await registerMemberAsUser({
-          email: values.email,
-          name: values.flat_owner_name || 
-                 values.tenant_name || 
-                 `Member ${values.flat_number}`,
-          branch_id: societyData.branch_id,
-          society_id: societyId,
-          role: userRole
-        });
-        
-        if (userError) {
-          console.error('Error creating user account:', userError);
-          toast.error('Member created but login account could not be created');
-        } else {
+        if (authUserId) {
           toast.success('Member created with login access! Default password: Pass@123');
+        } else {
+          toast.warning('Member created but login account could not be created');
         }
       } else {
         toast.success('Member added successfully');
@@ -370,6 +401,7 @@ const CreateMemberDialog: React.FC<CreateMemberDialogProps> = ({
                       <SelectItem value="owner">Owner</SelectItem>
                       <SelectItem value="tenant">Tenant</SelectItem>
                       <SelectItem value="committee">Committee Member</SelectItem>
+                      <SelectItem value="sct">SCT Member</SelectItem>
                     </SelectContent>
                   </Select>
                   <FormMessage />
