@@ -1,4 +1,3 @@
-
 import { supabase } from '@/integrations/supabase/client';
 import type { 
   FamilyMember, 
@@ -478,24 +477,32 @@ export async function deleteTransaction(id: string): Promise<boolean> {
   }
 }
 
-export async function getTicketsByStatus(branchId?: number, managerId?: string) {
+type TicketStatusCount = {
+  status: string;
+  count: number;
+  color: string;
+};
+
+export async function getTicketsByStatus(branchId?: number, managerId?: string): Promise<TicketStatusCount[]> {
   try {
-    let baseQuery = supabase.from('tickets').select('status');
+    const query = supabase.from('tickets');
+    let filteredQuery = query.select('status');
     
     if (branchId) {
-      baseQuery = baseQuery.eq('branch_id', branchId);
+      filteredQuery = filteredQuery.eq('branch_id', branchId);
     } else if (managerId) {
-      baseQuery = baseQuery.eq('manager_id', managerId);
+      filteredQuery = filteredQuery.eq('manager_id', managerId);
     }
     
-    const { data: tickets, error } = await baseQuery as any;
+    const result = await filteredQuery;
+    const tickets = result.data;
+    const error = result.error;
     
     if (error) {
       console.error('Error fetching tickets by status:', error);
       throw error;
     }
     
-    // First declaration - object to count tickets by status
     const statusCountsObj: Record<string, number> = {};
     
     if (tickets && Array.isArray(tickets)) {
@@ -507,7 +514,6 @@ export async function getTicketsByStatus(branchId?: number, managerId?: string) 
       });
     }
     
-    // Second declaration - formatted array for UI display
     const formattedStatusCounts = [
       { status: 'Open', count: statusCountsObj['open'] || 0, color: '#F97316' },
       { status: 'Pending', count: statusCountsObj['pending'] || 0, color: '#EAB308' },
@@ -527,25 +533,32 @@ export async function getTicketsByStatus(branchId?: number, managerId?: string) 
   }
 }
 
-export async function getTicketVolumeByDate(days = 7, branchId?: number, managerId?: string) {
+type TicketVolumeData = {
+  date: string;
+  tickets: number;
+};
+
+export async function getTicketVolumeByDate(days = 7, branchId?: number, managerId?: string): Promise<TicketVolumeData[]> {
   try {
     const today = new Date();
     const startDate = new Date();
     startDate.setDate(today.getDate() - days);
     
-    let baseQuery = supabase
-      .from('tickets')
+    const query = supabase.from('tickets');
+    let filteredQuery = query
       .select('created_at')
       .gte('created_at', startDate.toISOString())
       .lte('created_at', today.toISOString());
     
     if (branchId) {
-      baseQuery = baseQuery.eq('branch_id', branchId);
+      filteredQuery = filteredQuery.eq('branch_id', branchId);
     } else if (managerId) {
-      baseQuery = baseQuery.eq('manager_id', managerId);
+      filteredQuery = filteredQuery.eq('manager_id', managerId);
     }
     
-    const { data: tickets, error } = await baseQuery as any;
+    const result = await filteredQuery;
+    const tickets = result.data;
+    const error = result.error;
     
     if (error) {
       console.error('Error fetching ticket volume:', error);
