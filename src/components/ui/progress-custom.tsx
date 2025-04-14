@@ -11,7 +11,7 @@ interface CustomProgressProps {
 
 export const CustomProgress = React.forwardRef<
   React.ElementRef<typeof ProgressPrimitive.Root>,
-  CustomProgressProps
+  React.ComponentPropsWithoutRef<typeof ProgressPrimitive.Root> & CustomProgressProps
 >(({ className, value, indicatorColor, ...props }, ref) => (
   <ProgressPrimitive.Root
     ref={ref}
