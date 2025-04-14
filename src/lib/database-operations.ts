@@ -1,4 +1,3 @@
-
 import { supabase } from '@/integrations/supabase/client';
 import type { 
   FamilyMember, 
@@ -10,32 +9,26 @@ import type {
 } from './database.types';
 import { useAuth } from '@/contexts/AuthContext';
 
-// Type for database operations
 type DatabaseResult<T> = Promise<T>;
 
-// Helper function to filter data by user's association
 export function filterByUserAssociation(query: any, user: any) {
   if (!user) {
     console.warn('No user data available for filtering');
     return query;
   }
 
-  // For super admins with branch filter
   if (user.role === 'SUPER_ADMIN' && user.branchId) {
     return query.eq('branch_id', user.branchId);
   }
   
-  // For users associated with a specific society
   if (user.societyId) {
     return query.eq('society_id', user.societyId);
   }
   
-  // For managers assigned to societies
   if (user.role === 'MANAGER') {
     return query.eq('manager_id', user.id);
   }
   
-  // For admin users assigned to a branch
   if ((user.role === 'ADMIN' || user.role === 'MANAGER') && user.branchId) {
     return query.eq('branch_id', user.branchId);
   }
@@ -43,7 +36,6 @@ export function filterByUserAssociation(query: any, user: any) {
   return query;
 }
 
-// Family member functions
 export async function getFamilyMembers(societyMemberId: string): Promise<FamilyMember[]> {
   const { data, error } = await supabase
     .from('family_members')
@@ -92,7 +84,6 @@ export async function deleteFamilyMember(id: string): Promise<boolean> {
   return true;
 }
 
-// Ownership history functions
 export async function getOwnershipHistory(societyMemberId: string): Promise<OwnershipHistory[]> {
   const { data, error } = await supabase
     .from('ownership_history')
@@ -146,7 +137,6 @@ export async function updateOwnershipRecord(id: string, updateData: Partial<Owne
   return data[0] as OwnershipHistory;
 }
 
-// Role history functions
 export async function getRoleHistory(societyMemberId: string): Promise<RoleHistory[]> {
   const { data, error } = await supabase
     .from('role_history')
@@ -195,7 +185,6 @@ export async function updateMemberRole(societyMemberId: string, role: string): P
   return true;
 }
 
-// Maintenance request functions
 export async function getMaintenanceRequests(societyId: string): Promise<MaintenanceRequest[]> {
   try {
     const { data, error } = await supabase
@@ -288,7 +277,6 @@ export async function updateMaintenanceRequest(id: string, updateData: Partial<M
   }
 }
 
-// AMC functions
 export async function getAnnualMaintenanceContracts(societyId: string): Promise<AnnualMaintenanceContract[]> {
   try {
     const { data, error } = await supabase
@@ -311,7 +299,6 @@ export async function getAnnualMaintenanceContracts(societyId: string): Promise<
 
 export async function getExpiringAMCs(days: number = 15): Promise<AnnualMaintenanceContract[]> {
   try {
-    // Calculate the date threshold (today + days)
     const today = new Date();
     const threshold = new Date();
     threshold.setDate(today.getDate() + days);
@@ -390,7 +377,6 @@ export async function updateAnnualMaintenanceContract(id: string, updateData: Pa
   }
 }
 
-// Transaction functions
 export async function getTransactions(societyId: string): Promise<Transaction[]> {
   try {
     const { data, error } = await supabase
@@ -491,7 +477,6 @@ export async function deleteTransaction(id: string): Promise<boolean> {
   }
 }
 
-// Dashboard data functions
 export async function getTicketsByStatus(branchId?: number, managerId?: string) {
   try {
     let query = supabase
@@ -504,14 +489,14 @@ export async function getTicketsByStatus(branchId?: number, managerId?: string) 
       query = query.eq('manager_id', managerId);
     }
     
-    const { data, error } = await query;
+    const result = await query as unknown as { data: any[], error: any };
+    const { data, error } = result;
     
     if (error) {
       console.error('Error fetching tickets by status:', error);
       throw error;
     }
     
-    // Process and transform the data manually since we can't use group
     const counts: Record<string, number> = {};
     
     if (data && Array.isArray(data)) {
@@ -523,7 +508,6 @@ export async function getTicketsByStatus(branchId?: number, managerId?: string) 
       });
     }
     
-    // Map to the expected format
     const statusCounts = [
       { status: 'Open', count: counts['open'] || 0, color: '#F97316' },
       { status: 'Pending', count: counts['pending'] || 0, color: '#EAB308' },
@@ -534,7 +518,6 @@ export async function getTicketsByStatus(branchId?: number, managerId?: string) 
     return statusCounts;
   } catch (error) {
     console.error('Error in getTicketsByStatus:', error);
-    // Return default data on error
     return [
       { status: 'Open', count: 12, color: '#F97316' },
       { status: 'Pending', count: 8, color: '#EAB308' },
@@ -562,14 +545,14 @@ export async function getTicketVolumeByDate(days = 7, branchId?: number, manager
       query = query.eq('manager_id', managerId);
     }
     
-    const { data, error } = await query;
+    const result = await query as unknown as { data: any[], error: any };
+    const { data, error } = result;
     
     if (error) {
       console.error('Error fetching ticket volume:', error);
       throw error;
     }
     
-    // Process data to group by day
     const volumeByDay: Record<string, number> = {};
     for (let i = 0; i < days; i++) {
       const date = new Date();
@@ -593,7 +576,6 @@ export async function getTicketVolumeByDate(days = 7, branchId?: number, manager
       .reverse();
   } catch (error) {
     console.error('Error in getTicketVolumeByDate:', error);
-    // Return sample data if nothing found
     return [
       { date: '4/8', tickets: 5 },
       { date: '4/9', tickets: 8 },
@@ -608,7 +590,6 @@ export async function getTicketVolumeByDate(days = 7, branchId?: number, manager
 
 export async function getTopTicketSolvers(limit = 5, branchId?: number, managerId?: string) {
   try {
-    // First, get all tickets grouped by the assigned user
     let query = supabase
       .from('tickets')
       .select('assigned_to, status');
@@ -628,7 +609,6 @@ export async function getTopTicketSolvers(limit = 5, branchId?: number, managerI
       throw ticketsError;
     }
     
-    // Count tickets per solver
     const solverCounts: Record<string, number> = {};
     if (tickets) {
       tickets.forEach(ticket => {
@@ -638,7 +618,6 @@ export async function getTopTicketSolvers(limit = 5, branchId?: number, managerI
       });
     }
     
-    // Get solver names from auth_users table
     const solverIds = Object.keys(solverCounts);
     if (solverIds.length === 0) {
       return [
@@ -660,7 +639,6 @@ export async function getTopTicketSolvers(limit = 5, branchId?: number, managerI
       throw usersError;
     }
     
-    // Create result array with names and counts
     const result = solverIds.map(id => {
       const user = users?.find(u => u.id === id);
       return {
@@ -669,12 +647,10 @@ export async function getTopTicketSolvers(limit = 5, branchId?: number, managerI
       };
     });
     
-    // Sort by count descending and limit
     result.sort((a, b) => b.count - a.count);
     return result.slice(0, limit);
   } catch (error) {
     console.error('Error in getTopTicketSolvers:', error);
-    // Return sample data if nothing found
     return [
       { name: 'Ava Gilbert', count: 222 },
       { name: 'Tobias Merritt', count: 201 },
@@ -686,8 +662,6 @@ export async function getTopTicketSolvers(limit = 5, branchId?: number, managerI
 }
 
 export async function getQAScores() {
-  // This would typically come from a QA scores table
-  // Since we might not have this table, returning sample data
   return [
     { name: 'Team Average', score: 88 },
     { name: 'Ava Gilbert', score: 91 },
@@ -698,12 +672,10 @@ export async function getQAScores() {
   ];
 }
 
-// Society Member authentication function
 export async function loginSocietyMember(email: string, password: string) {
   try {
     console.log("Attempting to login society member with email:", email);
     
-    // First check for a society member with this email
     const { data: memberData, error: memberError } = await supabase
       .from('society_members')
       .select('*, societies(id, name, branch_id)')
@@ -717,7 +689,6 @@ export async function loginSocietyMember(email: string, password: string) {
     
     console.log("Found society member:", memberData);
     
-    // Now find the auth_user associated with this member
     const { data: userData, error: userError } = await supabase
       .from('auth_users')
       .select('*')
@@ -731,13 +702,11 @@ export async function loginSocietyMember(email: string, password: string) {
     
     console.log("Found auth user:", userData);
     
-    // Verify password
     if (userData.password !== password) {
       console.error("Invalid password");
       return false;
     }
     
-    // Map member_type to role for consistency
     let role = 'MEMBER';
     if (memberData.member_type === 'committee') {
       role = 'COMMITTEE';
@@ -745,7 +714,6 @@ export async function loginSocietyMember(email: string, password: string) {
       role = 'SCT';
     }
     
-    // Create a user object for the session
     const userInfo = {
       id: userData.id,
       userId: userData.email,
@@ -757,7 +725,6 @@ export async function loginSocietyMember(email: string, password: string) {
       memberType: memberData.member_type,
     };
     
-    // Store in localStorage for session persistence
     localStorage.setItem('user', JSON.stringify(userInfo));
     
     return true;
