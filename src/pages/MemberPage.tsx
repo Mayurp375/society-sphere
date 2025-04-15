@@ -1,6 +1,6 @@
 
 import { useState, useEffect } from 'react';
-import { UserPlus, Edit2, Trash2, Check, X, Search } from 'lucide-react';
+import { UserPlus, Edit2, Trash2, Search, Plus, Upload, Download } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/lib/types';
 import { supabase } from '@/integrations/supabase/client';
@@ -24,6 +24,8 @@ import {
 } from '@/components/ui/select';
 import PageLayout from '@/components/layout/PageLayout';
 import MemberDetailDialog from '@/components/members/MemberDetailDialog';
+import CreateMemberDialog from '@/components/members/CreateMemberDialog';
+import BulkUserImportDialog from '@/components/members/BulkUserImportDialog';
 
 interface Society {
   id: string;
@@ -56,6 +58,8 @@ const MemberPage = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedMember, setSelectedMember] = useState<SocietyMember | null>(null);
   const [isMemberDetailOpen, setIsMemberDetailOpen] = useState(false);
+  const [isCreateMemberOpen, setIsCreateMemberOpen] = useState(false);
+  const [isBulkImportOpen, setIsBulkImportOpen] = useState(false);
 
   // Fetch societies based on user role and branch
   useEffect(() => {
@@ -117,7 +121,7 @@ const MemberPage = () => {
         const { data, error } = await supabase
           .from('society_members')
           .select(`
-            id, created_at, society_id, user_id, flat_number, member_type,
+            id, created_at, society_id, user_id, flat_number, member_type, phone, status,
             auth_users (name, email, phone)
           `)
           .eq('society_id', selectedSocietyId)
@@ -170,6 +174,61 @@ const MemberPage = () => {
     setSelectedMember(null);
   };
 
+  const handleDownloadTemplate = () => {
+    // Creating a CSV template for society members import
+    const csvContent = [
+      "flat_number,flat_owner_name,tenant_name,phone,email,member_type,wing_building_no,flat_type",
+      "A101,John Doe,,9876543210,john@example.com,owner,A,2BHK",
+      "B202,,Jane Smith,9876543211,jane@example.com,tenant,B,3BHK"
+    ].join("\n");
+    
+    const blob = new Blob([csvContent], { type: 'text/csv' });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.setAttribute('hidden', '');
+    a.setAttribute('href', url);
+    a.setAttribute('download', 'society_members_template.csv');
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    
+    toast.success("Template downloaded successfully");
+  };
+
+  // Function to handle member creation success
+  const handleMemberCreated = () => {
+    setIsCreateMemberOpen(false);
+    toast.success("Member added successfully");
+    if (selectedSocietyId) {
+      // Refetch members for the selected society
+      const fetchMembers = async () => {
+        try {
+          const { data, error } = await supabase
+            .from('society_members')
+            .select(`
+              id, created_at, society_id, user_id, flat_number, member_type, phone, status,
+              auth_users (name, email, phone)
+            `)
+            .eq('society_id', selectedSocietyId)
+            .order('created_at', { ascending: false });
+  
+          if (error) {
+            console.error("Error fetching members:", error);
+            return;
+          }
+  
+          if (data) {
+            setMembers(data as SocietyMember[]);
+          }
+        } catch (error) {
+          console.error("Unexpected error:", error);
+        }
+      };
+  
+      fetchMembers();
+    }
+  };
+
   // Determine if user is allowed to change society selection
   const isSocietySelectDisabled = user?.role === UserRole.MEMBER || 
                                  user?.role === UserRole.COMMITTEE || 
@@ -189,7 +248,7 @@ const MemberPage = () => {
             />
           </div>
           
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Select
               value={selectedSocietyId}
               onValueChange={handleSocietyChange}
@@ -207,8 +266,28 @@ const MemberPage = () => {
               </SelectContent>
             </Select>
             
-            <Button variant="outline">
+            <Button 
+              variant="outline"
+              onClick={() => setIsCreateMemberOpen(true)}
+            >
+              <Plus className="h-4 w-4 mr-2" />
               Add Member
+            </Button>
+            
+            <Button 
+              variant="outline"
+              onClick={() => setIsBulkImportOpen(true)}
+            >
+              <Upload className="h-4 w-4 mr-2" />
+              Bulk Import
+            </Button>
+            
+            <Button 
+              variant="ghost"
+              onClick={handleDownloadTemplate}
+            >
+              <Download className="h-4 w-4 mr-2" />
+              Download Template
             </Button>
           </div>
         </div>
@@ -226,6 +305,8 @@ const MemberPage = () => {
                   <TableHead>Email</TableHead>
                   <TableHead>Flat Number</TableHead>
                   <TableHead>Member Type</TableHead>
+                  <TableHead>Phone</TableHead>
+                  <TableHead>Status</TableHead>
                   <TableHead>Joined Date</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
@@ -233,7 +314,7 @@ const MemberPage = () => {
               <TableBody>
                 {filteredMembers.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={6} className="text-center py-10 text-muted-foreground">
+                    <TableCell colSpan={8} className="text-center py-10 text-muted-foreground">
                       No members found
                     </TableCell>
                   </TableRow>
@@ -243,7 +324,17 @@ const MemberPage = () => {
                       <TableCell className="font-medium">{member.auth_users?.name || 'N/A'}</TableCell>
                       <TableCell>{member.auth_users?.email || 'N/A'}</TableCell>
                       <TableCell>{member.flat_number}</TableCell>
-                      <TableCell>{member.member_type}</TableCell>
+                      <TableCell className="capitalize">{member.member_type}</TableCell>
+                      <TableCell>{member.phone || member.auth_users?.phone || 'N/A'}</TableCell>
+                      <TableCell>
+                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                          member.status === 'active' 
+                            ? 'bg-green-100 text-green-800' 
+                            : 'bg-gray-100 text-gray-800'
+                        }`}>
+                          {member.status}
+                        </span>
+                      </TableCell>
                       <TableCell>{formatDate(member.created_at)}</TableCell>
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-2">
@@ -275,6 +366,19 @@ const MemberPage = () => {
           member={selectedMember}
         />
       )}
+
+      <CreateMemberDialog 
+        isOpen={isCreateMemberOpen}
+        onClose={() => setIsCreateMemberOpen(false)}
+        onSuccess={handleMemberCreated}
+        societyId={selectedSocietyId}
+      />
+
+      <BulkUserImportDialog
+        isOpen={isBulkImportOpen}
+        onClose={() => setIsBulkImportOpen(false)}
+        societyId={selectedSocietyId}
+      />
     </PageLayout>
   );
 };

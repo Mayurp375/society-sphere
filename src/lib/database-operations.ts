@@ -477,31 +477,28 @@ export async function deleteTransaction(id: string): Promise<boolean> {
   }
 }
 
-type TicketStatusCount = {
+interface TicketStatusCount {
   status: string;
   count: number;
   color: string;
-};
+}
 
 export async function getTicketsByStatus(branchId?: number, managerId?: string): Promise<TicketStatusCount[]> {
   try {
-    const baseQuery = supabase.from('tickets');
-    
-    let query:any = baseQuery.select('status');
+    let query = supabase.from('tickets').select('status');
     
     if (branchId) {
-      const { data: tableInfo, error: tableError } = await supabase
-        .from('tickets')
-        .select('*')
-        .limit(1);
-        
-      if (tableError) {
-        console.error('Error checking tickets table:', tableError);
-        throw tableError;
-      }
-      
-      if (tableInfo && tableInfo.length > 0 && 'branch_id' in tableInfo[0]) {
-        query = query.eq('branch_id', branchId);
+      try {
+        const { data: tableInfo, error: tableError } = await supabase
+          .from('tickets')
+          .select('*')
+          .limit(1);
+          
+        if (!tableError && tableInfo && tableInfo.length > 0 && 'branch_id' in tableInfo[0]) {
+          query = query.eq('branch_id', branchId);
+        }
+      } catch (error) {
+        console.error('Error checking tickets table:', error);
       }
     }
     
@@ -523,12 +520,8 @@ export async function getTicketsByStatus(branchId?: number, managerId?: string):
       closed: 0
     };
     
-    interface TicketWithStatus {
-      status?: string;
-    }
-    
     if (tickets && Array.isArray(tickets)) {
-      tickets.forEach((ticket: TicketWithStatus) => {
+      tickets.forEach((ticket: any) => {
         if (ticket.status) {
           const status = ticket.status.toLowerCase();
           if (status in statusCountsObj) {
@@ -538,7 +531,7 @@ export async function getTicketsByStatus(branchId?: number, managerId?: string):
       });
     }
     
-    const formattedStatusCounts = [
+    const formattedStatusCounts: TicketStatusCount[] = [
       { status: 'Open', count: statusCountsObj.open || 0, color: '#F97316' },
       { status: 'Pending', count: statusCountsObj.pending || 0, color: '#EAB308' },
       { status: 'Resolved', count: statusCountsObj.resolved || 0, color: '#22C55E' },
@@ -557,10 +550,10 @@ export async function getTicketsByStatus(branchId?: number, managerId?: string):
   }
 }
 
-type TicketVolumeData = {
+interface TicketVolumeData {
   date: string;
   tickets: number;
-};
+}
 
 export async function getTicketVolumeByDate(days = 7, branchId?: number, managerId?: string): Promise<TicketVolumeData[]> {
   try {
@@ -568,37 +561,39 @@ export async function getTicketVolumeByDate(days = 7, branchId?: number, manager
     const startDate = new Date();
     startDate.setDate(today.getDate() - days);
     
-    const baseQuery = supabase.from('tickets');
-    
-    let query:any = baseQuery.select('created_at')
+    let query = supabase.from('tickets').select('created_at')
       .gte('created_at', startDate.toISOString())
       .lte('created_at', today.toISOString());
     
     if (branchId) {
-      const { data: tableInfo, error: tableError } = await supabase
-        .from('tickets')
-        .select('*')
-        .limit(1);
-        
-      if (tableError) {
-        console.error('Error checking tickets table schema:', tableError);
-      } else if (tableInfo && tableInfo.length > 0 && 'branch_id' in tableInfo[0]) {
-        query = query.eq('branch_id', branchId);
+      try {
+        const { data: tableInfo, error: tableError } = await supabase
+          .from('tickets')
+          .select('*')
+          .limit(1);
+          
+        if (!tableError && tableInfo && tableInfo.length > 0 && 'branch_id' in tableInfo[0]) {
+          query = query.eq('branch_id', branchId);
+        }
+      } catch (error) {
+        console.error('Error checking tickets table schema:', error);
       }
     }
     
     if (managerId) {
-      const { data: tableInfo, error: tableError } = await supabase
-        .from('tickets')
-        .select('*')
-        .limit(1);
-        
-      if (tableError) {
-        console.error('Error checking tickets table schema:', tableError);
-      } else if (tableInfo && tableInfo.length > 0 && 'manager_id' in tableInfo[0]) {
-        query = query.eq('manager_id', managerId);
-      } else {
-        query = query.eq('assigned_to', managerId);
+      try {
+        const { data: tableInfo, error: tableError } = await supabase
+          .from('tickets')
+          .select('*')
+          .limit(1);
+          
+        if (!tableError && tableInfo && tableInfo.length > 0 && 'manager_id' in tableInfo[0]) {
+          query = query.eq('manager_id', managerId);
+        } else {
+          query = query.eq('assigned_to', managerId);
+        }
+      } catch (error) {
+        console.error('Error checking tickets table schema:', error);
       }
     }
     
@@ -617,16 +612,14 @@ export async function getTicketVolumeByDate(days = 7, branchId?: number, manager
       volumeByDay[dateStr] = 0;
     }
     
-    interface TicketWithCreatedAt {
-      created_at: string;
-    }
-    
-    if (tickets) {
-      tickets.forEach((ticket: TicketWithCreatedAt) => {
-        const ticketDate = new Date(ticket.created_at);
-        const dateStr = ticketDate.toLocaleDateString('en-US', { month: 'numeric', day: 'numeric' });
-        if (volumeByDay[dateStr] !== undefined) {
-          volumeByDay[dateStr]++;
+    if (tickets && Array.isArray(tickets)) {
+      tickets.forEach((ticket: any) => {
+        if (ticket.created_at) {
+          const ticketDate = new Date(ticket.created_at);
+          const dateStr = ticketDate.toLocaleDateString('en-US', { month: 'numeric', day: 'numeric' });
+          if (volumeByDay[dateStr] !== undefined) {
+            volumeByDay[dateStr]++;
+          }
         }
       });
     }
@@ -648,40 +641,42 @@ export async function getTicketVolumeByDate(days = 7, branchId?: number, manager
   }
 }
 
-type TicketSolver = {
+interface TicketSolver {
   name: string;
   count: number;
-};
+}
 
 export async function getTopTicketSolvers(limit = 5, branchId?: number, managerId?: string): Promise<TicketSolver[]> {
   try {
-    const baseQuery = supabase.from('tickets');
-    
-    let query:any = baseQuery.select('assigned_to, status');
+    let query = supabase.from('tickets').select('assigned_to, status');
     
     if (branchId) {
-      const { data: tableInfo, error: tableError } = await supabase
-        .from('tickets')
-        .select('*')
-        .limit(1);
-        
-      if (tableError) {
-        console.error('Error checking tickets table schema:', tableError);
-      } else if (tableInfo && tableInfo.length > 0 && 'branch_id' in tableInfo[0]) {
-        query = query.eq('branch_id', branchId);
+      try {
+        const { data: tableInfo, error: tableError } = await supabase
+          .from('tickets')
+          .select('*')
+          .limit(1);
+          
+        if (!tableError && tableInfo && tableInfo.length > 0 && 'branch_id' in tableInfo[0]) {
+          query = query.eq('branch_id', branchId);
+        }
+      } catch (error) {
+        console.error('Error checking tickets table schema:', error);
       }
     }
     
     if (managerId) {
-      const { data: tableInfo, error: tableError } = await supabase
-        .from('tickets')
-        .select('*')
-        .limit(1);
-        
-      if (tableError) {
-        console.error('Error checking tickets table schema:', tableError);
-      } else if (tableInfo && tableInfo.length > 0 && 'manager_id' in tableInfo[0]) {
-        query = query.eq('manager_id', managerId);
+      try {
+        const { data: tableInfo, error: tableError } = await supabase
+          .from('tickets')
+          .select('*')
+          .limit(1);
+          
+        if (!tableError && tableInfo && tableInfo.length > 0 && 'manager_id' in tableInfo[0]) {
+          query = query.eq('manager_id', managerId);
+        }
+      } catch (error) {
+        console.error('Error checking tickets table schema:', error);
       }
     }
     
