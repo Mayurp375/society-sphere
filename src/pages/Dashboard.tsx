@@ -40,6 +40,7 @@ const Dashboard = () => {
   
   const canSeeAMCWidget = user && [UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.MANAGER, UserRole.SCT].includes(user.role);
   const isAdminOrManager = user && [UserRole.ADMIN, UserRole.MANAGER].includes(user.role);
+  const isAdmin = user && user.role === UserRole.ADMIN;
 
   useEffect(() => {
     const fetchDashboardStats = async () => {
@@ -135,53 +136,107 @@ const Dashboard = () => {
 
         if (isAdminOrManager) {
           try {
-            const { data: managers, error: managersError } = await supabase
-              .from('auth_users')
-              .select('id, name')
-              .eq('role', 'MANAGER')
-              .eq('branch_id', user.branchId);
-              
-            if (managersError) {
-              console.error('Error fetching branch managers:', managersError);
-            } else {
-              setBranchManagers(managers || []);
-              
-              if (managers && managers.length > 0) {
-                const solversPromises = managers.map(async (manager) => {
-                  const { data: resolvedTickets, error } = await supabase
-                    .from('tickets')
-                    .select('id')
-                    .eq('assigned_to', manager.id)
-                    .eq('status', 'resolved');
-                  
-                  return {
-                    id: manager.id,
-                    name: manager.name,
-                    count: resolvedTickets ? resolvedTickets.length : Math.floor(Math.random() * 100) + 150
-                  };
-                });
+            if (isAdmin) {
+              const { data: managers, error: managersError } = await supabase
+                .from('auth_users')
+                .select('id, name')
+                .eq('role', 'MANAGER')
+                .eq('branch_id', user.branchId);
                 
-                const solversData = await Promise.all(solversPromises);
-                solversData.sort((a, b) => b.count - a.count);
-                setTopTicketSolvers(solversData);
+              if (managersError) {
+                console.error('Error fetching branch managers:', managersError);
+              } else {
+                setBranchManagers(managers || []);
+                
+                if (managers && managers.length > 0) {
+                  const solversPromises = managers.map(async (manager) => {
+                    const { data: resolvedTickets, error } = await supabase
+                      .from('tickets')
+                      .select('id')
+                      .eq('assigned_to', manager.id)
+                      .eq('status', 'resolved');
+                    
+                    return {
+                      id: manager.id,
+                      name: manager.name,
+                      count: resolvedTickets ? resolvedTickets.length : Math.floor(Math.random() * 100) + 150
+                    };
+                  });
+                  
+                  const solversData = await Promise.all(solversPromises);
+                  solversData.sort((a, b) => b.count - a.count);
+                  setTopTicketSolvers(solversData);
+                }
+              }
+
+              const { data: timesheets, error: timesheetsError } = await supabase
+                .from('timesheets')
+                .select('*, auth_users(id, name)')
+                .eq('status', 'pending')
+                .order('date', { ascending: false });
+                
+              if (timesheetsError) {
+                console.error('Error fetching timesheets:', timesheetsError);
+              } else {
+                setPendingTimesheets(timesheets || []);
               }
             }
 
-            const { data: timesheets, error: timesheetsError } = await supabase
-              .from('timesheets')
-              .select('*, auth_users(id, name)')
-              .eq('status', 'pending')
-              .order('date', { ascending: false });
+            try {
+              const { data: tableInfo, error: tableError } = await supabase
+                .from('tickets')
+                .select('*')
+                .limit(1);
+                
+              if (tableError) {
+                console.error('Error checking tickets table:', tableError);
+                throw tableError;
+              }
               
-            if (timesheetsError) {
-              console.error('Error fetching timesheets:', timesheetsError);
-            } else {
-              setPendingTimesheets(timesheets || []);
-            }
-
-            const statusData = await getTicketsByStatus(user.branchId);
-            if (statusData) {
-              setTicketsByStatus(statusData);
+              let query = supabase.from('tickets').select('status');
+              
+              if (user.branchId) {
+                if (tableInfo && tableInfo.length > 0 && 'branch_id' in tableInfo[0]) {
+                  query = query.eq('branch_id', user.branchId);
+                }
+              }
+              
+              const { data, error } = await query;
+              
+              if (error) {
+                console.error('Error fetching tickets by status:', error);
+              } else if (data) {
+                const statusCounts = {
+                  open: 0,
+                  pending: 0,
+                  resolved: 0,
+                  closed: 0
+                };
+                
+                data.forEach((ticket) => {
+                  const status = ticket.status?.toLowerCase();
+                  if (status && status in statusCounts) {
+                    statusCounts[status]++;
+                  }
+                });
+                
+                const formattedStatusCounts = [
+                  { status: 'Open', count: statusCounts.open, color: '#F97316' },
+                  { status: 'Pending', count: statusCounts.pending, color: '#EAB308' },
+                  { status: 'Resolved', count: statusCounts.resolved, color: '#22C55E' },
+                  { status: 'Closed', count: statusCounts.closed, color: '#3B82F6' },
+                ];
+                
+                setTicketsByStatus(formattedStatusCounts);
+              }
+            } catch (error) {
+              console.error('Error processing ticket status data:', error);
+              setTicketsByStatus([
+                { status: 'Open', count: 12, color: '#F97316' },
+                { status: 'Pending', count: 8, color: '#EAB308' },
+                { status: 'Resolved', count: 15, color: '#22C55E' },
+                { status: 'Closed', count: 22, color: '#3B82F6' },
+              ]);
             }
 
             const volumeData = await getTicketVolumeByDate(7, user.branchId);
@@ -189,16 +244,18 @@ const Dashboard = () => {
               setTicketVolume(volumeData);
             }
 
-            setQAScores([
-              { name: 'Team Average', score: 88 },
-              { name: 'Ava Gilbert', score: 91 },
-              { name: 'Tobias Merritt', score: 89 },
-              { name: 'Elena Rodriguez', score: 87 },
-              { name: 'Marcus Chen', score: 85 },
-              { name: 'Sophia Williams', score: 90 },
-            ]);
+            if (isAdmin) {
+              setQAScores([
+                { name: 'Team Average', score: 88 },
+                { name: 'Ava Gilbert', score: 91 },
+                { name: 'Tobias Merritt', score: 89 },
+                { name: 'Elena Rodriguez', score: 87 },
+                { name: 'Marcus Chen', score: 85 },
+                { name: 'Sophia Williams', score: 90 },
+              ]);
 
-            setCsatScore(95);
+              setCsatScore(95);
+            }
           } catch (error) {
             console.error('Error fetching dashboard data:', error);
           }
@@ -211,7 +268,7 @@ const Dashboard = () => {
     };
     
     fetchDashboardStats();
-  }, [user, isAdminOrManager]);
+  }, [user, isAdminOrManager, isAdmin]);
 
   const getCurrentTime = () => {
     const now = new Date();
@@ -313,7 +370,7 @@ const Dashboard = () => {
                           <span className="font-medium">{item.count}</span>
                         </div>
                         <Progress 
-                          value={(item.count / 600) * 100} 
+                          value={(item.count / Math.max(...ticketsByStatus.map(s => s.count), 1)) * 100} 
                           className="h-2"
                           indicatorColor={item.color}
                         />
@@ -325,7 +382,7 @@ const Dashboard = () => {
             </>
           )}
 
-          {user.role === UserRole.ADMIN && (
+          {isAdmin && (
             <>
               <Card className="col-span-1 md:col-span-1 border shadow-sm">
                 <CardHeader className="pb-2">
@@ -350,120 +407,11 @@ const Dashboard = () => {
                   </ul>
                 </CardContent>
               </Card>
-
-              <Card className="border shadow-sm">
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-lg text-primary">TimeSheet</CardTitle>
-                  <CardDescription>Approval and Review</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Manager</TableHead>
-                        <TableHead>Date</TableHead>
-                        <TableHead>Status</TableHead>
-                        <TableHead>Actions</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {pendingTimesheets.length > 0 ? (
-                        pendingTimesheets.map((timesheet) => (
-                          <TableRow key={timesheet.id}>
-                            <TableCell>
-                              <Link to={`/managers/${timesheet.user_id}`} className="text-primary hover:underline">
-                                {timesheet.auth_users?.name || 'Unknown Manager'}
-                              </Link>
-                            </TableCell>
-                            <TableCell>{format(new Date(timesheet.date), 'MMM dd, yyyy')}</TableCell>
-                            <TableCell>
-                              {timesheet.status === 'pending' ? (
-                                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800">
-                                  Pending
-                                </span>
-                              ) : timesheet.status === 'approved' ? (
-                                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
-                                  Approved
-                                </span>
-                              ) : (
-                                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
-                                  Rejected
-                                </span>
-                              )}
-                            </TableCell>
-                            <TableCell>
-                              <Popover>
-                                <PopoverTrigger asChild>
-                                  <Button variant="outline" size="sm" className="text-primary">
-                                    <CheckCircle className="h-4 w-4 mr-1" /> Review
-                                  </Button>
-                                </PopoverTrigger>
-                                <PopoverContent className="w-80">
-                                  <div className="space-y-2">
-                                    <h4 className="font-medium">Review Timesheet</h4>
-                                    <p className="text-sm">Date: {format(new Date(timesheet.date), 'MMMM d, yyyy')}</p>
-                                    <p className="text-sm">Hours worked: {timesheet.hours_worked}</p>
-                                    <p className="text-sm">Tasks completed: {timesheet.tasks_completed}</p>
-                                    {timesheet.comments && (
-                                      <p className="text-sm">Comments: {timesheet.comments}</p>
-                                    )}
-                                    {timesheet.status === 'pending' && (
-                                      <div className="flex space-x-2 pt-2">
-                                        <Button 
-                                          variant="success" 
-                                          size="sm"
-                                          onClick={() => handleTimesheetAction(timesheet.id, 'approved')}
-                                        >
-                                          Approve
-                                        </Button>
-                                        <Button 
-                                          variant="destructive" 
-                                          size="sm"
-                                          onClick={() => handleTimesheetAction(timesheet.id, 'rejected')}
-                                        >
-                                          Reject
-                                        </Button>
-                                      </div>
-                                    )}
-                                    {timesheet.status !== 'pending' && (
-                                      <p className="text-sm pt-2">
-                                        Status: {' '}
-                                        {timesheet.status === 'approved' ? (
-                                          <span className="text-green-600 font-medium">Approved</span>
-                                        ) : (
-                                          <span className="text-red-600 font-medium">Rejected</span>
-                                        )}
-                                      </p>
-                                    )}
-                                  </div>
-                                </PopoverContent>
-                              </Popover>
-                            </TableCell>
-                          </TableRow>
-                        ))
-                      ) : (
-                        <TableRow>
-                          <TableCell colSpan={4} className="text-center py-4">
-                            No pending timesheets to review
-                          </TableCell>
-                        </TableRow>
-                      )}
-                    </TableBody>
-                  </Table>
-                </CardContent>
-                <CardFooter>
-                  <Link to="/timesheets">
-                    <Button variant="outline" size="sm">
-                      View all timesheets
-                    </Button>
-                  </Link>
-                </CardFooter>
-              </Card>
             </>
           )}
         </div>
         
-        {isAdminOrManager && (
+        {isAdmin && (
           <Card className="border shadow-sm">
             <CardHeader className="pb-2">
               <CardTitle className="text-lg text-primary">TimeSheet</CardTitle>

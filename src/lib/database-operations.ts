@@ -485,41 +485,61 @@ type TicketStatusCount = {
 
 export async function getTicketsByStatus(branchId?: number, managerId?: string): Promise<TicketStatusCount[]> {
   try {
-    const query = supabase.from('tickets');
+    let query = supabase.from('tickets').select('status');
     
-    const selectQuery = query.select('status') as any;
-    
-    let filteredQuery = selectQuery;
-    
+    // Only filter by branch_id if the column exists
     if (branchId) {
-      filteredQuery = filteredQuery.eq('branch_id', branchId);
-    } else if (managerId) {
-      filteredQuery = filteredQuery.eq('manager_id', managerId);
+      // Check if branch_id exists in the tickets table first
+      const { data: tableInfo, error: tableError } = await supabase
+        .from('tickets')
+        .select('*')
+        .limit(1);
+        
+      if (tableError) {
+        console.error('Error checking tickets table:', tableError);
+        throw tableError;
+      }
+      
+      // Only add branch filter if the column exists
+      if (tableInfo && tableInfo.length > 0 && 'branch_id' in tableInfo[0]) {
+        query = query.eq('branch_id', branchId);
+      }
     }
     
-    const { data: tickets, error } = await filteredQuery;
+    if (managerId) {
+      query = query.eq('assigned_to', managerId);
+    }
+    
+    const { data: tickets, error } = await query;
     
     if (error) {
       console.error('Error fetching tickets by status:', error);
       throw error;
     }
     
-    const statusCountsObj: Record<string, number> = {};
+    const statusCountsObj: Record<string, number> = {
+      open: 0,
+      pending: 0,
+      resolved: 0,
+      closed: 0
+    };
     
     if (tickets && Array.isArray(tickets)) {
       tickets.forEach(ticket => {
         if (ticket.status) {
           const status = ticket.status.toLowerCase();
-          statusCountsObj[status] = (statusCountsObj[status] || 0) + 1;
+          if (status in statusCountsObj) {
+            statusCountsObj[status]++;
+          }
         }
       });
     }
     
     const formattedStatusCounts = [
-      { status: 'Open', count: statusCountsObj['open'] || 0, color: '#F97316' },
-      { status: 'Pending', count: statusCountsObj['pending'] || 0, color: '#EAB308' },
-      { status: 'Resolved', count: statusCountsObj['resolved'] || 0, color: '#22C55E' },
-      { status: 'Closed', count: statusCountsObj['closed'] || 0, color: '#3B82F6' },
+      { status: 'Open', count: statusCountsObj.open || 0, color: '#F97316' },
+      { status: 'Pending', count: statusCountsObj.pending || 0, color: '#EAB308' },
+      { status: 'Resolved', count: statusCountsObj.resolved || 0, color: '#22C55E' },
+      { status: 'Closed', count: statusCountsObj.closed || 0, color: '#3B82F6' },
     ];
     
     return formattedStatusCounts;
