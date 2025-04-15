@@ -29,7 +29,7 @@ const TimesheetPage = () => {
         
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="bg-card rounded-lg border p-6">
-            <h3 className="font-medium mb-2">Today's Status</h3>
+            <h3 className="font-medium mb-2">Today's Attendance</h3>
             <div className="mt-4">
               <ClockInOutButton onSuccess={handleDataRefresh} />
             </div>

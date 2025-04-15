@@ -62,7 +62,7 @@ const ClockInOutButton = ({ onSuccess }: ClockInOutButtonProps) => {
           if (error) throw error;
         }
         
-        toast.success('Clocked in successfully!');
+        toast.success('Checked in successfully!');
         setIsClockedIn(true);
       } else {
         // Clock out
@@ -76,7 +76,7 @@ const ClockInOutButton = ({ onSuccess }: ClockInOutButtonProps) => {
           
           if (error) throw error;
           
-          toast.success('Clocked out successfully!');
+          toast.success('Checked out successfully!');
           setIsClockedIn(false);
         }
       }
@@ -98,7 +98,7 @@ const ClockInOutButton = ({ onSuccess }: ClockInOutButtonProps) => {
       className="w-full"
     >
       <Clock className="h-4 w-4 mr-2" />
-      {isClockedIn ? 'Clock Out' : 'Clock In'}
+      {isClockedIn ? 'Check Out' : 'Check In'}
     </Button>
   );
 };
