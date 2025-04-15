@@ -301,17 +301,6 @@ const ManagersPage = () => {
           )}
         </div>
         
-        {/* Branch info message */}
-        {adminBranchId && (
-          <div className="bg-blue-50 border border-blue-200 rounded-md p-4 text-blue-800">
-            <p className="text-sm">
-              {isAdmin 
-                ? `You are viewing and managing managers for your branch (Branch ID: ${adminBranchId}).` 
-                : `You are viewing and managing managers for Branch ID: ${adminBranchId}.`}
-            </p>
-          </div>
-        )}
-        
         {/* If super admin without branch filter, show a message */}
         {isSuperAdmin && !adminBranchId && (
           <div className="bg-amber-50 border border-amber-200 rounded-md p-4 text-amber-800">
