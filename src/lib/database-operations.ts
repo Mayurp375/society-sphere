@@ -485,7 +485,7 @@ interface TicketStatusCount {
 
 export async function getTicketsByStatus(branchId?: number, managerId?: string): Promise<TicketStatusCount[]> {
   try {
-    let query = supabase.from('tickets').select('status');
+    let query = supabase.from('tickets');
     
     if (branchId) {
       try {
@@ -506,7 +506,7 @@ export async function getTicketsByStatus(branchId?: number, managerId?: string):
       query = query.eq('assigned_to', managerId);
     }
     
-    const { data: tickets, error } = await query;
+    const { data: tickets, error } = await query.select('status');
     
     if (error) {
       console.error('Error fetching tickets by status:', error);
@@ -561,9 +561,7 @@ export async function getTicketVolumeByDate(days = 7, branchId?: number, manager
     const startDate = new Date();
     startDate.setDate(today.getDate() - days);
     
-    let query = supabase.from('tickets').select('created_at')
-      .gte('created_at', startDate.toISOString())
-      .lte('created_at', today.toISOString());
+    let query = supabase.from('tickets');
     
     if (branchId) {
       try {
@@ -597,7 +595,10 @@ export async function getTicketVolumeByDate(days = 7, branchId?: number, manager
       }
     }
     
-    const { data: tickets, error } = await query;
+    const { data: tickets, error } = await query
+      .select('created_at')
+      .gte('created_at', startDate.toISOString())
+      .lte('created_at', today.toISOString());
     
     if (error) {
       console.error('Error fetching ticket volume:', error);

@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { UserPlus, Edit2, Trash2, Search, Plus, Upload, Download } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -61,24 +60,20 @@ const MemberPage = () => {
   const [isCreateMemberOpen, setIsCreateMemberOpen] = useState(false);
   const [isBulkImportOpen, setIsBulkImportOpen] = useState(false);
 
-  // Fetch societies based on user role and branch
   useEffect(() => {
     const fetchSocieties = async () => {
       try {
         let query = supabase.from('societies').select('id, name, branch_id');
         
         if (user) {
-          // Filter by societyId for member roles
           if (user.role === UserRole.MEMBER || user.role === UserRole.COMMITTEE || user.role === UserRole.SCT) {
             if (user.societyId) {
               query = query.eq('id', user.societyId);
             }
           } 
-          // Filter by manager ID for managers
           else if (user.role === UserRole.MANAGER) {
             query = query.eq('manager_id', user.id);
           } 
-          // Filter by branch for admins
           else if (user.role === UserRole.ADMIN && user.branchId) {
             query = query.eq('branch_id', user.branchId);
           }
@@ -95,7 +90,6 @@ const MemberPage = () => {
         if (data && data.length > 0) {
           setSocieties(data);
           
-          // Set initial selection
           if (user?.societyId) {
             setSelectedSocietyId(user.societyId);
           } else if (data.length > 0) {
@@ -111,7 +105,6 @@ const MemberPage = () => {
     fetchSocieties();
   }, [user]);
 
-  // Fetch members based on selected society
   useEffect(() => {
     const fetchMembers = async () => {
       if (!selectedSocietyId) return;
@@ -175,7 +168,6 @@ const MemberPage = () => {
   };
 
   const handleDownloadTemplate = () => {
-    // Creating a CSV template for society members import
     const csvContent = [
       "flat_number,flat_owner_name,tenant_name,phone,email,member_type,wing_building_no,flat_type",
       "A101,John Doe,,9876543210,john@example.com,owner,A,2BHK",
@@ -195,12 +187,10 @@ const MemberPage = () => {
     toast.success("Template downloaded successfully");
   };
 
-  // Function to handle member creation success
   const handleMemberCreated = () => {
     setIsCreateMemberOpen(false);
     toast.success("Member added successfully");
     if (selectedSocietyId) {
-      // Refetch members for the selected society
       const fetchMembers = async () => {
         try {
           const { data, error } = await supabase
@@ -229,7 +219,6 @@ const MemberPage = () => {
     }
   };
 
-  // Determine if user is allowed to change society selection
   const isSocietySelectDisabled = user?.role === UserRole.MEMBER || 
                                  user?.role === UserRole.COMMITTEE || 
                                  user?.role === UserRole.SCT;
@@ -369,7 +358,7 @@ const MemberPage = () => {
 
       <CreateMemberDialog 
         isOpen={isCreateMemberOpen}
-        onClose={() => setIsCreateMemberOpen(false)}
+        setIsOpen={setIsCreateMemberOpen}
         onSuccess={handleMemberCreated}
         societyId={selectedSocietyId}
       />
@@ -377,7 +366,35 @@ const MemberPage = () => {
       <BulkUserImportDialog
         isOpen={isBulkImportOpen}
         onClose={() => setIsBulkImportOpen(false)}
-        societyId={selectedSocietyId}
+        onUsersImported={() => {
+          if (selectedSocietyId) {
+            const fetchMembers = async () => {
+              try {
+                const { data, error } = await supabase
+                  .from('society_members')
+                  .select(`
+                    id, created_at, society_id, user_id, flat_number, member_type, phone, status,
+                    auth_users (name, email, phone)
+                  `)
+                  .eq('society_id', selectedSocietyId)
+                  .order('created_at', { ascending: false });
+        
+                if (error) {
+                  console.error("Error fetching members:", error);
+                  return;
+                }
+        
+                if (data) {
+                  setMembers(data as SocietyMember[]);
+                }
+              } catch (error) {
+                console.error("Unexpected error:", error);
+              }
+            };
+        
+            fetchMembers();
+          }
+        }}
       />
     </PageLayout>
   );

@@ -58,7 +58,7 @@ const formSchema = z.object({
   status: z.string().default('active'),
 });
 
-interface CreateMemberDialogProps {
+export interface CreateMemberDialogProps {
   isOpen: boolean;
   setIsOpen: React.Dispatch<React.SetStateAction<boolean>>;
   societyId: string;

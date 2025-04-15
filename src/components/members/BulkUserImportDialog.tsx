@@ -22,10 +22,11 @@ import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import CsvImporter from '@/components/data/CsvImporter';
 
-interface BulkUserImportDialogProps {
+export interface BulkUserImportDialogProps {
   isOpen: boolean;
   onClose: () => void;
   onUsersImported?: () => void;
+  societyId?: string;
 }
 
 type UserImportData = {
@@ -38,8 +39,8 @@ type UserImportData = {
   password?: string;
 };
 
-const BulkUserImportDialog = ({ isOpen, onClose, onUsersImported }: BulkUserImportDialogProps) => {
-  const [selectedSociety, setSelectedSociety] = useState<string>('');
+const BulkUserImportDialog = ({ isOpen, onClose, onUsersImported, societyId }: BulkUserImportDialogProps) => {
+  const [selectedSociety, setSelectedSociety] = useState<string>(societyId || '');
   
   const { data: userData } = useQuery({
     queryKey: ['user-info-for-bulk-import'],
@@ -57,6 +58,13 @@ const BulkUserImportDialog = ({ isOpen, onClose, onUsersImported }: BulkUserImpo
       return data;
     },
   });
+  
+  // Initialize selectedSociety with the societyId prop when it changes
+  React.useEffect(() => {
+    if (societyId) {
+      setSelectedSociety(societyId);
+    }
+  }, [societyId]);
   
   const { data: societies, isLoading: loadingSocieties } = useQuery({
     queryKey: ['societies-for-bulk-import', userData?.branch_id],
@@ -188,6 +196,7 @@ const BulkUserImportDialog = ({ isOpen, onClose, onUsersImported }: BulkUserImpo
             <Select
               value={selectedSociety}
               onValueChange={setSelectedSociety}
+              disabled={!!societyId}
             >
               <SelectTrigger>
                 <SelectValue placeholder="Select society" />
