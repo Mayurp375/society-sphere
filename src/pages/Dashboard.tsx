@@ -193,7 +193,7 @@ const Dashboard = () => {
                 throw tableError;
               }
               
-              let query = supabase.from('tickets').select('status');
+              let query:any = supabase.from('tickets').select('status');
               
               if (user.branchId) {
                 if (tableInfo && tableInfo.length > 0 && 'branch_id' in tableInfo[0]) {
