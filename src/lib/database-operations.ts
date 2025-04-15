@@ -656,7 +656,9 @@ interface TicketSolver {
 
 export async function getTopTicketSolvers(limit = 5, branchId?: number, managerId?: string): Promise<TicketSolver[]> {
   try {
-    let query = supabase.from('tickets').select('assigned_to, status');
+    // Use type assertion to simplify TypeScript type checking
+    const baseQuery = supabase.from('tickets') as any;
+    let query = baseQuery.select('assigned_to, status');
     
     if (branchId) {
       try {
@@ -722,8 +724,9 @@ export async function getTopTicketSolvers(limit = 5, branchId?: number, managerI
       ];
     }
     
-    const { data: users, error: usersError } = await supabase
-      .from('auth_users')
+    // Use type assertion for users query to prevent type inference issues
+    const usersQuery = supabase.from('auth_users') as any;
+    const { data: users, error: usersError } = await usersQuery
       .select('id, name')
       .in('id', solverIds);
     
