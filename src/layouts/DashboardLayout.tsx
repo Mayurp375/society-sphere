@@ -1,3 +1,4 @@
+
 import { useState } from 'react';
 import { Link, useLocation, Navigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
@@ -20,7 +21,7 @@ import {
   UserPlus,
   Settings
 } from 'lucide-react';
-import { Button } from '@/components/ui/button'; // Updated to use lowercase button
+import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { cn } from '@/lib/utils';
 
