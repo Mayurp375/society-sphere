@@ -487,7 +487,7 @@ export async function getTicketsByStatus(branchId?: number, managerId?: string):
   try {
     const baseQuery = supabase.from('tickets');
     
-    let query = baseQuery.select('status');
+    let query:any = baseQuery.select('status');
     
     if (branchId) {
       const { data: tableInfo, error: tableError } = await supabase
@@ -570,7 +570,7 @@ export async function getTicketVolumeByDate(days = 7, branchId?: number, manager
     
     const baseQuery = supabase.from('tickets');
     
-    let query = baseQuery.select('created_at')
+    let query:any = baseQuery.select('created_at')
       .gte('created_at', startDate.toISOString())
       .lte('created_at', today.toISOString());
     
@@ -657,7 +657,7 @@ export async function getTopTicketSolvers(limit = 5, branchId?: number, managerI
   try {
     const baseQuery = supabase.from('tickets');
     
-    let query = baseQuery.select('assigned_to, status');
+    let query:any = baseQuery.select('assigned_to, status');
     
     if (branchId) {
       const { data: tableInfo, error: tableError } = await supabase
