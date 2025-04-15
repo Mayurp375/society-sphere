@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from 'react';
 import { UserPlus, Edit2, Trash2, Search, Plus, Upload, Download } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -39,8 +40,8 @@ interface SocietyMember {
   user_id: string;
   flat_number: string;
   member_type: string;
-  phone: string;       // Added required property
-  status: string;      // Added required property
+  phone: string;       // Required property
+  status: string;      // Required property
   auth_users: {
     name: string;
     email: string;
@@ -368,6 +369,7 @@ const MemberPage = () => {
         onClose={() => setIsBulkImportOpen(false)}
         onUsersImported={() => {
           if (selectedSocietyId) {
+            // Refresh members list
             const fetchMembers = async () => {
               try {
                 const { data, error } = await supabase
@@ -395,6 +397,7 @@ const MemberPage = () => {
             fetchMembers();
           }
         }}
+        societyId={selectedSocietyId}
       />
     </PageLayout>
   );

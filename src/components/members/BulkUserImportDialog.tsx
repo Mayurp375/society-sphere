@@ -1,5 +1,5 @@
 
-import { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { toast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import { useQuery } from '@tanstack/react-query';
@@ -60,7 +60,7 @@ const BulkUserImportDialog = ({ isOpen, onClose, onUsersImported, societyId }: B
   });
   
   // Initialize selectedSociety with the societyId prop when it changes
-  React.useEffect(() => {
+  useEffect(() => {
     if (societyId) {
       setSelectedSociety(societyId);
     }
