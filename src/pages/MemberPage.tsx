@@ -23,6 +23,7 @@ import {
   SelectValue
 } from '@/components/ui/select';
 import PageLayout from '@/components/layout/PageLayout';
+import MemberDetailDialog from '@/components/members/MemberDetailDialog';
 
 interface Society {
   id: string;
@@ -41,7 +42,7 @@ interface SocietyMember {
     name: string;
     email: string;
     phone: string | null;
-  };
+  } | null;
 }
 
 const MemberPage = () => {
@@ -51,6 +52,8 @@ const MemberPage = () => {
   const [selectedSocietyId, setSelectedSocietyId] = useState<string>('');
   const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
+  const [selectedMember, setSelectedMember] = useState<SocietyMember | null>(null);
+  const [isMemberDetailOpen, setIsMemberDetailOpen] = useState(false);
 
   // Fetch societies based on user role and branch
   useEffect(() => {
@@ -141,8 +144,8 @@ const MemberPage = () => {
   const filteredMembers = members.filter(member => {
     const query = searchQuery.toLowerCase();
     return (
-      member.auth_users.name.toLowerCase().includes(query) ||
-      member.auth_users.email.toLowerCase().includes(query) ||
+      (member.auth_users?.name?.toLowerCase().includes(query) || '') ||
+      (member.auth_users?.email?.toLowerCase().includes(query) || '') ||
       member.flat_number.toLowerCase().includes(query)
     );
   });
@@ -153,6 +156,16 @@ const MemberPage = () => {
   
   const handleSocietyChange = (value: string) => {
     setSelectedSocietyId(value);
+  };
+
+  const handleViewMemberDetails = (member: SocietyMember) => {
+    setSelectedMember(member);
+    setIsMemberDetailOpen(true);
+  };
+
+  const handleCloseMemberDetail = () => {
+    setIsMemberDetailOpen(false);
+    setSelectedMember(null);
   };
 
   // Determine if user is allowed to change society selection
@@ -225,14 +238,18 @@ const MemberPage = () => {
                 ) : (
                   filteredMembers.map((member) => (
                     <TableRow key={member.id}>
-                      <TableCell className="font-medium">{member.auth_users.name}</TableCell>
-                      <TableCell>{member.auth_users.email}</TableCell>
+                      <TableCell className="font-medium">{member.auth_users?.name || 'N/A'}</TableCell>
+                      <TableCell>{member.auth_users?.email || 'N/A'}</TableCell>
                       <TableCell>{member.flat_number}</TableCell>
                       <TableCell>{member.member_type}</TableCell>
                       <TableCell>{formatDate(member.created_at)}</TableCell>
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-2">
-                          <Button variant="ghost" size="icon">
+                          <Button 
+                            variant="ghost" 
+                            size="icon"
+                            onClick={() => handleViewMemberDetails(member)}
+                          >
                             <Edit2 className="h-4 w-4" />
                           </Button>
                           <Button variant="ghost" size="icon" className="text-destructive">
@@ -248,6 +265,14 @@ const MemberPage = () => {
           </div>
         )}
       </div>
+      
+      {selectedMember && (
+        <MemberDetailDialog
+          isOpen={isMemberDetailOpen}
+          onClose={handleCloseMemberDetail}
+          member={selectedMember}
+        />
+      )}
     </PageLayout>
   );
 };
