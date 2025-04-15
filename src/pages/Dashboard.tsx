@@ -322,7 +322,11 @@ const Dashboard = () => {
                   </div>
                 </CardContent>
               </Card>
+            </>
+          )}
 
+          {user.role === UserRole.ADMIN && (
+            <>
               <Card className="col-span-1 md:col-span-1 border shadow-sm">
                 <CardHeader className="pb-2">
                   <CardTitle className="text-lg text-primary">Top Ticket Solvers</CardTitle>
@@ -345,6 +349,115 @@ const Dashboard = () => {
                     ))}
                   </ul>
                 </CardContent>
+              </Card>
+
+              <Card className="border shadow-sm">
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-lg text-primary">TimeSheet</CardTitle>
+                  <CardDescription>Approval and Review</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Manager</TableHead>
+                        <TableHead>Date</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead>Actions</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {pendingTimesheets.length > 0 ? (
+                        pendingTimesheets.map((timesheet) => (
+                          <TableRow key={timesheet.id}>
+                            <TableCell>
+                              <Link to={`/managers/${timesheet.user_id}`} className="text-primary hover:underline">
+                                {timesheet.auth_users?.name || 'Unknown Manager'}
+                              </Link>
+                            </TableCell>
+                            <TableCell>{format(new Date(timesheet.date), 'MMM dd, yyyy')}</TableCell>
+                            <TableCell>
+                              {timesheet.status === 'pending' ? (
+                                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800">
+                                  Pending
+                                </span>
+                              ) : timesheet.status === 'approved' ? (
+                                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                                  Approved
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
+                                  Rejected
+                                </span>
+                              )}
+                            </TableCell>
+                            <TableCell>
+                              <Popover>
+                                <PopoverTrigger asChild>
+                                  <Button variant="outline" size="sm" className="text-primary">
+                                    <CheckCircle className="h-4 w-4 mr-1" /> Review
+                                  </Button>
+                                </PopoverTrigger>
+                                <PopoverContent className="w-80">
+                                  <div className="space-y-2">
+                                    <h4 className="font-medium">Review Timesheet</h4>
+                                    <p className="text-sm">Date: {format(new Date(timesheet.date), 'MMMM d, yyyy')}</p>
+                                    <p className="text-sm">Hours worked: {timesheet.hours_worked}</p>
+                                    <p className="text-sm">Tasks completed: {timesheet.tasks_completed}</p>
+                                    {timesheet.comments && (
+                                      <p className="text-sm">Comments: {timesheet.comments}</p>
+                                    )}
+                                    {timesheet.status === 'pending' && (
+                                      <div className="flex space-x-2 pt-2">
+                                        <Button 
+                                          variant="success" 
+                                          size="sm"
+                                          onClick={() => handleTimesheetAction(timesheet.id, 'approved')}
+                                        >
+                                          Approve
+                                        </Button>
+                                        <Button 
+                                          variant="destructive" 
+                                          size="sm"
+                                          onClick={() => handleTimesheetAction(timesheet.id, 'rejected')}
+                                        >
+                                          Reject
+                                        </Button>
+                                      </div>
+                                    )}
+                                    {timesheet.status !== 'pending' && (
+                                      <p className="text-sm pt-2">
+                                        Status: {' '}
+                                        {timesheet.status === 'approved' ? (
+                                          <span className="text-green-600 font-medium">Approved</span>
+                                        ) : (
+                                          <span className="text-red-600 font-medium">Rejected</span>
+                                        )}
+                                      </p>
+                                    )}
+                                  </div>
+                                </PopoverContent>
+                              </Popover>
+                            </TableCell>
+                          </TableRow>
+                        ))
+                      ) : (
+                        <TableRow>
+                          <TableCell colSpan={4} className="text-center py-4">
+                            No pending timesheets to review
+                          </TableCell>
+                        </TableRow>
+                      )}
+                    </TableBody>
+                  </Table>
+                </CardContent>
+                <CardFooter>
+                  <Link to="/timesheets">
+                    <Button variant="outline" size="sm">
+                      View all timesheets
+                    </Button>
+                  </Link>
+                </CardFooter>
               </Card>
             </>
           )}
