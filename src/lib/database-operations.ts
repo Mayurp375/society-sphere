@@ -1,3 +1,4 @@
+
 import { supabase } from '@/integrations/supabase/client';
 import type { 
   FamilyMember, 
@@ -485,18 +486,22 @@ type TicketStatusCount = {
 
 export async function getTicketsByStatus(branchId?: number, managerId?: string): Promise<TicketStatusCount[]> {
   try {
+    // Create a simple query without chaining to avoid deep type instantiation
     const query = supabase.from('tickets');
-    let filteredQuery = query.select('status');
     
+    // Use type assertion to avoid TypeScript recursion
+    const selectQuery = query.select('status') as any;
+    
+    // Apply filters conditionally
+    let filteredQuery = selectQuery;
     if (branchId) {
       filteredQuery = filteredQuery.eq('branch_id', branchId);
     } else if (managerId) {
       filteredQuery = filteredQuery.eq('manager_id', managerId);
     }
     
-    const result = await filteredQuery;
-    const tickets = result.data;
-    const error = result.error;
+    // Execute the query
+    const { data: tickets, error } = await filteredQuery;
     
     if (error) {
       console.error('Error fetching tickets by status:', error);
@@ -544,21 +549,26 @@ export async function getTicketVolumeByDate(days = 7, branchId?: number, manager
     const startDate = new Date();
     startDate.setDate(today.getDate() - days);
     
+    // Create a simple query without chaining to avoid deep type instantiation
     const query = supabase.from('tickets');
-    let filteredQuery = query
-      .select('created_at')
+    
+    // Use type assertion to avoid TypeScript recursion
+    const selectQuery = query.select('created_at') as any;
+    
+    // Build the query with date filters
+    let filteredQuery = selectQuery
       .gte('created_at', startDate.toISOString())
       .lte('created_at', today.toISOString());
     
+    // Apply additional filters conditionally
     if (branchId) {
       filteredQuery = filteredQuery.eq('branch_id', branchId);
     } else if (managerId) {
       filteredQuery = filteredQuery.eq('manager_id', managerId);
     }
     
-    const result = await filteredQuery;
-    const tickets = result.data;
-    const error = result.error;
+    // Execute the query
+    const { data: tickets, error } = await filteredQuery;
     
     if (error) {
       console.error('Error fetching ticket volume:', error);
