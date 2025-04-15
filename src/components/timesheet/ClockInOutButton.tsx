@@ -1,11 +1,11 @@
 
-import { useState } from 'react';
-import { Clock } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { Clock, Timer, CheckCircle, XCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
-import { format } from 'date-fns';
+import { format, differenceInSeconds } from 'date-fns';
 import { Attendance } from '@/lib/database.types';
 
 interface ClockInOutButtonProps {
@@ -16,6 +16,78 @@ const ClockInOutButton = ({ onSuccess }: ClockInOutButtonProps) => {
   const { user } = useAuth();
   const [isLoading, setIsLoading] = useState(false);
   const [isClockedIn, setIsClockedIn] = useState(false);
+  const [elapsedTime, setElapsedTime] = useState(0);
+  const [clockInTime, setClockInTime] = useState<Date | null>(null);
+  const [attendanceId, setAttendanceId] = useState<string | null>(null);
+  
+  // Check if already clocked in for today
+  useEffect(() => {
+    const checkTodayAttendance = async () => {
+      if (!user?.id) return;
+      
+      try {
+        const today = format(new Date(), 'yyyy-MM-dd');
+        
+        // Check if there's an attendance record for today
+        const { data, error } = await supabase
+          .from('attendance')
+          .select('*')
+          .eq('user_id', user.id)
+          .eq('date', today)
+          .maybeSingle();
+        
+        if (error) throw error;
+        
+        if (data) {
+          setAttendanceId(data.id);
+          
+          // If clock_in exists but no clock_out, user is still clocked in
+          if (data.clock_in && !data.clock_out) {
+            setIsClockedIn(true);
+            const startTime = new Date(data.clock_in);
+            setClockInTime(startTime);
+            // Calculate elapsed time since clock in
+            const secondsElapsed = differenceInSeconds(new Date(), startTime);
+            setElapsedTime(secondsElapsed);
+          }
+        }
+      } catch (error) {
+        console.error('Error checking attendance:', error);
+      }
+    };
+    
+    checkTodayAttendance();
+  }, [user?.id]);
+  
+  // Timer effect
+  useEffect(() => {
+    let interval: number | undefined;
+    
+    if (isClockedIn) {
+      interval = window.setInterval(() => {
+        setElapsedTime(prev => prev + 1);
+      }, 1000);
+    } else {
+      clearInterval(interval);
+    }
+    
+    return () => {
+      if (interval) clearInterval(interval);
+    };
+  }, [isClockedIn]);
+  
+  const formatElapsedTime = () => {
+    const hours = Math.floor(elapsedTime / 3600);
+    const minutes = Math.floor((elapsedTime % 3600) / 60);
+    const seconds = elapsedTime % 60;
+    
+    return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+  };
+  
+  const getHoursWorked = () => {
+    const hours = elapsedTime / 3600;
+    return hours.toFixed(2);
+  };
   
   const handleClockInOut = async () => {
     if (!user?.id) return;
@@ -25,19 +97,9 @@ const ClockInOutButton = ({ onSuccess }: ClockInOutButtonProps) => {
       const today = format(new Date(), 'yyyy-MM-dd');
       const now = new Date().toISOString();
       
-      // Check if there's an attendance record for today
-      const { data: existingAttendance, error: fetchError } = await supabase
-        .from('attendance')
-        .select('*')
-        .eq('user_id', user.id)
-        .eq('date', today)
-        .single();
-      
-      if (fetchError && fetchError.code !== 'PGRST116') throw fetchError;
-      
       if (!isClockedIn) {
-        // Clock in
-        if (existingAttendance) {
+        // Check In
+        if (attendanceId) {
           // Update existing record
           const { error } = await supabase
             .from('attendance')
@@ -45,39 +107,46 @@ const ClockInOutButton = ({ onSuccess }: ClockInOutButtonProps) => {
               clock_in: now,
               status: 'present'
             })
-            .eq('id', existingAttendance.id);
+            .eq('id', attendanceId);
           
           if (error) throw error;
         } else {
           // Create new record
-          const { error } = await supabase
+          const { data, error } = await supabase
             .from('attendance')
             .insert({
               user_id: user.id,
               date: today,
               clock_in: now,
               status: 'present'
-            });
+            })
+            .select();
           
           if (error) throw error;
+          if (data && data.length > 0) {
+            setAttendanceId(data[0].id);
+          }
         }
         
         toast.success('Checked in successfully!');
         setIsClockedIn(true);
+        setClockInTime(new Date());
+        setElapsedTime(0);
       } else {
-        // Clock out
-        if (existingAttendance) {
+        // Check Out
+        if (attendanceId) {
           const { error } = await supabase
             .from('attendance')
             .update({
               clock_out: now
             })
-            .eq('id', existingAttendance.id);
+            .eq('id', attendanceId);
           
           if (error) throw error;
           
-          toast.success('Checked out successfully!');
+          toast.success(`Checked out successfully! You worked ${getHoursWorked()} hours`);
           setIsClockedIn(false);
+          setClockInTime(null);
         }
       }
       
@@ -91,15 +160,35 @@ const ClockInOutButton = ({ onSuccess }: ClockInOutButtonProps) => {
   };
   
   return (
-    <Button 
-      onClick={handleClockInOut} 
-      disabled={isLoading}
-      variant={isClockedIn ? "destructive" : "default"}
-      className="w-full"
-    >
-      <Clock className="h-4 w-4 mr-2" />
-      {isClockedIn ? 'Check Out' : 'Check In'}
-    </Button>
+    <div className="space-y-2">
+      <Button 
+        onClick={handleClockInOut} 
+        disabled={isLoading}
+        variant={isClockedIn ? "destructive" : "default"}
+        className="w-full"
+      >
+        {isLoading ? (
+          <Clock className="h-4 w-4 animate-spin mr-2" />
+        ) : isClockedIn ? (
+          <>
+            <XCircle className="h-4 w-4 mr-2" />
+            Check Out
+          </>
+        ) : (
+          <>
+            <CheckCircle className="h-4 w-4 mr-2" />
+            Check In
+          </>
+        )}
+      </Button>
+      
+      {isClockedIn && (
+        <div className="flex items-center justify-center p-2 bg-slate-100 dark:bg-slate-800 rounded">
+          <Timer className="h-4 w-4 text-primary mr-2" />
+          <span className="font-mono">{formatElapsedTime()}</span>
+        </div>
+      )}
+    </div>
   );
 };
 
