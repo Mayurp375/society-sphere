@@ -1,3 +1,4 @@
+
 import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
@@ -59,9 +60,24 @@ const ImportMembersDialog: React.FC<ImportMembersDialogProps> = ({
     }
   };
 
-  const downloadTemplate = () => {
-    const template = exportSocietyMembersTemplate();
-    exportToCSV(template, 'society_members_template');
+  const downloadTemplate = async () => {
+    try {
+      // Get society name for the template
+      const { data: societyData, error: societyError } = await supabase
+        .from('societies')
+        .select('name')
+        .eq('id', societyId)
+        .single();
+      
+      if (societyError) throw societyError;
+      
+      const societyName = societyData.name || 'Society';
+      const template = exportSocietyMembersTemplate();
+      exportToCSV(template, `${societyName.replace(/\s+/g, '_')}_members_template`);
+    } catch (error) {
+      console.error('Error downloading template:', error);
+      toast.error('Failed to download template');
+    }
   };
 
   const handleImport = async () => {
@@ -164,7 +180,7 @@ const ImportMembersDialog: React.FC<ImportMembersDialogProps> = ({
         <DialogHeader>
           <DialogTitle>Import Society Members</DialogTitle>
           <DialogDescription>
-            Upload a CSV file containing member details. Make sure it follows the required format.
+            Upload a CSV file containing member details for {societyId ? 'this society' : 'the selected society'}.
           </DialogDescription>
         </DialogHeader>
         

@@ -168,10 +168,13 @@ const BulkUserImportDialog = ({ isOpen, onClose, onUsersImported, societyId }: B
   };
 
   const handleDownloadTemplate = () => {
+    // Get society-specific template header
+    const societyName = societies?.find(s => s.id === selectedSociety)?.name || 'Society';
+    
     const csvContent = [
       "name,email,phone,role,wing_building_no,flat_number,password",
-      "John Doe,john@example.com,9876543210,MEMBER,A,101,Pass@123",
-      "Jane Smith,jane@example.com,9876543211,MEMBER,B,202,Pass@123"
+      `John Doe,john@example.com,9876543210,MEMBER,A,101,Pass@123`,
+      `Jane Smith,jane@example.com,9876543211,MEMBER,B,202,Pass@123`
     ].join('\n');
     
     const blob = new Blob([
@@ -182,7 +185,7 @@ const BulkUserImportDialog = ({ isOpen, onClose, onUsersImported, societyId }: B
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'members_import_template.csv';
+    a.download = `${societyName.replace(/\s+/g, '_')}_members_import_template.csv`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -230,9 +233,10 @@ const BulkUserImportDialog = ({ isOpen, onClose, onUsersImported, societyId }: B
             variant="outline" 
             onClick={handleDownloadTemplate}
             className="w-full mb-4"
+            disabled={!selectedSociety}
           >
             <Download className="h-4 w-4 mr-2" />
-            Download Template
+            Download Template for {societies?.find(s => s.id === selectedSociety)?.name || 'Selected Society'}
           </Button>
           
           <CsvImporter

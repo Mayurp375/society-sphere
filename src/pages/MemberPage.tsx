@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from 'react';
 import { UserPlus, Edit2, Trash2, Search, Plus, Upload } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -87,6 +88,8 @@ const MemberPage = () => {
   const [isMemberDetailOpen, setIsMemberDetailOpen] = useState(false);
   const [isBulkImportOpen, setIsBulkImportOpen] = useState(false);
   const [isAddMemberDialogOpen, setIsAddMemberDialogOpen] = useState(false);
+  const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
+  const [memberToDelete, setMemberToDelete] = useState<SocietyMember | null>(null);
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -206,6 +209,64 @@ const MemberPage = () => {
   const handleCloseMemberDetail = () => {
     setIsMemberDetailOpen(false);
     setSelectedMember(null);
+  };
+
+  const handleDeleteMember = (member: SocietyMember) => {
+    setMemberToDelete(member);
+    setIsDeleteConfirmOpen(true);
+  };
+
+  const confirmDeleteMember = async () => {
+    if (!memberToDelete) return;
+    
+    try {
+      setIsLoading(true);
+      
+      // First delete the society_member record
+      const { error: memberError } = await supabase
+        .from('society_members')
+        .delete()
+        .eq('id', memberToDelete.id);
+        
+      if (memberError) {
+        throw memberError;
+      }
+      
+      // Check if we should delete the auth_user as well
+      // This is a simplistic approach - in a real app you might want to check if the user
+      // belongs to multiple societies before deleting them
+      if (memberToDelete.auth_users) {
+        const { count, error: countError } = await supabase
+          .from('society_members')
+          .select('id', { count: 'exact', head: true })
+          .eq('auth_user_id', memberToDelete.user_id);
+          
+        if (!countError && count === 0) {
+          // This was the only society this user belonged to, so we can delete the auth user
+          const { error: authError } = await supabase
+            .from('auth_users')
+            .delete()
+            .eq('id', memberToDelete.user_id);
+            
+          if (authError) {
+            console.error('Error deleting auth user:', authError);
+            // Continue anyway as the society member was deleted successfully
+          }
+        }
+      }
+      
+      // Update the local state
+      setMembers(members.filter(m => m.id !== memberToDelete.id));
+      toast.success('Member deleted successfully');
+      
+    } catch (error: any) {
+      console.error('Error deleting member:', error);
+      toast.error(error.message || 'Failed to delete member');
+    } finally {
+      setIsLoading(false);
+      setIsDeleteConfirmOpen(false);
+      setMemberToDelete(null);
+    }
   };
 
   const handleMemberCreated = () => {
@@ -383,6 +444,7 @@ const MemberPage = () => {
             <Button 
               variant="outline"
               onClick={() => setIsAddMemberDialogOpen(true)}
+              disabled={!selectedSocietyId}
             >
               <Plus className="h-4 w-4 mr-2" />
               Quick Add Member
@@ -391,6 +453,7 @@ const MemberPage = () => {
             <Button 
               variant="outline"
               onClick={() => setIsBulkImportOpen(true)}
+              disabled={!selectedSocietyId}
             >
               <Upload className="h-4 w-4 mr-2" />
               Bulk Import
@@ -451,7 +514,12 @@ const MemberPage = () => {
                           >
                             <Edit2 className="h-4 w-4" />
                           </Button>
-                          <Button variant="ghost" size="icon" className="text-destructive">
+                          <Button 
+                            variant="ghost" 
+                            size="icon" 
+                            className="text-destructive"
+                            onClick={() => handleDeleteMember(member)}
+                          >
                             <Trash2 className="h-4 w-4" />
                           </Button>
                         </div>
@@ -570,7 +638,8 @@ const MemberPage = () => {
                     <Select 
                       value={field.value} 
                       onValueChange={field.onChange}
-                      disabled={isSocietySelectDisabled}
+                      disabled={isSocietySelectDisabled || !!selectedSocietyId}
+                      defaultValue={selectedSocietyId}
                     >
                       <FormControl>
                         <SelectTrigger>
@@ -626,6 +695,42 @@ const MemberPage = () => {
               </DialogFooter>
             </form>
           </Form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isDeleteConfirmOpen} onOpenChange={setIsDeleteConfirmOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Confirm Deletion</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to delete this member? This action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          
+          {memberToDelete && (
+            <div className="py-4">
+              <p><strong>Name:</strong> {memberToDelete.auth_users?.name || 'N/A'}</p>
+              <p><strong>Email:</strong> {memberToDelete.auth_users?.email || 'N/A'}</p>
+              <p><strong>Flat Number:</strong> {memberToDelete.flat_number}</p>
+            </div>
+          )}
+          
+          <DialogFooter>
+            <Button 
+              variant="outline" 
+              onClick={() => setIsDeleteConfirmOpen(false)} 
+              disabled={isLoading}
+            >
+              Cancel
+            </Button>
+            <Button 
+              variant="destructive" 
+              onClick={confirmDeleteMember} 
+              disabled={isLoading}
+            >
+              {isLoading ? 'Deleting...' : 'Delete Member'}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </PageLayout>
