@@ -1,5 +1,5 @@
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -14,6 +14,13 @@ import { toast } from 'sonner';
 import { supabase, importSocietyMembers, exportSocietyMembersTemplate, registerMemberAsUser } from '@/integrations/supabase/client';
 import { importFromCSV, exportToCSV } from '@/utils/csvUtils';
 import { SocietyMember } from '@/lib/database.types';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 
 // Define the interface for member CSV data
 interface MemberCsvData {
@@ -37,11 +44,17 @@ interface MemberCsvData {
   [key: string]: string | undefined;
 }
 
+interface Society {
+  id: string;
+  name: string;
+}
+
 interface ImportMembersDialogProps {
   isOpen: boolean;
   setIsOpen: React.Dispatch<React.SetStateAction<boolean>>;
   societyId: string;
   onSuccess: () => void;
+  enableSocietySelection?: boolean;
 }
 
 const ImportMembersDialog: React.FC<ImportMembersDialogProps> = ({
@@ -49,10 +62,41 @@ const ImportMembersDialog: React.FC<ImportMembersDialogProps> = ({
   setIsOpen,
   societyId,
   onSuccess,
+  enableSocietySelection = false,
 }) => {
   const [file, setFile] = useState<File | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
+  const [societies, setSocieties] = useState<Society[]>([]);
+  const [selectedSocietyId, setSelectedSocietyId] = useState<string>(societyId || '');
+
+  // Fetch societies for the selection dropdown
+  useEffect(() => {
+    const fetchSocieties = async () => {
+      try {
+        const { data, error } = await supabase
+          .from('societies')
+          .select('id, name')
+          .order('name');
+        
+        if (error) throw error;
+        if (data) setSocieties(data);
+      } catch (error) {
+        console.error('Error fetching societies:', error);
+      }
+    };
+
+    if (enableSocietySelection) {
+      fetchSocieties();
+    }
+  }, [enableSocietySelection]);
+
+  // Update the selected society when societyId prop changes
+  useEffect(() => {
+    if (societyId) {
+      setSelectedSocietyId(societyId);
+    }
+  }, [societyId]);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
@@ -66,7 +110,7 @@ const ImportMembersDialog: React.FC<ImportMembersDialogProps> = ({
       const { data: societyData, error: societyError } = await supabase
         .from('societies')
         .select('name')
-        .eq('id', societyId)
+        .eq('id', selectedSocietyId)
         .single();
       
       if (societyError) throw societyError;
@@ -80,8 +124,15 @@ const ImportMembersDialog: React.FC<ImportMembersDialogProps> = ({
     }
   };
 
+  const handleSocietyChange = (value: string) => {
+    setSelectedSocietyId(value);
+  };
+
   const handleImport = async () => {
-    if (!file || !societyId) return;
+    if (!file || !selectedSocietyId) {
+      toast.error('Please select both a society and a file to import');
+      return;
+    }
     
     try {
       setIsLoading(true);
@@ -90,7 +141,7 @@ const ImportMembersDialog: React.FC<ImportMembersDialogProps> = ({
       const { data: societyData, error: societyError } = await supabase
         .from('societies')
         .select('branch_id')
-        .eq('id', societyId)
+        .eq('id', selectedSocietyId)
         .single();
       
       if (societyError) throw societyError;
@@ -103,7 +154,7 @@ const ImportMembersDialog: React.FC<ImportMembersDialogProps> = ({
         complete: async (results) => {
           try {
             // First import the members
-            const { data, success } = await importSocietyMembers(societyId, results.data);
+            const { data, success } = await importSocietyMembers(selectedSocietyId, results.data);
             
             if (!success) {
               throw new Error('Failed to import members');
@@ -118,15 +169,15 @@ const ImportMembersDialog: React.FC<ImportMembersDialogProps> = ({
             for (const member of results.data) {
               if (member.email) {
                 const memberName = member.flat_owner_name || 
-                                 member.tenant_name || 
-                                 `Member ${member.flat_number}`;
+                               member.tenant_name || 
+                               `Member ${member.flat_number}`;
                 
                 // Register the member as a user
                 const { error: userError } = await registerMemberAsUser({
                   email: member.email,
                   name: memberName,
                   branch_id: branchId,
-                  society_id: societyId,
+                  society_id: selectedSocietyId,
                   role: 'MEMBER'
                 });
                 
@@ -180,16 +231,46 @@ const ImportMembersDialog: React.FC<ImportMembersDialogProps> = ({
         <DialogHeader>
           <DialogTitle>Import Society Members</DialogTitle>
           <DialogDescription>
-            Upload a CSV file containing member details for {societyId ? 'this society' : 'the selected society'}.
+            Upload a CSV file containing member details for the selected society.
           </DialogDescription>
         </DialogHeader>
         
         <div className="space-y-4 py-4">
+          {/* Society selector */}
+          {enableSocietySelection && (
+            <div className="mb-4">
+              <label htmlFor="society-selector" className="block text-sm font-medium mb-1">
+                Select Society
+              </label>
+              <Select 
+                value={selectedSocietyId} 
+                onValueChange={handleSocietyChange}
+                disabled={!!societyId || societies.length === 0}
+              >
+                <SelectTrigger className="w-full" id="society-selector">
+                  <SelectValue placeholder="Select a society" />
+                </SelectTrigger>
+                <SelectContent>
+                  {societies.map((society) => (
+                    <SelectItem key={society.id} value={society.id}>
+                      {society.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+          
           <div className="flex justify-between items-center">
             <p className="text-sm text-muted-foreground">
               Download the template to see the required format
             </p>
-            <Button variant="outline" size="sm" onClick={downloadTemplate}>
+            <Button 
+              variant="outline" 
+              size="sm" 
+              onClick={downloadTemplate}
+              disabled={!selectedSocietyId}
+            >
               Download Template
             </Button>
           </div>
@@ -252,7 +333,7 @@ const ImportMembersDialog: React.FC<ImportMembersDialogProps> = ({
           </Button>
           <Button 
             onClick={handleImport} 
-            disabled={!file || isLoading || isUploading}
+            disabled={!file || !selectedSocietyId || isLoading || isUploading}
           >
             {isLoading 
               ? 'Importing...' 

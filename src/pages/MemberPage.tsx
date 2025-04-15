@@ -42,7 +42,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import PageLayout from '@/components/layout/PageLayout';
 import MemberDetailDialog from '@/components/members/MemberDetailDialog';
-import BulkUserImportDialog from '@/components/members/BulkUserImportDialog';
+import ImportMembersDialog from '@/components/members/ImportMembersDialog';
 
 interface Society {
   id: string;
@@ -198,6 +198,7 @@ const MemberPage = () => {
   
   const handleSocietyChange = (value: string) => {
     setSelectedSocietyId(value);
+    form.setValue('society_id', value);
   };
 
   const handleViewMemberDetails = (member: SocietyMember) => {
@@ -221,7 +222,6 @@ const MemberPage = () => {
     try {
       setIsLoading(true);
       
-      // First delete the society_member record
       const { error: memberError } = await supabase
         .from('society_members')
         .delete()
@@ -231,9 +231,6 @@ const MemberPage = () => {
         throw memberError;
       }
       
-      // Check if we should delete the auth_user as well
-      // This is a simplistic approach - in a real app you might want to check if the user
-      // belongs to multiple societies before deleting them
       if (memberToDelete.auth_users) {
         const { count, error: countError } = await supabase
           .from('society_members')
@@ -241,7 +238,6 @@ const MemberPage = () => {
           .eq('auth_user_id', memberToDelete.user_id);
           
         if (!countError && count === 0) {
-          // This was the only society this user belonged to, so we can delete the auth user
           const { error: authError } = await supabase
             .from('auth_users')
             .delete()
@@ -254,7 +250,6 @@ const MemberPage = () => {
         }
       }
       
-      // Update the local state
       setMembers(members.filter(m => m.id !== memberToDelete.id));
       toast.success('Member deleted successfully');
       
@@ -538,12 +533,11 @@ const MemberPage = () => {
         />
       )}
 
-      <BulkUserImportDialog
+      <ImportMembersDialog
         isOpen={isBulkImportOpen}
-        onClose={() => setIsBulkImportOpen(false)}
-        onUsersImported={handleMemberCreated}
+        setIsOpen={setIsBulkImportOpen}
         societyId={selectedSocietyId}
-        enableSocietySelection={true} // Enable society selection in bulk import
+        onSuccess={handleMemberCreated}
       />
 
       <Dialog open={isAddMemberDialogOpen} onOpenChange={setIsAddMemberDialogOpen}>
@@ -636,7 +630,7 @@ const MemberPage = () => {
                     <Select 
                       value={field.value} 
                       onValueChange={field.onChange}
-                      disabled={isSocietySelectDisabled || !!selectedSocietyId}
+                      disabled={isSocietySelectDisabled}
                       defaultValue={selectedSocietyId}
                     >
                       <FormControl>
