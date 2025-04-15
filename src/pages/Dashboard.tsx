@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/lib/types';
@@ -326,80 +325,46 @@ const Dashboard = () => {
         {isAdminOrManager ? (
           <>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              <Card className="col-span-1 bg-card/90 border-[#9b87f5]/20 shadow-lg">
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-lg text-[#9b87f5]">CSAT This Month</CardTitle>
-                  <CardDescription>Customer Satisfaction Score</CardDescription>
-                </CardHeader>
-                <CardContent className="pb-2">
-                  <div className="relative h-44 flex items-center justify-center">
-                    <div className="absolute text-4xl font-bold text-[#22C55E]">{csatScore}%</div>
-                    <svg className="w-full h-full" viewBox="0 0 100 50">
-                      <path
-                        d="M 10 40 A 40 40 0 1 1 90 40"
-                        fill="none"
-                        stroke="#333"
-                        strokeWidth="5"
-                      />
-                      <path
-                        d="M 10 40 A 40 40 0 1 1 90 40"
-                        fill="none"
-                        stroke="#22C55E"
-                        strokeWidth="5"
-                        strokeDasharray="188.5"
-                        strokeDashoffset="9.4"
-                      />
-                      <line
-                        x1="50"
-                        y1="40"
-                        x2="85"
-                        y2="25"
-                        stroke="#ffffff"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                      />
-                      <circle cx="50" cy="40" r="3" fill="#ffffff" />
-                    </svg>
-                    <div className="absolute bottom-0 w-full flex justify-between px-4 text-xs text-muted-foreground">
-                      <span>80%</span>
-                      <span>90%</span>
-                      <span>100%</span>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-
-              <Card className="col-span-1 bg-card/90 border-[#9b87f5]/20 shadow-lg">
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-lg text-[#9b87f5]">Today's Summary</CardTitle>
-                  <CardDescription>Key performance metrics</CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <div className="flex justify-between items-center">
-                    <div className="flex items-center gap-2">
-                      <Clock className="h-4 w-4 text-[#1EAEDB]" />
-                      <span className="text-sm">First Response Time</span>
-                    </div>
-                    <span className="font-medium">18 minutes</span>
-                  </div>
-                  <div className="flex justify-between items-center">
-                    <div className="flex items-center gap-2">
-                      <CheckCircle className="h-4 w-4 text-[#22C55E]" />
-                      <span className="text-sm">Full Resolution Time</span>
-                    </div>
-                    <span className="font-medium">1 hour</span>
-                  </div>
-                  <Alert className="bg-red-500/10 border-red-500/30 text-white">
-                    <AlertTriangle className="h-4 w-4 text-red-500" />
-                    <AlertTitle className="text-red-500">Attention Needed</AlertTitle>
-                    <AlertDescription className="text-sm">
-                      {ticketsByStatus.find(t => t.status === 'Open')?.count || 45} unassigned tickets pending
-                    </AlertDescription>
-                  </Alert>
-                </CardContent>
-              </Card>
-
-              <Card className="col-span-1 bg-card/90 border-[#9b87f5]/20 shadow-lg">
+            </div>
+            <Card className="col-span-1 md:col-span-2 bg-card/90 border-[#9b87f5]/20 shadow-lg" style={{ height: '5cm' }}>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-lg text-[#9b87f5]">TimeSheet</CardTitle>
+                <CardDescription>Approval and Review</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <table className="w-full text-sm text-left border-collapse border border-gray-700">
+                  <thead className="bg-gray-800 text-gray-300">
+                    <tr>
+                      <th className="border border-gray-700 px-4 py-2">Manager</th>
+                      <th className="border border-gray-700 px-4 py-2">Pending</th>
+                      <th className="border border-gray-700 px-4 py-2">Review</th>
+                      <th className="border border-gray-700 px-4 py-2">Reject</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr className="bg-gray-900 text-gray-100">
+                      <td className="border border-gray-700 px-4 py-2">John Doe</td>
+                      <td className="border border-gray-700 px-4 py-2">5</td>
+                      <td className="border border-gray-700 px-4 py-2">10</td>
+                      <td className="border border-gray-700 px-4 py-2">2</td>
+                    </tr>
+                    <tr className="bg-gray-800 text-gray-100">
+                      <td className="border border-gray-700 px-4 py-2">Jane Smith</td>
+                      <td className="border border-gray-700 px-4 py-2">3</td>
+                      <td className="border border-gray-700 px-4 py-2">8</td>
+                      <td className="border border-gray-700 px-4 py-2">1</td>
+                    </tr>
+                    <tr className="bg-gray-900 text-gray-100">
+                      <td className="border border-gray-700 px-4 py-2">Alice Johnson</td>
+                      <td className="border border-gray-700 px-4 py-2">7</td>
+                      <td className="border border-gray-700 px-4 py-2">12</td>
+                      <td className="border border-gray-700 px-4 py-2">0</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </CardContent>
+            </Card>
+            <div className="col-span-1 bg-card/90 border-[#9b87f5]/20 shadow-lg" style={{ width: '500px' }}>
                 <CardHeader className="pb-2">
                   <CardTitle className="text-lg text-[#9b87f5]">Top Ticket Solvers</CardTitle>
                   <CardDescription>This week's performance</CardDescription>
@@ -419,9 +384,8 @@ const Dashboard = () => {
                     ))}
                   </ul>
                 </CardContent>
-              </Card>
-
-              <Card className="col-span-1 md:col-span-2 bg-card/90 border-[#9b87f5]/20 shadow-lg">
+              </div>
+            <Card className="col-span-1 md:col-span-2 bg-card/90 border-[#9b87f5]/20 shadow-lg" style={{ width: '500px' }}>
                 <CardHeader className="pb-2">
                   <CardTitle className="text-lg text-[#9b87f5]">Tickets by Status</CardTitle>
                   <CardDescription>This week's breakdown</CardDescription>
@@ -444,92 +408,6 @@ const Dashboard = () => {
                   </div>
                 </CardContent>
               </Card>
-
-              <Card className="col-span-1 bg-card/90 border-[#9b87f5]/20 shadow-lg">
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-lg text-[#9b87f5]">QA This Week</CardTitle>
-                  <CardDescription>Quality assurance scores</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-3">
-                    {qaScores.map((qa, index) => (
-                      <div key={index} className="space-y-1">
-                        <div className="flex justify-between text-sm">
-                          <span>{qa.name}</span>
-                          <span className="font-medium">{qa.score}%</span>
-                        </div>
-                        <Progress 
-                          value={qa.score} 
-                          className="h-2"
-                          indicatorColor={
-                            qa.score >= 90 ? '#22C55E' : 
-                            qa.score >= 80 ? '#EAB308' : '#F43F5E'
-                          }
-                        />
-                      </div>
-                    ))}
-                  </div>
-                </CardContent>
-              </Card>
-
-              <Card className="col-span-1 md:col-span-2 bg-card/90 border-[#9b87f5]/20 shadow-lg">
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-lg text-[#9b87f5]">Ticket Volume</CardTitle>
-                  <CardDescription>This week's activity</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="h-64">
-                    <ChartContainer
-                      config={{
-                        line: { color: "#9b87f5" },
-                        grid: { color: "#333" },
-                        tooltip: { color: "#222" },
-                      }}
-                    >
-                      <LineChart data={ticketVolume} margin={{ top: 5, right: 20, bottom: 20, left: 20 }}>
-                        <CartesianGrid stroke="#333" strokeDasharray="3 3" />
-                        <XAxis dataKey="date" stroke="#9F9EA1" fontSize={12} />
-                        <YAxis stroke="#9F9EA1" fontSize={12} domain={[0, 600]} />
-                        <Tooltip 
-                          content={({ active, payload }) => {
-                            if (active && payload && payload.length) {
-                              return (
-                                <div className="rounded-lg border bg-card p-2 shadow-sm">
-                                  <div className="text-sm font-medium">{payload[0].payload.date}</div>
-                                  <div className="text-sm text-muted-foreground">
-                                    Tickets: <span className="font-medium">{payload[0].value}</span>
-                                  </div>
-                                </div>
-                              );
-                            }
-                            return null;
-                          }} 
-                        />
-                        <Line 
-                          type="monotone" 
-                          dataKey="tickets" 
-                          stroke="#9b87f5" 
-                          strokeWidth={2} 
-                          dot={{ r: 4, fill: "#9b87f5" }} 
-                          activeDot={{ r: 6, fill: "#D946EF" }} 
-                        />
-                      </LineChart>
-                    </ChartContainer>
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
-
-            <div className="mt-8 px-4 py-3 bg-[#222222] rounded-lg border border-[#333] shadow flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <HelpCircle className="h-4 w-4 text-[#9b87f5]" />
-                <span className="text-sm text-muted-foreground">Helpdesk dashboard</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <Clock className="h-4 w-4 text-[#9b87f5]" />
-                <span className="text-sm">{currentTime}</span>
-              </div>
-            </div>
           </>
         ) : (
           <>
