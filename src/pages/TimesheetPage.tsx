@@ -8,6 +8,7 @@ import TimesheetForm from '@/components/timesheet/TimesheetForm';
 import TimesheetHistory from '@/components/timesheet/TimesheetHistory';
 import AttendanceHistory from '@/components/timesheet/AttendanceHistory';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/Button'; // Updated to use correct casing
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/lib/types';
 import { supabase } from '@/integrations/supabase/client';
@@ -15,11 +16,21 @@ import { format } from 'date-fns';
 import { differenceInHours, parseISO } from 'date-fns';
 import { toast } from 'sonner';
 
+interface Notification {
+  id: string;
+  type: string;
+  status: string;
+  date: string;
+  message: string;
+  timestamp: string;
+  read: boolean; // Adding the read property to the notification interface
+}
+
 const TimesheetPage = () => {
   const { user } = useAuth();
   const [refreshTrigger, setRefreshTrigger] = useState(0);
   const [todayAttendance, setTodayAttendance] = useState<any>(null);
-  const [notifications, setNotifications] = useState<any[]>([]);
+  const [notifications, setNotifications] = useState<Notification[]>([]);
   const [hasNewNotifications, setHasNewNotifications] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
   
@@ -76,7 +87,7 @@ const TimesheetPage = () => {
         if (error) throw error;
         
         if (data) {
-          setNotifications(data.map(sheet => ({
+          const formattedNotifications: Notification[] = data.map(sheet => ({
             id: sheet.id,
             type: 'timesheet',
             status: sheet.status,
@@ -84,10 +95,12 @@ const TimesheetPage = () => {
             message: `Your timesheet for ${format(new Date(sheet.date), 'MMMM d, yyyy')} was ${sheet.status}`,
             timestamp: sheet.updated_at,
             read: false
-          })));
+          }));
+          
+          setNotifications(formattedNotifications);
           
           // Check for new notifications
-          if (data.some(sheet => !sheet.read)) {
+          if (formattedNotifications.some(notification => !notification.read)) {
             setHasNewNotifications(true);
           }
         }
