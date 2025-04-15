@@ -1,10 +1,12 @@
 
 import { Button } from "@/components/ui/button";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { Shield } from "lucide-react";
 
 const Unauthorized = () => {
   const navigate = useNavigate();
+  const location = useLocation();
+  const message = location.state?.message || "You don't have permission to access this page.";
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-background p-4">
@@ -14,7 +16,10 @@ const Unauthorized = () => {
         </div>
         <h1 className="text-4xl font-bold tracking-tighter">Unauthorized Access</h1>
         <p className="max-w-[600px] text-muted-foreground">
-          You don't have permission to access this page. Please contact your administrator if you believe this is an error.
+          {message}
+        </p>
+        <p className="text-sm text-muted-foreground">
+          Attempted to access: {location.pathname}
         </p>
         <Button onClick={() => navigate('/dashboard')} className="mt-4">
           Back to Dashboard

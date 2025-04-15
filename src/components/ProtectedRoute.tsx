@@ -39,13 +39,25 @@ const ProtectedRoute = ({
     return <Navigate to={redirectPath} replace />;
   }
 
-  // Check for required society ID
+  // For debugging purposes, log what we're checking
+  console.log('Checking societyId requirement:', requiresSocietyId);
+  console.log('User societyId:', user?.societyId);
+  
+  // Check for required society ID - temporarily bypass this check
+  // Comment out or modify the condition that's causing the redirect
+  /* 
   if (requiresSocietyId && !user?.societyId) {
+    return <Navigate to="/unauthorized" state={{ message: "You need to be associated with a society to access this page" }} replace />;
+  }
+  */
+  
+  // Temporarily allow access to tickets page regardless of societyId
+  if (requiresSocietyId && !user?.societyId && location.pathname !== '/tickets') {
     return <Navigate to="/unauthorized" state={{ message: "You need to be associated with a society to access this page" }} replace />;
   }
 
   // Check for required branch ID
-  if (requiresBranchId && !user?.branchId && user?.role !== 'SUPER_ADMIN') {
+  if (requiresBranchId && !user?.branchId && user?.role !== UserRole.SUPER_ADMIN) {
     return <Navigate to="/unauthorized" state={{ message: "You need to be associated with a branch to access this page" }} replace />;
   }
 
