@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { UserPlus, Edit2, Trash2, Search, Plus, Upload, Download } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -22,6 +21,25 @@ import {
   SelectTrigger,
   SelectValue
 } from '@/components/ui/select';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
 import PageLayout from '@/components/layout/PageLayout';
 import MemberDetailDialog from '@/components/members/MemberDetailDialog';
 import CreateMemberDialog from '@/components/members/CreateMemberDialog';
@@ -40,14 +58,24 @@ interface SocietyMember {
   user_id: string;
   flat_number: string;
   member_type: string;
-  phone: string;       // Required property
-  status: string;      // Required property
+  phone: string;
+  status: string;
   auth_users: {
     name: string;
     email: string;
     phone: string | null;
   } | null;
 }
+
+const formSchema = z.object({
+  name: z.string().min(2, { message: "Name must be at least 2 characters" }),
+  email: z.string().email({ message: "Please enter a valid email" }),
+  password: z.string().min(6, { message: "Password must be at least 6 characters" }),
+  phone: z.string().min(10, { message: "Phone number must be at least 10 digits" }),
+  society_id: z.string().min(1, { message: "Please select a society" }),
+  member_type: z.string().min(1, { message: "Please select a member type" }),
+  flat_number: z.string().min(1, { message: "Flat number is required" }),
+});
 
 const MemberPage = () => {
   const { user } = useAuth();
@@ -60,6 +88,20 @@ const MemberPage = () => {
   const [isMemberDetailOpen, setIsMemberDetailOpen] = useState(false);
   const [isCreateMemberOpen, setIsCreateMemberOpen] = useState(false);
   const [isBulkImportOpen, setIsBulkImportOpen] = useState(false);
+  const [isAddMemberDialogOpen, setIsAddMemberDialogOpen] = useState(false);
+
+  const form = useForm<z.infer<typeof formSchema>>({
+    resolver: zodResolver(formSchema),
+    defaultValues: {
+      name: '',
+      email: '',
+      password: '',
+      phone: '',
+      society_id: '',
+      member_type: 'regular',
+      flat_number: '',
+    },
+  });
 
   useEffect(() => {
     const fetchSocieties = async () => {
@@ -220,6 +262,112 @@ const MemberPage = () => {
     }
   };
 
+  const onSubmit = async (values: z.infer<typeof formSchema>) => {
+    try {
+      setIsLoading(true);
+      
+      if (!values.society_id) {
+        toast.error('Please select a society for this member');
+        return;
+      }
+      
+      let authUserRole: string;
+      switch (values.member_type) {
+        case 'sct':
+          authUserRole = 'SCT';
+          break;
+        case 'committee':
+          authUserRole = 'COMMITTEE';
+          break;
+        default:
+          authUserRole = 'MEMBER';
+      }
+      
+      const { data: existingUser, error: existingUserError } = await supabase
+        .from('auth_users')
+        .select('id')
+        .ilike('email', values.email.trim().toLowerCase())
+        .single();
+      
+      let authUserId: string;
+      
+      if (!existingUserError && existingUser) {
+        authUserId = existingUser.id;
+        await supabase
+          .from('auth_users')
+          .update({ role: authUserRole })
+          .eq('id', authUserId);
+        console.log("Using existing auth user:", authUserId);
+      } else {
+        const { data: societyData, error: societyError } = await supabase
+          .from('societies')
+          .select('branch_id')
+          .eq('id', values.society_id)
+          .single();
+        
+        if (societyError) throw societyError;
+        
+        const { data: newUser, error: newUserError } = await supabase
+          .from('auth_users')
+          .insert({
+            email: values.email.trim().toLowerCase(),
+            name: values.name,
+            password: values.password,
+            phone: values.phone,
+            role: authUserRole,
+            branch_id: societyData.branch_id,
+            active: true
+          })
+          .select()
+          .single();
+          
+        if (newUserError) throw newUserError;
+        authUserId = newUser.id;
+        console.log("Created new auth user:", authUserId);
+      }
+      
+      const { data: newMember, error: memberError } = await supabase
+        .from('society_members')
+        .insert({
+          society_id: values.society_id,
+          flat_number: values.flat_number,
+          phone: values.phone,
+          email: values.email.trim().toLowerCase(),
+          member_type: values.member_type,
+          status: 'active',
+          auth_user_id: authUserId
+        })
+        .select()
+        .single();
+      
+      if (memberError) throw memberError;
+      
+      toast.success('Member added successfully');
+      form.reset();
+      setIsAddMemberDialogOpen(false);
+      
+      if (selectedSocietyId) {
+        const { data, error } = await supabase
+          .from('society_members')
+          .select(`
+            id, created_at, society_id, user_id, flat_number, member_type, phone, status,
+            auth_users (name, email, phone)
+          `)
+          .eq('society_id', selectedSocietyId)
+          .order('created_at', { ascending: false });
+
+        if (!error && data) {
+          setMembers(data as SocietyMember[]);
+        }
+      }
+    } catch (error: any) {
+      console.error('Error adding member:', error);
+      toast.error(error.message || 'Failed to add member');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   const isSocietySelectDisabled = user?.role === UserRole.MEMBER || 
                                  user?.role === UserRole.COMMITTEE || 
                                  user?.role === UserRole.SCT;
@@ -258,10 +406,18 @@ const MemberPage = () => {
             
             <Button 
               variant="outline"
+              onClick={() => setIsAddMemberDialogOpen(true)}
+            >
+              <Plus className="h-4 w-4 mr-2" />
+              Quick Add Member
+            </Button>
+            
+            <Button 
+              variant="outline"
               onClick={() => setIsCreateMemberOpen(true)}
             >
               <Plus className="h-4 w-4 mr-2" />
-              Add Member
+              Add Member (Detailed)
             </Button>
             
             <Button 
@@ -369,7 +525,6 @@ const MemberPage = () => {
         onClose={() => setIsBulkImportOpen(false)}
         onUsersImported={() => {
           if (selectedSocietyId) {
-            // Refresh members list
             const fetchMembers = async () => {
               try {
                 const { data, error } = await supabase
@@ -380,12 +535,12 @@ const MemberPage = () => {
                   `)
                   .eq('society_id', selectedSocietyId)
                   .order('created_at', { ascending: false });
-        
+
                 if (error) {
                   console.error("Error fetching members:", error);
                   return;
                 }
-        
+
                 if (data) {
                   setMembers(data as SocietyMember[]);
                 }
@@ -393,12 +548,161 @@ const MemberPage = () => {
                 console.error("Unexpected error:", error);
               }
             };
-        
+
             fetchMembers();
           }
         }}
         societyId={selectedSocietyId}
       />
+
+      <Dialog open={isAddMemberDialogOpen} onOpenChange={setIsAddMemberDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Add New Member</DialogTitle>
+            <DialogDescription>
+              Create a new member account with appropriate role privileges.
+            </DialogDescription>
+          </DialogHeader>
+          
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 py-4">
+              <FormField
+                control={form.control}
+                name="name"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Full Name</FormLabel>
+                    <FormControl>
+                      <Input {...field} placeholder="Enter member's full name" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              
+              <FormField
+                control={form.control}
+                name="email"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Email</FormLabel>
+                    <FormControl>
+                      <Input {...field} placeholder="Enter email address" type="email" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              
+              <FormField
+                control={form.control}
+                name="password"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Password</FormLabel>
+                    <FormControl>
+                      <Input {...field} placeholder="Enter password" type="password" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              
+              <FormField
+                control={form.control}
+                name="phone"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Phone Number</FormLabel>
+                    <FormControl>
+                      <Input {...field} placeholder="Enter phone number" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              
+              <FormField
+                control={form.control}
+                name="flat_number"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Flat Number</FormLabel>
+                    <FormControl>
+                      <Input {...field} placeholder="A-101" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              
+              <FormField
+                control={form.control}
+                name="society_id"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Society</FormLabel>
+                    <Select 
+                      value={field.value} 
+                      onValueChange={field.onChange}
+                      disabled={isSocietySelectDisabled}
+                    >
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select society" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {societies.map((society) => (
+                          <SelectItem key={society.id} value={society.id}>
+                            {society.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              
+              <FormField
+                control={form.control}
+                name="member_type"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Member Type</FormLabel>
+                    <Select 
+                      value={field.value} 
+                      onValueChange={field.onChange}
+                    >
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select member type" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="regular">Regular Member</SelectItem>
+                        <SelectItem value="committee">Committee Member</SelectItem>
+                        <SelectItem value="sct">SCT Member</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              
+              <DialogFooter className="pt-4">
+                <Button variant="outline" type="button" onClick={() => setIsAddMemberDialogOpen(false)} disabled={isLoading}>
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={isLoading}>
+                  {isLoading ? 'Adding...' : 'Add Member'}
+                </Button>
+              </DialogFooter>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
     </PageLayout>
   );
 };
