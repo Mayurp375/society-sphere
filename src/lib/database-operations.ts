@@ -573,9 +573,31 @@ export async function getTicketVolumeByDate(days = 7, branchId?: number, manager
       .lte('created_at', today.toISOString());
     
     if (branchId) {
-      filteredQuery = filteredQuery.eq('branch_id', branchId);
-    } else if (managerId) {
-      filteredQuery = filteredQuery.eq('manager_id', managerId);
+      const { data: tableInfo, error: tableError } = await supabase
+        .from('tickets')
+        .select('*')
+        .limit(1);
+        
+      if (tableError) {
+        console.error('Error checking tickets table schema:', tableError);
+      } else if (tableInfo && tableInfo.length > 0 && 'branch_id' in tableInfo[0]) {
+        filteredQuery = filteredQuery.eq('branch_id', branchId);
+      }
+    }
+    
+    if (managerId) {
+      const { data: tableInfo, error: tableError } = await supabase
+        .from('tickets')
+        .select('*')
+        .limit(1);
+        
+      if (tableError) {
+        console.error('Error checking tickets table schema:', tableError);
+      } else if (tableInfo && tableInfo.length > 0 && 'manager_id' in tableInfo[0]) {
+        filteredQuery = filteredQuery.eq('manager_id', managerId);
+      } else {
+        filteredQuery = filteredQuery.eq('assigned_to', managerId);
+      }
     }
     
     const { data: tickets, error } = await filteredQuery;
@@ -623,15 +645,34 @@ export async function getTicketVolumeByDate(days = 7, branchId?: number, manager
 export async function getTopTicketSolvers(limit = 5, branchId?: number, managerId?: string) {
   try {
     const query = supabase.from('tickets');
-    
-    const selectQuery = query.select('assigned_to, status') as any;
+    const selectQuery = query.select('assigned_to, status');
     
     let filteredQuery = selectQuery;
     
     if (branchId) {
-      filteredQuery = filteredQuery.eq('branch_id', branchId);
-    } else if (managerId) {
-      filteredQuery = filteredQuery.eq('manager_id', managerId);
+      const { data: tableInfo, error: tableError } = await supabase
+        .from('tickets')
+        .select('*')
+        .limit(1);
+        
+      if (tableError) {
+        console.error('Error checking tickets table schema:', tableError);
+      } else if (tableInfo && tableInfo.length > 0 && 'branch_id' in tableInfo[0]) {
+        filteredQuery = filteredQuery.eq('branch_id', branchId);
+      }
+    }
+    
+    if (managerId) {
+      const { data: tableInfo, error: tableError } = await supabase
+        .from('tickets')
+        .select('*')
+        .limit(1);
+        
+      if (tableError) {
+        console.error('Error checking tickets table schema:', tableError);
+      } else if (tableInfo && tableInfo.length > 0 && 'manager_id' in tableInfo[0]) {
+        filteredQuery = filteredQuery.eq('manager_id', managerId);
+      }
     }
     
     filteredQuery = filteredQuery.eq('status', 'resolved');
