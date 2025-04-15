@@ -18,14 +18,19 @@ import { Timesheet } from '@/lib/database.types';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { Link } from 'react-router-dom';
 
 interface TimesheetHistoryProps {
   refreshTrigger: number;
 }
 
+interface ExtendedTimesheet extends Timesheet {
+  manager_name?: string;
+}
+
 const TimesheetHistory = ({ refreshTrigger }: TimesheetHistoryProps) => {
   const { user } = useAuth();
-  const [timesheets, setTimesheets] = useState<Timesheet[]>([]);
+  const [timesheets, setTimesheets] = useState<ExtendedTimesheet[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const isAdmin = user?.role === UserRole.ADMIN || user?.role === UserRole.SUPER_ADMIN;
   
@@ -36,14 +41,38 @@ const TimesheetHistory = ({ refreshTrigger }: TimesheetHistoryProps) => {
       try {
         setIsLoading(true);
         
-        const { data, error } = await supabase
+        let query = supabase
           .from('timesheets')
-          .select('*')
-          .order('date', { ascending: false });
+          .select('*, auth_users(id, name)')
+        
+        // For admin users, show all timesheets from their branch's managers
+        if (isAdmin && user.branchId) {
+          const { data: managers } = await supabase
+            .from('auth_users')
+            .select('id')
+            .eq('role', 'MANAGER')
+            .eq('branch_id', user.branchId);
+            
+          if (managers && managers.length > 0) {
+            const managerIds = managers.map(m => m.id);
+            query = query.in('user_id', managerIds);
+          }
+        } else {
+          // For non-admin users, show only their own timesheets
+          query = query.eq('user_id', user.id);
+        }
+        
+        const { data, error } = await query.order('date', { ascending: false });
         
         if (error) throw error;
         
-        setTimesheets(data as Timesheet[]);
+        // Map the data to include manager name from the joined auth_users table
+        const mappedData = data.map(item => ({
+          ...item,
+          manager_name: item.auth_users?.name
+        }));
+        
+        setTimesheets(mappedData as ExtendedTimesheet[]);
       } catch (error) {
         console.error('Error fetching timesheets:', error);
       } finally {
@@ -52,7 +81,7 @@ const TimesheetHistory = ({ refreshTrigger }: TimesheetHistoryProps) => {
     };
     
     fetchTimesheets();
-  }, [user?.id, refreshTrigger]);
+  }, [user?.id, user?.branchId, isAdmin, refreshTrigger]);
   
   const handleApprove = async (id: string) => {
     if (!isAdmin) return;
@@ -142,6 +171,7 @@ const TimesheetHistory = ({ refreshTrigger }: TimesheetHistoryProps) => {
         <Table>
           <TableHeader>
             <TableRow>
+              {isAdmin && <TableHead>Manager</TableHead>}
               <TableHead>Date</TableHead>
               <TableHead>Hours</TableHead>
               <TableHead>Status</TableHead>
@@ -152,6 +182,15 @@ const TimesheetHistory = ({ refreshTrigger }: TimesheetHistoryProps) => {
           <TableBody>
             {timesheets.map((timesheet) => (
               <TableRow key={timesheet.id}>
+                {isAdmin && (
+                  <TableCell className="font-medium">
+                    {timesheet.user_id && (
+                      <Link to={`/managers/${timesheet.user_id}`} className="text-primary hover:underline">
+                        {timesheet.manager_name || 'Unknown Manager'}
+                      </Link>
+                    )}
+                  </TableCell>
+                )}
                 <TableCell className="font-medium">
                   {format(parseISO(timesheet.date), 'MMMM d, yyyy')}
                 </TableCell>

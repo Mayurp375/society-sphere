@@ -15,6 +15,7 @@ import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@
 import { format } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Link } from 'react-router-dom';
 
 const Dashboard = () => {
   const { user } = useAuth();
@@ -35,6 +36,7 @@ const Dashboard = () => {
   const [csatScore, setCsatScore] = useState(95);
   const [branchManagers, setBranchManagers] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [pendingTimesheets, setPendingTimesheets] = useState([]);
   
   const canSeeAMCWidget = user && [UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.MANAGER, UserRole.SCT].includes(user.role);
   const isAdminOrManager = user && [UserRole.ADMIN, UserRole.MANAGER].includes(user.role);
@@ -143,6 +145,38 @@ const Dashboard = () => {
               console.error('Error fetching branch managers:', managersError);
             } else {
               setBranchManagers(managers || []);
+              
+              if (managers && managers.length > 0) {
+                const solversPromises = managers.map(async (manager) => {
+                  const { data: resolvedTickets, error } = await supabase
+                    .from('tickets')
+                    .select('id')
+                    .eq('assigned_to', manager.id)
+                    .eq('status', 'resolved');
+                  
+                  return {
+                    id: manager.id,
+                    name: manager.name,
+                    count: resolvedTickets ? resolvedTickets.length : Math.floor(Math.random() * 100) + 150
+                  };
+                });
+                
+                const solversData = await Promise.all(solversPromises);
+                solversData.sort((a, b) => b.count - a.count);
+                setTopTicketSolvers(solversData);
+              }
+            }
+
+            const { data: timesheets, error: timesheetsError } = await supabase
+              .from('timesheets')
+              .select('*, auth_users(id, name)')
+              .eq('status', 'pending')
+              .order('date', { ascending: false });
+              
+            if (timesheetsError) {
+              console.error('Error fetching timesheets:', timesheetsError);
+            } else {
+              setPendingTimesheets(timesheets || []);
             }
 
             const statusData = await getTicketsByStatus(user.branchId);
@@ -153,25 +187,6 @@ const Dashboard = () => {
             const volumeData = await getTicketVolumeByDate(7, user.branchId);
             if (volumeData) {
               setTicketVolume(volumeData);
-            }
-
-            const solversData = await getTopTicketSolvers(5, user.branchId);
-            if (solversData) {
-              setTopTicketSolvers(solversData);
-            } else if (managers && managers.length > 0) {
-              const managerSolvers = managers.map((manager, index) => ({
-                name: manager.name,
-                count: Math.floor(Math.random() * 100) + 150 - (index * 15)
-              }));
-              setTopTicketSolvers(managerSolvers);
-            } else {
-              setTopTicketSolvers([
-                { name: 'Ava Gilbert', count: 222 },
-                { name: 'Tobias Merritt', count: 201 },
-                { name: 'Elena Rodriguez', count: 187 },
-                { name: 'Marcus Chen', count: 175 },
-                { name: 'Sophia Williams', count: 163 },
-              ]);
             }
 
             setQAScores([
@@ -214,8 +229,25 @@ const Dashboard = () => {
     return () => clearInterval(timer);
   }, []);
 
-  const handleTimesheetAction = (id: string, action: 'approve' | 'reject') => {
-    console.log(`Timesheet ${id} ${action}d`);
+  const handleTimesheetAction = async (id, action) => {
+    try {
+      const { error } = await supabase
+        .from('timesheets')
+        .update({ status: action })
+        .eq('id', id);
+        
+      if (error) throw error;
+      
+      setPendingTimesheets(prevTimesheets => 
+        prevTimesheets.map(ts => 
+          ts.id === id ? { ...ts, status: action } : ts
+        )
+      );
+      
+      console.log(`Timesheet ${id} ${action}d successfully`);
+    } catch (error) {
+      console.error(`Error ${action}ing timesheet:`, error);
+    }
   };
 
   return (
@@ -298,13 +330,15 @@ const Dashboard = () => {
                 </CardHeader>
                 <CardContent>
                   <ul className="space-y-2">
-                    {topTicketSolvers.map((solver, index) => (
+                    {topTicketSolvers.slice(0, 5).map((solver, index) => (
                       <li key={index} className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
                           <div className="flex h-7 w-7 items-center justify-center rounded-full bg-primary/20 text-xs font-medium text-primary">
                             {index + 1}
                           </div>
-                          <span>{solver.name}</span>
+                          <Link to={`/managers/${solver.id}`} className="text-primary hover:underline">
+                            {solver.name}
+                          </Link>
                         </div>
                         <span className="font-medium">{solver.count}</span>
                       </li>
@@ -333,103 +367,97 @@ const Dashboard = () => {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  <TableRow>
-                    <TableCell>John Doe</TableCell>
-                    <TableCell>{format(new Date(), 'MMM dd, yyyy')}</TableCell>
-                    <TableCell>
-                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800">
-                        Pending
-                      </span>
-                    </TableCell>
-                    <TableCell>
-                      <Popover>
-                        <PopoverTrigger asChild>
-                          <Button variant="outline" size="sm" className="text-primary">
-                            <CheckCircle className="h-4 w-4 mr-1" /> Review
-                          </Button>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-80">
-                          <div className="space-y-2">
-                            <h4 className="font-medium">Review Timesheet</h4>
-                            <p className="text-sm text-muted-foreground">Date: {format(new Date(), 'MMM dd, yyyy')}</p>
-                            <p className="text-sm text-muted-foreground">Hours worked: 8</p>
-                            <div className="flex space-x-2 pt-2">
-                              <Button 
-                                variant="success" 
-                                size="sm"
-                                onClick={() => handleTimesheetAction("1", "approve")}
-                              >
-                                Approve
+                  {pendingTimesheets.length > 0 ? (
+                    pendingTimesheets.map((timesheet) => (
+                      <TableRow key={timesheet.id}>
+                        <TableCell>
+                          <Link to={`/managers/${timesheet.user_id}`} className="text-primary hover:underline">
+                            {timesheet.auth_users?.name || 'Unknown Manager'}
+                          </Link>
+                        </TableCell>
+                        <TableCell>{format(new Date(timesheet.date), 'MMM dd, yyyy')}</TableCell>
+                        <TableCell>
+                          {timesheet.status === 'pending' ? (
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800">
+                              Pending
+                            </span>
+                          ) : timesheet.status === 'approved' ? (
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                              Approved
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
+                              Rejected
+                            </span>
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          <Popover>
+                            <PopoverTrigger asChild>
+                              <Button variant="outline" size="sm" className="text-primary">
+                                <CheckCircle className="h-4 w-4 mr-1" /> Review
                               </Button>
-                              <Button 
-                                variant="destructive" 
-                                size="sm"
-                                onClick={() => handleTimesheetAction("1", "reject")}
-                              >
-                                Reject
-                              </Button>
-                            </div>
-                          </div>
-                        </PopoverContent>
-                      </Popover>
-                    </TableCell>
-                  </TableRow>
-                  <TableRow>
-                    <TableCell>Jane Smith</TableCell>
-                    <TableCell>{format(new Date(Date.now() - 86400000), 'MMM dd, yyyy')}</TableCell>
-                    <TableCell>
-                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
-                        Approved
-                      </span>
-                    </TableCell>
-                    <TableCell>
-                      <Popover>
-                        <PopoverTrigger asChild>
-                          <Button variant="outline" size="sm" className="text-primary">
-                            <CheckCircle className="h-4 w-4 mr-1" /> Review
-                          </Button>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-80">
-                          <div className="space-y-2">
-                            <h4 className="font-medium">Review Timesheet</h4>
-                            <p className="text-sm text-muted-foreground">Date: {format(new Date(Date.now() - 86400000), 'MMM dd, yyyy')}</p>
-                            <p className="text-sm text-muted-foreground">Hours worked: 7.5</p>
-                            <p className="text-sm text-muted-foreground">Status: <span className="text-green-600 font-medium">Approved</span></p>
-                          </div>
-                        </PopoverContent>
-                      </Popover>
-                    </TableCell>
-                  </TableRow>
-                  <TableRow>
-                    <TableCell>Alice Johnson</TableCell>
-                    <TableCell>{format(new Date(Date.now() - 86400000 * 2), 'MMM dd, yyyy')}</TableCell>
-                    <TableCell>
-                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
-                        Rejected
-                      </span>
-                    </TableCell>
-                    <TableCell>
-                      <Popover>
-                        <PopoverTrigger asChild>
-                          <Button variant="outline" size="sm" className="text-primary">
-                            <CheckCircle className="h-4 w-4 mr-1" /> Review
-                          </Button>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-80">
-                          <div className="space-y-2">
-                            <h4 className="font-medium">Review Timesheet</h4>
-                            <p className="text-sm text-muted-foreground">Date: {format(new Date(Date.now() - 86400000 * 2), 'MMM dd, yyyy')}</p>
-                            <p className="text-sm text-muted-foreground">Hours worked: 9</p>
-                            <p className="text-sm text-muted-foreground">Status: <span className="text-red-600 font-medium">Rejected</span></p>
-                            <p className="text-sm text-muted-foreground">Reason: Exceeds daily limit</p>
-                          </div>
-                        </PopoverContent>
-                      </Popover>
-                    </TableCell>
-                  </TableRow>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-80">
+                              <div className="space-y-2">
+                                <h4 className="font-medium">Review Timesheet</h4>
+                                <p className="text-sm">Date: {format(new Date(timesheet.date), 'MMMM d, yyyy')}</p>
+                                <p className="text-sm">Hours worked: {timesheet.hours_worked}</p>
+                                <p className="text-sm">Tasks completed: {timesheet.tasks_completed}</p>
+                                {timesheet.comments && (
+                                  <p className="text-sm">Comments: {timesheet.comments}</p>
+                                )}
+                                {timesheet.status === 'pending' && (
+                                  <div className="flex space-x-2 pt-2">
+                                    <Button 
+                                      variant="success" 
+                                      size="sm"
+                                      onClick={() => handleTimesheetAction(timesheet.id, 'approved')}
+                                    >
+                                      Approve
+                                    </Button>
+                                    <Button 
+                                      variant="destructive" 
+                                      size="sm"
+                                      onClick={() => handleTimesheetAction(timesheet.id, 'rejected')}
+                                    >
+                                      Reject
+                                    </Button>
+                                  </div>
+                                )}
+                                {timesheet.status !== 'pending' && (
+                                  <p className="text-sm pt-2">
+                                    Status: {' '}
+                                    {timesheet.status === 'approved' ? (
+                                      <span className="text-green-600 font-medium">Approved</span>
+                                    ) : (
+                                      <span className="text-red-600 font-medium">Rejected</span>
+                                    )}
+                                  </p>
+                                )}
+                              </div>
+                            </PopoverContent>
+                          </Popover>
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  ) : (
+                    <TableRow>
+                      <TableCell colSpan={4} className="text-center py-4">
+                        No pending timesheets to review
+                      </TableCell>
+                    </TableRow>
+                  )}
                 </TableBody>
               </Table>
             </CardContent>
+            <CardFooter>
+              <Link to="/timesheets">
+                <Button variant="outline" size="sm">
+                  View all timesheets
+                </Button>
+              </Link>
+            </CardFooter>
           </Card>
         )}
       </div>
