@@ -62,6 +62,8 @@ const EventsPage = () => {
     UserRole.COMMITTEE
   ].includes(user?.role as UserRole);
 
+  const canEditEvents = user?.role === UserRole.ADMIN || user?.role === UserRole.SCT;
+
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
@@ -243,6 +245,14 @@ const EventsPage = () => {
                         <span className="text-xs px-2 py-1 bg-primary/10 text-primary rounded-full">
                           {(event as any).society?.name || 'Unknown Society'}
                         </span>
+                      </div>
+                    )}
+
+                    {canEditEvents && (
+                      <div className="mt-4">
+                        <Button variant="outline" size="sm" onClick={() => {/* Add edit event logic here */}}>
+                          Edit Event
+                        </Button>
                       </div>
                     )}
                   </div>
