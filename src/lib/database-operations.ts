@@ -485,8 +485,7 @@ type TicketStatusCount = {
 
 export async function getTicketsByStatus(branchId?: number, managerId?: string): Promise<TicketStatusCount[]> {
   try {
-    type TicketsQueryType = ReturnType<typeof supabase.from<any>>;
-    const baseQuery: TicketsQueryType = supabase.from('tickets');
+    const baseQuery = supabase.from('tickets');
     
     let query = baseQuery.select('status');
     
@@ -569,8 +568,7 @@ export async function getTicketVolumeByDate(days = 7, branchId?: number, manager
     const startDate = new Date();
     startDate.setDate(today.getDate() - days);
     
-    type TicketsQueryType = ReturnType<typeof supabase.from<any>>;
-    const baseQuery: TicketsQueryType = supabase.from('tickets');
+    const baseQuery = supabase.from('tickets');
     
     let query = baseQuery.select('created_at')
       .gte('created_at', startDate.toISOString())
@@ -657,8 +655,7 @@ type TicketSolver = {
 
 export async function getTopTicketSolvers(limit = 5, branchId?: number, managerId?: string): Promise<TicketSolver[]> {
   try {
-    type TicketsQueryType = ReturnType<typeof supabase.from<any>>;
-    const baseQuery: TicketsQueryType = supabase.from('tickets');
+    const baseQuery = supabase.from('tickets');
     
     let query = baseQuery.select('assigned_to, status');
     

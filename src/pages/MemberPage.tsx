@@ -38,6 +38,8 @@ interface SocietyMember {
   user_id: string;
   flat_number: string;
   member_type: string;
+  phone: string;       // Added required property
+  status: string;      // Added required property
   auth_users: {
     name: string;
     email: string;
