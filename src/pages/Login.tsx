@@ -42,6 +42,7 @@ const Login = () => {
       if (success) {
         // Login successful - navigation will be handled in AuthContext
         console.log("Login successful via AuthContext");
+        toast.success('Login successful');
       } else {
         // If regular login failed, try society member login
         console.log("Regular login failed, trying society member login");
@@ -49,6 +50,7 @@ const Login = () => {
         
         if (societyMemberLoginSuccess) {
           console.log("Society member login successful");
+          toast.success('Login successful as society member');
           // Refresh the page to update the auth state
           window.location.href = '/dashboard';
         } else {

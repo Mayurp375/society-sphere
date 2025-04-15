@@ -1,4 +1,3 @@
-
 import { supabase } from '@/integrations/supabase/client';
 import type { 
   FamilyMember, 
@@ -486,21 +485,18 @@ type TicketStatusCount = {
 
 export async function getTicketsByStatus(branchId?: number, managerId?: string): Promise<TicketStatusCount[]> {
   try {
-    // Create a simple query without chaining to avoid deep type instantiation
     const query = supabase.from('tickets');
     
-    // Use type assertion to avoid TypeScript recursion
     const selectQuery = query.select('status') as any;
     
-    // Apply filters conditionally
     let filteredQuery = selectQuery;
+    
     if (branchId) {
       filteredQuery = filteredQuery.eq('branch_id', branchId);
     } else if (managerId) {
       filteredQuery = filteredQuery.eq('manager_id', managerId);
     }
     
-    // Execute the query
     const { data: tickets, error } = await filteredQuery;
     
     if (error) {
@@ -549,25 +545,20 @@ export async function getTicketVolumeByDate(days = 7, branchId?: number, manager
     const startDate = new Date();
     startDate.setDate(today.getDate() - days);
     
-    // Create a simple query without chaining to avoid deep type instantiation
     const query = supabase.from('tickets');
     
-    // Use type assertion to avoid TypeScript recursion
     const selectQuery = query.select('created_at') as any;
     
-    // Build the query with date filters
     let filteredQuery = selectQuery
       .gte('created_at', startDate.toISOString())
       .lte('created_at', today.toISOString());
     
-    // Apply additional filters conditionally
     if (branchId) {
       filteredQuery = filteredQuery.eq('branch_id', branchId);
     } else if (managerId) {
       filteredQuery = filteredQuery.eq('manager_id', managerId);
     }
     
-    // Execute the query
     const { data: tickets, error } = await filteredQuery;
     
     if (error) {
@@ -612,19 +603,21 @@ export async function getTicketVolumeByDate(days = 7, branchId?: number, manager
 
 export async function getTopTicketSolvers(limit = 5, branchId?: number, managerId?: string) {
   try {
-    let query = supabase
-      .from('tickets')
-      .select('assigned_to, status');
+    const query = supabase.from('tickets');
+    
+    const selectQuery = query.select('assigned_to, status') as any;
+    
+    let filteredQuery = selectQuery;
     
     if (branchId) {
-      query = query.eq('branch_id', branchId);
+      filteredQuery = filteredQuery.eq('branch_id', branchId);
     } else if (managerId) {
-      query = query.eq('manager_id', managerId);
+      filteredQuery = filteredQuery.eq('manager_id', managerId);
     }
     
-    query = query.eq('status', 'resolved');
+    filteredQuery = filteredQuery.eq('status', 'resolved');
     
-    const { data: tickets, error: ticketsError } = await query;
+    const { data: tickets, error: ticketsError } = await filteredQuery;
     
     if (ticketsError) {
       console.error('Error fetching tickets for solvers:', ticketsError);
