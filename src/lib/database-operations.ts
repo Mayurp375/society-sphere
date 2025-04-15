@@ -562,10 +562,9 @@ export async function getTicketVolumeByDate(days = 7, branchId?: number, manager
     const startDate = new Date();
     startDate.setDate(today.getDate() - days);
     
-    const ticketsTable = supabase.from('tickets');
-    let query = ticketsTable.select('created_at');
-    
-    query = query
+    let query = supabase
+      .from('tickets')
+      .select('created_at')
       .gte('created_at', startDate.toISOString())
       .lte('created_at', today.toISOString());
     
@@ -646,8 +645,9 @@ type TicketSolver = {
 
 export async function getTopTicketSolvers(limit = 5, branchId?: number, managerId?: string): Promise<TicketSolver[]> {
   try {
-    const ticketsTable = supabase.from('tickets');
-    let query = ticketsTable.select('assigned_to, status');
+    let query = supabase
+      .from('tickets')
+      .select('assigned_to, status');
     
     if (branchId) {
       const { data: tableInfo, error: tableError } = await supabase
@@ -686,7 +686,8 @@ export async function getTopTicketSolvers(limit = 5, branchId?: number, managerI
     
     const solverCounts: Record<string, number> = {};
     if (tickets) {
-      tickets.forEach((ticket: { assigned_to: string | null; status: string }) => {
+      type TicketType = { assigned_to: string | null; status: string };
+      tickets.forEach((ticket: TicketType) => {
         if (ticket.assigned_to) {
           solverCounts[ticket.assigned_to] = (solverCounts[ticket.assigned_to] || 0) + 1;
         }
@@ -806,5 +807,91 @@ export async function loginSocietyMember(email: string, password: string) {
   } catch (error) {
     console.error("Error in loginSocietyMember:", error);
     return false;
+  }
+}
+
+export async function memberLogin(email: string, password: string = 'Pass@123') {
+  try {
+    const { data: memberData, error: memberError } = await supabase
+      .from('society_members')
+      .select('*, societies(id, name, branch_id)')
+      .ilike('email', email.trim().toLowerCase())
+      .single();
+      
+    if (memberError) {
+      console.error('Error finding member:', memberError);
+      return { success: false, message: 'Member not found with this email' };
+    }
+    
+    if (!memberData.auth_user_id) {
+      const { data: newUser, error: createError } = await supabase
+        .from('auth_users')
+        .insert({
+          email: email.trim().toLowerCase(),
+          name: memberData.flat_owner_name || memberData.tenant_name || `Member ${memberData.flat_number}`,
+          password: password,
+          role: memberData.member_type === 'committee' ? 'COMMITTEE' : 
+                memberData.member_type === 'sct' ? 'SCT' : 'MEMBER',
+          active: true
+        })
+        .select()
+        .single();
+        
+      if (createError) {
+        console.error('Error creating auth user:', createError);
+        return { success: false, message: 'Failed to create user account' };
+      }
+      
+      const { error: updateError } = await supabase
+        .from('society_members')
+        .update({ auth_user_id: newUser.id })
+        .eq('id', memberData.id);
+        
+      if (updateError) {
+        console.error('Error linking user to member:', updateError);
+      }
+      
+      memberData.auth_user_id = newUser.id;
+    }
+    
+    const { data: userData, error: userError } = await supabase
+      .from('auth_users')
+      .select('*')
+      .eq('id', memberData.auth_user_id)
+      .single();
+      
+    if (userError) {
+      console.error('Error fetching user data:', userError);
+      return { success: false, message: 'Failed to retrieve user data' };
+    }
+    
+    if (userData.password !== password) {
+      return { success: false, message: 'Invalid password' };
+    }
+    
+    let role = 'MEMBER';
+    if (memberData.member_type === 'committee') {
+      role = 'COMMITTEE';
+    } else if (memberData.member_type === 'sct') {
+      role = 'SCT';
+    }
+    
+    const userInfo = {
+      id: userData.id,
+      userId: userData.email,
+      name: memberData.flat_owner_name || memberData.tenant_name || `Member ${memberData.flat_number}`,
+      role: role,
+      branchId: memberData.societies?.branch_id || null,
+      societyId: memberData.society_id,
+      flatNumber: memberData.flat_number,
+      memberType: memberData.member_type,
+    };
+    
+    localStorage.setItem('user', JSON.stringify(userInfo));
+    
+    return { success: true, user: userInfo };
+  } catch (error) {
+    console.error('Error in memberLogin:', error);
+    return { success: false, message: 'An unexpected error occurred' };
   }
 }
