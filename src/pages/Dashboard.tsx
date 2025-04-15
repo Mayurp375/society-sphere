@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/lib/types';
@@ -13,8 +12,9 @@ import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar } from 'recharts';
 import { getTicketsByStatus, getTicketVolumeByDate, getTopTicketSolvers, getQAScores } from '@/lib/database-operations';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
-import { Button } from '@/components/ui/button';
 import { format } from 'date-fns';
+import { Button } from '@/components/ui/button';
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 const Dashboard = () => {
   const { user } = useAuth();
@@ -133,7 +133,6 @@ const Dashboard = () => {
 
         if (isAdminOrManager) {
           try {
-            // Get branch managers for top ticket solvers
             const { data: managers, error: managersError } = await supabase
               .from('auth_users')
               .select('id, name')
@@ -146,31 +145,26 @@ const Dashboard = () => {
               setBranchManagers(managers || []);
             }
 
-            // Get tickets by status using the function from database-operations
             const statusData = await getTicketsByStatus(user.branchId);
             if (statusData) {
               setTicketsByStatus(statusData);
             }
 
-            // Get ticket volume data using the function from database-operations
             const volumeData = await getTicketVolumeByDate(7, user.branchId);
             if (volumeData) {
               setTicketVolume(volumeData);
             }
 
-            // Get top solvers data using the function from database-operations
             const solversData = await getTopTicketSolvers(5, user.branchId);
             if (solversData) {
               setTopTicketSolvers(solversData);
             } else if (managers && managers.length > 0) {
-              // If no solver data from API, use branch managers
               const managerSolvers = managers.map((manager, index) => ({
                 name: manager.name,
-                count: Math.floor(Math.random() * 100) + 150 - (index * 15) // Just for demo
+                count: Math.floor(Math.random() * 100) + 150 - (index * 15)
               }));
               setTopTicketSolvers(managerSolvers);
             } else {
-              // Fallback data if API call fails and no managers
               setTopTicketSolvers([
                 { name: 'Ava Gilbert', count: 222 },
                 { name: 'Tobias Merritt', count: 201 },
@@ -180,7 +174,6 @@ const Dashboard = () => {
               ]);
             }
 
-            // Set QA scores (sample data for now)
             setQAScores([
               { name: 'Team Average', score: 88 },
               { name: 'Ava Gilbert', score: 91 },
@@ -220,6 +213,10 @@ const Dashboard = () => {
     
     return () => clearInterval(timer);
   }, []);
+
+  const handleTimesheetAction = (id: string, action: 'approve' | 'reject') => {
+    console.log(`Timesheet ${id} ${action}d`);
+  };
 
   return (
     <PageLayout title="Dashboard" icon={<Home className="h-6 w-6" />}>
@@ -331,9 +328,7 @@ const Dashboard = () => {
                   <TableRow>
                     <TableHead>Manager</TableHead>
                     <TableHead>Date</TableHead>
-                    <TableHead>Pending</TableHead>
-                    <TableHead>Approved</TableHead>
-                    <TableHead>Reject</TableHead>
+                    <TableHead>Status</TableHead>
                     <TableHead>Actions</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -341,37 +336,95 @@ const Dashboard = () => {
                   <TableRow>
                     <TableCell>John Doe</TableCell>
                     <TableCell>{format(new Date(), 'MMM dd, yyyy')}</TableCell>
-                    <TableCell>5</TableCell>
-                    <TableCell>10</TableCell>
-                    <TableCell>2</TableCell>
                     <TableCell>
-                      <Button variant="outline" size="sm" className="text-primary">
-                        <CheckCircle className="h-4 w-4 mr-1" /> Review
-                      </Button>
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800">
+                        Pending
+                      </span>
+                    </TableCell>
+                    <TableCell>
+                      <Popover>
+                        <PopoverTrigger asChild>
+                          <Button variant="outline" size="sm" className="text-primary">
+                            <CheckCircle className="h-4 w-4 mr-1" /> Review
+                          </Button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-80">
+                          <div className="space-y-2">
+                            <h4 className="font-medium">Review Timesheet</h4>
+                            <p className="text-sm text-muted-foreground">Date: {format(new Date(), 'MMM dd, yyyy')}</p>
+                            <p className="text-sm text-muted-foreground">Hours worked: 8</p>
+                            <div className="flex space-x-2 pt-2">
+                              <Button 
+                                variant="success" 
+                                size="sm"
+                                onClick={() => handleTimesheetAction("1", "approve")}
+                              >
+                                Approve
+                              </Button>
+                              <Button 
+                                variant="destructive" 
+                                size="sm"
+                                onClick={() => handleTimesheetAction("1", "reject")}
+                              >
+                                Reject
+                              </Button>
+                            </div>
+                          </div>
+                        </PopoverContent>
+                      </Popover>
                     </TableCell>
                   </TableRow>
                   <TableRow>
                     <TableCell>Jane Smith</TableCell>
                     <TableCell>{format(new Date(Date.now() - 86400000), 'MMM dd, yyyy')}</TableCell>
-                    <TableCell>3</TableCell>
-                    <TableCell>8</TableCell>
-                    <TableCell>1</TableCell>
                     <TableCell>
-                      <Button variant="outline" size="sm" className="text-primary">
-                        <CheckCircle className="h-4 w-4 mr-1" /> Review
-                      </Button>
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                        Approved
+                      </span>
+                    </TableCell>
+                    <TableCell>
+                      <Popover>
+                        <PopoverTrigger asChild>
+                          <Button variant="outline" size="sm" className="text-primary">
+                            <CheckCircle className="h-4 w-4 mr-1" /> Review
+                          </Button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-80">
+                          <div className="space-y-2">
+                            <h4 className="font-medium">Review Timesheet</h4>
+                            <p className="text-sm text-muted-foreground">Date: {format(new Date(Date.now() - 86400000), 'MMM dd, yyyy')}</p>
+                            <p className="text-sm text-muted-foreground">Hours worked: 7.5</p>
+                            <p className="text-sm text-muted-foreground">Status: <span className="text-green-600 font-medium">Approved</span></p>
+                          </div>
+                        </PopoverContent>
+                      </Popover>
                     </TableCell>
                   </TableRow>
                   <TableRow>
                     <TableCell>Alice Johnson</TableCell>
                     <TableCell>{format(new Date(Date.now() - 86400000 * 2), 'MMM dd, yyyy')}</TableCell>
-                    <TableCell>7</TableCell>
-                    <TableCell>12</TableCell>
-                    <TableCell>0</TableCell>
                     <TableCell>
-                      <Button variant="outline" size="sm" className="text-primary">
-                        <CheckCircle className="h-4 w-4 mr-1" /> Review
-                      </Button>
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
+                        Rejected
+                      </span>
+                    </TableCell>
+                    <TableCell>
+                      <Popover>
+                        <PopoverTrigger asChild>
+                          <Button variant="outline" size="sm" className="text-primary">
+                            <CheckCircle className="h-4 w-4 mr-1" /> Review
+                          </Button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-80">
+                          <div className="space-y-2">
+                            <h4 className="font-medium">Review Timesheet</h4>
+                            <p className="text-sm text-muted-foreground">Date: {format(new Date(Date.now() - 86400000 * 2), 'MMM dd, yyyy')}</p>
+                            <p className="text-sm text-muted-foreground">Hours worked: 9</p>
+                            <p className="text-sm text-muted-foreground">Status: <span className="text-red-600 font-medium">Rejected</span></p>
+                            <p className="text-sm text-muted-foreground">Reason: Exceeds daily limit</p>
+                          </div>
+                        </PopoverContent>
+                      </Popover>
                     </TableCell>
                   </TableRow>
                 </TableBody>

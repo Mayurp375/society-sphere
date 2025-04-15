@@ -1,6 +1,6 @@
 
 import { useState, useEffect } from 'react';
-import { Calendar, FileCheck, FileX, CheckCircle } from 'lucide-react';
+import { Calendar, FileCheck, FileX, CheckCircle, Clock } from 'lucide-react';
 import {
   Card,
   CardContent,
@@ -16,6 +16,8 @@ import { UserRole } from '@/lib/types';
 import { format, parseISO } from 'date-fns';
 import { Timesheet } from '@/lib/database.types';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 
 interface TimesheetHistoryProps {
   refreshTrigger: number;
@@ -161,33 +163,91 @@ const TimesheetHistory = ({ refreshTrigger }: TimesheetHistoryProps) => {
                     : 'Unknown'}
                 </TableCell>
                 <TableCell>
-                  {isAdmin && timesheet.status === 'pending' && (
-                    <div className="flex gap-2">
-                      <Button 
-                        variant="outline" 
-                        size="sm" 
-                        className="text-green-600" 
-                        onClick={() => handleApprove(timesheet.id)}
-                      >
-                        <FileCheck className="h-4 w-4 mr-1" />
-                        Approve
-                      </Button>
-                      <Button 
-                        variant="outline" 
-                        size="sm" 
-                        className="text-destructive" 
-                        onClick={() => handleReject(timesheet.id)}
-                      >
-                        <FileX className="h-4 w-4 mr-1" />
-                        Reject
-                      </Button>
-                    </div>
-                  )}
-                  {!isAdmin && (
-                    <Button variant="outline" size="sm" className="text-primary">
-                      <CheckCircle className="h-4 w-4 mr-1" />
-                      View
-                    </Button>
+                  {isAdmin && timesheet.status === 'pending' ? (
+                    <Popover>
+                      <PopoverTrigger asChild>
+                        <Button variant="outline" size="sm" className="text-primary">
+                          <CheckCircle className="h-4 w-4 mr-1" />
+                          Review
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-80">
+                        <div className="space-y-2">
+                          <h4 className="font-medium">Review Timesheet</h4>
+                          <p className="text-sm">Date: {format(parseISO(timesheet.date), 'MMMM d, yyyy')}</p>
+                          <p className="text-sm">Hours worked: {timesheet.hours_worked}</p>
+                          <p className="text-sm">Tasks completed: {timesheet.tasks_completed}</p>
+                          {timesheet.comments && (
+                            <p className="text-sm">Comments: {timesheet.comments}</p>
+                          )}
+                          <div className="flex space-x-2 pt-2">
+                            <Button 
+                              variant="success" 
+                              size="sm"
+                              onClick={() => handleApprove(timesheet.id)}
+                            >
+                              <FileCheck className="h-4 w-4 mr-1" />
+                              Approve
+                            </Button>
+                            <AlertDialog>
+                              <AlertDialogTrigger asChild>
+                                <Button 
+                                  variant="destructive" 
+                                  size="sm"
+                                >
+                                  <FileX className="h-4 w-4 mr-1" />
+                                  Reject
+                                </Button>
+                              </AlertDialogTrigger>
+                              <AlertDialogContent>
+                                <AlertDialogHeader>
+                                  <AlertDialogTitle>Reject Timesheet</AlertDialogTitle>
+                                  <AlertDialogDescription>
+                                    Are you sure you want to reject this timesheet entry?
+                                  </AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                  <AlertDialogAction onClick={() => handleReject(timesheet.id)}>
+                                    Reject
+                                  </AlertDialogAction>
+                                </AlertDialogFooter>
+                              </AlertDialogContent>
+                            </AlertDialog>
+                          </div>
+                        </div>
+                      </PopoverContent>
+                    </Popover>
+                  ) : (
+                    <Popover>
+                      <PopoverTrigger asChild>
+                        <Button variant="outline" size="sm" className="text-primary">
+                          <Clock className="h-4 w-4 mr-1" />
+                          View
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-80">
+                        <div className="space-y-2">
+                          <h4 className="font-medium">Timesheet Details</h4>
+                          <p className="text-sm">Date: {format(parseISO(timesheet.date), 'MMMM d, yyyy')}</p>
+                          <p className="text-sm">Hours worked: {timesheet.hours_worked}</p>
+                          <p className="text-sm">Tasks completed: {timesheet.tasks_completed}</p>
+                          {timesheet.comments && (
+                            <p className="text-sm">Comments: {timesheet.comments}</p>
+                          )}
+                          <p className="text-sm">
+                            Status: {' '}
+                            {timesheet.status === 'approved' ? (
+                              <span className="text-green-600 font-medium">Approved</span>
+                            ) : timesheet.status === 'rejected' ? (
+                              <span className="text-red-600 font-medium">Rejected</span>
+                            ) : (
+                              <span className="text-amber-600 font-medium">Pending</span>
+                            )}
+                          </p>
+                        </div>
+                      </PopoverContent>
+                    </Popover>
                   )}
                 </TableCell>
               </TableRow>
