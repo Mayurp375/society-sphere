@@ -303,16 +303,16 @@ export async function getExpiringAMCs(days: number = 15): Promise<AnnualMaintena
     const threshold = new Date();
     threshold.setDate(today.getDate() + days);
     
-    let query = supabase
+    const query = supabase
       .from('annual_maintenance_contracts')
       .select('*')
       .eq('status', 'active');
     
-    query = query.lt('end_date', threshold.toISOString());
-    query = query.gte('end_date', today.toISOString());
-    query = query.order('end_date', { ascending: true });
+    const queryWithEndDateLt = (query as any).lt('end_date', threshold.toISOString());
+    const queryWithEndDateGte = (queryWithEndDateLt as any).gte('end_date', today.toISOString());
+    const queryWithOrder = (queryWithEndDateGte as any).order('end_date', { ascending: true });
       
-    const { data, error } = await query;
+    const { data, error } = await queryWithOrder;
       
     if (error) {
       console.error('Error fetching expiring AMCs:', error);
@@ -362,11 +362,14 @@ export async function addAnnualMaintenanceContract(amc: Omit<AnnualMaintenanceCo
 
 export async function updateAnnualMaintenanceContract(id: string, updateData: Partial<AnnualMaintenanceContract>): DatabaseResult<AnnualMaintenanceContract> {
   try {
-    const { data, error } = await (supabase
+    const query = supabase
       .from('annual_maintenance_contracts')
-      .update(updateData)
-      .eq('id', id)
-      .select() as any);
+      .update(updateData);
+      
+    const queryWithId = (query as any).eq('id', id);
+    const queryWithSelect = (queryWithId as any).select();
+    
+    const { data, error } = await queryWithSelect;
       
     if (error) {
       console.error('Error updating AMC:', error);
@@ -564,7 +567,7 @@ export async function getTicketVolumeByDate(days = 7, branchId?: number, manager
     const startDate = new Date();
     startDate.setDate(today.getDate() - days);
     
-    let query = supabase.from('tickets');
+    let baseQuery = supabase.from('tickets');
     
     if (branchId) {
       try {
@@ -574,7 +577,7 @@ export async function getTicketVolumeByDate(days = 7, branchId?: number, manager
           .limit(1);
           
         if (!tableError && tableInfo && tableInfo.length > 0 && 'branch_id' in tableInfo[0]) {
-          query = query.eq('branch_id', branchId);
+          baseQuery = (baseQuery as any).eq('branch_id', branchId);
         }
       } catch (error) {
         console.error('Error checking tickets table schema:', error);
@@ -589,19 +592,20 @@ export async function getTicketVolumeByDate(days = 7, branchId?: number, manager
           .limit(1);
           
         if (!tableError && tableInfo && tableInfo.length > 0 && 'manager_id' in tableInfo[0]) {
-          query = query.eq('manager_id', managerId);
+          baseQuery = (baseQuery as any).eq('manager_id', managerId);
         } else {
-          query = query.eq('assigned_to', managerId);
+          baseQuery = (baseQuery as any).eq('assigned_to', managerId);
         }
       } catch (error) {
         console.error('Error checking tickets table schema:', error);
       }
     }
     
-    const { data: tickets, error } = await query
-      .select('created_at')
-      .gte('created_at', startDate.toISOString())
-      .lte('created_at', today.toISOString());
+    const selectQuery = (baseQuery as any).select('created_at');
+    const gteQuery = (selectQuery as any).gte('created_at', startDate.toISOString());
+    const lteQuery = (gteQuery as any).lte('created_at', today.toISOString());
+    
+    const { data: tickets, error } = await lteQuery;
     
     if (error) {
       console.error('Error fetching ticket volume:', error);
