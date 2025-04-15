@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { Clock, Calendar, FileText, FileClock, BellRing } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -8,7 +7,7 @@ import TimesheetForm from '@/components/timesheet/TimesheetForm';
 import TimesheetHistory from '@/components/timesheet/TimesheetHistory';
 import AttendanceHistory from '@/components/timesheet/AttendanceHistory';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/Button'; // Updated to use correct casing
+import { Button } from '@/components/ui/button'; // Updated to use correct casing
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/lib/types';
 import { supabase } from '@/integrations/supabase/client';
