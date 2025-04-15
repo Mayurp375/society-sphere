@@ -566,8 +566,9 @@ export async function getTicketVolumeByDate(days = 7, branchId?: number, manager
     const startDate = new Date();
     startDate.setDate(today.getDate() - days);
     
-    // Create base query
-    const selectQuery = supabase.from('tickets').select('created_at');
+    // Create base query without type assertions
+    const baseQuery = supabase.from('tickets');
+    const selectQuery = baseQuery.select('created_at');
     
     // Apply date range filter
     let filteredQuery = selectQuery
@@ -648,10 +649,16 @@ export async function getTicketVolumeByDate(days = 7, branchId?: number, manager
   }
 }
 
-export async function getTopTicketSolvers(limit = 5, branchId?: number, managerId?: string) {
+type TicketSolver = {
+  name: string;
+  count: number;
+};
+
+export async function getTopTicketSolvers(limit = 5, branchId?: number, managerId?: string): Promise<TicketSolver[]> {
   try {
-    // Create base query
-    const selectQuery = supabase.from('tickets').select('assigned_to, status');
+    // Create base query without type assertions
+    const baseQuery = supabase.from('tickets');
+    const selectQuery = baseQuery.select('assigned_to, status');
     
     // Start with the basic query
     let filteredQuery = selectQuery;
