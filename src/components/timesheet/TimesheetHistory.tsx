@@ -1,6 +1,6 @@
 
 import { useState, useEffect } from 'react';
-import { Calendar, FileCheck, FileX } from 'lucide-react';
+import { Calendar, FileCheck, FileX, CheckCircle } from 'lucide-react';
 import {
   Card,
   CardContent,
@@ -15,6 +15,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/lib/types';
 import { format, parseISO } from 'date-fns';
 import { Timesheet } from '@/lib/database.types';
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
 
 interface TimesheetHistoryProps {
   refreshTrigger: number;
@@ -136,67 +137,63 @@ const TimesheetHistory = ({ refreshTrigger }: TimesheetHistoryProps) => {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <div className="space-y-4">
-          {timesheets.map((timesheet) => (
-            <div 
-              key={timesheet.id} 
-              className="border rounded-lg p-4 space-y-2"
-            >
-              <div className="flex justify-between items-start">
-                <div>
-                  <h4 className="font-medium">
-                    {format(parseISO(timesheet.date), 'MMMM d, yyyy')}
-                  </h4>
-                </div>
-                {getStatusBadge(timesheet.status)}
-              </div>
-              
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <span className="text-sm text-muted-foreground">Hours:</span>
-                  <p>{timesheet.hours_worked}</p>
-                </div>
-                
-                <div>
-                  <span className="text-sm text-muted-foreground">Submitted:</span>
-                  <p>
-                    {timesheet.created_at
-                      ? format(parseISO(timesheet.created_at), 'MMM d, h:mm a')
-                      : 'Unknown'}
-                  </p>
-                </div>
-              </div>
-              
-              <div>
-                <span className="text-sm text-muted-foreground">Tasks:</span>
-                <p className="whitespace-pre-line mt-1">{timesheet.tasks_completed}</p>
-              </div>
-              
-              {isAdmin && timesheet.status === 'pending' && (
-                <div className="flex gap-2 mt-4">
-                  <Button 
-                    variant="outline" 
-                    size="sm" 
-                    className="text-green-600" 
-                    onClick={() => handleApprove(timesheet.id)}
-                  >
-                    <FileCheck className="h-4 w-4 mr-2" />
-                    Approve
-                  </Button>
-                  <Button 
-                    variant="outline" 
-                    size="sm" 
-                    className="text-destructive" 
-                    onClick={() => handleReject(timesheet.id)}
-                  >
-                    <FileX className="h-4 w-4 mr-2" />
-                    Reject
-                  </Button>
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Date</TableHead>
+              <TableHead>Hours</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead>Submitted</TableHead>
+              <TableHead>Actions</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {timesheets.map((timesheet) => (
+              <TableRow key={timesheet.id}>
+                <TableCell className="font-medium">
+                  {format(parseISO(timesheet.date), 'MMMM d, yyyy')}
+                </TableCell>
+                <TableCell>{timesheet.hours_worked}</TableCell>
+                <TableCell>{getStatusBadge(timesheet.status)}</TableCell>
+                <TableCell>
+                  {timesheet.created_at
+                    ? format(parseISO(timesheet.created_at), 'MMM d, h:mm a')
+                    : 'Unknown'}
+                </TableCell>
+                <TableCell>
+                  {isAdmin && timesheet.status === 'pending' && (
+                    <div className="flex gap-2">
+                      <Button 
+                        variant="outline" 
+                        size="sm" 
+                        className="text-green-600" 
+                        onClick={() => handleApprove(timesheet.id)}
+                      >
+                        <FileCheck className="h-4 w-4 mr-1" />
+                        Approve
+                      </Button>
+                      <Button 
+                        variant="outline" 
+                        size="sm" 
+                        className="text-destructive" 
+                        onClick={() => handleReject(timesheet.id)}
+                      >
+                        <FileX className="h-4 w-4 mr-1" />
+                        Reject
+                      </Button>
+                    </div>
+                  )}
+                  {!isAdmin && (
+                    <Button variant="outline" size="sm" className="text-primary">
+                      <CheckCircle className="h-4 w-4 mr-1" />
+                      View
+                    </Button>
+                  )}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
       </CardContent>
     </Card>
   );

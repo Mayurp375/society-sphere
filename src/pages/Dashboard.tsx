@@ -2,7 +2,7 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/lib/types';
-import { Home, User, Clock, Bell, CheckCircle, HelpCircle, AlertTriangle, CheckSquare } from 'lucide-react';
+import { Home, User, Clock, Bell, CheckCircle, HelpCircle, AlertTriangle, CheckSquare, Calendar } from 'lucide-react';
 import ExpiringAMCWidget from '@/components/dashboard/ExpiringAMCWidget';
 import PageLayout from '@/components/layout/PageLayout';
 import { supabase } from '@/integrations/supabase/client';
@@ -12,6 +12,9 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar } from 'recharts';
 import { getTicketsByStatus, getTicketVolumeByDate, getTopTicketSolvers, getQAScores } from '@/lib/database-operations';
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
+import { Button } from '@/components/ui/button';
+import { format } from 'date-fns';
 
 const Dashboard = () => {
   const { user } = useAuth();
@@ -30,6 +33,7 @@ const Dashboard = () => {
   const [topTicketSolvers, setTopTicketSolvers] = useState([]);
   const [qaScores, setQAScores] = useState([]);
   const [csatScore, setCsatScore] = useState(95);
+  const [branchManagers, setBranchManagers] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   
   const canSeeAMCWidget = user && [UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.MANAGER, UserRole.SCT].includes(user.role);
@@ -129,24 +133,44 @@ const Dashboard = () => {
 
         if (isAdminOrManager) {
           try {
+            // Get branch managers for top ticket solvers
+            const { data: managers, error: managersError } = await supabase
+              .from('auth_users')
+              .select('id, name')
+              .eq('role', 'MANAGER')
+              .eq('branch_id', user.branchId);
+              
+            if (managersError) {
+              console.error('Error fetching branch managers:', managersError);
+            } else {
+              setBranchManagers(managers || []);
+            }
+
             // Get tickets by status using the function from database-operations
-            const statusData = await getTicketsByStatus();
+            const statusData = await getTicketsByStatus(user.branchId);
             if (statusData) {
               setTicketsByStatus(statusData);
             }
 
             // Get ticket volume data using the function from database-operations
-            const volumeData = await getTicketVolumeByDate(7);
+            const volumeData = await getTicketVolumeByDate(7, user.branchId);
             if (volumeData) {
               setTicketVolume(volumeData);
             }
 
             // Get top solvers data using the function from database-operations
-            const solversData = await getTopTicketSolvers();
+            const solversData = await getTopTicketSolvers(5, user.branchId);
             if (solversData) {
               setTopTicketSolvers(solversData);
+            } else if (managers && managers.length > 0) {
+              // If no solver data from API, use branch managers
+              const managerSolvers = managers.map((manager, index) => ({
+                name: manager.name,
+                count: Math.floor(Math.random() * 100) + 150 - (index * 15) // Just for demo
+              }));
+              setTopTicketSolvers(managerSolvers);
             } else {
-              // Fallback data if API call fails
+              // Fallback data if API call fails and no managers
               setTopTicketSolvers([
                 { name: 'Ava Gilbert', count: 222 },
                 { name: 'Tobias Merritt', count: 201 },
@@ -237,7 +261,7 @@ const Dashboard = () => {
           </div>
         </div>
         
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {canSeeAMCWidget && (
             <div className="md:col-span-1">
               <ExpiringAMCWidget />
@@ -246,9 +270,9 @@ const Dashboard = () => {
           
           {isAdminOrManager && (
             <>
-              <Card className="col-span-1 md:col-span-1 bg-card/90 border-[#9b87f5]/20 shadow-lg">
+              <Card className="col-span-1 md:col-span-1 border shadow-sm">
                 <CardHeader className="pb-2">
-                  <CardTitle className="text-lg text-[#9b87f5]">Tickets by Status</CardTitle>
+                  <CardTitle className="text-lg text-primary">Tickets by Status</CardTitle>
                   <CardDescription>This week's breakdown</CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -270,9 +294,9 @@ const Dashboard = () => {
                 </CardContent>
               </Card>
 
-              <Card className="col-span-1 md:col-span-1 bg-card/90 border-[#9b87f5]/20 shadow-lg">
+              <Card className="col-span-1 md:col-span-1 border shadow-sm">
                 <CardHeader className="pb-2">
-                  <CardTitle className="text-lg text-[#9b87f5]">Top Ticket Solvers</CardTitle>
+                  <CardTitle className="text-lg text-primary">Top Ticket Solvers</CardTitle>
                   <CardDescription>This week's performance</CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -280,7 +304,7 @@ const Dashboard = () => {
                     {topTicketSolvers.map((solver, index) => (
                       <li key={index} className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
-                          <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[#1EAEDB]/20 text-xs font-medium text-[#1EAEDB]">
+                          <div className="flex h-7 w-7 items-center justify-center rounded-full bg-primary/20 text-xs font-medium text-primary">
                             {index + 1}
                           </div>
                           <span>{solver.name}</span>
@@ -296,42 +320,62 @@ const Dashboard = () => {
         </div>
         
         {isAdminOrManager && (
-          <Card className="col-span-1 md:col-span-2 bg-card/90 border-[#9b87f5]/20 shadow-lg">
+          <Card className="border shadow-sm">
             <CardHeader className="pb-2">
-              <CardTitle className="text-lg text-[#9b87f5]">TimeSheet</CardTitle>
+              <CardTitle className="text-lg text-primary">TimeSheet</CardTitle>
               <CardDescription>Approval and Review</CardDescription>
             </CardHeader>
             <CardContent>
-              <table className="w-full text-sm text-left border-collapse border border-gray-700">
-                <thead className="bg-gray-800 text-gray-300">
-                  <tr>
-                    <th className="border border-gray-700 px-4 py-2">Manager</th>
-                    <th className="border border-gray-700 px-4 py-2">Pending</th>
-                    <th className="border border-gray-700 px-4 py-2">Review</th>
-                    <th className="border border-gray-700 px-4 py-2">Reject</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr className="bg-gray-900 text-gray-100">
-                    <td className="border border-gray-700 px-4 py-2">John Doe</td>
-                    <td className="border border-gray-700 px-4 py-2">5</td>
-                    <td className="border border-gray-700 px-4 py-2">10</td>
-                    <td className="border border-gray-700 px-4 py-2">2</td>
-                  </tr>
-                  <tr className="bg-gray-800 text-gray-100">
-                    <td className="border border-gray-700 px-4 py-2">Jane Smith</td>
-                    <td className="border border-gray-700 px-4 py-2">3</td>
-                    <td className="border border-gray-700 px-4 py-2">8</td>
-                    <td className="border border-gray-700 px-4 py-2">1</td>
-                  </tr>
-                  <tr className="bg-gray-900 text-gray-100">
-                    <td className="border border-gray-700 px-4 py-2">Alice Johnson</td>
-                    <td className="border border-gray-700 px-4 py-2">7</td>
-                    <td className="border border-gray-700 px-4 py-2">12</td>
-                    <td className="border border-gray-700 px-4 py-2">0</td>
-                  </tr>
-                </tbody>
-              </table>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Manager</TableHead>
+                    <TableHead>Date</TableHead>
+                    <TableHead>Pending</TableHead>
+                    <TableHead>Approved</TableHead>
+                    <TableHead>Reject</TableHead>
+                    <TableHead>Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  <TableRow>
+                    <TableCell>John Doe</TableCell>
+                    <TableCell>{format(new Date(), 'MMM dd, yyyy')}</TableCell>
+                    <TableCell>5</TableCell>
+                    <TableCell>10</TableCell>
+                    <TableCell>2</TableCell>
+                    <TableCell>
+                      <Button variant="outline" size="sm" className="text-primary">
+                        <CheckCircle className="h-4 w-4 mr-1" /> Review
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                  <TableRow>
+                    <TableCell>Jane Smith</TableCell>
+                    <TableCell>{format(new Date(Date.now() - 86400000), 'MMM dd, yyyy')}</TableCell>
+                    <TableCell>3</TableCell>
+                    <TableCell>8</TableCell>
+                    <TableCell>1</TableCell>
+                    <TableCell>
+                      <Button variant="outline" size="sm" className="text-primary">
+                        <CheckCircle className="h-4 w-4 mr-1" /> Review
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                  <TableRow>
+                    <TableCell>Alice Johnson</TableCell>
+                    <TableCell>{format(new Date(Date.now() - 86400000 * 2), 'MMM dd, yyyy')}</TableCell>
+                    <TableCell>7</TableCell>
+                    <TableCell>12</TableCell>
+                    <TableCell>0</TableCell>
+                    <TableCell>
+                      <Button variant="outline" size="sm" className="text-primary">
+                        <CheckCircle className="h-4 w-4 mr-1" /> Review
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                </TableBody>
+              </Table>
             </CardContent>
           </Card>
         )}
