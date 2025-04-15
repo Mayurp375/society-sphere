@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/lib/types';
@@ -128,92 +129,24 @@ const Dashboard = () => {
 
         if (isAdminOrManager) {
           try {
-            // Get tickets by status
-            const { data: statusData } = await supabase
-              .from('tickets')
-              .select('status');
-            
-            // Count tickets by status manually
-            const statusCounts = {
-              open: 0,
-              pending: 0,
-              resolved: 0,
-              closed: 0
-            };
-            
+            // Get tickets by status using the function from database-operations
+            const statusData = await getTicketsByStatus();
             if (statusData) {
-              statusData.forEach(ticket => {
-                const status = ticket.status.toLowerCase();
-                if (statusCounts.hasOwnProperty(status)) {
-                  statusCounts[status]++;
-                }
-              });
-              
-              const updatedTicketsByStatus = [
-                { status: 'Open', count: statusCounts.open, color: '#F97316' },
-                { status: 'Pending', count: statusCounts.pending, color: '#EAB308' },
-                { status: 'Resolved', count: statusCounts.resolved, color: '#22C55E' },
-                { status: 'Closed', count: statusCounts.closed, color: '#3B82F6' },
-              ];
-              
-              setTicketsByStatus(updatedTicketsByStatus);
+              setTicketsByStatus(statusData);
             }
 
-            // Get ticket volume data
-            const today = new Date();
-            const sevenDaysAgo = new Date();
-            sevenDaysAgo.setDate(today.getDate() - 7);
-            
-            const { data: volumeData } = await supabase
-              .from('tickets')
-              .select('created_at, id')
-              .gte('created_at', sevenDaysAgo.toISOString())
-              .lte('created_at', today.toISOString());
-
+            // Get ticket volume data using the function from database-operations
+            const volumeData = await getTicketVolumeByDate(7);
             if (volumeData) {
-              const volumeByDay = {};
-              for (let i = 0; i < 7; i++) {
-                const date = new Date();
-                date.setDate(today.getDate() - i);
-                const dateStr = date.toLocaleDateString('en-US', { month: 'numeric', day: 'numeric' });
-                volumeByDay[dateStr] = 0;
-              }
-
-              volumeData.forEach(ticket => {
-                const ticketDate = new Date(ticket.created_at);
-                const dateStr = ticketDate.toLocaleDateString('en-US', { month: 'numeric', day: 'numeric' });
-                if (volumeByDay[dateStr] !== undefined) {
-                  volumeByDay[dateStr]++;
-                }
-              });
-
-              const formattedVolumeData = Object.entries(volumeByDay).map(([date, tickets]) => ({
-                date,
-                tickets
-              })).reverse();
-
-              setTicketVolume(formattedVolumeData);
+              setTicketVolume(volumeData);
             }
 
-            // Get top solvers data
-            const { data: allTickets } = await supabase
-              .from('tickets')
-              .select('assigned_to, status');
-            
-            // Count tickets per solver
-            const solverCounts = {};
-            if (allTickets) {
-              allTickets.forEach(ticket => {
-                if (ticket.assigned_to && ticket.status === 'resolved') {
-                  solverCounts[ticket.assigned_to] = (solverCounts[ticket.assigned_to] || 0) + 1;
-                }
-              });
-            }
-            
-            // Get solver names from auth_users table
-            const solverIds = Object.keys(solverCounts);
-            
-            if (solverIds.length === 0) {
+            // Get top solvers data using the function from database-operations
+            const solversData = await getTopTicketSolvers();
+            if (solversData) {
+              setTopTicketSolvers(solversData);
+            } else {
+              // Fallback data if API call fails
               setTopTicketSolvers([
                 { name: 'Ava Gilbert', count: 222 },
                 { name: 'Tobias Merritt', count: 201 },
@@ -221,24 +154,6 @@ const Dashboard = () => {
                 { name: 'Marcus Chen', count: 175 },
                 { name: 'Sophia Williams', count: 163 },
               ]);
-            } else {
-              const { data: users } = await supabase
-                .from('auth_users')
-                .select('id, name')
-                .in('id', solverIds);
-              
-              // Create result array with names and counts
-              const result = solverIds.map(id => {
-                const user = users?.find(u => u.id === id);
-                return {
-                  name: user?.name || 'Unknown',
-                  count: solverCounts[id]
-                };
-              });
-              
-              // Sort by count descending and limit
-              result.sort((a, b) => b.count - a.count);
-              setTopTicketSolvers(result.slice(0, 5));
             }
 
             // Set QA scores (sample data for now)
@@ -322,70 +237,16 @@ const Dashboard = () => {
           </div>
         </div>
         
-        {isAdminOrManager ? (
-          <>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {canSeeAMCWidget && (
+            <div className="md:col-span-1">
+              <ExpiringAMCWidget />
             </div>
-            <Card className="col-span-1 md:col-span-2 bg-card/90 border-[#9b87f5]/20 shadow-lg" style={{ height: '5cm' }}>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-lg text-[#9b87f5]">TimeSheet</CardTitle>
-                <CardDescription>Approval and Review</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <table className="w-full text-sm text-left border-collapse border border-gray-700">
-                  <thead className="bg-gray-800 text-gray-300">
-                    <tr>
-                      <th className="border border-gray-700 px-4 py-2">Manager</th>
-                      <th className="border border-gray-700 px-4 py-2">Pending</th>
-                      <th className="border border-gray-700 px-4 py-2">Review</th>
-                      <th className="border border-gray-700 px-4 py-2">Reject</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr className="bg-gray-900 text-gray-100">
-                      <td className="border border-gray-700 px-4 py-2">John Doe</td>
-                      <td className="border border-gray-700 px-4 py-2">5</td>
-                      <td className="border border-gray-700 px-4 py-2">10</td>
-                      <td className="border border-gray-700 px-4 py-2">2</td>
-                    </tr>
-                    <tr className="bg-gray-800 text-gray-100">
-                      <td className="border border-gray-700 px-4 py-2">Jane Smith</td>
-                      <td className="border border-gray-700 px-4 py-2">3</td>
-                      <td className="border border-gray-700 px-4 py-2">8</td>
-                      <td className="border border-gray-700 px-4 py-2">1</td>
-                    </tr>
-                    <tr className="bg-gray-900 text-gray-100">
-                      <td className="border border-gray-700 px-4 py-2">Alice Johnson</td>
-                      <td className="border border-gray-700 px-4 py-2">7</td>
-                      <td className="border border-gray-700 px-4 py-2">12</td>
-                      <td className="border border-gray-700 px-4 py-2">0</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </CardContent>
-            </Card>
-            <div className="col-span-1 bg-card/90 border-[#9b87f5]/20 shadow-lg" style={{ width: '500px' }}>
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-lg text-[#9b87f5]">Top Ticket Solvers</CardTitle>
-                  <CardDescription>This week's performance</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <ul className="space-y-2">
-                    {topTicketSolvers.map((solver, index) => (
-                      <li key={index} className="flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[#1EAEDB]/20 text-xs font-medium text-[#1EAEDB]">
-                            {index + 1}
-                          </div>
-                          <span>{solver.name}</span>
-                        </div>
-                        <span className="font-medium">{solver.count}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </CardContent>
-              </div>
-            <Card className="col-span-1 md:col-span-2 bg-card/90 border-[#9b87f5]/20 shadow-lg" style={{ width: '500px' }}>
+          )}
+          
+          {isAdminOrManager && (
+            <>
+              <Card className="col-span-1 md:col-span-1 bg-card/90 border-[#9b87f5]/20 shadow-lg">
                 <CardHeader className="pb-2">
                   <CardTitle className="text-lg text-[#9b87f5]">Tickets by Status</CardTitle>
                   <CardDescription>This week's breakdown</CardDescription>
@@ -408,17 +269,71 @@ const Dashboard = () => {
                   </div>
                 </CardContent>
               </Card>
-          </>
-        ) : (
-          <>
-            {canSeeAMCWidget && (
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div className="md:col-span-1">
-                  <ExpiringAMCWidget />
-                </div>
-              </div>
-            )}
-          </>
+
+              <Card className="col-span-1 md:col-span-1 bg-card/90 border-[#9b87f5]/20 shadow-lg">
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-lg text-[#9b87f5]">Top Ticket Solvers</CardTitle>
+                  <CardDescription>This week's performance</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <ul className="space-y-2">
+                    {topTicketSolvers.map((solver, index) => (
+                      <li key={index} className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[#1EAEDB]/20 text-xs font-medium text-[#1EAEDB]">
+                            {index + 1}
+                          </div>
+                          <span>{solver.name}</span>
+                        </div>
+                        <span className="font-medium">{solver.count}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </CardContent>
+              </Card>
+            </>
+          )}
+        </div>
+        
+        {isAdminOrManager && (
+          <Card className="col-span-1 md:col-span-2 bg-card/90 border-[#9b87f5]/20 shadow-lg">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-lg text-[#9b87f5]">TimeSheet</CardTitle>
+              <CardDescription>Approval and Review</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <table className="w-full text-sm text-left border-collapse border border-gray-700">
+                <thead className="bg-gray-800 text-gray-300">
+                  <tr>
+                    <th className="border border-gray-700 px-4 py-2">Manager</th>
+                    <th className="border border-gray-700 px-4 py-2">Pending</th>
+                    <th className="border border-gray-700 px-4 py-2">Review</th>
+                    <th className="border border-gray-700 px-4 py-2">Reject</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr className="bg-gray-900 text-gray-100">
+                    <td className="border border-gray-700 px-4 py-2">John Doe</td>
+                    <td className="border border-gray-700 px-4 py-2">5</td>
+                    <td className="border border-gray-700 px-4 py-2">10</td>
+                    <td className="border border-gray-700 px-4 py-2">2</td>
+                  </tr>
+                  <tr className="bg-gray-800 text-gray-100">
+                    <td className="border border-gray-700 px-4 py-2">Jane Smith</td>
+                    <td className="border border-gray-700 px-4 py-2">3</td>
+                    <td className="border border-gray-700 px-4 py-2">8</td>
+                    <td className="border border-gray-700 px-4 py-2">1</td>
+                  </tr>
+                  <tr className="bg-gray-900 text-gray-100">
+                    <td className="border border-gray-700 px-4 py-2">Alice Johnson</td>
+                    <td className="border border-gray-700 px-4 py-2">7</td>
+                    <td className="border border-gray-700 px-4 py-2">12</td>
+                    <td className="border border-gray-700 px-4 py-2">0</td>
+                  </tr>
+                </tbody>
+              </table>
+            </CardContent>
+          </Card>
         )}
       </div>
     </PageLayout>
