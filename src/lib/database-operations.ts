@@ -1,4 +1,3 @@
-
 import { supabase } from '@/integrations/supabase/client';
 import type { 
   FamilyMember, 
@@ -304,14 +303,14 @@ export async function getExpiringAMCs(days: number = 15): Promise<AnnualMaintena
     const threshold = new Date();
     threshold.setDate(today.getDate() + days);
     
-    // Using string literals for queries to avoid type instantiation issues
-    const query = supabase
+    let query = supabase
       .from('annual_maintenance_contracts')
       .select('*')
-      .eq('status', 'active')
-      .lt('end_date', threshold.toISOString())
-      .gte('end_date', today.toISOString())
-      .order('end_date', { ascending: true });
+      .eq('status', 'active');
+    
+    query = query.lt('end_date', threshold.toISOString());
+    query = query.gte('end_date', today.toISOString());
+    query = query.order('end_date', { ascending: true });
       
     const { data, error } = await query;
       
@@ -363,12 +362,11 @@ export async function addAnnualMaintenanceContract(amc: Omit<AnnualMaintenanceCo
 
 export async function updateAnnualMaintenanceContract(id: string, updateData: Partial<AnnualMaintenanceContract>): DatabaseResult<AnnualMaintenanceContract> {
   try {
-    // Using a simpler approach to avoid TypeScript errors
-    const { data, error } = await supabase
+    const { data, error } = await (supabase
       .from('annual_maintenance_contracts')
       .update(updateData)
       .eq('id', id)
-      .select();
+      .select() as any);
       
     if (error) {
       console.error('Error updating AMC:', error);
@@ -490,7 +488,7 @@ interface TicketStatusCount {
 
 export async function getTicketsByStatus(branchId?: number, managerId?: string): Promise<TicketStatusCount[]> {
   try {
-    let queryBuilder = supabase.from('tickets').select('status');
+    let query = supabase.from('tickets').select('status');
     
     if (branchId) {
       try {
@@ -500,7 +498,7 @@ export async function getTicketsByStatus(branchId?: number, managerId?: string):
           .limit(1);
           
         if (!tableError && tableInfo && tableInfo.length > 0 && 'branch_id' in tableInfo[0]) {
-          queryBuilder = queryBuilder.eq('branch_id', branchId);
+          query = (query as any).eq('branch_id', branchId);
         }
       } catch (error) {
         console.error('Error checking tickets table:', error);
@@ -508,10 +506,10 @@ export async function getTicketsByStatus(branchId?: number, managerId?: string):
     }
     
     if (managerId) {
-      queryBuilder = queryBuilder.eq('assigned_to', managerId);
+      query = (query as any).eq('assigned_to', managerId);
     }
     
-    const { data: tickets, error } = await queryBuilder;
+    const { data: tickets, error } = await query;
     
     if (error) {
       console.error('Error fetching tickets by status:', error);
