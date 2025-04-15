@@ -35,19 +35,16 @@ import {
   Users,
   Clock,
   ShieldCheck,
-  Trash2,
-  Save
+  Trash2
 } from 'lucide-react';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 interface MemberDetailDialogProps {
   isOpen: boolean;
   onClose: () => void;
   member: SocietyMember | null;
-  onMemberUpdate?: () => void;
 }
 
-export function MemberDetailDialog({ isOpen, onClose, member, onMemberUpdate }: MemberDetailDialogProps) {
+export function MemberDetailDialog({ isOpen, onClose, member }: MemberDetailDialogProps) {
   const [activeSection, setActiveSection] = useState('details');
   const [familyMembers, setFamilyMembers] = useState<any[]>([]);
   const [ownershipHistory, setOwnershipHistory] = useState<any[]>([]);
@@ -58,9 +55,7 @@ export function MemberDetailDialog({ isOpen, onClose, member, onMemberUpdate }: 
   const [isEditMode, setIsEditMode] = useState(false);
   const [editedMember, setEditedMember] = useState<SocietyMember | null>(null);
   const [editingFamilyMemberId, setEditingFamilyMemberId] = useState<string | null>(null);
-  const [isSaving, setIsSaving] = useState(false);
 
-    console.log('editedMember: ',editedMember)
   useEffect(() => {
     if (isOpen && member) {
       // Fetch role history
@@ -129,7 +124,6 @@ export function MemberDetailDialog({ isOpen, onClose, member, onMemberUpdate }: 
         setEditedMember({...editedMember, status: newStatus});
       }
       
-      if (onMemberUpdate) onMemberUpdate();
       toast.success(`Member status changed to ${newStatus}`);
     } catch (error) {
       console.error('Error changing member status:', error);
@@ -138,67 +132,17 @@ export function MemberDetailDialog({ isOpen, onClose, member, onMemberUpdate }: 
   };
 
   const handleEdit = () => {
-    if (isEditMode) {
-      saveMemberDetails();
-    } else {
-      setIsEditMode(true);
-    }
-  };
-
-  const saveMemberDetails = async () => {
-    if (!editedMember || !member) return;
+    setIsEditMode(!isEditMode);
     
-    try {
-      setIsSaving(true);
-      
-      // Clean up boolean values that might be strings
-      const booleanFields = [
-        'has_share_certificate', 'has_pet', 'has_maid', 'stilt',
-        'has_rent_agreement', 'has_police_verification', 'has_noc',
-        'has_id_proof', 'has_electricity_bill', 'has_property_tax',
-        'has_maintenance_receipt'
-      ];
-      
-      const cleanedMember = { ...editedMember };
-      
-      // Convert string boolean values to actual booleans
-      booleanFields.forEach(field => {
-        if (cleanedMember[field] !== undefined) {
-          if (typeof cleanedMember[field] === 'string') {
-            cleanedMember[field] = cleanedMember[field] === 'true';
-          }
-        }
-      });
-      
-      // Convert numeric string values to numbers
-      const numericFields = [
-        'flat_area_sqft', 'four_wheelers', 'two_wheelers',
-        'maintenance_charge', 'parking_charges', 'outstanding'
-      ];
-      
-      numericFields.forEach(field => {
-        if (cleanedMember[field] !== undefined && cleanedMember[field] !== null) {
-          if (typeof cleanedMember[field] === 'string') {
-            cleanedMember[field] = parseFloat(cleanedMember[field] as string);
-          }
-        }
-      });
-
-      const { error } = await supabase
-        .from('society_members')
-        .update(cleanedMember)
-        .eq('id', member.id);
-        
-      if (error) throw error;
-      
-      setIsEditMode(false);
-      if (onMemberUpdate) onMemberUpdate();
-      toast.success('Member details updated successfully');
-    } catch (error) {
-      console.error('Error updating member details:', error);
-      toast.error('Failed to update member details');
-    } finally {
-      setIsSaving(false);
+    // If we're exiting edit mode, we need to save the changes
+    if (isEditMode && editedMember && member) {
+      try {
+        // In a real implementation, you would update the member details here
+        toast.info('Member details will be updated (functionality to be implemented)');
+      } catch (error) {
+        console.error('Error updating member details:', error);
+        toast.error('Failed to update member details');
+      }
     }
   };
 
@@ -206,20 +150,6 @@ export function MemberDetailDialog({ isOpen, onClose, member, onMemberUpdate }: 
     const { name, value } = e.target;
     if (editedMember) {
       setEditedMember({...editedMember, [name]: value});
-    }
-  };
-
-  const handleSelectChange = (name: string, value: string) => {
-    if (editedMember) {
-      setEditedMember({...editedMember, [name]: value});
-    }
-  };
-
-  const handleBooleanChange = (name: string, value: string) => {
-    if (editedMember) {
-      // Store the actual boolean value
-      const boolValue = value === 'true';
-      setEditedMember({...editedMember, [name]: boolValue});
     }
   };
 
@@ -265,23 +195,6 @@ export function MemberDetailDialog({ isOpen, onClose, member, onMemberUpdate }: 
     { id: 'roles', label: 'Roles', icon: ShieldCheck }
   ];
 
-  const renderBooleanSelect = (name: string, value: boolean | undefined | null) => {
-    return (
-      <Select
-        value={value === true ? 'true' : value === false ? 'false' : 'false'}
-        onValueChange={(val) => handleBooleanChange(name, val)}
-      >
-        <SelectTrigger className="w-full">
-          <SelectValue placeholder="Select" />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="true">Yes</SelectItem>
-          <SelectItem value="false">No</SelectItem>
-        </SelectContent>
-      </Select>
-    );
-  };
-
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="max-w-[22cm] h-[15cm] p-0 flex overflow-hidden">
@@ -313,24 +226,14 @@ export function MemberDetailDialog({ isOpen, onClose, member, onMemberUpdate }: 
             
             {activeSection === 'details' && (
               <div className="space-x-2">
-                <Button 
-                  variant="outline" 
-                  size="sm" 
-                  onClick={handleEdit}
-                  disabled={isSaving}
-                >
-                  {isEditMode ? (
-                    <Save className="h-4 w-4 mr-1" />
-                  ) : (
-                    <Edit className="h-4 w-4 mr-1" />
-                  )}
-                  {isEditMode ? (isSaving ? 'Saving...' : 'Save') : 'Edit'}
+                <Button variant="outline" size="sm" onClick={handleEdit}>
+                  <Edit className="h-4 w-4 mr-1" />
+                  {isEditMode ? 'Save' : 'Edit'}
                 </Button>
                 <Button 
                   variant={editedMember?.status === 'active' ? 'destructive' : 'default'} 
                   size="sm"
                   onClick={handleChangeStatus}
-                  disabled={isSaving}
                 >
                   {editedMember?.status === 'active' ? (
                     <X className="h-4 w-4 mr-1" />
@@ -377,23 +280,17 @@ export function MemberDetailDialog({ isOpen, onClose, member, onMemberUpdate }: 
               
               <Table>
                 <TableBody>
-                  {/* Member Type Row */}
                   <TableRow>
                     <TableCell className="font-medium">Member Type</TableCell>
                     <TableCell className="capitalize">
                       {isEditMode ? (
-                        <Select
-                          value={editedMember?.member_type || 'owner'}
-                          onValueChange={(value) => handleSelectChange('member_type', value)}
-                        >
-                          <SelectTrigger className="w-full">
-                            <SelectValue placeholder="Select member type" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="owner">Owner</SelectItem>
-                            <SelectItem value="tenant">Tenant</SelectItem>
-                          </SelectContent>
-                        </Select>
+                        <input 
+                          type="text" 
+                          name="member_type" 
+                          value={editedMember?.member_type || ''} 
+                          onChange={handleInputChange}
+                          className="border p-1 rounded w-full"
+                        />
                       ) : (
                         editedMember?.member_type
                       )}
@@ -482,9 +379,7 @@ export function MemberDetailDialog({ isOpen, onClose, member, onMemberUpdate }: 
                       )}
                     </TableCell>
                   </TableRow>
-                  
-                  {/* Tenant-specific fields */}
-                  {(editedMember?.member_type === 'tenant' || (isEditMode && editedMember?.member_type === 'tenant')) && (
+                  {editedMember?.member_type === 'tenant' && (
                     <TableRow>
                       <TableCell className="font-medium">Tenant Name</TableCell>
                       <TableCell>
@@ -516,7 +411,6 @@ export function MemberDetailDialog({ isOpen, onClose, member, onMemberUpdate }: 
                       </TableCell>
                     </TableRow>
                   )}
-                  
                   <TableRow>
                     <TableCell className="font-medium">Flat Type</TableCell>
                     <TableCell>
@@ -547,59 +441,6 @@ export function MemberDetailDialog({ isOpen, onClose, member, onMemberUpdate }: 
                       )}
                     </TableCell>
                   </TableRow>
-                  
-                  <TableRow>
-                    <TableCell className="font-medium">Maintenance Charge</TableCell>
-                    <TableCell>
-                      {isEditMode ? (
-                        <input
-                          type="number"
-                          name="maintenance_charge"
-                          value={editedMember?.maintenance_charge || 0}
-                          onChange={handleInputChange}
-                          className="border p-1 rounded w-full"
-                        />
-                      ) : (
-                        editedMember?.maintenance_charge || 0
-                      )}
-                    </TableCell>
-                    <TableCell className="font-medium">Parking Charges</TableCell>
-                    <TableCell>
-                      {isEditMode ? (
-                        <input
-                          type="number"
-                          name="parking_charges"
-                          value={editedMember?.parking_charges || 0}
-                          onChange={handleInputChange}
-                          className="border p-1 rounded w-full"
-                        />
-                      ) : (
-                        editedMember?.parking_charges || 0
-                      )}
-                    </TableCell>
-                  </TableRow>
-                  
-                  <TableRow>
-                    <TableCell className="font-medium">Outstanding</TableCell>
-                    <TableCell>
-                      {isEditMode ? (
-                        <input
-                          type="number"
-                          name="outstanding"
-                          value={editedMember?.outstanding || 0}
-                          onChange={handleInputChange}
-                          className="border p-1 rounded w-full"
-                        />
-                      ) : (
-                        editedMember?.outstanding || 0
-                      )}
-                    </TableCell>
-                    <TableCell className="font-medium">User ID</TableCell>
-                    <TableCell>
-                      {editedMember?.user_id || '-'}
-                    </TableCell>
-                  </TableRow>
-                  
                   <TableRow>
                     <TableCell className="font-medium">4-Wheelers</TableCell>
                     <TableCell>
@@ -630,12 +471,22 @@ export function MemberDetailDialog({ isOpen, onClose, member, onMemberUpdate }: 
                       )}
                     </TableCell>
                   </TableRow>
-                  
                   <TableRow>
                     <TableCell className="font-medium">Has Maid</TableCell>
                     <TableCell>
                       {isEditMode ? (
-                        renderBooleanSelect('has_maid', editedMember?.has_maid)
+                        <select
+                          name="has_maid"
+                          value={editedMember?.has_maid ? 'true' : 'false'}
+                          onChange={(e) => {
+                            const value = e.target.value === 'true';
+                            handleInputChange({ target: { name: 'has_maid', value: value.toString() } } as any);
+                          }}
+                          className="border p-1 rounded w-full"
+                        >
+                          <option value="true">Yes</option>
+                          <option value="false">No</option>
+                        </select>
                       ) : (
                         editedMember?.has_maid ? 'Yes' : 'No'
                       )}
@@ -643,18 +494,39 @@ export function MemberDetailDialog({ isOpen, onClose, member, onMemberUpdate }: 
                     <TableCell className="font-medium">Has Pet</TableCell>
                     <TableCell>
                       {isEditMode ? (
-                        renderBooleanSelect('has_pet', editedMember?.has_pet)
+                        <select
+                          name="has_pet"
+                          value={editedMember?.has_pet ? 'true' : 'false'}
+                          onChange={(e) => {
+                            const value = e.target.value === 'true';
+                            handleInputChange({ target: { name: 'has_pet', value: value.toString() } } as any);
+                          }}
+                          className="border p-1 rounded w-full"
+                        >
+                          <option value="true">Yes</option>
+                          <option value="false">No</option>
+                        </select>
                       ) : (
                         editedMember?.has_pet ? 'Yes' : 'No'
                       )}
                     </TableCell>
                   </TableRow>
-                  
                   <TableRow>
                     <TableCell className="font-medium">Share Certificate</TableCell>
                     <TableCell>
                       {isEditMode ? (
-                        renderBooleanSelect('has_share_certificate', editedMember?.has_share_certificate)
+                        <select
+                          name="has_share_certificate"
+                          value={editedMember?.has_share_certificate ? 'true' : 'false'}
+                          onChange={(e) => {
+                            const value = e.target.value === 'true';
+                            handleInputChange({ target: { name: 'has_share_certificate', value: value.toString() } } as any);
+                          }}
+                          className="border p-1 rounded w-full"
+                        >
+                          <option value="true">Yes</option>
+                          <option value="false">No</option>
+                        </select>
                       ) : (
                         editedMember?.has_share_certificate ? 'Yes' : 'No'
                       )}
@@ -662,59 +534,41 @@ export function MemberDetailDialog({ isOpen, onClose, member, onMemberUpdate }: 
                     <TableCell className="font-medium">Stilt Parking</TableCell>
                     <TableCell>
                       {isEditMode ? (
-                        renderBooleanSelect('stilt', editedMember?.stilt)
+                        <select
+                          name="stilt"
+                          value={editedMember?.stilt ? 'true' : 'false'}
+                          onChange={(e) => {
+                            const value = e.target.value === 'true';
+                            handleInputChange({ target: { name: 'stilt', value: value.toString() } } as any);
+                          }}
+                          className="border p-1 rounded w-full"
+                        >
+                          <option value="true">Yes</option>
+                          <option value="false">No</option>
+                        </select>
                       ) : (
                         editedMember?.stilt ? 'Yes' : 'No'
                       )}
                     </TableCell>
                   </TableRow>
-                  
-                  <TableRow>
-                    <TableCell className="font-medium">Property Tax</TableCell>
-                    <TableCell>
-                      {isEditMode ? (
-                        renderBooleanSelect('has_property_tax', editedMember?.has_property_tax)
-                      ) : (
-                        editedMember?.has_property_tax ? 'Yes' : 'No'
-                      )}
-                    </TableCell>
-                    <TableCell className="font-medium">Maintenance Receipt</TableCell>
-                    <TableCell>
-                      {isEditMode ? (
-                        renderBooleanSelect('has_maintenance_receipt', editedMember?.has_maintenance_receipt)
-                      ) : (
-                        editedMember?.has_maintenance_receipt ? 'Yes' : 'No'
-                      )}
-                    </TableCell>
-                  </TableRow>
-                  
-                  <TableRow>
-                    <TableCell className="font-medium">Electricity Bill</TableCell>
-                    <TableCell>
-                      {isEditMode ? (
-                        renderBooleanSelect('has_electricity_bill', editedMember?.has_electricity_bill)
-                      ) : (
-                        editedMember?.has_electricity_bill ? 'Yes' : 'No'
-                      )}
-                    </TableCell>
-                    <TableCell className="font-medium">ID Proof</TableCell>
-                    <TableCell>
-                      {isEditMode ? (
-                        renderBooleanSelect('has_id_proof', editedMember?.has_id_proof)
-                      ) : (
-                        editedMember?.has_id_proof ? 'Yes' : 'No'
-                      )}
-                    </TableCell>
-                  </TableRow>
-                  
-                  {/* Additional tenant-specific fields */}
-                  {(editedMember?.member_type === 'tenant' || (isEditMode && editedMember?.member_type === 'tenant')) && (
+                  {editedMember?.member_type === 'tenant' && (
                     <>
                       <TableRow>
                         <TableCell className="font-medium">Rent Agreement</TableCell>
                         <TableCell>
                           {isEditMode ? (
-                            renderBooleanSelect('has_rent_agreement', editedMember?.has_rent_agreement)
+                            <select
+                              name="has_rent_agreement"
+                              value={editedMember?.has_rent_agreement ? 'true' : 'false'}
+                              onChange={(e) => {
+                                const value = e.target.value === 'true';
+                                handleInputChange({ target: { name: 'has_rent_agreement', value: value.toString() } } as any);
+                              }}
+                              className="border p-1 rounded w-full"
+                            >
+                              <option value="true">Yes</option>
+                              <option value="false">No</option>
+                            </select>
                           ) : (
                             editedMember?.has_rent_agreement ? 'Yes' : 'No'
                           )}
@@ -722,7 +576,18 @@ export function MemberDetailDialog({ isOpen, onClose, member, onMemberUpdate }: 
                         <TableCell className="font-medium">Police Verification</TableCell>
                         <TableCell>
                           {isEditMode ? (
-                            renderBooleanSelect('has_police_verification', editedMember?.has_police_verification)
+                            <select
+                              name="has_police_verification"
+                              value={editedMember?.has_police_verification ? 'true' : 'false'}
+                              onChange={(e) => {
+                                const value = e.target.value === 'true';
+                                handleInputChange({ target: { name: 'has_police_verification', value: value.toString() } } as any);
+                              }}
+                              className="border p-1 rounded w-full"
+                            >
+                              <option value="true">Yes</option>
+                              <option value="false">No</option>
+                            </select>
                           ) : (
                             editedMember?.has_police_verification ? 'Yes' : 'No'
                           )}
@@ -732,9 +597,100 @@ export function MemberDetailDialog({ isOpen, onClose, member, onMemberUpdate }: 
                         <TableCell className="font-medium">NOC</TableCell>
                         <TableCell>
                           {isEditMode ? (
-                            renderBooleanSelect('has_noc', editedMember?.has_noc)
+                            <select
+                              name="has_noc"
+                              value={editedMember?.has_noc ? 'true' : 'false'}
+                              onChange={(e) => {
+                                const value = e.target.value === 'true';
+                                handleInputChange({ target: { name: 'has_noc', value: value.toString() } } as any);
+                              }}
+                              className="border p-1 rounded w-full"
+                            >
+                              <option value="true">Yes</option>
+                              <option value="false">No</option>
+                            </select>
                           ) : (
                             editedMember?.has_noc ? 'Yes' : 'No'
+                          )}
+                        </TableCell>
+                        <TableCell className="font-medium">ID Proof</TableCell>
+                        <TableCell>
+                          {isEditMode ? (
+                            <select
+                              name="has_id_proof"
+                              value={editedMember?.has_id_proof ? 'true' : 'false'}
+                              onChange={(e) => {
+                                const value = e.target.value === 'true';
+                                handleInputChange({ target: { name: 'has_id_proof', value: value.toString() } } as any);
+                              }}
+                              className="border p-1 rounded w-full"
+                            >
+                              <option value="true">Yes</option>
+                              <option value="false">No</option>
+                            </select>
+                          ) : (
+                            editedMember?.has_id_proof ? 'Yes' : 'No'
+                          )}
+                        </TableCell>
+                      </TableRow>
+                      <TableRow>
+                        <TableCell className="font-medium">Electricity Bill</TableCell>
+                        <TableCell>
+                          {isEditMode ? (
+                            <select
+                              name="has_electricity_bill"
+                              value={editedMember?.has_electricity_bill ? 'true' : 'false'}
+                              onChange={(e) => {
+                                const value = e.target.value === 'true';
+                                handleInputChange({ target: { name: 'has_electricity_bill', value: value.toString() } } as any);
+                              }}
+                              className="border p-1 rounded w-full"
+                            >
+                              <option value="true">Yes</option>
+                              <option value="false">No</option>
+                            </select>
+                          ) : (
+                            editedMember?.has_electricity_bill ? 'Yes' : 'No'
+                          )}
+                        </TableCell>
+                        <TableCell className="font-medium">Property Tax</TableCell>
+                        <TableCell>
+                          {isEditMode ? (
+                            <select
+                              name="has_property_tax"
+                              value={editedMember?.has_property_tax ? 'true' : 'false'}
+                              onChange={(e) => {
+                                const value = e.target.value === 'true';
+                                handleInputChange({ target: { name: 'has_property_tax', value: value.toString() } } as any);
+                              }}
+                              className="border p-1 rounded w-full"
+                            >
+                              <option value="true">Yes</option>
+                              <option value="false">No</option>
+                            </select>
+                          ) : (
+                            editedMember?.has_property_tax ? 'Yes' : 'No'
+                          )}
+                        </TableCell>
+                      </TableRow>
+                      <TableRow>
+                        <TableCell className="font-medium">Maintenance Receipt</TableCell>
+                        <TableCell>
+                          {isEditMode ? (
+                            <select
+                              name="has_maintenance_receipt"
+                              value={editedMember?.has_maintenance_receipt ? 'true' : 'false'}
+                              onChange={(e) => {
+                                const value = e.target.value === 'true';
+                                handleInputChange({ target: { name: 'has_maintenance_receipt', value: value.toString() } } as any);
+                              }}
+                              className="border p-1 rounded w-full"
+                            >
+                              <option value="true">Yes</option>
+                              <option value="false">No</option>
+                            </select>
+                          ) : (
+                            editedMember?.has_maintenance_receipt ? 'Yes' : 'No'
                           )}
                         </TableCell>
                         <TableCell></TableCell>
@@ -742,30 +698,24 @@ export function MemberDetailDialog({ isOpen, onClose, member, onMemberUpdate }: 
                       </TableRow>
                     </>
                   )}
-                  
-                  <TableRow>
-                    <TableCell className="font-medium">Remarks</TableCell>
-                    <TableCell colSpan={3}>
-                      {isEditMode ? (
-                        <input
-                          type="text"
-                          name="remarks"
-                          value={editedMember?.remarks || ''}
-                          onChange={handleInputChange}
-                          className="border p-1 rounded w-full"
-                        />
-                      ) : (
-                        editedMember?.remarks || '-'
-                      )}
-                    </TableCell>
-                  </TableRow>
-                  
-                  <TableRow>
-                    <TableCell className="font-medium">Created At</TableCell>
-                    <TableCell colSpan={3}>
-                      {editedMember?.created_at ? formatDate(editedMember?.created_at) : '-'}
-                    </TableCell>
-                  </TableRow>
+                  {editedMember?.remarks && (
+                    <TableRow>
+                      <TableCell className="font-medium">Remarks</TableCell>
+                      <TableCell colSpan={3}>
+                        {isEditMode ? (
+                          <input
+                            type="text"
+                            name="remarks"
+                            value={editedMember?.remarks || ''}
+                            onChange={handleInputChange}
+                            className="border p-1 rounded w-full"
+                          />
+                        ) : (
+                          editedMember?.remarks
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  )}
                 </TableBody>
               </Table>
             </div>
