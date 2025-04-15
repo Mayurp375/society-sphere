@@ -60,6 +60,7 @@ export function MemberDetailDialog({ isOpen, onClose, member, onMemberUpdate }: 
   const [editingFamilyMemberId, setEditingFamilyMemberId] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
+    console.log('editedMember: ',editedMember)
   useEffect(() => {
     if (isOpen && member) {
       // Fetch role history

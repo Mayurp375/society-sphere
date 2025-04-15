@@ -397,9 +397,9 @@ const Dashboard = () => {
                           <div className="flex h-7 w-7 items-center justify-center rounded-full bg-primary/20 text-xs font-medium text-primary">
                             {index + 1}
                           </div>
-                          <Link to={`/managers/${solver.id}`} className="text-primary hover:underline">
+                          <span className="text-primary ">
                             {solver.name}
-                          </Link>
+                          </span>
                         </div>
                         <span className="font-medium">{solver.count}</span>
                       </li>
