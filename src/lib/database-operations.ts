@@ -485,7 +485,9 @@ type TicketStatusCount = {
 
 export async function getTicketsByStatus(branchId?: number, managerId?: string): Promise<TicketStatusCount[]> {
   try {
-    let query = supabase.from('tickets').select('status');
+    const baseQuery = supabase.from('tickets');
+    
+    let query = baseQuery.select('status');
     
     if (branchId) {
       const { data: tableInfo, error: tableError } = await supabase
@@ -521,8 +523,12 @@ export async function getTicketsByStatus(branchId?: number, managerId?: string):
       closed: 0
     };
     
+    interface TicketWithStatus {
+      status?: string;
+    }
+    
     if (tickets && Array.isArray(tickets)) {
-      tickets.forEach(ticket => {
+      tickets.forEach((ticket: TicketWithStatus) => {
         if (ticket.status) {
           const status = ticket.status.toLowerCase();
           if (status in statusCountsObj) {
@@ -562,9 +568,9 @@ export async function getTicketVolumeByDate(days = 7, branchId?: number, manager
     const startDate = new Date();
     startDate.setDate(today.getDate() - days);
     
-    let query = supabase
-      .from('tickets')
-      .select('created_at')
+    const baseQuery = supabase.from('tickets');
+    
+    let query = baseQuery.select('created_at')
       .gte('created_at', startDate.toISOString())
       .lte('created_at', today.toISOString());
     
@@ -611,8 +617,12 @@ export async function getTicketVolumeByDate(days = 7, branchId?: number, manager
       volumeByDay[dateStr] = 0;
     }
     
+    interface TicketWithCreatedAt {
+      created_at: string;
+    }
+    
     if (tickets) {
-      tickets.forEach((ticket: { created_at: string }) => {
+      tickets.forEach((ticket: TicketWithCreatedAt) => {
         const ticketDate = new Date(ticket.created_at);
         const dateStr = ticketDate.toLocaleDateString('en-US', { month: 'numeric', day: 'numeric' });
         if (volumeByDay[dateStr] !== undefined) {
@@ -645,9 +655,9 @@ type TicketSolver = {
 
 export async function getTopTicketSolvers(limit = 5, branchId?: number, managerId?: string): Promise<TicketSolver[]> {
   try {
-    let query = supabase
-      .from('tickets')
-      .select('assigned_to, status');
+    const baseQuery = supabase.from('tickets');
+    
+    let query = baseQuery.select('assigned_to, status');
     
     if (branchId) {
       const { data: tableInfo, error: tableError } = await supabase
@@ -686,8 +696,12 @@ export async function getTopTicketSolvers(limit = 5, branchId?: number, managerI
     
     const solverCounts: Record<string, number> = {};
     if (tickets) {
-      type TicketType = { assigned_to: string | null; status: string };
-      tickets.forEach((ticket: TicketType) => {
+      interface ResolvedTicket {
+        assigned_to: string | null;
+        status: string;
+      }
+      
+      tickets.forEach((ticket: ResolvedTicket) => {
         if (ticket.assigned_to) {
           solverCounts[ticket.assigned_to] = (solverCounts[ticket.assigned_to] || 0) + 1;
         }
@@ -715,8 +729,13 @@ export async function getTopTicketSolvers(limit = 5, branchId?: number, managerI
       throw usersError;
     }
     
+    interface UserWithName {
+      id: string;
+      name: string;
+    }
+    
     const result: TicketSolver[] = solverIds.map(id => {
-      const user = users?.find(u => u.id === id);
+      const user = users?.find((u: UserWithName) => u.id === id);
       return {
         name: user?.name || 'Unknown',
         count: solverCounts[id]
