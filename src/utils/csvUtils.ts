@@ -1,4 +1,3 @@
-
 import { saveAs } from 'file-saver';
 import Papa from 'papaparse';
 import { toast } from 'sonner';
@@ -40,6 +39,8 @@ export const importFromCSV = <T extends Record<string, any>>(file: File): Promis
   return new Promise((resolve, reject) => {
     Papa.parse(file, {
       header: true,
+      skipEmptyLines: true,
+      dynamicTyping: true, // Auto-convert numeric values
       complete: (results) => {
         if (results.errors && results.errors.length > 0) {
           console.error('CSV parsing errors:', results.errors);
@@ -47,7 +48,39 @@ export const importFromCSV = <T extends Record<string, any>>(file: File): Promis
           return;
         }
         
-        resolve(results.data as T[]);
+        // Convert all numeric strings to actual numbers
+        const data = results.data.map((row: any) => {
+          const cleanedRow: Record<string, any> = {};
+          
+          Object.entries(row).forEach(([key, value]) => {
+            // Skip null or undefined values
+            if (value === null || value === undefined) {
+              cleanedRow[key] = value;
+              return;
+            }
+            
+            // Handle boolean values stored as strings
+            if (typeof value === 'string' && (value.toLowerCase() === 'true' || value.toLowerCase() === 'false')) {
+              cleanedRow[key] = value.toLowerCase() === 'true';
+              return;
+            }
+            
+            // Handle numeric values stored as strings
+            if (typeof value === 'string' && !isNaN(Number(value)) && value.trim() !== '') {
+              const numValue = Number(value);
+              // Detect if it should be an integer or float
+              cleanedRow[key] = Number.isInteger(numValue) ? parseInt(value) : parseFloat(value);
+              return;
+            }
+            
+            // Keep other values as is
+            cleanedRow[key] = value;
+          });
+          
+          return cleanedRow;
+        });
+        
+        resolve(data as T[]);
       },
       error: (error) => {
         console.error('CSV import error:', error);
@@ -55,6 +88,35 @@ export const importFromCSV = <T extends Record<string, any>>(file: File): Promis
       }
     });
   });
+};
+
+/**
+ * Validates a CSV file against a template
+ * @param data The data to validate
+ * @param requiredFields Array of field names that are required
+ * @returns Object with validation results
+ */
+export const validateCSVData = <T extends Record<string, any>>(
+  data: T[],
+  requiredFields: string[] = []
+): { valid: boolean; missingFields: Record<number, string[]>; } => {
+  const missingFields: Record<number, string[]> = {};
+  
+  data.forEach((row, index) => {
+    const missing = requiredFields.filter(field => {
+      const value = row[field];
+      return value === undefined || value === null || (typeof value === 'string' && value.trim() === '');
+    });
+    
+    if (missing.length > 0) {
+      missingFields[index] = missing;
+    }
+  });
+  
+  return {
+    valid: Object.keys(missingFields).length === 0,
+    missingFields
+  };
 };
 
 /**

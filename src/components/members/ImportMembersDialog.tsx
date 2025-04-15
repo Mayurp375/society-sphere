@@ -21,6 +21,17 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { Download, Upload, AlertCircle, CheckCircle2 } from 'lucide-react';
 
 // Define the interface for member CSV data
 interface MemberCsvData {
@@ -34,13 +45,25 @@ interface MemberCsvData {
   email?: string;
   flat_type?: string;
   flat_area_sqft?: string;
+  member_type?: string;
   has_share_certificate?: string;
   has_maid?: string;
   has_pet?: string;
   two_wheelers?: string;
   four_wheelers?: string;
   stilt?: string;
-  member_type?: string;
+  maintenance_charge?: string;
+  parking_charges?: string;
+  outstanding?: string;
+  has_rent_agreement?: string;
+  has_police_verification?: string;
+  has_noc?: string;
+  has_id_proof?: string;
+  has_electricity_bill?: string;
+  has_property_tax?: string;
+  has_maintenance_receipt?: string;
+  remarks?: string;
+  status?: string;
   [key: string]: string | undefined;
 }
 
@@ -69,6 +92,11 @@ const ImportMembersDialog: React.FC<ImportMembersDialogProps> = ({
   const [isUploading, setIsUploading] = useState(false);
   const [societies, setSocieties] = useState<Society[]>([]);
   const [selectedSocietyId, setSelectedSocietyId] = useState<string>(societyId || '');
+  const [parsedData, setParsedData] = useState<MemberCsvData[]>([]);
+  const [showPreviewDialog, setShowPreviewDialog] = useState(false);
+  const [importErrors, setImportErrors] = useState<string[]>([]);
+  const [successCount, setSuccessCount] = useState(0);
+  const [errorCount, setErrorCount] = useState(0);
 
   // Fetch societies for the selection dropdown
   useEffect(() => {
@@ -100,7 +128,21 @@ const ImportMembersDialog: React.FC<ImportMembersDialogProps> = ({
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
-      setFile(e.target.files[0]);
+      const selectedFile = e.target.files[0];
+      setFile(selectedFile);
+      
+      // Parse CSV file to preview
+      Papa.parse<MemberCsvData>(selectedFile, {
+        header: true,
+        skipEmptyLines: true,
+        complete: (results) => {
+          setParsedData(results.data);
+        },
+        error: (error) => {
+          console.error('Error parsing CSV:', error);
+          toast.error('Failed to parse CSV file');
+        }
+      });
     }
   };
 
@@ -128,6 +170,43 @@ const ImportMembersDialog: React.FC<ImportMembersDialogProps> = ({
     setSelectedSocietyId(value);
   };
 
+  const validateCsvData = (data: MemberCsvData[]): string[] => {
+    const errors: string[] = [];
+    
+    if (data.length === 0) {
+      errors.push('CSV file is empty');
+      return errors;
+    }
+    
+    // Check for required fields
+    data.forEach((row, index) => {
+      if (!row.flat_number) {
+        errors.push(`Row ${index + 1}: Missing flat number`);
+      }
+      if (!row.phone) {
+        errors.push(`Row ${index + 1}: Missing phone number`);
+      }
+    });
+    
+    return errors;
+  };
+
+  const handlePreview = () => {
+    if (parsedData.length > 0) {
+      // Validate data before showing preview
+      const errors = validateCsvData(parsedData);
+      setImportErrors(errors);
+      
+      if (errors.length === 0) {
+        setShowPreviewDialog(true);
+      } else {
+        toast.error(`Found ${errors.length} errors in the CSV file`);
+      }
+    } else {
+      toast.error('No data to preview');
+    }
+  };
+
   const handleImport = async () => {
     if (!file || !selectedSocietyId) {
       toast.error('Please select both a society and a file to import');
@@ -136,6 +215,8 @@ const ImportMembersDialog: React.FC<ImportMembersDialogProps> = ({
     
     try {
       setIsLoading(true);
+      setSuccessCount(0);
+      setErrorCount(0);
       
       // Get the branch ID for the society
       const { data: societyData, error: societyError } = await supabase
@@ -147,203 +228,289 @@ const ImportMembersDialog: React.FC<ImportMembersDialogProps> = ({
       if (societyError) throw societyError;
       const branchId = societyData.branch_id;
       
-      // Parse CSV file
-      Papa.parse<MemberCsvData>(file, {
-        header: true,
-        skipEmptyLines: true,
-        complete: async (results) => {
-          try {
-            // First import the members
-            const { data, success } = await importSocietyMembers(selectedSocietyId, results.data);
-            
-            if (!success) {
-              throw new Error('Failed to import members');
-            }
-            
-            // Then create auth users for members with emails
-            setIsUploading(true);
-            let createdCount = 0;
-            let skippedCount = 0;
-            
-            // Process each member with an email to create auth users
-            for (const member of results.data) {
-              if (member.email) {
-                const memberName = member.flat_owner_name || 
-                               member.tenant_name || 
-                               `Member ${member.flat_number}`;
-                
-                // Register the member as a user
-                const { error: userError } = await registerMemberAsUser({
-                  email: member.email,
-                  name: memberName,
-                  branch_id: branchId,
-                  society_id: selectedSocietyId,
-                  role: 'MEMBER'
-                });
-                
-                if (userError) {
-                  console.warn(`Couldn't create user account for ${member.email}:`, userError);
-                  skippedCount++;
-                } else {
-                  createdCount++;
-                }
-              }
-            }
-            
-            toast.success(`Successfully imported ${results.data.length} members!`);
-            
-            if (createdCount > 0) {
-              toast.info(`Created ${createdCount} member login accounts with default password: Pass@123`);
-            }
-            
-            if (skippedCount > 0) {
-              toast.warning(`Couldn't create ${skippedCount} member login accounts. See console for details.`);
-            }
-            
-            setFile(null);
-            setIsOpen(false);
-            onSuccess();
-          } catch (error) {
-            console.error('Error importing members:', error);
-            toast.error('Failed to import members');
-          } finally {
-            setIsLoading(false);
-            setIsUploading(false);
+      // Validate data
+      const errors = validateCsvData(parsedData);
+      setImportErrors(errors);
+      
+      if (errors.length > 0) {
+        toast.error(`Found ${errors.length} errors in the CSV file`);
+        setIsLoading(false);
+        return;
+      }
+      
+      // First import the members
+      const { data, success } = await importSocietyMembers(selectedSocietyId, parsedData);
+      
+      if (!success) {
+        throw new Error('Failed to import members');
+      }
+      
+      setSuccessCount(parsedData.length);
+      
+      // Then create auth users for members with emails
+      setIsUploading(true);
+      let createdCount = 0;
+      let skippedCount = 0;
+      
+      // Process each member with an email to create auth users
+      for (const member of parsedData) {
+        if (member.email) {
+          const memberName = member.flat_owner_name || 
+                        member.tenant_name || 
+                        `Member ${member.flat_number}`;
+          
+          // Register the member as a user
+          const { error: userError } = await registerMemberAsUser({
+            email: member.email,
+            name: memberName,
+            branch_id: branchId,
+            society_id: selectedSocietyId,
+            role: 'MEMBER'
+          });
+          
+          if (userError) {
+            console.warn(`Couldn't create user account for ${member.email}:`, userError);
+            skippedCount++;
+          } else {
+            createdCount++;
           }
-        },
-        error: (error) => {
-          console.error('Error parsing CSV:', error);
-          toast.error('Failed to parse CSV file');
-          setIsLoading(false);
         }
-      });
+      }
+      
+      toast.success(`Successfully imported ${parsedData.length} members!`);
+      
+      if (createdCount > 0) {
+        toast.info(`Created ${createdCount} member login accounts with default password: Pass@123`);
+      }
+      
+      if (skippedCount > 0) {
+        toast.warning(`Couldn't create ${skippedCount} member login accounts. See console for details.`);
+      }
+      
+      setFile(null);
+      setParsedData([]);
+      setIsOpen(false);
+      onSuccess();
     } catch (error) {
-      console.error('Error in import process:', error);
+      console.error('Error importing members:', error);
+      setErrorCount((parsedData.length || 0) - successCount);
       toast.error('Failed to import members');
+    } finally {
       setIsLoading(false);
       setIsUploading(false);
+      setShowPreviewDialog(false);
     }
   };
 
   return (
-    <Dialog open={isOpen} onOpenChange={setIsOpen}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>Import Society Members</DialogTitle>
-          <DialogDescription>
-            Upload a CSV file containing member details for the selected society.
-          </DialogDescription>
-        </DialogHeader>
-        
-        <div className="space-y-4 py-4">
-          {/* Society selector */}
-          {enableSocietySelection && (
-            <div className="mb-4">
-              <label htmlFor="society-selector" className="block text-sm font-medium mb-1">
-                Select Society
-              </label>
-              <Select 
-                value={selectedSocietyId} 
-                onValueChange={handleSocietyChange}
-                disabled={!!societyId || societies.length === 0}
-              >
-                <SelectTrigger className="w-full" id="society-selector">
-                  <SelectValue placeholder="Select a society" />
-                </SelectTrigger>
-                <SelectContent>
-                  {societies.map((society) => (
-                    <SelectItem key={society.id} value={society.id}>
-                      {society.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          )}
+    <>
+      <Dialog open={isOpen} onOpenChange={setIsOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Import Society Members</DialogTitle>
+            <DialogDescription>
+              Upload a CSV file containing member details for the selected society.
+            </DialogDescription>
+          </DialogHeader>
           
-          <div className="flex justify-between items-center">
-            <p className="text-sm text-muted-foreground">
-              Download the template to see the required format
-            </p>
-            <Button 
-              variant="outline" 
-              size="sm" 
-              onClick={downloadTemplate}
-              disabled={!selectedSocietyId}
-            >
-              Download Template
-            </Button>
-          </div>
-          
-          <div className="border-2 border-dashed rounded-md p-6 text-center">
-            <input
-              type="file"
-              accept=".csv"
-              onChange={handleFileChange}
-              className="hidden"
-              id="csv-upload"
-            />
-            {file ? (
-              <div className="space-y-2">
-                <p className="text-sm font-medium">{file.name}</p>
-                <p className="text-xs text-muted-foreground">
-                  {(file.size / 1024).toFixed(2)} KB
-                </p>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => setFile(null)}
+          <div className="space-y-4 py-4">
+            {/* Society selector */}
+            {enableSocietySelection && (
+              <div className="mb-4">
+                <label htmlFor="society-selector" className="block text-sm font-medium mb-1">
+                  Select Society
+                </label>
+                <Select 
+                  value={selectedSocietyId} 
+                  onValueChange={handleSocietyChange}
+                  disabled={!!societyId || societies.length === 0}
                 >
-                  Change File
-                </Button>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                <div className="space-y-2">
-                  <p className="text-sm font-medium">
-                    Drag and drop your CSV file, or click to browse
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    Maximum file size: 5MB
-                  </p>
-                </div>
-                <Button
-                  variant="outline"
-                  onClick={() => document.getElementById('csv-upload')?.click()}
-                >
-                  Select File
-                </Button>
+                  <SelectTrigger className="w-full" id="society-selector">
+                    <SelectValue placeholder="Select a society" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {societies.map((society) => (
+                      <SelectItem key={society.id} value={society.id}>
+                        {society.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
             )}
+            
+            <div className="flex justify-between items-center">
+              <p className="text-sm text-muted-foreground">
+                Download the template to see the required format
+              </p>
+              <Button 
+                variant="outline" 
+                size="sm" 
+                onClick={downloadTemplate}
+                disabled={!selectedSocietyId}
+              >
+                <Download className="h-4 w-4 mr-2" />
+                Download Template
+              </Button>
+            </div>
+            
+            <div className="border-2 border-dashed rounded-md p-6 text-center">
+              <input
+                type="file"
+                accept=".csv"
+                onChange={handleFileChange}
+                className="hidden"
+                id="csv-upload"
+              />
+              {file ? (
+                <div className="space-y-2">
+                  <p className="text-sm font-medium">{file.name}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {(file.size / 1024).toFixed(2)} KB - {parsedData.length} records
+                  </p>
+                  <div className="flex space-x-2 justify-center">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setFile(null)}
+                    >
+                      Change File
+                    </Button>
+                    {parsedData.length > 0 && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={handlePreview}
+                      >
+                        Preview Data
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  <div className="space-y-2">
+                    <p className="text-sm font-medium">
+                      Drag and drop your CSV file, or click to browse
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      Maximum file size: 5MB
+                    </p>
+                  </div>
+                  <Button
+                    variant="outline"
+                    onClick={() => document.getElementById('csv-upload')?.click()}
+                  >
+                    <Upload className="h-4 w-4 mr-2" />
+                    Select File
+                  </Button>
+                </div>
+              )}
+            </div>
+            
+            {importErrors.length > 0 && (
+              <div className="bg-red-50 p-4 rounded border border-red-200">
+                <div className="flex items-center mb-2">
+                  <AlertCircle className="h-4 w-4 text-red-500 mr-2" />
+                  <h4 className="text-sm font-medium text-red-800">
+                    Found {importErrors.length} errors in the CSV file
+                  </h4>
+                </div>
+                <ul className="list-disc pl-5 text-xs text-red-700 space-y-1 max-h-32 overflow-y-auto">
+                  {importErrors.slice(0, 5).map((error, index) => (
+                    <li key={index}>{error}</li>
+                  ))}
+                  {importErrors.length > 5 && (
+                    <li>...and {importErrors.length - 5} more errors</li>
+                  )}
+                </ul>
+              </div>
+            )}
+            
+            <div className="text-sm text-muted-foreground space-y-2">
+              <p>Bulk import will:</p>
+              <ul className="list-disc pl-5 space-y-1">
+                <li>Add all members from the CSV to this society</li>
+                <li>For members with email addresses, create login accounts automatically with password: Pass@123</li>
+                <li>Skip duplicates if they exist</li>
+              </ul>
+            </div>
           </div>
           
-          <div className="text-sm text-muted-foreground space-y-2">
-            <p>Bulk import will:</p>
-            <ul className="list-disc pl-5 space-y-1">
-              <li>Add all members from the CSV to this society</li>
-              <li>For members with email addresses, create login accounts automatically with password: Pass@123</li>
-              <li>Skip duplicates if they exist</li>
-            </ul>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsOpen(false)} disabled={isLoading || isUploading}>
+              Cancel
+            </Button>
+            <Button 
+              onClick={handleImport} 
+              disabled={!file || !selectedSocietyId || isLoading || isUploading || parsedData.length === 0 || importErrors.length > 0}
+            >
+              {isLoading 
+                ? 'Importing...' 
+                : isUploading 
+                  ? 'Creating user accounts...' 
+                  : 'Import Members'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      
+      {/* Preview Dialog */}
+      <AlertDialog open={showPreviewDialog} onOpenChange={setShowPreviewDialog}>
+        <AlertDialogContent className="max-w-3xl max-h-[80vh] overflow-hidden flex flex-col">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Preview Import Data</AlertDialogTitle>
+            <AlertDialogDescription>
+              Showing {parsedData.length} records that will be imported
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          
+          <div className="overflow-auto flex-grow my-4">
+            <table className="w-full border-collapse text-sm">
+              <thead className="bg-muted sticky top-0">
+                <tr>
+                  <th className="border px-2 py-1 text-left">Flat #</th>
+                  <th className="border px-2 py-1 text-left">Wing</th>
+                  <th className="border px-2 py-1 text-left">Owner Name</th>
+                  <th className="border px-2 py-1 text-left">Phone</th>
+                  <th className="border px-2 py-1 text-left">Email</th>
+                  <th className="border px-2 py-1 text-left">Type</th>
+                  <th className="border px-2 py-1 text-left">Tenant</th>
+                </tr>
+              </thead>
+              <tbody>
+                {parsedData.slice(0, 100).map((row, index) => (
+                  <tr key={index} className={index % 2 === 0 ? 'bg-background' : 'bg-muted/30'}>
+                    <td className="border px-2 py-1">{row.flat_number}</td>
+                    <td className="border px-2 py-1">{row.wing_building_no}</td>
+                    <td className="border px-2 py-1">{row.flat_owner_name}</td>
+                    <td className="border px-2 py-1">{row.phone}</td>
+                    <td className="border px-2 py-1">{row.email}</td>
+                    <td className="border px-2 py-1">{row.member_type || 'owner'}</td>
+                    <td className="border px-2 py-1">{row.tenant_name || '-'}</td>
+                  </tr>
+                ))}
+                {parsedData.length > 100 && (
+                  <tr>
+                    <td colSpan={7} className="border px-2 py-1 text-center text-muted-foreground">
+                      ...and {parsedData.length - 100} more records
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
           </div>
-        </div>
-        
-        <DialogFooter>
-          <Button variant="outline" onClick={() => setIsOpen(false)} disabled={isLoading || isUploading}>
-            Cancel
-          </Button>
-          <Button 
-            onClick={handleImport} 
-            disabled={!file || !selectedSocietyId || isLoading || isUploading}
-          >
-            {isLoading 
-              ? 'Importing...' 
-              : isUploading 
-                ? 'Creating user accounts...' 
-                : 'Import Members'}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+          
+          <AlertDialogFooter>
+            <AlertDialogCancel>Close</AlertDialogCancel>
+            <AlertDialogAction onClick={handleImport} disabled={isLoading || isUploading}>
+              <CheckCircle2 className="h-4 w-4 mr-2" />
+              Confirm Import
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   );
 };
 
