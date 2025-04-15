@@ -566,8 +566,7 @@ export async function getTicketVolumeByDate(days = 7, branchId?: number, manager
     startDate.setDate(today.getDate() - days);
     
     const query = supabase.from('tickets');
-    
-    const selectQuery = query.select('created_at') as any;
+    const selectQuery = query.select('created_at');
     
     let filteredQuery = selectQuery
       .gte('created_at', startDate.toISOString())
