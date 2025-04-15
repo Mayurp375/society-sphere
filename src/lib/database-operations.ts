@@ -1,4 +1,3 @@
-
 import { supabase } from '@/integrations/supabase/client';
 import type { 
   FamilyMember, 
@@ -488,9 +487,7 @@ export async function getTicketsByStatus(branchId?: number, managerId?: string):
   try {
     let query = supabase.from('tickets').select('status');
     
-    // Only filter by branch_id if the column exists
     if (branchId) {
-      // Check if branch_id exists in the tickets table first
       const { data: tableInfo, error: tableError } = await supabase
         .from('tickets')
         .select('*')
@@ -501,7 +498,6 @@ export async function getTicketsByStatus(branchId?: number, managerId?: string):
         throw tableError;
       }
       
-      // Only add branch filter if the column exists
       if (tableInfo && tableInfo.length > 0 && 'branch_id' in tableInfo[0]) {
         query = query.eq('branch_id', branchId);
       }
@@ -566,16 +562,13 @@ export async function getTicketVolumeByDate(days = 7, branchId?: number, manager
     const startDate = new Date();
     startDate.setDate(today.getDate() - days);
     
-    // Create base query without type assertions
-    const baseQuery = supabase.from('tickets');
-    const selectQuery = baseQuery.select('created_at');
+    const ticketsTable = supabase.from('tickets');
+    let query = ticketsTable.select('created_at');
     
-    // Apply date range filter
-    let filteredQuery = selectQuery
+    query = query
       .gte('created_at', startDate.toISOString())
       .lte('created_at', today.toISOString());
     
-    // Check and apply branch filter if applicable
     if (branchId) {
       const { data: tableInfo, error: tableError } = await supabase
         .from('tickets')
@@ -585,11 +578,10 @@ export async function getTicketVolumeByDate(days = 7, branchId?: number, manager
       if (tableError) {
         console.error('Error checking tickets table schema:', tableError);
       } else if (tableInfo && tableInfo.length > 0 && 'branch_id' in tableInfo[0]) {
-        filteredQuery = filteredQuery.eq('branch_id', branchId);
+        query = query.eq('branch_id', branchId);
       }
     }
     
-    // Check and apply manager filter if applicable
     if (managerId) {
       const { data: tableInfo, error: tableError } = await supabase
         .from('tickets')
@@ -599,21 +591,19 @@ export async function getTicketVolumeByDate(days = 7, branchId?: number, manager
       if (tableError) {
         console.error('Error checking tickets table schema:', tableError);
       } else if (tableInfo && tableInfo.length > 0 && 'manager_id' in tableInfo[0]) {
-        filteredQuery = filteredQuery.eq('manager_id', managerId);
+        query = query.eq('manager_id', managerId);
       } else {
-        filteredQuery = filteredQuery.eq('assigned_to', managerId);
+        query = query.eq('assigned_to', managerId);
       }
     }
     
-    // Execute the query
-    const { data: tickets, error } = await filteredQuery;
+    const { data: tickets, error } = await query;
     
     if (error) {
       console.error('Error fetching ticket volume:', error);
       throw error;
     }
     
-    // Process the results
     const volumeByDay: Record<string, number> = {};
     for (let i = 0; i < days; i++) {
       const date = new Date();
@@ -623,7 +613,7 @@ export async function getTicketVolumeByDate(days = 7, branchId?: number, manager
     }
     
     if (tickets) {
-      tickets.forEach((ticket: any) => {
+      tickets.forEach((ticket: { created_at: string }) => {
         const ticketDate = new Date(ticket.created_at);
         const dateStr = ticketDate.toLocaleDateString('en-US', { month: 'numeric', day: 'numeric' });
         if (volumeByDay[dateStr] !== undefined) {
@@ -656,16 +646,10 @@ type TicketSolver = {
 
 export async function getTopTicketSolvers(limit = 5, branchId?: number, managerId?: string): Promise<TicketSolver[]> {
   try {
-    // Create base query without type assertions
-    const baseQuery = supabase.from('tickets');
-    const selectQuery = baseQuery.select('assigned_to, status');
+    const ticketsTable = supabase.from('tickets');
+    let query = ticketsTable.select('assigned_to, status');
     
-    // Start with the basic query
-    let filteredQuery = selectQuery;
-    
-    // Check and apply branch filter if applicable
     if (branchId) {
-      // First check if branch_id column exists
       const { data: tableInfo, error: tableError } = await supabase
         .from('tickets')
         .select('*')
@@ -674,13 +658,11 @@ export async function getTopTicketSolvers(limit = 5, branchId?: number, managerI
       if (tableError) {
         console.error('Error checking tickets table schema:', tableError);
       } else if (tableInfo && tableInfo.length > 0 && 'branch_id' in tableInfo[0]) {
-        filteredQuery = filteredQuery.eq('branch_id', branchId);
+        query = query.eq('branch_id', branchId);
       }
     }
     
-    // Check and apply manager filter if applicable
     if (managerId) {
-      // First check if manager_id column exists
       const { data: tableInfo, error: tableError } = await supabase
         .from('tickets')
         .select('*')
@@ -689,22 +671,19 @@ export async function getTopTicketSolvers(limit = 5, branchId?: number, managerI
       if (tableError) {
         console.error('Error checking tickets table schema:', tableError);
       } else if (tableInfo && tableInfo.length > 0 && 'manager_id' in tableInfo[0]) {
-        filteredQuery = filteredQuery.eq('manager_id', managerId);
+        query = query.eq('manager_id', managerId);
       }
     }
     
-    // Filter by resolved status
-    filteredQuery = filteredQuery.eq('status', 'resolved');
+    query = query.eq('status', 'resolved');
     
-    // Execute the query
-    const { data: tickets, error: ticketsError } = await filteredQuery;
+    const { data: tickets, error: ticketsError } = await query;
     
     if (ticketsError) {
       console.error('Error fetching tickets for solvers:', ticketsError);
       throw ticketsError;
     }
     
-    // Count the tickets by assigned_to
     const solverCounts: Record<string, number> = {};
     if (tickets) {
       tickets.forEach((ticket: { assigned_to: string | null; status: string }) => {
@@ -714,7 +693,6 @@ export async function getTopTicketSolvers(limit = 5, branchId?: number, managerI
       });
     }
     
-    // Get the ids of the solvers
     const solverIds = Object.keys(solverCounts);
     if (solverIds.length === 0) {
       return [
@@ -726,7 +704,6 @@ export async function getTopTicketSolvers(limit = 5, branchId?: number, managerI
       ];
     }
     
-    // Get the names of the solvers
     const { data: users, error: usersError } = await supabase
       .from('auth_users')
       .select('id, name')
@@ -737,8 +714,7 @@ export async function getTopTicketSolvers(limit = 5, branchId?: number, managerI
       throw usersError;
     }
     
-    // Create the result array
-    const result = solverIds.map(id => {
+    const result: TicketSolver[] = solverIds.map(id => {
       const user = users?.find(u => u.id === id);
       return {
         name: user?.name || 'Unknown',
@@ -746,7 +722,6 @@ export async function getTopTicketSolvers(limit = 5, branchId?: number, managerI
       };
     });
     
-    // Sort by count and limit
     result.sort((a, b) => b.count - a.count);
     return result.slice(0, limit);
   } catch (error) {
