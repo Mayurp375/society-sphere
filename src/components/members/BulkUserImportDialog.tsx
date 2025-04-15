@@ -3,6 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { toast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import { useQuery } from '@tanstack/react-query';
+import { Download } from 'lucide-react';
 
 import {
   Dialog,
@@ -166,18 +167,28 @@ const BulkUserImportDialog = ({ isOpen, onClose, onUsersImported, societyId }: B
     }
   };
 
-  const getImportTemplate = () => {
-    return [
-      {
-        name: 'John Doe',
-        email: 'john@example.com',
-        phone: '9876543210',
-        role: 'MEMBER',
-        wing_building_no: 'A',
-        flat_number: '101',
-        password: 'Pass@123'
-      }
-    ];
+  const handleDownloadTemplate = () => {
+    const csvContent = [
+      "name,email,phone,role,wing_building_no,flat_number,password",
+      "John Doe,john@example.com,9876543210,MEMBER,A,101,Pass@123",
+      "Jane Smith,jane@example.com,9876543211,MEMBER,B,202,Pass@123"
+    ].join('\n');
+    
+    const blob = new Blob([
+      new Uint8Array([0xEF, 0xBB, 0xBF]), // UTF-8 BOM
+      csvContent
+    ], { type: 'text/csv;charset=utf-8' });
+    
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'members_import_template.csv';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    
+    toast.success("Template downloaded successfully");
   };
 
   return (
@@ -215,41 +226,19 @@ const BulkUserImportDialog = ({ isOpen, onClose, onUsersImported, societyId }: B
             </Select>
           </div>
           
+          <Button 
+            variant="outline" 
+            onClick={handleDownloadTemplate}
+            className="w-full mb-4"
+          >
+            <Download className="h-4 w-4 mr-2" />
+            Download Template
+          </Button>
+          
           <CsvImporter
             onImport={handleBulkImport}
             validationFn={validateImport}
           />
-          
-          <div className="pt-4">
-            <Button 
-              variant="outline" 
-              onClick={() => {
-                const template = getImportTemplate();
-                const headers = ['name', 'email', 'phone', 'role', 'wing_building_no', 'flat_number', 'password'];
-                const csvContent = [
-                  headers.join(','),
-                  ...template.map(row => Object.values(row).join(','))
-                ].join('\n');
-                
-                const blob = new Blob([
-                  new Uint8Array([0xEF, 0xBB, 0xBF]), // UTF-8 BOM
-                  csvContent
-                ], { type: 'text/csv;charset=utf-8' });
-                
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                a.href = url;
-                a.download = 'users_import_template.csv';
-                document.body.appendChild(a);
-                a.click();
-                document.body.removeChild(a);
-                URL.revokeObjectURL(url);
-              }}
-              className="w-full"
-            >
-              Download Template
-            </Button>
-          </div>
         </div>
       </DialogContent>
     </Dialog>

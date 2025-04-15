@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { UserPlus, Edit2, Trash2, Search, Plus, Upload, Download } from 'lucide-react';
+import { UserPlus, Edit2, Trash2, Search, Plus, Upload } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/lib/types';
 import { supabase } from '@/integrations/supabase/client';
@@ -42,7 +42,6 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import PageLayout from '@/components/layout/PageLayout';
 import MemberDetailDialog from '@/components/members/MemberDetailDialog';
-import CreateMemberDialog from '@/components/members/CreateMemberDialog';
 import BulkUserImportDialog from '@/components/members/BulkUserImportDialog';
 
 interface Society {
@@ -86,7 +85,6 @@ const MemberPage = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedMember, setSelectedMember] = useState<SocietyMember | null>(null);
   const [isMemberDetailOpen, setIsMemberDetailOpen] = useState(false);
-  const [isCreateMemberOpen, setIsCreateMemberOpen] = useState(false);
   const [isBulkImportOpen, setIsBulkImportOpen] = useState(false);
   const [isAddMemberDialogOpen, setIsAddMemberDialogOpen] = useState(false);
 
@@ -210,29 +208,7 @@ const MemberPage = () => {
     setSelectedMember(null);
   };
 
-  const handleDownloadTemplate = () => {
-    const csvContent = [
-      "flat_number,flat_owner_name,tenant_name,phone,email,member_type,wing_building_no,flat_type",
-      "A101,John Doe,,9876543210,john@example.com,owner,A,2BHK",
-      "B202,,Jane Smith,9876543211,jane@example.com,tenant,B,3BHK"
-    ].join("\n");
-    
-    const blob = new Blob([csvContent], { type: 'text/csv' });
-    const url = window.URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.setAttribute('hidden', '');
-    a.setAttribute('href', url);
-    a.setAttribute('download', 'society_members_template.csv');
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    
-    toast.success("Template downloaded successfully");
-  };
-
   const handleMemberCreated = () => {
-    setIsCreateMemberOpen(false);
-    toast.success("Member added successfully");
     if (selectedSocietyId) {
       const fetchMembers = async () => {
         try {
@@ -414,26 +390,10 @@ const MemberPage = () => {
             
             <Button 
               variant="outline"
-              onClick={() => setIsCreateMemberOpen(true)}
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              Add Member (Detailed)
-            </Button>
-            
-            <Button 
-              variant="outline"
               onClick={() => setIsBulkImportOpen(true)}
             >
               <Upload className="h-4 w-4 mr-2" />
               Bulk Import
-            </Button>
-            
-            <Button 
-              variant="ghost"
-              onClick={handleDownloadTemplate}
-            >
-              <Download className="h-4 w-4 mr-2" />
-              Download Template
             </Button>
           </div>
         </div>
@@ -513,45 +473,10 @@ const MemberPage = () => {
         />
       )}
 
-      <CreateMemberDialog 
-        isOpen={isCreateMemberOpen}
-        setIsOpen={setIsCreateMemberOpen}
-        onSuccess={handleMemberCreated}
-        societyId={selectedSocietyId}
-      />
-
       <BulkUserImportDialog
         isOpen={isBulkImportOpen}
         onClose={() => setIsBulkImportOpen(false)}
-        onUsersImported={() => {
-          if (selectedSocietyId) {
-            const fetchMembers = async () => {
-              try {
-                const { data, error } = await supabase
-                  .from('society_members')
-                  .select(`
-                    id, created_at, society_id, user_id, flat_number, member_type, phone, status,
-                    auth_users (name, email, phone)
-                  `)
-                  .eq('society_id', selectedSocietyId)
-                  .order('created_at', { ascending: false });
-
-                if (error) {
-                  console.error("Error fetching members:", error);
-                  return;
-                }
-
-                if (data) {
-                  setMembers(data as SocietyMember[]);
-                }
-              } catch (error) {
-                console.error("Unexpected error:", error);
-              }
-            };
-
-            fetchMembers();
-          }
-        }}
+        onUsersImported={handleMemberCreated}
         societyId={selectedSocietyId}
       />
 
