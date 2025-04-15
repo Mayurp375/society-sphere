@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { UserPlus, Edit2, Trash2, Search, Plus, Upload } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -444,7 +443,6 @@ const MemberPage = () => {
             <Button 
               variant="outline"
               onClick={() => setIsAddMemberDialogOpen(true)}
-              disabled={!selectedSocietyId}
             >
               <Plus className="h-4 w-4 mr-2" />
               Quick Add Member
@@ -453,7 +451,6 @@ const MemberPage = () => {
             <Button 
               variant="outline"
               onClick={() => setIsBulkImportOpen(true)}
-              disabled={!selectedSocietyId}
             >
               <Upload className="h-4 w-4 mr-2" />
               Bulk Import
@@ -546,6 +543,7 @@ const MemberPage = () => {
         onClose={() => setIsBulkImportOpen(false)}
         onUsersImported={handleMemberCreated}
         societyId={selectedSocietyId}
+        enableSocietySelection={true} // Enable society selection in bulk import
       />
 
       <Dialog open={isAddMemberDialogOpen} onOpenChange={setIsAddMemberDialogOpen}>
