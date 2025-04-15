@@ -41,38 +41,53 @@ const TimesheetHistory = ({ refreshTrigger }: TimesheetHistoryProps) => {
       try {
         setIsLoading(true);
         
-        let query = supabase
-          .from('timesheets')
-          .select('*, auth_users(id, name)')
-        
         // For admin users, show all timesheets from their branch's managers
         if (isAdmin && user.branchId) {
-          const { data: managers } = await supabase
+          // Get all managers from the admin's branch
+          const { data: managers, error: managersError } = await supabase
             .from('auth_users')
-            .select('id')
+            .select('id, name')
             .eq('role', 'MANAGER')
             .eq('branch_id', user.branchId);
             
+          if (managersError) throw managersError;
+          
           if (managers && managers.length > 0) {
             const managerIds = managers.map(m => m.id);
-            query = query.in('user_id', managerIds);
+            
+            // Get timesheets for these managers
+            const { data: timesheetData, error } = await supabase
+              .from('timesheets')
+              .select('*')
+              .in('user_id', managerIds);
+              
+            if (error) throw error;
+            
+            // Map manager names to timesheets
+            const mappedData: ExtendedTimesheet[] = timesheetData.map(timesheet => {
+              const manager = managers.find(m => m.id === timesheet.user_id);
+              return {
+                ...timesheet,
+                manager_name: manager ? manager.name : 'Unknown Manager'
+              };
+            });
+            
+            setTimesheets(mappedData);
+          } else {
+            setTimesheets([]);
           }
         } else {
           // For non-admin users, show only their own timesheets
-          query = query.eq('user_id', user.id);
+          const { data, error } = await supabase
+            .from('timesheets')
+            .select('*')
+            .eq('user_id', user.id)
+            .order('date', { ascending: false });
+          
+          if (error) throw error;
+          
+          setTimesheets(data as ExtendedTimesheet[]);
         }
-        
-        const { data, error } = await query.order('date', { ascending: false });
-        
-        if (error) throw error;
-        
-        // Map the data to include manager name from the joined auth_users table
-        const mappedData = data.map(item => ({
-          ...item,
-          manager_name: item.auth_users?.name
-        }));
-        
-        setTimesheets(mappedData as ExtendedTimesheet[]);
       } catch (error) {
         console.error('Error fetching timesheets:', error);
       } finally {
