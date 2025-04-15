@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { Calendar, FileCheck, FileX, CheckCircle, Clock } from 'lucide-react';
 import {
@@ -63,13 +62,19 @@ const TimesheetHistory = ({ refreshTrigger }: TimesheetHistoryProps) => {
               
             if (error) throw error;
             
-            // Map manager names to timesheets
-            const mappedData: ExtendedTimesheet[] = timesheetData.map(timesheet => {
+            // Map manager names to timesheets and ensure correct typing
+            const mappedData = timesheetData.map(timesheet => {
               const manager = managers.find(m => m.id === timesheet.user_id);
               return {
                 ...timesheet,
+                // Ensure status is one of the expected types, default to "pending" if not
+                status: (timesheet.status === 'approved' || 
+                        timesheet.status === 'rejected' || 
+                        timesheet.status === 'pending') 
+                        ? timesheet.status 
+                        : 'pending',
                 manager_name: manager ? manager.name : 'Unknown Manager'
-              };
+              } as ExtendedTimesheet;
             });
             
             setTimesheets(mappedData);
@@ -86,7 +91,17 @@ const TimesheetHistory = ({ refreshTrigger }: TimesheetHistoryProps) => {
           
           if (error) throw error;
           
-          setTimesheets(data as ExtendedTimesheet[]);
+          // Ensure correct typing for user's own timesheets
+          const typedData = data.map(timesheet => ({
+            ...timesheet,
+            status: (timesheet.status === 'approved' || 
+                    timesheet.status === 'rejected' || 
+                    timesheet.status === 'pending') 
+                    ? timesheet.status 
+                    : 'pending'
+          })) as ExtendedTimesheet[];
+          
+          setTimesheets(typedData);
         }
       } catch (error) {
         console.error('Error fetching timesheets:', error);
