@@ -2,7 +2,7 @@
 import { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'app.lovable.9127135983b5437084de2cc1f90368f3',
+  appId: 'com.societysphere.app',
   appName: 'society-sphere',
   webDir: 'dist',
   bundledWebRuntime: false,
