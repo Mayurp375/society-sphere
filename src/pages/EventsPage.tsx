@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { Calendar, Plus, Clock, MapPin } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -54,6 +53,7 @@ const EventsPage = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [events, setEvents] = useState<Event[]>([]);
   const [societies, setSocieties] = useState<{ id: string; name: string }[]>([]);
+  const [editingEvent, setEditingEvent] = useState<Event | null>(null);
 
   const isAdmin = user?.role === UserRole.ADMIN;
   const isAdminOrManagerOrSCT = [UserRole.ADMIN, UserRole.MANAGER, UserRole.SCT].includes(user?.role as UserRole);
@@ -116,35 +116,95 @@ const EventsPage = () => {
     }
   }, [isAdminOrManagerOrSCT]);
 
-  const onSubmit = async (values: z.infer<typeof formSchema>) => {
+  const onEditEvent = (event: Event) => {
+    setEditingEvent(event);
+    setIsDialogOpen(true);
+  };
+
+  const onDeleteEvent = async (eventId: string) => {
+    if (!confirm('Are you sure you want to delete this event?')) return;
+
     try {
       setIsLoading(true);
-      
-      const { error } = await getEventsTable()
-        .insert({
-          title: values.title,
-          description: values.description,
-          society_id: values.society_id,
-          location: values.location,
-          start_date: values.start_date,
-          end_date: values.end_date,
-          created_by: user?.id || '',
-          recipients: values.recipients,
-        });
-      
+      const { error } = await getEventsTable().delete().eq('id', eventId);
+
       if (error) throw error;
-      
-      toast.success('Event added successfully');
-      form.reset();
-      setIsDialogOpen(false);
+
+      toast.success('Event deleted successfully');
       fetchEvents();
     } catch (error: any) {
-      console.error('Error adding event:', error);
-      toast.error(error.message || 'Failed to add event');
+      console.error('Error deleting event:', error);
+      toast.error(error.message || 'Failed to delete event');
     } finally {
       setIsLoading(false);
     }
   };
+
+  const onSubmit = async (values: z.infer<typeof formSchema>) => {
+    try {
+      setIsLoading(true);
+
+      if (editingEvent) {
+        // Update existing event
+        const { error } = await getEventsTable()
+          .update({
+            title: values.title,
+            description: values.description,
+            society_id: values.society_id,
+            location: values.location,
+            start_date: values.start_date,
+            end_date: values.end_date,
+            recipients: values.recipients,
+          })
+          .eq('id', editingEvent.id);
+
+        if (error) throw error;
+
+        toast.success('Event updated successfully');
+      } else {
+        // Create new event
+        const { error } = await getEventsTable()
+          .insert({
+            title: values.title,
+            description: values.description,
+            society_id: values.society_id,
+            location: values.location,
+            start_date: values.start_date,
+            end_date: values.end_date,
+            created_by: user?.id || '',
+            recipients: values.recipients,
+          });
+
+        if (error) throw error;
+
+        toast.success('Event added successfully');
+      }
+
+      form.reset();
+      setIsDialogOpen(false);
+      setEditingEvent(null);
+      fetchEvents();
+    } catch (error: any) {
+      console.error('Error saving event:', error);
+      toast.error(error.message || 'Failed to save event');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (editingEvent) {
+      form.reset({
+        title: editingEvent.title,
+        description: editingEvent.description,
+        society_id: editingEvent.society_id,
+        location: editingEvent.location,
+        start_date: editingEvent.start_date,
+        end_date: editingEvent.end_date,
+        recipients: editingEvent.recipients || [],
+      });
+    }
+  }, [editingEvent]);
 
   const formatDate = (dateString: string) => {
     const date = new Date(dateString);
@@ -246,9 +306,20 @@ const EventsPage = () => {
                     )}
 
                     {canEditEvents && (
-                      <div className="mt-4">
-                        <Button variant="outline" size="sm" onClick={() => {/* Add edit event logic here */}}>
+                      <div className="mt-4 flex space-x-2">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => onEditEvent(event)}
+                        >
                           Edit Event
+                        </Button>
+                        <Button
+                          variant="destructive"
+                          size="sm"
+                          onClick={() => onDeleteEvent(event.id)}
+                        >
+                          Delete Event
                         </Button>
                       </div>
                     )}
@@ -309,9 +380,9 @@ const EventsPage = () => {
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Create New Event</DialogTitle>
+            <DialogTitle>{editingEvent ? 'Edit Event' : 'Create New Event'}</DialogTitle>
             <DialogDescription>
-              Schedule a new event for your community.
+              {editingEvent ? 'Update the event details.' : 'Schedule a new event for your community.'}
             </DialogDescription>
           </DialogHeader>
           
@@ -465,7 +536,7 @@ const EventsPage = () => {
                   Cancel
                 </Button>
                 <Button type="submit" disabled={isLoading}>
-                  {isLoading ? 'Creating...' : 'Create Event'}
+                  {isLoading ? 'Saving...' : editingEvent ? 'Save Changes' : 'Create Event'}
                 </Button>
               </DialogFooter>
             </form>

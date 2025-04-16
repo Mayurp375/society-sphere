@@ -58,6 +58,7 @@ export interface Event {
   created_by: string;
   created_at: string | null;
   updated_at: string | null;
+  recipients: string[] | null;
 }
 
 export interface Ticket {

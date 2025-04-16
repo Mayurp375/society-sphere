@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { SocietyMember } from '@/lib/database.types';
 import { getRoleHistory, getOwnershipHistory, getFamilyMembers } from '@/lib/database-operations';
@@ -57,26 +56,44 @@ export function MemberDetailDialog({ isOpen, onClose, member }: MemberDetailDial
   const [editingFamilyMemberId, setEditingFamilyMemberId] = useState<string | null>(null);
 
   useEffect(() => {
-    if (isOpen && member) {
-      // Fetch role history
-      getRoleHistory(member.id).then(setRoleHistory).catch(error => {
-        console.error('Failed to fetch role history:', error);
-      });
-      
-      // Fetch family members
-      getFamilyMembers(member.id).then(setFamilyMembers).catch(error => {
-        console.error('Failed to fetch family members:', error);
-      });
-      
-      // Fetch ownership history
-      getOwnershipHistory(member.id).then(setOwnershipHistory).catch(error => {
-        console.error('Failed to fetch ownership history:', error);
-      });
-      
-      // Reset states when dialog opens
-      setEditedMember(member);
-      setIsEditMode(false);
-    }
+    const fetchMemberDetails = async () => {
+      if (isOpen && member) {
+        try {
+          // Fetch the latest member details
+          const { data: updatedMember, error } = await supabase
+            .from('society_members')
+            .select('*')
+            .eq('id', member.id)
+            .single();
+
+          if (error) throw error;
+
+          setEditedMember(updatedMember);
+
+          // Fetch role history
+          getRoleHistory(member.id).then(setRoleHistory).catch(error => {
+            console.error('Failed to fetch role history:', error);
+          });
+
+          // Fetch family members
+          getFamilyMembers(member.id).then(setFamilyMembers).catch(error => {
+            console.error('Failed to fetch family members:', error);
+          });
+
+          // Fetch ownership history
+          getOwnershipHistory(member.id).then(setOwnershipHistory).catch(error => {
+            console.error('Failed to fetch ownership history:', error);
+          });
+
+          setIsEditMode(false);
+        } catch (error) {
+          console.error('Error fetching member details:', error);
+          toast.error('Failed to fetch member details');
+        }
+      }
+    };
+
+    fetchMemberDetails();
   }, [isOpen, member]);
 
   const handleRoleChangeFormClose = (refreshData: boolean = false) => {
@@ -131,14 +148,56 @@ export function MemberDetailDialog({ isOpen, onClose, member }: MemberDetailDial
     }
   };
 
-  const handleEdit = () => {
+  const handleEdit = async () => {
     setIsEditMode(!isEditMode);
-    
-    // If we're exiting edit mode, we need to save the changes
+  
+    // If we're exiting edit mode, save the changes
     if (isEditMode && editedMember && member) {
       try {
-        // In a real implementation, you would update the member details here
-        toast.info('Member details will be updated (functionality to be implemented)');
+        const { error } = await supabase
+          .from('society_members')
+          .update({
+            member_type: editedMember.member_type,
+            wing_building_no: editedMember.wing_building_no,
+            flat_number: editedMember.flat_number,
+            flat_owner_name: editedMember.flat_owner_name,
+            owner_contact: editedMember.owner_contact,
+            phone: editedMember.phone,
+            email: editedMember.email,
+            tenant_name: editedMember.tenant_name,
+            tenant_contact: editedMember.tenant_contact,
+            flat_type: editedMember.flat_type,
+            flat_area_sqft: editedMember.flat_area_sqft,
+            four_wheelers: editedMember.four_wheelers,
+            two_wheelers: editedMember.two_wheelers,
+            has_maid: editedMember.has_maid,
+            has_pet: editedMember.has_pet,
+            has_share_certificate: editedMember.has_share_certificate,
+            stilt: editedMember.stilt,
+            has_rent_agreement: editedMember.has_rent_agreement,
+            has_police_verification: editedMember.has_police_verification,
+            has_noc: editedMember.has_noc,
+            has_id_proof: editedMember.has_id_proof,
+            has_electricity_bill: editedMember.has_electricity_bill,
+            has_property_tax: editedMember.has_property_tax,
+            has_maintenance_receipt: editedMember.has_maintenance_receipt,
+            remarks: editedMember.remarks,
+          })
+          .eq('id', member.id);
+  
+        if (error) throw error;
+  
+        // Fetch updated member details
+        const { data: updatedMember, error: fetchError } = await supabase
+          .from('society_members')
+          .select('*')
+          .eq('id', member.id)
+          .single();
+  
+        if (fetchError) throw fetchError;
+  
+        setEditedMember(updatedMember);
+        toast.success('Member details updated successfully');
       } catch (error) {
         console.error('Error updating member details:', error);
         toast.error('Failed to update member details');
