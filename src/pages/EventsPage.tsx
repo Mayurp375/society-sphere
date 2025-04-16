@@ -349,7 +349,7 @@ const EventsPage = () => {
                 name="society_id"
                 render={({ field }) => (
                   <FormItem>
-                    {/* <FormLabel>Society (Optional)</FormLabel>
+                    <FormLabel>Society (Optional)</FormLabel>
                     {user?.role === UserRole.SCT ? (
                       <div className="text-sm font-medium text-muted-foreground">
                         {societies.find((society) => society.id === user.society_id)?.name || 'Unknown Society'}
@@ -373,7 +373,7 @@ const EventsPage = () => {
                           ))}
                         </SelectContent>
                       </Select>
-                    )} */}
+                    )}
                     <FormMessage />
                   </FormItem>
                 )}
