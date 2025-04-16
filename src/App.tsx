@@ -1,5 +1,5 @@
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as SonnerToaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -9,6 +9,7 @@ import { AuthProvider } from "./contexts/AuthContext";
 import { SystemRulesProvider } from "./contexts/SystemRulesContext";
 import { UserRole } from "./lib/types";
 import ProtectedRoute from "./components/ProtectedRoute";
+import MobileLayout from "./layouts/MobileLayout";
 
 // Pages
 import Index from "./pages/Index";
@@ -35,7 +36,23 @@ import MemberPage from "./pages/MemberPage";
 // Create a new QueryClient instance
 const queryClient = new QueryClient();
 
+// Function to detect if the app is running as a mobile app
+const isMobileApp = () => {
+  // Check if running in Capacitor container
+  return !!(window as any).Capacitor;
+};
+
 const App = () => {
+  const [isMobile, setIsMobile] = useState(false);
+  
+  useEffect(() => {
+    // Set mobile status on mount and when the Capacitor global becomes available
+    setIsMobile(isMobileApp());
+    
+    // For development testing, you can uncomment this to simulate mobile
+    // setIsMobile(true);
+  }, []);
+
   return (
     <React.StrictMode>
       <QueryClientProvider client={queryClient}>
@@ -53,60 +70,153 @@ const App = () => {
                   <Route path="/login" element={<Login />} />
                   <Route path="/unauthorized" element={<Unauthorized />} />
                   
-                  {/* Protected routes for all authenticated users */}
-                  <Route element={<ProtectedRoute />}>
-                    <Route path="/dashboard" element={<Dashboard />} />
-                    <Route path="/profile" element={<ProfilePage />} />
-                  </Route>
-                  
-                  {/* Routes requiring society association */}
-                  <Route element={<ProtectedRoute requiresSocietyId={true} />}>
-                    <Route path="/tickets" element={<TicketsPage />} />
-                  </Route>
-                  
-                  {/* Super admin routes */}
-                  <Route element={<ProtectedRoute allowedRoles={[UserRole.SUPER_ADMIN]} />}>
-                    <Route path="/branches" element={<BranchesPage />} />
-                    <Route path="/users" element={<UsersPage />} />
-                    <Route path="/payments" element={<PaymentsPage />} />
-                  </Route>
-                  
-                  {/* Admin routes with branch requirement */}
-                  <Route element={<ProtectedRoute allowedRoles={[UserRole.ADMIN, UserRole.MANAGER]} requiresBranchId={true} />}>
-                    <Route path="/societies" element={<SocietiesPage />} />
-                    <Route path="/managers" element={<ManagersPage />} />
-                  </Route>
-                  
-                  {/* Routes requiring society or branch association */}
-                  <Route element={<ProtectedRoute allowedRoles={[UserRole.ADMIN, UserRole.MANAGER]} />}>
-                    <Route path="/members" element={<MemberPage />} />
-                    <Route path="/maintenance" element={<MaintenancePage />} />
-                    <Route path="/finance" element={<FinancePage />} />
-                    <Route path="/administration" element={<AdministrationPage />} />
-                  </Route>
-                  
-                  {/* Admin, manager, SCT, committee routes */}
-                  <Route element={<ProtectedRoute allowedRoles={[UserRole.ADMIN, UserRole.MANAGER, UserRole.SCT, UserRole.COMMITTEE]} />}>
-                    <Route path="/events" element={<EventsPage />} />
-                  </Route>
-                  
-                  {/* Manager only routes */}
-                  <Route element={<ProtectedRoute allowedRoles={[UserRole.MANAGER]} />}>
-                    <Route path="/timesheet" element={<TimesheetPage />} />
-                  </Route>
-                  
-                  {/* SCT only routes */}
-                  <Route element={<ProtectedRoute allowedRoles={[UserRole.SCT]} />}>
-                    <Route path="/funds" element={<FundsPage />} />
-                  </Route>
-                  
-                  {/* Emergency Contacts - for members and committee */}
-                  <Route element={<ProtectedRoute allowedRoles={[UserRole.MEMBER, UserRole.COMMITTEE, UserRole.ADMIN, UserRole.MANAGER, UserRole.SCT]} />}>
-                    <Route path="/emergency" element={<EmergencyPage />} />
-                  </Route>
-                  
-                  {/* Catch-all route */}
-                  <Route path="*" element={<NotFound />} />
+                  {isMobile ? (
+                    // Mobile-specific routes with MobileLayout
+                    <>
+                      {/* Protected routes for mobile users (SCT, Committee, Member, Manager) */}
+                      <Route element={
+                        <ProtectedRoute 
+                          allowedRoles={[UserRole.MANAGER, UserRole.SCT, UserRole.COMMITTEE, UserRole.MEMBER]}
+                          redirectPath="/unauthorized"
+                        />
+                      }>
+                        <Route path="/dashboard" element={<Navigate to="/tickets" replace />} />
+                        <Route path="/profile" element={
+                          <MobileLayout>
+                            <ProfilePage />
+                          </MobileLayout>
+                        } />
+                        <Route path="/tickets" element={
+                          <MobileLayout>
+                            <TicketsPage />
+                          </MobileLayout>
+                        } />
+                        <Route path="/emergency" element={
+                          <MobileLayout>
+                            <EmergencyPage />
+                          </MobileLayout>
+                        } />
+                      </Route>
+                      
+                      {/* Manager-specific routes */}
+                      <Route element={
+                        <ProtectedRoute 
+                          allowedRoles={[UserRole.MANAGER]}
+                          redirectPath="/unauthorized"
+                        />
+                      }>
+                        <Route path="/maintenance" element={
+                          <MobileLayout>
+                            <MaintenancePage />
+                          </MobileLayout>
+                        } />
+                        <Route path="/events" element={
+                          <MobileLayout>
+                            <EventsPage />
+                          </MobileLayout>
+                        } />
+                        <Route path="/timesheet" element={
+                          <MobileLayout>
+                            <TimesheetPage />
+                          </MobileLayout>
+                        } />
+                      </Route>
+                      
+                      {/* SCT-specific routes */}
+                      <Route element={
+                        <ProtectedRoute 
+                          allowedRoles={[UserRole.SCT]}
+                          redirectPath="/unauthorized"
+                        />
+                      }>
+                        <Route path="/funds" element={
+                          <MobileLayout>
+                            <FundsPage />
+                          </MobileLayout>
+                        } />
+                        <Route path="/events" element={
+                          <MobileLayout>
+                            <EventsPage />
+                          </MobileLayout>
+                        } />
+                      </Route>
+                      
+                      {/* Committee-specific routes */}
+                      <Route element={
+                        <ProtectedRoute 
+                          allowedRoles={[UserRole.COMMITTEE]}
+                          redirectPath="/unauthorized"
+                        />
+                      }>
+                        <Route path="/events" element={
+                          <MobileLayout>
+                            <EventsPage />
+                          </MobileLayout>
+                        } />
+                      </Route>
+                      
+                      {/* Catch-all route */}
+                      <Route path="*" element={<NotFound />} />
+                    </>
+                  ) : (
+                    // Regular web routes
+                    <>
+                      {/* Protected routes for all authenticated users */}
+                      <Route element={<ProtectedRoute />}>
+                        <Route path="/dashboard" element={<Dashboard />} />
+                        <Route path="/profile" element={<ProfilePage />} />
+                      </Route>
+                      
+                      {/* Routes requiring society association */}
+                      <Route element={<ProtectedRoute requiresSocietyId={true} />}>
+                        <Route path="/tickets" element={<TicketsPage />} />
+                      </Route>
+                      
+                      {/* Super admin routes */}
+                      <Route element={<ProtectedRoute allowedRoles={[UserRole.SUPER_ADMIN]} />}>
+                        <Route path="/branches" element={<BranchesPage />} />
+                        <Route path="/users" element={<UsersPage />} />
+                        <Route path="/payments" element={<PaymentsPage />} />
+                      </Route>
+                      
+                      {/* Admin routes with branch requirement */}
+                      <Route element={<ProtectedRoute allowedRoles={[UserRole.ADMIN, UserRole.MANAGER]} requiresBranchId={true} />}>
+                        <Route path="/societies" element={<SocietiesPage />} />
+                        <Route path="/managers" element={<ManagersPage />} />
+                      </Route>
+                      
+                      {/* Routes requiring society or branch association */}
+                      <Route element={<ProtectedRoute allowedRoles={[UserRole.ADMIN, UserRole.MANAGER]} />}>
+                        <Route path="/members" element={<MemberPage />} />
+                        <Route path="/maintenance" element={<MaintenancePage />} />
+                        <Route path="/finance" element={<FinancePage />} />
+                        <Route path="/administration" element={<AdministrationPage />} />
+                      </Route>
+                      
+                      {/* Admin, manager, SCT, committee routes */}
+                      <Route element={<ProtectedRoute allowedRoles={[UserRole.ADMIN, UserRole.MANAGER, UserRole.SCT, UserRole.COMMITTEE]} />}>
+                        <Route path="/events" element={<EventsPage />} />
+                      </Route>
+                      
+                      {/* Manager only routes */}
+                      <Route element={<ProtectedRoute allowedRoles={[UserRole.MANAGER]} />}>
+                        <Route path="/timesheet" element={<TimesheetPage />} />
+                      </Route>
+                      
+                      {/* SCT only routes */}
+                      <Route element={<ProtectedRoute allowedRoles={[UserRole.SCT]} />}>
+                        <Route path="/funds" element={<FundsPage />} />
+                      </Route>
+                      
+                      {/* Emergency Contacts - for members and committee */}
+                      <Route element={<ProtectedRoute allowedRoles={[UserRole.MEMBER, UserRole.COMMITTEE, UserRole.ADMIN, UserRole.MANAGER, UserRole.SCT]} />}>
+                        <Route path="/emergency" element={<EmergencyPage />} />
+                      </Route>
+                      
+                      {/* Catch-all route */}
+                      <Route path="*" element={<NotFound />} />
+                    </>
+                  )}
                 </Routes>
               </SystemRulesProvider>
             </AuthProvider>
