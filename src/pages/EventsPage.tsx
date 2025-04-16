@@ -55,12 +55,8 @@ const EventsPage = () => {
   const [societies, setSocieties] = useState<{ id: string; name: string }[]>([]);
 
   const isAdmin = user?.role === UserRole.ADMIN;
-  const isAdminOrManagerOrSCTOrCommittee = [
-    UserRole.ADMIN, 
-    UserRole.MANAGER, 
-    UserRole.SCT, 
-    UserRole.COMMITTEE
-  ].includes(user?.role as UserRole);
+  const isAdminOrManagerOrSCT = [UserRole.ADMIN, UserRole.MANAGER, UserRole.SCT].includes(user?.role as UserRole);
+  const isSCTOrCommitteeOrRegular = [UserRole.SCT, UserRole.COMMITTEE, UserRole.MEMBER].includes(user?.role as UserRole);
 
   const canEditEvents = user?.role === UserRole.ADMIN || user?.role === UserRole.SCT;
 
@@ -69,7 +65,7 @@ const EventsPage = () => {
     defaultValues: {
       title: '',
       description: '',
-      society_id: null,
+      society_id: user?.role === UserRole.SCT ? user.society_id : societyid, // Default society for SCT
       location: '',
       start_date: '',
       end_date: '',
@@ -114,10 +110,10 @@ const EventsPage = () => {
 
   useEffect(() => {
     fetchEvents();
-    if (isAdminOrManagerOrSCTOrCommittee) {
+    if (isAdminOrManagerOrSCT) {
       fetchSocieties();
     }
-  }, [isAdminOrManagerOrSCTOrCommittee]);
+  }, [isAdminOrManagerOrSCT]);
 
   const onSubmit = async (values: z.infer<typeof formSchema>) => {
     try {
@@ -186,7 +182,7 @@ const EventsPage = () => {
             View and manage events across all societies.
           </p>
           
-          {isAdminOrManagerOrSCTOrCommittee && (
+          {isAdminOrManagerOrSCT && (
             <Button onClick={() => setIsDialogOpen(true)}>
               <Plus className="h-4 w-4 mr-2" />
               Add Event
@@ -217,7 +213,7 @@ const EventsPage = () => {
           <h3 className="font-medium mb-4">Upcoming Events</h3>
           {events.length === 0 ? (
             <div className="text-center p-8 text-muted-foreground">
-              No events found. {isAdminOrManagerOrSCTOrCommittee ? 'Create an event to get started.' : 'Check back later for scheduled events.'}
+              No events found. {isAdminOrManagerOrSCT ? 'Create an event to get started.' : 'Check back later for scheduled events.'}
             </div>
           ) : (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -240,7 +236,7 @@ const EventsPage = () => {
                       </div>
                     </div>
                     
-                    {event.society_id && (
+                    {!isSCTOrCommitteeOrRegular && event.society_id && (
                       <div className="mt-2 flex items-center">
                         <span className="text-xs px-2 py-1 bg-primary/10 text-primary rounded-full">
                           {(event as any).society?.name || 'Unknown Society'}
@@ -286,7 +282,9 @@ const EventsPage = () => {
                     .map(event => (
                       <tr key={event.id} className="border-b last:border-0 hover:bg-muted/50">
                         <td className="py-3">{event.title}</td>
-                        <td className="py-3">{(event as any).society?.name || 'General Event'}</td>
+                        <td className="py-3">
+                          {!isSCTOrCommitteeOrRegular && ((event as any).society?.name || 'General Event')}
+                        </td>
                         <td className="py-3">{formatDate(event.start_date)}</td>
                         <td className="py-3">{event.location}</td>
                         <td className="py-3">
@@ -351,25 +349,31 @@ const EventsPage = () => {
                 name="society_id"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Society (Optional)</FormLabel>
-                    <Select 
-                      value={field.value || undefined}
-                      onValueChange={(value) => field.onChange(value === "none" ? null : value)}
-                    >
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select a society (optional)" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value="none">General Event</SelectItem>
-                        {societies.map((society) => (
-                          <SelectItem key={society.id} value={society.id}>
-                            {society.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    {/* <FormLabel>Society (Optional)</FormLabel>
+                    {user?.role === UserRole.SCT ? (
+                      <div className="text-sm font-medium text-muted-foreground">
+                        {societies.find((society) => society.id === user.society_id)?.name || 'Unknown Society'}
+                      </div>
+                    ) : (
+                      <Select 
+                        value={field.value || undefined}
+                        onValueChange={(value) => field.onChange(value === "none" ? null : value)}
+                      >
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Select a society (optional)" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="none">General Event</SelectItem>
+                          {societies.map((society) => (
+                            <SelectItem key={society.id} value={society.id}>
+                              {society.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    )} */}
                     <FormMessage />
                   </FormItem>
                 )}
