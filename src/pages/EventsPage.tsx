@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from 'react';
 import { Calendar, Plus, Clock, MapPin } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -65,7 +66,7 @@ const EventsPage = () => {
     defaultValues: {
       title: '',
       description: '',
-      society_id: user?.role === UserRole.SCT ? user.society_id : societyid, // Default society for SCT
+      society_id: user?.role === UserRole.SCT ? user.societyId : null, // Fixed: Using societyId instead of society_id and null instead of societyid
       location: '',
       start_date: '',
       end_date: '',
@@ -352,7 +353,7 @@ const EventsPage = () => {
                     <FormLabel>Society (Optional)</FormLabel>
                     {user?.role === UserRole.SCT ? (
                       <div className="text-sm font-medium text-muted-foreground">
-                        {societies.find((society) => society.id === user.society_id)?.name || 'Unknown Society'}
+                        {societies.find((society) => society.id === user.societyId)?.name || 'Unknown Society'} {/* Fixed: Using societyId instead of society_id */}
                       </div>
                     ) : (
                       <Select 
