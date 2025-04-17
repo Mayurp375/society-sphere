@@ -1,978 +1,719 @@
 import { useState, useEffect } from 'react';
-import { SocietyMember } from '@/lib/database.types';
-import { getRoleHistory, getOwnershipHistory, getFamilyMembers } from '@/lib/database-operations';
-import { toast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
-
+import { toast } from 'sonner';
+import { Edit2, X, Save, Clock, UserPlus, Home, Phone, Mail, User } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
+  DialogHeader,
+  DialogTitle,
 } from '@/components/ui/dialog';
-
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
-
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import FamilyMemberForm from './FamilyMemberForm';
-import OwnershipChangeForm from './OwnershipChangeForm';
-import RoleChangeForm from './RoleChangeForm';
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from '@/components/ui/tabs';
+import { Input } from '@/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { 
-  Edit, 
-  UserPlus, 
-  History, 
-  ArrowDownUp, 
-  ClipboardCheck, 
-  X,
-  Home,
-  Users,
-  Clock,
-  ShieldCheck,
-  Trash2
-} from 'lucide-react';
+  getFamilyMembers, 
+  getOwnershipHistory, 
+  getRoleHistory,
+  addFamilyMember,
+  deleteFamilyMember,
+  addOwnershipRecord,
+  addRoleChange,
+  updateMemberRole
+} from '@/lib/database-operations';
 
 interface MemberDetailDialogProps {
   isOpen: boolean;
   onClose: () => void;
-  member: SocietyMember | null;
+  member: any;
 }
 
-export function MemberDetailDialog({ isOpen, onClose, member }: MemberDetailDialogProps) {
-  const [activeSection, setActiveSection] = useState('details');
+const MemberDetailDialog = ({ isOpen, onClose, member }: MemberDetailDialogProps) => {
+  const [isLoading, setIsLoading] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
+  const [editedMember, setEditedMember] = useState<any>({});
   const [familyMembers, setFamilyMembers] = useState<any[]>([]);
   const [ownershipHistory, setOwnershipHistory] = useState<any[]>([]);
   const [roleHistory, setRoleHistory] = useState<any[]>([]);
-  const [isFamilyMemberFormOpen, setIsFamilyMemberFormOpen] = useState(false);
-  const [isOwnershipFormOpen, setIsOwnershipFormOpen] = useState(false);
-  const [isRoleChangeFormOpen, setIsRoleChangeFormOpen] = useState(false);
-  const [isEditMode, setIsEditMode] = useState(false);
-  const [editedMember, setEditedMember] = useState<SocietyMember | null>(null);
-  const [editingFamilyMemberId, setEditingFamilyMemberId] = useState<string | null>(null);
+  const [newFamilyMember, setNewFamilyMember] = useState({
+    name: '',
+    age: '',
+    sex: 'male',
+    relation: '',
+  });
+  const [newOwnership, setNewOwnership] = useState({
+    owner_name: '',
+    buying_date: '',
+    has_documents: false,
+  });
+  const [newRole, setNewRole] = useState({
+    role: 'regular',
+    date: new Date().toISOString().split('T')[0],
+    remarks: '',
+  });
 
   useEffect(() => {
-    const fetchMemberDetails = async () => {
-      if (isOpen && member) {
-        try {
-          // Fetch the latest member details
-          const { data: updatedMember, error } = await supabase
-            .from('society_members')
-            .select('*')
-            .eq('id', member.id)
-            .single();
-
-          if (error) throw error;
-
-          setEditedMember(updatedMember);
-
-          // Fetch role history
-          getRoleHistory(member.id).then(setRoleHistory).catch(error => {
-            console.error('Failed to fetch role history:', error);
-          });
-
-          // Fetch family members
-          getFamilyMembers(member.id).then(setFamilyMembers).catch(error => {
-            console.error('Failed to fetch family members:', error);
-          });
-
-          // Fetch ownership history
-          getOwnershipHistory(member.id).then(setOwnershipHistory).catch(error => {
-            console.error('Failed to fetch ownership history:', error);
-          });
-
-          setIsEditMode(false);
-        } catch (error) {
-          console.error('Error fetching member details:', error);
-          toast.error('Failed to fetch member details');
-        }
-      }
-    };
-
-    fetchMemberDetails();
-  }, [isOpen, member]);
-
-  const handleRoleChangeFormClose = (refreshData: boolean = false) => {
-    setIsRoleChangeFormOpen(false);
-    if (refreshData && member) {
-      getRoleHistory(member.id).then(setRoleHistory);
+    if (member && isOpen) {
+      setEditedMember({
+        name: member.auth_users?.name || '',
+        email: member.auth_users?.email || '',
+        phone: member.phone || member.auth_users?.phone || '',
+        flat_number: member.flat_number || '',
+        member_type: member.member_type || 'regular',
+        status: member.status || 'active'
+      });
+      
+      fetchMemberDetails();
     }
-  };
+  }, [member, isOpen]);
 
-  const handleFamilyMemberFormClose = (refreshData: boolean = false) => {
-    setIsFamilyMemberFormOpen(false);
-    setEditingFamilyMemberId(null);
-    if (refreshData && member) {
-      getFamilyMembers(member.id).then(setFamilyMembers);
-    }
-  };
-  
-  const handleOwnershipFormClose = (refreshData: boolean = false) => {
-    setIsOwnershipFormOpen(false);
-    if (refreshData && member) {
-      getOwnershipHistory(member.id).then(setOwnershipHistory);
-    }
-  };
-
-  const formatDate = (dateString: string | null | undefined) => {
-    if (!dateString) return 'N/A';
-    return new Date(dateString).toLocaleDateString();
-  };
-
-  const handleChangeStatus = async () => {
-    if (!member) return;
-    
+  const fetchMemberDetails = async () => {
+    setIsLoading(true);
     try {
-      const newStatus = member.status === 'active' ? 'inactive' : 'active';
+      const [familyData, ownershipData, roleData] = await Promise.all([
+        getFamilyMembers(member.id),
+        getOwnershipHistory(member.id),
+        getRoleHistory(member.id)
+      ]);
       
-      const { error } = await supabase
-        .from('society_members')
-        .update({ status: newStatus })
-        .eq('id', member.id);
-        
-      if (error) throw error;
-      
-      // Update the local member state with the new status
-      if (editedMember) {
-        setEditedMember({...editedMember, status: newStatus});
-      }
-      
-      toast.success(`Member status changed to ${newStatus}`);
+      setFamilyMembers(familyData);
+      setOwnershipHistory(ownershipData);
+      setRoleHistory(roleData);
     } catch (error) {
-      console.error('Error changing member status:', error);
-      toast.error('Failed to update member status');
-    }
-  };
-
-  const handleEdit = async () => {
-    setIsEditMode(!isEditMode);
-  
-    // If we're exiting edit mode, save the changes
-    if (isEditMode && editedMember && member) {
-      try {
-        const { error } = await supabase
-          .from('society_members')
-          .update({
-            member_type: editedMember.member_type,
-            wing_building_no: editedMember.wing_building_no,
-            flat_number: editedMember.flat_number,
-            flat_owner_name: editedMember.flat_owner_name,
-            owner_contact: editedMember.owner_contact,
-            phone: editedMember.phone,
-            email: editedMember.email,
-            tenant_name: editedMember.tenant_name,
-            tenant_contact: editedMember.tenant_contact,
-            flat_type: editedMember.flat_type,
-            flat_area_sqft: editedMember.flat_area_sqft,
-            four_wheelers: editedMember.four_wheelers,
-            two_wheelers: editedMember.two_wheelers,
-            has_maid: editedMember.has_maid,
-            has_pet: editedMember.has_pet,
-            has_share_certificate: editedMember.has_share_certificate,
-            stilt: editedMember.stilt,
-            has_rent_agreement: editedMember.has_rent_agreement,
-            has_police_verification: editedMember.has_police_verification,
-            has_noc: editedMember.has_noc,
-            has_id_proof: editedMember.has_id_proof,
-            has_electricity_bill: editedMember.has_electricity_bill,
-            has_property_tax: editedMember.has_property_tax,
-            has_maintenance_receipt: editedMember.has_maintenance_receipt,
-            remarks: editedMember.remarks,
-          })
-          .eq('id', member.id);
-  
-        if (error) throw error;
-  
-        // Fetch updated member details
-        const { data: updatedMember, error: fetchError } = await supabase
-          .from('society_members')
-          .select('*')
-          .eq('id', member.id)
-          .single();
-  
-        if (fetchError) throw fetchError;
-  
-        setEditedMember(updatedMember);
-        toast.success('Member details updated successfully');
-      } catch (error) {
-        console.error('Error updating member details:', error);
-        toast.error('Failed to update member details');
-      }
+      console.error('Error fetching member details:', error);
+      toast.error('Failed to load member details');
+    } finally {
+      setIsLoading(false);
     }
   };
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { name, value } = e.target;
-    if (editedMember) {
-      setEditedMember({...editedMember, [name]: value});
-    }
+    setEditedMember({
+      ...editedMember,
+      [e.target.name]: e.target.value
+    });
   };
 
-  const handleEditFamilyMember = (familyMemberId: string) => {
-    setEditingFamilyMemberId(familyMemberId);
-    setIsFamilyMemberFormOpen(true);
+  const handleSelectChange = (name: string, value: string) => {
+    setEditedMember({
+      ...editedMember,
+      [name]: value
+    });
   };
 
-  const handleDeleteFamilyMember = async (familyMemberId: string) => {
+  const saveChanges = async () => {
+    setIsLoading(true);
     try {
-      const { error } = await supabase
-        .from('family_members')
-        .delete()
-        .eq('id', familyMemberId);
-        
-      if (error) throw error;
+      // Update society_members table
+      const { error: memberError } = await supabase
+        .from('society_members')
+        .update({
+          flat_number: editedMember.flat_number,
+          phone: editedMember.phone,
+          member_type: editedMember.member_type,
+          status: editedMember.status
+        })
+        .eq('id', member.id);
       
-      // Update the local family members state
-      setFamilyMembers(familyMembers.filter(member => member.id !== familyMemberId));
-      toast.success('Family member deleted successfully');
-    } catch (error) {
-      console.error('Error deleting family member:', error);
-      toast.error('Failed to delete family member');
+      if (memberError) throw memberError;
+      
+      // Update auth_users table if auth_user_id exists
+      if (member.auth_user_id || member.user_id) {
+        const userId = member.auth_user_id || member.user_id;
+        
+        const { error: userError } = await supabase
+          .from('auth_users')
+          .update({
+            name: editedMember.name,
+            email: editedMember.email.toLowerCase(),
+            phone: editedMember.phone,
+            role: editedMember.member_type === 'committee' ? 'COMMITTEE' :
+                  editedMember.member_type === 'sct' ? 'SCT' : 'MEMBER'
+          })
+          .eq('id', userId);
+        
+        if (userError) {
+          console.error('Error updating auth_user:', userError);
+          toast.error('Failed to update user account details');
+          return;
+        }
+      }
+      
+      toast.success('Member details updated successfully');
+      setIsEditing(false);
+      
+      // If member type changed, add to role history
+      if (editedMember.member_type !== member.member_type) {
+        await addRoleChange({
+          society_member_id: member.id,
+          role: editedMember.member_type,
+          date: new Date().toISOString(),
+          remarks: 'Updated via member details'
+        });
+        
+        await updateMemberRole(member.id, editedMember.member_type);
+        
+        // Refresh role history
+        const roleData = await getRoleHistory(member.id);
+        setRoleHistory(roleData);
+      }
+      
+    } catch (error: any) {
+      console.error('Error saving changes:', error);
+      toast.error(error.message || 'Failed to update member details');
+    } finally {
+      setIsLoading(false);
     }
   };
 
-  // Determine the current user role (SCT, COMMITTEE, MEMBER, etc.)
-  const getUserRole = () => {
-    if (!roleHistory || roleHistory.length === 0) return 'Regular Member';
-    
-    // Sort by date descending and get the most recent role
-    const sortedRoles = [...roleHistory].sort((a, b) => 
-      new Date(b.date).getTime() - new Date(a.date).getTime()
-    );
-    
-    return sortedRoles[0].role || 'Regular Member';
+  const handleAddFamilyMember = async () => {
+    try {
+      setIsLoading(true);
+      
+      if (!newFamilyMember.name || !newFamilyMember.relation || !newFamilyMember.age) {
+        toast.error('Please fill in all required fields');
+        return;
+      }
+      
+      const newMember = await addFamilyMember({
+        society_member_id: member.id,
+        name: newFamilyMember.name,
+        age: parseInt(newFamilyMember.age),
+        sex: newFamilyMember.sex,
+        relation: newFamilyMember.relation
+      });
+      
+      setFamilyMembers([...familyMembers, newMember]);
+      setNewFamilyMember({
+        name: '',
+        age: '',
+        sex: 'male',
+        relation: '',
+      });
+      
+      toast.success('Family member added successfully');
+    } catch (error) {
+      console.error('Error adding family member:', error);
+      toast.error('Failed to add family member');
+    } finally {
+      setIsLoading(false);
+    }
   };
 
-  const navigationItems = [
-    { id: 'details', label: 'Flat Details', icon: Home },
-    { id: 'family', label: 'Family Members', icon: Users },
-    { id: 'ownership', label: 'Ownership', icon: Clock },
-    { id: 'roles', label: 'Roles', icon: ShieldCheck }
-  ];
+  const handleDeleteFamilyMember = async (id: string) => {
+    try {
+      setIsLoading(true);
+      await deleteFamilyMember(id);
+      setFamilyMembers(familyMembers.filter(fm => fm.id !== id));
+      toast.success('Family member removed successfully');
+    } catch (error) {
+      console.error('Error removing family member:', error);
+      toast.error('Failed to remove family member');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleAddOwnership = async () => {
+    try {
+      setIsLoading(true);
+      
+      if (!newOwnership.owner_name || !newOwnership.buying_date) {
+        toast.error('Please fill in all required fields');
+        return;
+      }
+      
+      const ownershipRecord = await addOwnershipRecord({
+        society_member_id: member.id,
+        owner_name: newOwnership.owner_name,
+        buying_date: newOwnership.buying_date,
+        has_documents: newOwnership.has_documents
+      });
+      
+      setOwnershipHistory([ownershipRecord, ...ownershipHistory]);
+      setNewOwnership({
+        owner_name: '',
+        buying_date: '',
+        has_documents: false,
+      });
+      
+      toast.success('Ownership record added successfully');
+    } catch (error) {
+      console.error('Error adding ownership record:', error);
+      toast.error('Failed to add ownership record');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleAddRole = async () => {
+    try {
+      setIsLoading(true);
+      
+      if (!newRole.role || !newRole.date) {
+        toast.error('Please fill in all required fields');
+        return;
+      }
+      
+      const roleRecord = await addRoleChange({
+        society_member_id: member.id,
+        role: newRole.role,
+        date: new Date(newRole.date).toISOString(),
+        remarks: newRole.remarks
+      });
+      
+      await updateMemberRole(member.id, newRole.role);
+      
+      setRoleHistory([roleRecord, ...roleHistory]);
+      setNewRole({
+        role: 'regular',
+        date: new Date().toISOString().split('T')[0],
+        remarks: '',
+      });
+      
+      toast.success('Role change recorded successfully');
+    } catch (error) {
+      console.error('Error adding role change:', error);
+      toast.error('Failed to add role change');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const formatDate = (dateString: string) => {
+    return new Date(dateString).toLocaleDateString();
+  };
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-[22cm] h-[15cm] p-0 flex overflow-hidden">
-        <div className="w-[200px] border-r bg-muted p-4">
-          <div className="mb-6 pt-2">
-            <h3 className="font-semibold">{editedMember?.flat_owner_name}</h3>
-            <p className="text-sm text-gray-500">{editedMember?.wing_building_no} {editedMember?.flat_number}</p>
+      <DialogContent className="sm:max-w-4xl">
+        <DialogHeader>
+          <div className="flex items-center justify-between">
+            <DialogTitle>Member Details</DialogTitle>
+            
+            {!isEditing ? (
+              <Button variant="outline" size="sm" onClick={() => setIsEditing(true)}>
+                <Edit2 className="mr-2 h-4 w-4" />
+                Edit
+              </Button>
+            ) : (
+              <div className="flex gap-2">
+                <Button variant="outline" size="sm" onClick={() => setIsEditing(false)}>
+                  <X className="mr-2 h-4 w-4" />
+                  Cancel
+                </Button>
+                <Button size="sm" onClick={saveChanges} disabled={isLoading}>
+                  <Save className="mr-2 h-4 w-4" />
+                  Save Changes
+                </Button>
+              </div>
+            )}
           </div>
-          <div className="space-y-1">
-            {navigationItems.map(item => (
+        </DialogHeader>
+        
+        <Tabs defaultValue="info" className="mt-2">
+          <TabsList className="w-full">
+            <TabsTrigger value="info" className="flex items-center gap-1">
+              <User className="h-4 w-4" />
+              Basic Info
+            </TabsTrigger>
+            <TabsTrigger value="family" className="flex items-center gap-1">
+              <UserPlus className="h-4 w-4" />
+              Family Members
+            </TabsTrigger>
+            <TabsTrigger value="ownership" className="flex items-center gap-1">
+              <Home className="h-4 w-4" />
+              Ownership
+            </TabsTrigger>
+            <TabsTrigger value="roles" className="flex items-center gap-1">
+              <Clock className="h-4 w-4" />
+              Role History
+            </TabsTrigger>
+          </TabsList>
+          
+          <TabsContent value="info" className="space-y-6 pt-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Name</label>
+                {isEditing ? (
+                  <Input 
+                    name="name" 
+                    value={editedMember.name || ''} 
+                    onChange={handleInputChange}
+                  />
+                ) : (
+                  <div className="border rounded-md p-2">
+                    {member.auth_users?.name || 'N/A'}
+                  </div>
+                )}
+              </div>
+              
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Email</label>
+                {isEditing ? (
+                  <Input 
+                    name="email" 
+                    type="email"
+                    value={editedMember.email || ''} 
+                    onChange={handleInputChange}
+                  />
+                ) : (
+                  <div className="border rounded-md p-2">
+                    {member.auth_users?.email || 'N/A'}
+                  </div>
+                )}
+              </div>
+              
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Phone</label>
+                {isEditing ? (
+                  <Input 
+                    name="phone" 
+                    value={editedMember.phone || ''} 
+                    onChange={handleInputChange}
+                  />
+                ) : (
+                  <div className="border rounded-md p-2">
+                    {member.phone || member.auth_users?.phone || 'N/A'}
+                  </div>
+                )}
+              </div>
+              
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Flat Number</label>
+                {isEditing ? (
+                  <Input 
+                    name="flat_number" 
+                    value={editedMember.flat_number || ''} 
+                    onChange={handleInputChange}
+                  />
+                ) : (
+                  <div className="border rounded-md p-2">
+                    {member.flat_number || 'N/A'}
+                  </div>
+                )}
+              </div>
+              
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Member Type</label>
+                {isEditing ? (
+                  <Select 
+                    value={editedMember.member_type || 'regular'} 
+                    onValueChange={(value) => handleSelectChange('member_type', value)}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="regular">Regular Member</SelectItem>
+                      <SelectItem value="committee">Committee Member</SelectItem>
+                      <SelectItem value="sct">SCT Member</SelectItem>
+                    </SelectContent>
+                  </Select>
+                ) : (
+                  <div className="border rounded-md p-2 capitalize">
+                    {member.member_type || 'N/A'}
+                  </div>
+                )}
+              </div>
+              
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Status</label>
+                {isEditing ? (
+                  <Select 
+                    value={editedMember.status || 'active'} 
+                    onValueChange={(value) => handleSelectChange('status', value)}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="active">Active</SelectItem>
+                      <SelectItem value="inactive">Inactive</SelectItem>
+                    </SelectContent>
+                  </Select>
+                ) : (
+                  <div className="border rounded-md p-2 capitalize">
+                    {member.status || 'N/A'}
+                  </div>
+                )}
+              </div>
+            </div>
+          </TabsContent>
+
+          <TabsContent value="family" className="space-y-6 pt-4">
+            
+            <div className="border rounded-md p-4 bg-muted/20">
+              <h3 className="font-medium mb-4">Add Family Member</h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+                <Input 
+                  placeholder="Name" 
+                  value={newFamilyMember.name} 
+                  onChange={(e) => setNewFamilyMember({...newFamilyMember, name: e.target.value})}
+                />
+                <Input 
+                  placeholder="Age" 
+                  type="number" 
+                  value={newFamilyMember.age} 
+                  onChange={(e) => setNewFamilyMember({...newFamilyMember, age: e.target.value})}
+                />
+                <Select 
+                  value={newFamilyMember.sex} 
+                  onValueChange={(value) => setNewFamilyMember({...newFamilyMember, sex: value})}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Sex" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="male">Male</SelectItem>
+                    <SelectItem value="female">Female</SelectItem>
+                    <SelectItem value="other">Other</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Input 
+                  placeholder="Relation" 
+                  value={newFamilyMember.relation} 
+                  onChange={(e) => setNewFamilyMember({...newFamilyMember, relation: e.target.value})}
+                />
+              </div>
               <Button 
-                key={item.id}
-                variant={activeSection === item.id ? "secondary" : "ghost"} 
-                className="w-full justify-start text-left"
-                onClick={() => setActiveSection(item.id)}
+                className="mt-4" 
+                variant="outline" 
+                onClick={handleAddFamilyMember}
+                disabled={isLoading}
               >
-                <item.icon className="h-4 w-4 mr-2" />
-                {item.label}
+                Add Family Member
               </Button>
-            ))}
-          </div>
-        </div>
-
-        <div className="flex-1 overflow-y-auto p-6">
-          <div className="flex justify-between items-center mb-6">
-            <h2 className="text-xl font-semibold">
-              {navigationItems.find(item => item.id === activeSection)?.label}
-            </h2>
+            </div>
             
-            {activeSection === 'details' && (
-              <div className="space-x-2">
-                <Button variant="outline" size="sm" onClick={handleEdit}>
-                  <Edit className="h-4 w-4 mr-1" />
-                  {isEditMode ? 'Save' : 'Edit'}
-                </Button>
-                <Button 
-                  variant={editedMember?.status === 'active' ? 'destructive' : 'default'} 
-                  size="sm"
-                  onClick={handleChangeStatus}
-                >
-                  {editedMember?.status === 'active' ? (
-                    <X className="h-4 w-4 mr-1" />
+            <div className="border rounded-md overflow-hidden">
+              <table className="min-w-full divide-y divide-border">
+                <thead className="bg-muted/50">
+                  <tr>
+                    <th scope="col" className="px-6 py-3 text-left text-sm font-medium text-muted-foreground">
+                      Name
+                    </th>
+                    <th scope="col" className="px-6 py-3 text-left text-sm font-medium text-muted-foreground">
+                      Age
+                    </th>
+                    <th scope="col" className="px-6 py-3 text-left text-sm font-medium text-muted-foreground">
+                      Sex
+                    </th>
+                    <th scope="col" className="px-6 py-3 text-left text-sm font-medium text-muted-foreground">
+                      Relation
+                    </th>
+                    <th scope="col" className="px-6 py-3 text-left text-sm font-medium text-muted-foreground">
+                      Actions
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="bg-card divide-y divide-border">
+                  {familyMembers.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="px-6 py-4 text-center text-muted-foreground">
+                        No family members added yet
+                      </td>
+                    </tr>
                   ) : (
-                    <ClipboardCheck className="h-4 w-4 mr-1" />
+                    familyMembers.map((family) => (
+                      <tr key={family.id}>
+                        <td className="px-6 py-4 whitespace-nowrap">{family.name}</td>
+                        <td className="px-6 py-4 whitespace-nowrap">{family.age}</td>
+                        <td className="px-6 py-4 whitespace-nowrap capitalize">{family.sex}</td>
+                        <td className="px-6 py-4 whitespace-nowrap">{family.relation}</td>
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <Button 
+                            variant="ghost" 
+                            size="sm" 
+                            className="text-destructive hover:text-destructive/90"
+                            onClick={() => handleDeleteFamilyMember(family.id)}
+                            disabled={isLoading}
+                          >
+                            Remove
+                          </Button>
+                        </td>
+                      </tr>
+                    ))
                   )}
-                  {editedMember?.status === 'active' ? 'Deactivate' : 'Activate'}
-                </Button>
+                </tbody>
+              </table>
+            </div>
+          </TabsContent>
+          
+          <TabsContent value="ownership" className="space-y-6 pt-4">
+            
+            <div className="border rounded-md p-4 bg-muted/20">
+              <h3 className="font-medium mb-4">Add Ownership Record</h3>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <Input 
+                  placeholder="Owner Name" 
+                  value={newOwnership.owner_name} 
+                  onChange={(e) => setNewOwnership({...newOwnership, owner_name: e.target.value})}
+                />
+                <Input 
+                  placeholder="Buying Date" 
+                  type="date" 
+                  value={newOwnership.buying_date} 
+                  onChange={(e) => setNewOwnership({...newOwnership, buying_date: e.target.value})}
+                />
+                <div className="flex items-center space-x-2">
+                  <input 
+                    type="checkbox" 
+                    id="has_documents" 
+                    checked={newOwnership.has_documents} 
+                    onChange={(e) => setNewOwnership({...newOwnership, has_documents: e.target.checked})}
+                    className="rounded border-gray-300 text-primary focus:ring-primary"
+                  />
+                  <label htmlFor="has_documents" className="text-sm">
+                    Has Documents
+                  </label>
+                </div>
               </div>
-            )}
-            
-            {activeSection === 'family' && (
-              <Button size="sm" onClick={() => setIsFamilyMemberFormOpen(true)}>
-                <UserPlus className="h-4 w-4 mr-1" />
-                Add Member
+              <Button 
+                className="mt-4" 
+                variant="outline" 
+                onClick={handleAddOwnership}
+                disabled={isLoading}
+              >
+                Add Ownership Record
               </Button>
-            )}
+            </div>
             
-            {activeSection === 'ownership' && (
-              <Button size="sm" onClick={() => setIsOwnershipFormOpen(true)}>
-                <ArrowDownUp className="h-4 w-4 mr-1" />
-                Add Record
-              </Button>
-            )}
+            <div className="border rounded-md overflow-hidden">
+              <table className="min-w-full divide-y divide-border">
+                <thead className="bg-muted/50">
+                  <tr>
+                    <th scope="col" className="px-6 py-3 text-left text-sm font-medium text-muted-foreground">
+                      Owner Name
+                    </th>
+                    <th scope="col" className="px-6 py-3 text-left text-sm font-medium text-muted-foreground">
+                      Buying Date
+                    </th>
+                    <th scope="col" className="px-6 py-3 text-left text-sm font-medium text-muted-foreground">
+                      Transfer Date
+                    </th>
+                    <th scope="col" className="px-6 py-3 text-left text-sm font-medium text-muted-foreground">
+                      Has Documents
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="bg-card divide-y divide-border">
+                  {ownershipHistory.length === 0 ? (
+                    <tr>
+                      <td colSpan={4} className="px-6 py-4 text-center text-muted-foreground">
+                        No ownership records found
+                      </td>
+                    </tr>
+                  ) : (
+                    ownershipHistory.map((record) => (
+                      <tr key={record.id}>
+                        <td className="px-6 py-4 whitespace-nowrap">{record.owner_name}</td>
+                        <td className="px-6 py-4 whitespace-nowrap">{formatDate(record.buying_date)}</td>
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          {record.transfer_date ? formatDate(record.transfer_date) : 'N/A'}
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          {record.has_documents ? 'Yes' : 'No'}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </TabsContent>
+          
+          <TabsContent value="roles" className="space-y-6 pt-4">
             
-            {activeSection === 'roles' && (
-              <Button size="sm" onClick={() => setIsRoleChangeFormOpen(true)}>
-                <History className="h-4 w-4 mr-1" />
-                Change Role
-              </Button>
-            )}
-          </div>
-
-          {activeSection === 'details' && (
-            <div className="space-y-4">
-              <div className="mb-2">
-                <Badge 
-                  variant={editedMember?.status === 'active' ? 'default' : 'outline'}
-                  className={editedMember?.status === 'active' ? 'bg-green-500 text-white hover:bg-green-600' : ''}
+            <div className="border rounded-md p-4 bg-muted/20">
+              <h3 className="font-medium mb-4">Add Role Change</h3>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <Select 
+                  value={newRole.role} 
+                  onValueChange={(value) => setNewRole({...newRole, role: value})}
                 >
-                  {editedMember?.status}
-                </Badge>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Role" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="regular">Regular Member</SelectItem>
+                    <SelectItem value="committee">Committee Member</SelectItem>
+                    <SelectItem value="sct">SCT Member</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Input 
+                  placeholder="Date" 
+                  type="date" 
+                  value={newRole.date} 
+                  onChange={(e) => setNewRole({...newRole, date: e.target.value})}
+                />
+                <Input 
+                  placeholder="Remarks (optional)" 
+                  value={newRole.remarks} 
+                  onChange={(e) => setNewRole({...newRole, remarks: e.target.value})}
+                />
               </div>
-              
-              <Table>
-                <TableBody>
-                  <TableRow>
-                    <TableCell className="font-medium">Member Type</TableCell>
-                    <TableCell className="capitalize">
-                      {isEditMode ? (
-                        <input 
-                          type="text" 
-                          name="member_type" 
-                          value={editedMember?.member_type || ''} 
-                          onChange={handleInputChange}
-                          className="border p-1 rounded w-full"
-                        />
-                      ) : (
-                        editedMember?.member_type
-                      )}
-                    </TableCell>
-                    <TableCell className="font-medium">Flat/Wing</TableCell>
-                    <TableCell>
-                      {isEditMode ? (
-                        <div className="flex gap-2">
-                          <input 
-                            type="text" 
-                            name="wing_building_no" 
-                            value={editedMember?.wing_building_no || ''} 
-                            onChange={handleInputChange}
-                            className="border p-1 rounded w-1/2"
-                          />
-                          <input 
-                            type="text" 
-                            name="flat_number" 
-                            value={editedMember?.flat_number || ''} 
-                            onChange={handleInputChange}
-                            className="border p-1 rounded w-1/2"
-                          />
-                        </div>
-                      ) : (
-                        `${editedMember?.wing_building_no} ${editedMember?.flat_number}`
-                      )}
-                    </TableCell>
-                  </TableRow>
-                  <TableRow>
-                    <TableCell className="font-medium">Owner Name</TableCell>
-                    <TableCell>
-                      {isEditMode ? (
-                        <input
-                          type="text"
-                          name="flat_owner_name"
-                          value={editedMember?.flat_owner_name || ''}
-                          onChange={handleInputChange}
-                          className="border p-1 rounded w-full"
-                        />
-                      ) : (
-                        editedMember?.flat_owner_name
-                      )}
-                    </TableCell>
-                    <TableCell className="font-medium">Owner Contact</TableCell>
-                    <TableCell>
-                      {isEditMode ? (
-                        <input
-                          type="text"
-                          name="owner_contact"
-                          value={editedMember?.owner_contact || ''}
-                          onChange={handleInputChange}
-                          className="border p-1 rounded w-full"
-                        />
-                      ) : (
-                        editedMember?.owner_contact || editedMember?.phone
-                      )}
-                    </TableCell>
-                  </TableRow>
-                  <TableRow>
-                    <TableCell className="font-medium">Phone</TableCell>
-                    <TableCell>
-                      {isEditMode ? (
-                        <input
-                          type="text"
-                          name="phone"
-                          value={editedMember?.phone || ''}
-                          onChange={handleInputChange}
-                          className="border p-1 rounded w-full"
-                        />
-                      ) : (
-                        editedMember?.phone
-                      )}
-                    </TableCell>
-                    <TableCell className="font-medium">Email</TableCell>
-                    <TableCell>
-                      {isEditMode ? (
-                        <input
-                          type="email"
-                          name="email"
-                          value={editedMember?.email || ''}
-                          onChange={handleInputChange}
-                          className="border p-1 rounded w-full"
-                        />
-                      ) : (
-                        editedMember?.email || '-'
-                      )}
-                    </TableCell>
-                  </TableRow>
-                  {editedMember?.member_type === 'tenant' && (
-                    <TableRow>
-                      <TableCell className="font-medium">Tenant Name</TableCell>
-                      <TableCell>
-                        {isEditMode ? (
-                          <input
-                            type="text"
-                            name="tenant_name"
-                            value={editedMember?.tenant_name || ''}
-                            onChange={handleInputChange}
-                            className="border p-1 rounded w-full"
-                          />
-                        ) : (
-                          editedMember?.tenant_name
-                        )}
-                      </TableCell>
-                      <TableCell className="font-medium">Tenant Contact</TableCell>
-                      <TableCell>
-                        {isEditMode ? (
-                          <input
-                            type="text"
-                            name="tenant_contact"
-                            value={editedMember?.tenant_contact || ''}
-                            onChange={handleInputChange}
-                            className="border p-1 rounded w-full"
-                          />
-                        ) : (
-                          editedMember?.tenant_contact
-                        )}
-                      </TableCell>
-                    </TableRow>
+              <Button 
+                className="mt-4" 
+                variant="outline" 
+                onClick={handleAddRole}
+                disabled={isLoading}
+              >
+                Add Role Change
+              </Button>
+            </div>
+            
+            <div className="border rounded-md overflow-hidden">
+              <table className="min-w-full divide-y divide-border">
+                <thead className="bg-muted/50">
+                  <tr>
+                    <th scope="col" className="px-6 py-3 text-left text-sm font-medium text-muted-foreground">
+                      Role
+                    </th>
+                    <th scope="col" className="px-6 py-3 text-left text-sm font-medium text-muted-foreground">
+                      Date
+                    </th>
+                    <th scope="col" className="px-6 py-3 text-left text-sm font-medium text-muted-foreground">
+                      Remarks
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="bg-card divide-y divide-border">
+                  {roleHistory.length === 0 ? (
+                    <tr>
+                      <td colSpan={3} className="px-6 py-4 text-center text-muted-foreground">
+                        No role changes recorded
+                      </td>
+                    </tr>
+                  ) : (
+                    roleHistory.map((record) => (
+                      <tr key={record.id}>
+                        <td className="px-6 py-4 whitespace-nowrap capitalize">{record.role}</td>
+                        <td className="px-6 py-4 whitespace-nowrap">{formatDate(record.date)}</td>
+                        <td className="px-6 py-4 whitespace-nowrap">{record.remarks || 'N/A'}</td>
+                      </tr>
+                    ))
                   )}
-                  <TableRow>
-                    <TableCell className="font-medium">Flat Type</TableCell>
-                    <TableCell>
-                      {isEditMode ? (
-                        <input
-                          type="text"
-                          name="flat_type"
-                          value={editedMember?.flat_type || ''}
-                          onChange={handleInputChange}
-                          className="border p-1 rounded w-full"
-                        />
-                      ) : (
-                        editedMember?.flat_type || '-'
-                      )}
-                    </TableCell>
-                    <TableCell className="font-medium">Flat Area</TableCell>
-                    <TableCell>
-                      {isEditMode ? (
-                        <input
-                          type="number"
-                          name="flat_area_sqft"
-                          value={editedMember?.flat_area_sqft || ''}
-                          onChange={handleInputChange}
-                          className="border p-1 rounded w-full"
-                        />
-                      ) : (
-                        editedMember?.flat_area_sqft ? `${editedMember.flat_area_sqft} sqft` : '-'
-                      )}
-                    </TableCell>
-                  </TableRow>
-                  <TableRow>
-                    <TableCell className="font-medium">4-Wheelers</TableCell>
-                    <TableCell>
-                      {isEditMode ? (
-                        <input
-                          type="number"
-                          name="four_wheelers"
-                          value={editedMember?.four_wheelers || 0}
-                          onChange={handleInputChange}
-                          className="border p-1 rounded w-full"
-                        />
-                      ) : (
-                        editedMember?.four_wheelers || 0
-                      )}
-                    </TableCell>
-                    <TableCell className="font-medium">2-Wheelers</TableCell>
-                    <TableCell>
-                      {isEditMode ? (
-                        <input
-                          type="number"
-                          name="two_wheelers"
-                          value={editedMember?.two_wheelers || 0}
-                          onChange={handleInputChange}
-                          className="border p-1 rounded w-full"
-                        />
-                      ) : (
-                        editedMember?.two_wheelers || 0
-                      )}
-                    </TableCell>
-                  </TableRow>
-                  <TableRow>
-                    <TableCell className="font-medium">Has Maid</TableCell>
-                    <TableCell>
-                      {isEditMode ? (
-                        <select
-                          name="has_maid"
-                          value={editedMember?.has_maid ? 'true' : 'false'}
-                          onChange={(e) => {
-                            const value = e.target.value === 'true';
-                            handleInputChange({ target: { name: 'has_maid', value: value.toString() } } as any);
-                          }}
-                          className="border p-1 rounded w-full"
-                        >
-                          <option value="true">Yes</option>
-                          <option value="false">No</option>
-                        </select>
-                      ) : (
-                        editedMember?.has_maid ? 'Yes' : 'No'
-                      )}
-                    </TableCell>
-                    <TableCell className="font-medium">Has Pet</TableCell>
-                    <TableCell>
-                      {isEditMode ? (
-                        <select
-                          name="has_pet"
-                          value={editedMember?.has_pet ? 'true' : 'false'}
-                          onChange={(e) => {
-                            const value = e.target.value === 'true';
-                            handleInputChange({ target: { name: 'has_pet', value: value.toString() } } as any);
-                          }}
-                          className="border p-1 rounded w-full"
-                        >
-                          <option value="true">Yes</option>
-                          <option value="false">No</option>
-                        </select>
-                      ) : (
-                        editedMember?.has_pet ? 'Yes' : 'No'
-                      )}
-                    </TableCell>
-                  </TableRow>
-                  <TableRow>
-                    <TableCell className="font-medium">Share Certificate</TableCell>
-                    <TableCell>
-                      {isEditMode ? (
-                        <select
-                          name="has_share_certificate"
-                          value={editedMember?.has_share_certificate ? 'true' : 'false'}
-                          onChange={(e) => {
-                            const value = e.target.value === 'true';
-                            handleInputChange({ target: { name: 'has_share_certificate', value: value.toString() } } as any);
-                          }}
-                          className="border p-1 rounded w-full"
-                        >
-                          <option value="true">Yes</option>
-                          <option value="false">No</option>
-                        </select>
-                      ) : (
-                        editedMember?.has_share_certificate ? 'Yes' : 'No'
-                      )}
-                    </TableCell>
-                    <TableCell className="font-medium">Stilt Parking</TableCell>
-                    <TableCell>
-                      {isEditMode ? (
-                        <select
-                          name="stilt"
-                          value={editedMember?.stilt ? 'true' : 'false'}
-                          onChange={(e) => {
-                            const value = e.target.value === 'true';
-                            handleInputChange({ target: { name: 'stilt', value: value.toString() } } as any);
-                          }}
-                          className="border p-1 rounded w-full"
-                        >
-                          <option value="true">Yes</option>
-                          <option value="false">No</option>
-                        </select>
-                      ) : (
-                        editedMember?.stilt ? 'Yes' : 'No'
-                      )}
-                    </TableCell>
-                  </TableRow>
-                  {editedMember?.member_type === 'tenant' && (
-                    <>
-                      <TableRow>
-                        <TableCell className="font-medium">Rent Agreement</TableCell>
-                        <TableCell>
-                          {isEditMode ? (
-                            <select
-                              name="has_rent_agreement"
-                              value={editedMember?.has_rent_agreement ? 'true' : 'false'}
-                              onChange={(e) => {
-                                const value = e.target.value === 'true';
-                                handleInputChange({ target: { name: 'has_rent_agreement', value: value.toString() } } as any);
-                              }}
-                              className="border p-1 rounded w-full"
-                            >
-                              <option value="true">Yes</option>
-                              <option value="false">No</option>
-                            </select>
-                          ) : (
-                            editedMember?.has_rent_agreement ? 'Yes' : 'No'
-                          )}
-                        </TableCell>
-                        <TableCell className="font-medium">Police Verification</TableCell>
-                        <TableCell>
-                          {isEditMode ? (
-                            <select
-                              name="has_police_verification"
-                              value={editedMember?.has_police_verification ? 'true' : 'false'}
-                              onChange={(e) => {
-                                const value = e.target.value === 'true';
-                                handleInputChange({ target: { name: 'has_police_verification', value: value.toString() } } as any);
-                              }}
-                              className="border p-1 rounded w-full"
-                            >
-                              <option value="true">Yes</option>
-                              <option value="false">No</option>
-                            </select>
-                          ) : (
-                            editedMember?.has_police_verification ? 'Yes' : 'No'
-                          )}
-                        </TableCell>
-                      </TableRow>
-                      <TableRow>
-                        <TableCell className="font-medium">NOC</TableCell>
-                        <TableCell>
-                          {isEditMode ? (
-                            <select
-                              name="has_noc"
-                              value={editedMember?.has_noc ? 'true' : 'false'}
-                              onChange={(e) => {
-                                const value = e.target.value === 'true';
-                                handleInputChange({ target: { name: 'has_noc', value: value.toString() } } as any);
-                              }}
-                              className="border p-1 rounded w-full"
-                            >
-                              <option value="true">Yes</option>
-                              <option value="false">No</option>
-                            </select>
-                          ) : (
-                            editedMember?.has_noc ? 'Yes' : 'No'
-                          )}
-                        </TableCell>
-                        <TableCell className="font-medium">ID Proof</TableCell>
-                        <TableCell>
-                          {isEditMode ? (
-                            <select
-                              name="has_id_proof"
-                              value={editedMember?.has_id_proof ? 'true' : 'false'}
-                              onChange={(e) => {
-                                const value = e.target.value === 'true';
-                                handleInputChange({ target: { name: 'has_id_proof', value: value.toString() } } as any);
-                              }}
-                              className="border p-1 rounded w-full"
-                            >
-                              <option value="true">Yes</option>
-                              <option value="false">No</option>
-                            </select>
-                          ) : (
-                            editedMember?.has_id_proof ? 'Yes' : 'No'
-                          )}
-                        </TableCell>
-                      </TableRow>
-                      <TableRow>
-                        <TableCell className="font-medium">Electricity Bill</TableCell>
-                        <TableCell>
-                          {isEditMode ? (
-                            <select
-                              name="has_electricity_bill"
-                              value={editedMember?.has_electricity_bill ? 'true' : 'false'}
-                              onChange={(e) => {
-                                const value = e.target.value === 'true';
-                                handleInputChange({ target: { name: 'has_electricity_bill', value: value.toString() } } as any);
-                              }}
-                              className="border p-1 rounded w-full"
-                            >
-                              <option value="true">Yes</option>
-                              <option value="false">No</option>
-                            </select>
-                          ) : (
-                            editedMember?.has_electricity_bill ? 'Yes' : 'No'
-                          )}
-                        </TableCell>
-                        <TableCell className="font-medium">Property Tax</TableCell>
-                        <TableCell>
-                          {isEditMode ? (
-                            <select
-                              name="has_property_tax"
-                              value={editedMember?.has_property_tax ? 'true' : 'false'}
-                              onChange={(e) => {
-                                const value = e.target.value === 'true';
-                                handleInputChange({ target: { name: 'has_property_tax', value: value.toString() } } as any);
-                              }}
-                              className="border p-1 rounded w-full"
-                            >
-                              <option value="true">Yes</option>
-                              <option value="false">No</option>
-                            </select>
-                          ) : (
-                            editedMember?.has_property_tax ? 'Yes' : 'No'
-                          )}
-                        </TableCell>
-                      </TableRow>
-                      <TableRow>
-                        <TableCell className="font-medium">Maintenance Receipt</TableCell>
-                        <TableCell>
-                          {isEditMode ? (
-                            <select
-                              name="has_maintenance_receipt"
-                              value={editedMember?.has_maintenance_receipt ? 'true' : 'false'}
-                              onChange={(e) => {
-                                const value = e.target.value === 'true';
-                                handleInputChange({ target: { name: 'has_maintenance_receipt', value: value.toString() } } as any);
-                              }}
-                              className="border p-1 rounded w-full"
-                            >
-                              <option value="true">Yes</option>
-                              <option value="false">No</option>
-                            </select>
-                          ) : (
-                            editedMember?.has_maintenance_receipt ? 'Yes' : 'No'
-                          )}
-                        </TableCell>
-                        <TableCell></TableCell>
-                        <TableCell></TableCell>
-                      </TableRow>
-                    </>
-                  )}
-                  {editedMember?.remarks && (
-                    <TableRow>
-                      <TableCell className="font-medium">Remarks</TableCell>
-                      <TableCell colSpan={3}>
-                        {isEditMode ? (
-                          <input
-                            type="text"
-                            name="remarks"
-                            value={editedMember?.remarks || ''}
-                            onChange={handleInputChange}
-                            className="border p-1 rounded w-full"
-                          />
-                        ) : (
-                          editedMember?.remarks
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  )}
-                </TableBody>
-              </Table>
+                </tbody>
+              </table>
             </div>
-          )}
-
-          {activeSection === 'family' && (
-            <div className="space-y-4">
-              {familyMembers.length > 0 ? (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Name</TableHead>
-                      <TableHead>Age</TableHead>
-                      <TableHead>Sex</TableHead>
-                      <TableHead>Relation</TableHead>
-                      <TableHead>Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {familyMembers.map((familyMember) => (
-                      <TableRow key={familyMember.id}>
-                        <TableCell>{familyMember.name}</TableCell>
-                        <TableCell>{familyMember.age}</TableCell>
-                        <TableCell className="capitalize">{familyMember.sex}</TableCell>
-                        <TableCell>{familyMember.relation}</TableCell>
-                        <TableCell>
-                          <div className="flex space-x-2">
-                            <Button 
-                              variant="ghost" 
-                              size="sm"
-                              onClick={() => handleEditFamilyMember(familyMember.id)}
-                            >
-                              <Edit className="h-4 w-4" />
-                            </Button>
-                            <Button 
-                              variant="ghost" 
-                              size="sm" 
-                              className="text-red-500 hover:text-red-700"
-                              onClick={() => handleDeleteFamilyMember(familyMember.id)}
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              ) : (
-                <div className="text-center py-8 text-gray-500">
-                  No family members added yet
-                </div>
-              )}
-            </div>
-          )}
-
-          {activeSection === 'ownership' && (
-            <div className="space-y-4">
-              <div className="bg-muted p-4 rounded-md mb-4">
-                <h3 className="font-medium mb-2">Current Ownership Status</h3>
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <span className="text-sm text-muted-foreground">Current Owner:</span>
-                    <p className="font-medium">{editedMember?.flat_owner_name || 'N/A'}</p>
-                  </div>
-                  <div>
-                    <span className="text-sm text-muted-foreground">Member Type:</span>
-                    <p className="font-medium capitalize">{editedMember?.member_type || 'Owner'}</p>
-                  </div>
-                </div>
-              </div>
-              
-              {ownershipHistory.length > 0 ? (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Owner</TableHead>
-                      <TableHead>Purchase Date</TableHead>
-                      <TableHead>Sale Date</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead>Documents</TableHead>
-                      <TableHead>Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {ownershipHistory.map((record) => (
-                      <TableRow key={record.id}>
-                        <TableCell>{record.owner_name}</TableCell>
-                        <TableCell>{formatDate(record.buying_date)}</TableCell>
-                        <TableCell>{formatDate(record.transfer_date)}</TableCell>
-                        <TableCell>
-                          {record.transfer_date ? 'Sold' : 'Current'}
-                        </TableCell>
-                        <TableCell>{record.has_documents ? 'Yes' : 'No'}</TableCell>
-                        <TableCell>
-                          {!record.transfer_date && (
-                            <Button 
-                              variant="outline" 
-                              size="sm" 
-                              className="text-blue-500 hover:text-blue-700"
-                              onClick={() => {
-                                setIsOwnershipFormOpen(true);
-                              }}
-                            >
-                              Transfer
-                            </Button>
-                          )}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              ) : (
-                <div className="text-center py-8 text-gray-500">
-                  No ownership records added yet
-                </div>
-              )}
-            </div>
-          )}
-
-          {activeSection === 'roles' && (
-            <div className="space-y-6">
-              {/* Current Status Section */}
-              <div className="bg-muted p-4 rounded-md mb-4 space-y-4">
-                <div>
-                  <h3 className="font-medium mb-2">Current Owner Status</h3>
-                  <p className="font-medium capitalize">
-                    <Badge className="mr-2">
-                      {editedMember?.member_type || 'Owner'}
-                    </Badge>
-                  </p>
-                </div>
-                
-                <div>
-                  <h3 className="font-medium mb-2">User Role</h3>
-                  <p className="font-medium capitalize">
-                    <Badge variant="outline" className="mr-2">
-                      {getUserRole()}
-                    </Badge>
-                  </p>
-                </div>
-              </div>
-              
-              <h3 className="font-medium">Role History</h3>
-              {roleHistory.length > 0 ? (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Role</TableHead>
-                      <TableHead>Date</TableHead>
-                      <TableHead>Remarks</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {roleHistory.map((record) => (
-                      <TableRow key={record.id}>
-                        <TableCell className="capitalize">{record.role}</TableCell>
-                        <TableCell>{formatDate(record.date)}</TableCell>
-                        <TableCell>{record.remarks || '-'}</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              ) : (
-                <div className="text-center py-8 text-gray-500">
-                  No role changes recorded yet
-                </div>
-              )}
-            </div>
-          )}
-        </div>
+          </TabsContent>
+        </Tabs>
       </DialogContent>
-      
-      {/* Form dialogs */}
-      {member && (
-        <>
-          <FamilyMemberForm 
-            isOpen={isFamilyMemberFormOpen}
-            onClose={handleFamilyMemberFormClose}
-            societyMemberId={member.id}
-            familyMemberId={editingFamilyMemberId}
-          />
-          <OwnershipChangeForm
-            isOpen={isOwnershipFormOpen}
-            onClose={handleOwnershipFormClose}
-            societyMemberId={member.id}
-            currentOwnerName={editedMember?.flat_owner_name || ''}
-          />
-          <RoleChangeForm
-            isOpen={isRoleChangeFormOpen}
-            onClose={handleRoleChangeFormClose}
-            societyMemberId={member.id}
-            currentRole={editedMember?.member_type || ''}
-          />
-        </>
-      )}
     </Dialog>
   );
-}
+};
 
 export default MemberDetailDialog;
