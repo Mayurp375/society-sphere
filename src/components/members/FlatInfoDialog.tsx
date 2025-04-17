@@ -145,24 +145,36 @@ const FlatInfoDialog = ({ isOpen, onClose, member }: FlatInfoDialogProps) => {
           <Table>
             <TableBody>
               <TableRow>
-                <TableCell className="font-medium">Registration Number</TableCell>
-                <TableCell>{renderRegNumber()}</TableCell>
-              </TableRow>
-              <TableRow>
-                <TableCell className="font-medium">Society ID</TableCell>
-                <TableCell>{member.society_id}</TableCell>
                 <TableCell className="font-medium">Flat Number</TableCell>
                 <TableCell>{renderEditableCell('flat_number', member.flat_number)}</TableCell>
-              </TableRow>
-              <TableRow>
                 <TableCell className="font-medium">Wing/Building</TableCell>
                 <TableCell>{renderEditableCell('wing_building_no', member.wing_building_no || 'N/A')}</TableCell>
-                <TableCell className="font-medium">Flat Type</TableCell>
-                <TableCell>{renderEditableCell('flat_type', member.flat_type || 'N/A')}</TableCell>
               </TableRow>
               <TableRow>
+                <TableCell className="font-medium">Flat Type</TableCell>
+                <TableCell>
+                  {isEditing ? (
+                    <select
+                      value={editedData['flat_type'] ?? member.flat_type ?? ''}
+                      onChange={(e) => handleEdit('flat_type', e.target.value)}
+                      className="border rounded px-8 py-2"
+                    >
+                      <option value="">Select Flat Type</option>
+                      <option value="1RK">1RK</option>
+                      <option value="1BHK">1BHK</option>
+                      <option value="2BHK">2BHK</option>
+                      <option value="3BHK">3BHK</option>
+                      <option value="4BHK">4BHK</option>
+                      <option value="Penthouse">Penthouse</option>
+                    </select>
+                  ) : (
+                    member.flat_type || 'N/A'
+                  )}
+                </TableCell>
                 <TableCell className="font-medium">Flat Area</TableCell>
                 <TableCell>{renderEditableCell('flat_area_sqft', member.flat_area_sqft ? `${member.flat_area_sqft} sqft` : 'N/A')}</TableCell>
+              </TableRow>
+              <TableRow>
                 <TableCell className="font-medium">Member Type</TableCell>
                 <TableCell className="capitalize">{member.member_type || 'Regular'}</TableCell>
               </TableRow>
@@ -209,12 +221,12 @@ const FlatInfoDialog = ({ isOpen, onClose, member }: FlatInfoDialogProps) => {
                 <TableCell className="font-medium">Phone</TableCell>
                 <TableCell>{renderEditableCell('phone', member.phone || 'N/A')}</TableCell>
               </TableRow>
-              <TableRow>
+              {/* <TableRow>
                 <TableCell className="font-medium">User ID</TableCell>
                 <TableCell>{member.user_id || 'N/A'}</TableCell>
                 <TableCell className="font-medium">Auth User ID</TableCell>
                 <TableCell>{member.auth_user_id || 'N/A'}</TableCell>
-              </TableRow>
+              </TableRow> */}
               <TableRow>
                 <TableCell className="font-medium">Created At</TableCell>
                 <TableCell>{member.created_at ? formatDate(member.created_at) : 'N/A'}</TableCell>
@@ -222,10 +234,10 @@ const FlatInfoDialog = ({ isOpen, onClose, member }: FlatInfoDialogProps) => {
                 <TableCell className="capitalize">{member.status || 'N/A'}</TableCell>
               </TableRow>
 
-              <TableRow>
+              <TableRow className='bg-gray-500'>
                 <TableCell colSpan={4} className="pb-0">
+                  <h4 className="font-semibold  text-md">Financial Information</h4>
                   <Separator className="my-2" />
-                  <h4 className="font-semibold text-md">Financial Information</h4>
                 </TableCell>
               </TableRow>
               <TableRow>
@@ -241,10 +253,10 @@ const FlatInfoDialog = ({ isOpen, onClose, member }: FlatInfoDialogProps) => {
                 <TableCell>{renderEditableCell('stilt', renderYesNo(member.stilt))}</TableCell>
               </TableRow>
 
-              <TableRow>
+              <TableRow className='bg-gray-500'>
                 <TableCell colSpan={4} className="pb-0">
-                  <Separator className="my-2" />
                   <h4 className="font-semibold text-md">Vehicle Information</h4>
+                  <Separator className="my-2" />
                 </TableCell>
               </TableRow>
               <TableRow>
@@ -254,42 +266,146 @@ const FlatInfoDialog = ({ isOpen, onClose, member }: FlatInfoDialogProps) => {
                 <TableCell>{renderEditableCell('two_wheelers', member.two_wheelers || '0')}</TableCell>
               </TableRow>
 
-              <TableRow>
+              <TableRow className='bg-gray-500'>
                 <TableCell colSpan={4} className="pb-0">
-                  <Separator className="my-2" />
                   <h4 className="font-semibold text-md">Household Information</h4>
+                  <Separator className="my-2" />
                 </TableCell>
               </TableRow>
               <TableRow>
                 <TableCell className="font-medium">Has Pet</TableCell>
-                <TableCell>{renderEditableCell('has_pet', renderYesNo(member.has_pet))}</TableCell>
+                <TableCell>
+                  {isEditing ? (
+                    <select
+                      value={editedData['has_pet'] ?? (member.has_pet ? 'Yes' : 'No')}
+                      onChange={(e) => handleEdit('has_pet', e.target.value === 'Yes')}
+                      className="border rounded px-2 py-1"
+                    >
+                      <option value="Yes">Yes</option>
+                      <option value="No">No</option>
+                    </select>
+                  ) : (
+                    renderYesNo(member.has_pet)
+                  )}
+                </TableCell>
                 <TableCell className="font-medium">Has Maid</TableCell>
-                <TableCell>{renderEditableCell('has_maid', renderYesNo(member.has_maid))}</TableCell>
+                <TableCell>
+                  {isEditing ? (
+                    <select
+                      value={editedData['has_maid'] ?? (member.has_maid ? 'Yes' : 'No')}
+                      onChange={(e) => handleEdit('has_maid', e.target.value === 'Yes')}
+                      className="border rounded px-2 py-1"
+                    >
+                      <option value="Yes">Yes</option>
+                      <option value="No">No</option>
+                    </select>
+                  ) : (
+                    renderYesNo(member.has_maid)
+                  )}
+                </TableCell>
               </TableRow>
 
-              <TableRow>
+              <TableRow className='bg-gray-500'>
                 <TableCell colSpan={4} className="pb-0">
-                  <Separator className="my-2" />
                   <h4 className="font-semibold text-md">Document Information</h4>
+                  <Separator className="my-2" />
                 </TableCell>
               </TableRow>
               <TableRow>
                 <TableCell className="font-medium">Share Certificate</TableCell>
-                <TableCell>{renderEditableCell('has_share_certificate', renderYesNo(member.has_share_certificate))}</TableCell>
+                <TableCell>
+                  {isEditing ? (
+                    <select
+                      value={editedData['has_share_certificate'] ?? (member.has_share_certificate ? 'Yes' : 'No')}
+                      onChange={(e) => handleEdit('has_share_certificate', e.target.value === 'Yes')}
+                      className="border rounded px-2 py-1"
+                    >
+                      <option value="Yes">Yes</option>
+                      <option value="No">No</option>
+                    </select>
+                  ) : (
+                    renderYesNo(member.has_share_certificate)
+                  )}
+                </TableCell>
                 <TableCell className="font-medium">Property Tax</TableCell>
-                <TableCell>{renderEditableCell('has_property_tax', renderYesNo(member.has_property_tax))}</TableCell>
+                <TableCell>
+                  {isEditing ? (
+                    <select
+                      value={editedData['has_property_tax'] ?? (member.has_property_tax ? 'Yes' : 'No')}
+                      onChange={(e) => handleEdit('has_property_tax', e.target.value === 'Yes')}
+                      className="border rounded px-2 py-1"
+                    >
+                      <option value="Yes">Yes</option>
+                      <option value="No">No</option>
+                    </select>
+                  ) : (
+                    renderYesNo(member.has_property_tax)
+                  )}
+                </TableCell>
               </TableRow>
               <TableRow>
                 <TableCell className="font-medium">Maintenance Receipt</TableCell>
-                <TableCell>{renderEditableCell('has_maintenance_receipt', renderYesNo(member.has_maintenance_receipt))}</TableCell>
+                <TableCell>
+                  {isEditing ? (
+                    <select
+                      value={editedData['has_maintenance_receipt'] ?? (member.has_maintenance_receipt ? 'Yes' : 'No')}
+                      onChange={(e) => handleEdit('has_maintenance_receipt', e.target.value === 'Yes')}
+                      className="border rounded px-2 py-1"
+                    >
+                      <option value="Yes">Yes</option>
+                      <option value="No">No</option>
+                    </select>
+                  ) : (
+                    renderYesNo(member.has_maintenance_receipt)
+                  )}
+                </TableCell>
                 <TableCell className="font-medium">Electricity Bill</TableCell>
-                <TableCell>{renderEditableCell('has_electricity_bill', renderYesNo(member.has_electricity_bill))}</TableCell>
+                <TableCell>
+                  {isEditing ? (
+                    <select
+                      value={editedData['has_electricity_bill'] ?? (member.has_electricity_bill ? 'Yes' : 'No')}
+                      onChange={(e) => handleEdit('has_electricity_bill', e.target.value === 'Yes')}
+                      className="border rounded px-2 py-1"
+                    >
+                      <option value="Yes">Yes</option>
+                      <option value="No">No</option>
+                    </select>
+                  ) : (
+                    renderYesNo(member.has_electricity_bill)
+                  )}
+                </TableCell>
               </TableRow>
               <TableRow>
                 <TableCell className="font-medium">ID Proof</TableCell>
-                <TableCell>{renderEditableCell('has_id_proof', renderYesNo(member.has_id_proof))}</TableCell>
+                <TableCell>
+                  {isEditing ? (
+                    <select
+                      value={editedData['has_id_proof'] ?? (member.has_id_proof ? 'Yes' : 'No')}
+                      onChange={(e) => handleEdit('has_id_proof', e.target.value === 'Yes')}
+                      className="border rounded px-2 py-1"
+                    >
+                      <option value="Yes">Yes</option>
+                      <option value="No">No</option>
+                    </select>
+                  ) : (
+                    renderYesNo(member.has_id_proof)
+                  )}
+                </TableCell>
                 <TableCell className="font-medium">Police Verification</TableCell>
-                <TableCell>{renderEditableCell('has_police_verification', renderYesNo(member.has_police_verification))}</TableCell>
+                <TableCell>
+                  {isEditing ? (
+                    <select
+                      value={editedData['has_police_verification'] ?? (member.has_police_verification ? 'Yes' : 'No')}
+                      onChange={(e) => handleEdit('has_police_verification', e.target.value === 'Yes')}
+                      className="border rounded px-2 py-1"
+                    >
+                      <option value="Yes">Yes</option>
+                      <option value="No">No</option>
+                    </select>
+                  ) : (
+                    renderYesNo(member.has_police_verification)
+                  )}
+                </TableCell>
               </TableRow>
 
               {isTenant && (
