@@ -23,7 +23,8 @@ const userRoleLabels: Record<Exclude<UserRole, UserRole.SUPER_ADMIN>, string> = 
   [UserRole.MANAGER]: 'Manager',
   [UserRole.SCT]: 'SCT Member',
   [UserRole.COMMITTEE]: 'Committee Member',
-  [UserRole.MEMBER]: 'Regular Member'
+  [UserRole.MEMBER]: 'Regular Member',
+  [UserRole.TENANT]: 'Tenant Member'
 };
 
 const featureLabels: Record<string, string> = {
@@ -76,7 +77,8 @@ const ConfigurationPage: React.FC = () => {
             [UserRole.MANAGER]: 'full',
             [UserRole.SCT]: 'custom',
             [UserRole.COMMITTEE]: 'custom',
-            [UserRole.MEMBER]: 'custom'
+            [UserRole.MEMBER]: 'custom',
+            [UserRole.TENANT]: 'custom'
           };
           
           const defaultFeatures: Record<string, boolean> = {
