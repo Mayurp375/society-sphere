@@ -16,6 +16,7 @@ import { format } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Link } from 'react-router-dom';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 
 const Dashboard = () => {
   const { user } = useAuth();
@@ -37,6 +38,7 @@ const Dashboard = () => {
   const [branchManagers, setBranchManagers] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [pendingTimesheets, setPendingTimesheets] = useState([]);
+  const [isTimesheetPopupOpen, setIsTimesheetPopupOpen] = useState(false); // New state for popup visibility
   
   const canSeeAMCWidget = user && [UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.MANAGER, UserRole.SCT].includes(user.role);
   const isAdminOrManager = user && [UserRole.ADMIN, UserRole.MANAGER].includes(user.role);
@@ -270,6 +272,56 @@ const Dashboard = () => {
     fetchDashboardStats();
   }, [user, isAdminOrManager, isAdmin]);
 
+  useEffect(() => {
+    const fetchDashboardStats = async () => {
+      if (!user) return;
+
+      setIsLoading(true);
+      try {
+        // ...existing code for fetching societies, members, and events...
+
+        if (isAdmin) {
+          // Fetch downline managers
+          const { data: managers, error: managersError } = await supabase
+            .from('auth_users')
+            .select('id, name')
+            .eq('role', 'MANAGER')
+            .eq('branch_id', user.branchId);
+
+          if (managersError) {
+            console.error('Error fetching branch managers:', managersError);
+          } else {
+            setBranchManagers(managers || []);
+
+            // Fetch timesheets for downline managers
+            if (managers && managers.length > 0) {
+              const managerIds = managers.map((manager) => manager.id);
+              const { data: timesheets, error: timesheetsError } = await supabase
+                .from('timesheets')
+                .select('*, auth_users(id, name)')
+                .in('user_id', managerIds)
+                .order('date', { ascending: false });
+
+              if (timesheetsError) {
+                console.error('Error fetching timesheets:', timesheetsError);
+              } else {
+                setPendingTimesheets(timesheets || []);
+              }
+            }
+          }
+        }
+
+        // ...existing code for fetching tickets and other data...
+      } catch (error) {
+        console.error('Error fetching dashboard stats:', error);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchDashboardStats();
+  }, [user, isAdminOrManager, isAdmin]);
+
   const getCurrentTime = () => {
     const now = new Date();
     return now.getHours().toString().padStart(2, '0') + ':' + 
@@ -431,6 +483,7 @@ const Dashboard = () => {
                   {pendingTimesheets.length > 0 ? (
                     pendingTimesheets.map((timesheet) => (
                       <TableRow key={timesheet.id}>
+                        {/* ...existing code for timesheet rows... */}
                         <TableCell>
                           <Link to={`/managers/${timesheet.user_id}`} className="text-primary hover:underline">
                             {timesheet.auth_users?.name || 'Unknown Manager'}
@@ -513,14 +566,91 @@ const Dashboard = () => {
               </Table>
             </CardContent>
             <CardFooter>
-              <Link to="/timesheets">
-                <Button variant="outline" size="sm">
-                  View all timesheets
-                </Button>
-              </Link>
+              <Button 
+                variant="outline" 
+                size="sm" 
+                onClick={() => setIsTimesheetPopupOpen(true)} // Open popup on click
+              >
+                View all timesheets
+              </Button>
             </CardFooter>
           </Card>
         )}
+
+        {/* Timesheet Popup */}
+        <Dialog open={isTimesheetPopupOpen} onOpenChange={setIsTimesheetPopupOpen}>
+          <DialogContent className="sm:max-w-4xl">
+            <DialogHeader>
+              <DialogTitle>All Timesheets</DialogTitle>
+              <DialogDescription>
+                Review all timesheets submitted by your downline managers.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Manager</TableHead>
+                    <TableHead>Date</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {pendingTimesheets.length > 0 ? (
+                    pendingTimesheets.map((timesheet) => (
+                      <TableRow key={timesheet.id}>
+                        <TableCell>
+                          {timesheet.auth_users?.name || 'Unknown Manager'}
+                        </TableCell>
+                        <TableCell>{format(new Date(timesheet.date), 'MMM dd, yyyy')}</TableCell>
+                        <TableCell>
+                          {timesheet.status === 'pending' ? (
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800">
+                              Pending
+                            </span>
+                          ) : timesheet.status === 'approved' ? (
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                              Approved
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
+                              Rejected
+                            </span>
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex space-x-2">
+                            <Button 
+                              variant="success" 
+                              size="sm"
+                              onClick={() => handleTimesheetAction(timesheet.id, 'approved')}
+                            >
+                              Approve
+                            </Button>
+                            <Button 
+                              variant="destructive" 
+                              size="sm"
+                              onClick={() => handleTimesheetAction(timesheet.id, 'rejected')}
+                            >
+                              Reject
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  ) : (
+                    <TableRow>
+                      <TableCell colSpan={4} className="text-center py-4">
+                        No timesheets available
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+          </DialogContent>
+        </Dialog>
       </div>
     </PageLayout>
   );
