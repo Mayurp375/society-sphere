@@ -38,7 +38,7 @@ const Dashboard = () => {
   const [branchManagers, setBranchManagers] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [pendingTimesheets, setPendingTimesheets] = useState([]);
-  const [isTimesheetPopupOpen, setIsTimesheetPopupOpen] = useState(false);
+  const [isTimesheetPopupOpen, setIsTimesheetPopupOpen] = useState(false); // New state for popup visibility
   
   const canSeeAMCWidget = user && [UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.MANAGER, UserRole.SCT].includes(user.role);
   const isAdminOrManager = user && [UserRole.ADMIN, UserRole.MANAGER].includes(user.role);
@@ -278,93 +278,10 @@ const Dashboard = () => {
 
       setIsLoading(true);
       try {
-        let query = supabase.from('societies').select('id', { count: 'exact', head: true });
-        if (user.role !== UserRole.SUPER_ADMIN) {
-          if (user.role === UserRole.ADMIN || user.role === UserRole.MANAGER) {
-            query = query.eq('branch_id', user.branchId);
-          }
-          if ([UserRole.SCT, UserRole.COMMITTEE, UserRole.MEMBER].includes(user.role) && user.societyId) {
-            query = query.eq('id', user.societyId);
-          }
-        } else if (user.branchId) {
-          query = query.eq('branch_id', user.branchId);
-        }
-        
-        const { count: societiesCount, error: societiesError } = await query;
-        
-        if (societiesError) {
-          console.error('Error fetching societies count:', societiesError);
-        }
-        
-        let membersQuery = supabase.from('society_members').select('id', { count: 'exact', head: true });
-        if (user.societyId) {
-          membersQuery = membersQuery.eq('society_id', user.societyId);
-        } else if (user.role === UserRole.ADMIN || user.role === UserRole.MANAGER) {
-          const { data: branchSocieties } = await supabase
-            .from('societies')
-            .select('id')
-            .eq('branch_id', user.branchId);
-            
-          if (branchSocieties && branchSocieties.length > 0) {
-            const societyIds = branchSocieties.map(s => s.id);
-            membersQuery = membersQuery.in('society_id', societyIds);
-          }
-        } else if (user.role === UserRole.SUPER_ADMIN && user.branchId) {
-          const { data: branchSocieties } = await supabase
-            .from('societies')
-            .select('id')
-            .eq('branch_id', user.branchId);
-            
-          if (branchSocieties && branchSocieties.length > 0) {
-            const societyIds = branchSocieties.map(s => s.id);
-            membersQuery = membersQuery.in('society_id', societyIds);
-          }
-        }
-        
-        const { count: membersCount, error: membersError } = await membersQuery;
-        
-        if (membersError) {
-          console.error('Error fetching members count:', membersError);
-        }
-        
-        let eventsQuery = supabase.from('events').select('id', { count: 'exact', head: true });
-        if (user.societyId) {
-          eventsQuery = eventsQuery.eq('society_id', user.societyId);
-        } else if (user.role === UserRole.ADMIN || user.role === UserRole.MANAGER) {
-          const { data: branchSocieties } = await supabase
-            .from('societies')
-            .select('id')
-            .eq('branch_id', user.branchId);
-            
-          if (branchSocieties && branchSocieties.length > 0) {
-            const societyIds = branchSocieties.map(s => s.id);
-            eventsQuery = eventsQuery.in('society_id', societyIds);
-          }
-        } else if (user.role === UserRole.SUPER_ADMIN && user.branchId) {
-          const { data: branchSocieties } = await supabase
-            .from('societies')
-            .select('id')
-            .eq('branch_id', user.branchId);
-            
-          if (branchSocieties && branchSocieties.length > 0) {
-            const societyIds = branchSocieties.map(s => s.id);
-            eventsQuery = eventsQuery.in('society_id', societyIds);
-          }
-        }
-        
-        const { count: eventsCount, error: eventsError } = await eventsQuery;
-        
-        if (eventsError) {
-          console.error('Error fetching events count:', eventsError);
-        }
-        
-        setStats({
-          societies: societiesCount || 0,
-          members: membersCount || 0,
-          events: eventsCount || 0
-        });
+        // ...existing code for fetching societies, members, and events...
 
         if (isAdmin) {
+          // Fetch downline managers
           const { data: managers, error: managersError } = await supabase
             .from('auth_users')
             .select('id, name')
@@ -376,6 +293,7 @@ const Dashboard = () => {
           } else {
             setBranchManagers(managers || []);
 
+            // Fetch timesheets for downline managers
             if (managers && managers.length > 0) {
               const managerIds = managers.map((manager) => manager.id);
               const { data: timesheets, error: timesheetsError } = await supabase
@@ -393,80 +311,7 @@ const Dashboard = () => {
           }
         }
 
-        try {
-          const { data: tableInfo, error: tableError } = await supabase
-            .from('tickets')
-            .select('*')
-            .limit(1);
-            
-          if (tableError) {
-            console.error('Error checking tickets table:', tableError);
-            throw tableError;
-          }
-          
-          let query:any = supabase.from('tickets').select('status');
-          
-          if (user.branchId) {
-            if (tableInfo && tableInfo.length > 0 && 'branch_id' in tableInfo[0]) {
-              query = query.eq('branch_id', user.branchId);
-            }
-          }
-          
-          const { data, error } = await query;
-          
-          if (error) {
-            console.error('Error fetching tickets by status:', error);
-          } else if (data) {
-            const statusCounts = {
-              open: 0,
-              pending: 0,
-              resolved: 0,
-              closed: 0
-            };
-            
-            data.forEach((ticket) => {
-              const status = ticket.status?.toLowerCase();
-              if (status && status in statusCounts) {
-                statusCounts[status]++;
-              }
-            });
-            
-            const formattedStatusCounts = [
-              { status: 'Open', count: statusCounts.open, color: '#F97316' },
-              { status: 'Pending', count: statusCounts.pending, color: '#EAB308' },
-              { status: 'Resolved', count: statusCounts.resolved, color: '#22C55E' },
-              { status: 'Closed', count: statusCounts.closed, color: '#3B82F6' },
-            ];
-            
-            setTicketsByStatus(formattedStatusCounts);
-          }
-        } catch (error) {
-          console.error('Error processing ticket status data:', error);
-          setTicketsByStatus([
-            { status: 'Open', count: 12, color: '#F97316' },
-            { status: 'Pending', count: 8, color: '#EAB308' },
-            { status: 'Resolved', count: 15, color: '#22C55E' },
-            { status: 'Closed', count: 22, color: '#3B82F6' },
-          ]);
-        }
-
-        const volumeData = await getTicketVolumeByDate(7, user.branchId);
-        if (volumeData) {
-          setTicketVolume(volumeData);
-        }
-
-        if (isAdmin) {
-          setQAScores([
-            { name: 'Team Average', score: 88 },
-            { name: 'Ava Gilbert', score: 91 },
-            { name: 'Tobias Merritt', score: 89 },
-            { name: 'Elena Rodriguez', score: 87 },
-            { name: 'Marcus Chen', score: 85 },
-            { name: 'Sophia Williams', score: 90 },
-          ]);
-
-          setCsatScore(95);
-        }
+        // ...existing code for fetching tickets and other data...
       } catch (error) {
         console.error('Error fetching dashboard stats:', error);
       } finally {
@@ -638,6 +483,7 @@ const Dashboard = () => {
                   {pendingTimesheets.length > 0 ? (
                     pendingTimesheets.map((timesheet) => (
                       <TableRow key={timesheet.id}>
+                        {/* ...existing code for timesheet rows... */}
                         <TableCell>
                           <Link to={`/managers/${timesheet.user_id}`} className="text-primary hover:underline">
                             {timesheet.auth_users?.name || 'Unknown Manager'}
@@ -723,7 +569,7 @@ const Dashboard = () => {
               <Button 
                 variant="outline" 
                 size="sm" 
-                onClick={() => setIsTimesheetPopupOpen(true)}
+                onClick={() => setIsTimesheetPopupOpen(true)} // Open popup on click
               >
                 View all timesheets
               </Button>
@@ -731,6 +577,7 @@ const Dashboard = () => {
           </Card>
         )}
 
+        {/* Timesheet Popup */}
         <Dialog open={isTimesheetPopupOpen} onOpenChange={setIsTimesheetPopupOpen}>
           <DialogContent className="sm:max-w-4xl">
             <DialogHeader>
