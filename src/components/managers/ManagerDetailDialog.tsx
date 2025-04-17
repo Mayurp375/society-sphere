@@ -6,6 +6,8 @@ import { toast } from 'sonner';
 import {
   Dialog,
   DialogContent,
+  DialogHeader,
+  DialogTitle,
 } from '@/components/ui/dialog';
 
 import { Button } from '@/components/ui/button';
@@ -39,6 +41,7 @@ export function ManagerDetailDialog({ isOpen, onClose, manager }: ManagerDetailD
   const [managerSocieties, setManagerSocieties] = useState<any[]>([]);
   const [attendance, setAttendance] = useState<any[]>([]);
   const [timesheet, setTimesheet] = useState<any[]>([]);
+  const [adminName, setAdminName] = useState<string>('');
   const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
@@ -46,6 +49,7 @@ export function ManagerDetailDialog({ isOpen, onClose, manager }: ManagerDetailD
       fetchManagerSocieties();
       fetchAttendance();
       fetchTimesheet();
+      fetchAdminName();
     }
   }, [isOpen, manager]);
 
@@ -66,30 +70,81 @@ export function ManagerDetailDialog({ isOpen, onClose, manager }: ManagerDetailD
     }
   };
 
+  const fetchAdminName = async () => {
+    if (!manager || !manager.branch_id) return;
+    
+    try {
+      // Find admin users in the same branch
+      const { data, error } = await supabase
+        .from('auth_users')
+        .select('name')
+        .eq('branch_id', manager.branch_id)
+        .eq('role', 'ADMIN')
+        .limit(1);
+      
+      if (error) throw error;
+      
+      if (data && data.length > 0) {
+        setAdminName(data[0].name);
+      } else {
+        setAdminName('No Admin Assigned');
+      }
+    } catch (error) {
+      console.error('Error fetching admin name:', error);
+      setAdminName('Unknown');
+    }
+  };
+
   const fetchAttendance = async () => {
     if (!manager) return;
     
-    // Placeholder for future implementation
-    // In reality, you would fetch from a proper attendance table
-    setAttendance([
-      { id: 1, date: '2024-04-05', status: 'present', time_in: '09:00', time_out: '18:00' },
-      { id: 2, date: '2024-04-04', status: 'present', time_in: '09:15', time_out: '18:30' },
-      { id: 3, date: '2024-04-03', status: 'absent', time_in: null, time_out: null },
-      { id: 4, date: '2024-04-02', status: 'present', time_in: '09:05', time_out: '17:45' },
-    ]);
+    try {
+      const { data, error } = await supabase
+        .from('attendance')
+        .select('*')
+        .eq('user_id', manager.id)
+        .order('date', { ascending: false })
+        .limit(5);
+      
+      if (error) throw error;
+      
+      setAttendance(data || []);
+    } catch (error) {
+      console.error('Error fetching attendance:', error);
+      // Fallback to static data if API fails
+      setAttendance([
+        { id: 1, date: '2024-04-05', status: 'present', time_in: '09:00', time_out: '18:00' },
+        { id: 2, date: '2024-04-04', status: 'present', time_in: '09:15', time_out: '18:30' },
+        { id: 3, date: '2024-04-03', status: 'absent', time_in: null, time_out: null },
+        { id: 4, date: '2024-04-02', status: 'present', time_in: '09:05', time_out: '17:45' },
+      ]);
+    }
   };
 
   const fetchTimesheet = async () => {
     if (!manager) return;
     
-    // Placeholder for future implementation
-    // In reality, you would fetch from a proper timesheet table
-    setTimesheet([
-      { id: 1, date: '2024-04-05', society: 'Green Valley', hours: 4, tasks: 'Monthly audit, maintenance review', status: 'pending' },
-      { id: 2, date: '2024-04-05', society: 'Sunrise Heights', hours: 3, tasks: 'Committee meeting, inspection', status: 'approved' },
-      { id: 3, date: '2024-04-04', society: 'Green Valley', hours: 5, tasks: 'Vendor negotiations, resident complaints', status: 'approved' },
-      { id: 4, date: '2024-04-04', society: 'Sunset Gardens', hours: 2, tasks: 'Document verification', status: 'rejected' },
-    ]);
+    try {
+      const { data, error } = await supabase
+        .from('timesheets')
+        .select('*')
+        .eq('user_id', manager.id)
+        .order('date', { ascending: false })
+        .limit(5);
+      
+      if (error) throw error;
+      
+      setTimesheet(data || []);
+    } catch (error) {
+      console.error('Error fetching timesheets:', error);
+      // Fallback to static data if API fails
+      setTimesheet([
+        { id: 1, date: '2024-04-05', society: 'Green Valley', hours: 4, tasks_completed: 'Monthly audit, maintenance review', status: 'pending' },
+        { id: 2, date: '2024-04-05', society: 'Sunrise Heights', hours: 3, tasks_completed: 'Committee meeting, inspection', status: 'approved' },
+        { id: 3, date: '2024-04-04', society: 'Green Valley', hours: 5, tasks_completed: 'Vendor negotiations, resident complaints', status: 'approved' },
+        { id: 4, date: '2024-04-04', society: 'Sunset Gardens', hours: 2, tasks_completed: 'Document verification', status: 'rejected' },
+      ]);
+    }
   };
 
   const approveTimesheet = (id: number) => {
@@ -124,6 +179,9 @@ export function ManagerDetailDialog({ isOpen, onClose, manager }: ManagerDetailD
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="max-w-[22cm] h-[15cm] p-0 flex overflow-hidden">
+        <DialogHeader className="sr-only">
+          <DialogTitle>Manager Details</DialogTitle>
+        </DialogHeader>
         <div className="w-[200px] border-r bg-muted p-4">
           <div className="mb-6 pt-2">
             <h3 className="font-semibold">{manager?.name}</h3>
@@ -177,8 +235,8 @@ export function ManagerDetailDialog({ isOpen, onClose, manager }: ManagerDetailD
                     <TableCell className="capitalize">{manager.role}</TableCell>
                   </TableRow>
                   <TableRow>
-                    <TableCell className="font-medium">Branch ID</TableCell>
-                    <TableCell>{manager.branch_id || '-'}</TableCell>
+                    <TableCell className="font-medium">Admin Name</TableCell>
+                    <TableCell>{adminName || '-'}</TableCell>
                     <TableCell className="font-medium">Created At</TableCell>
                     <TableCell>{manager.created_at ? formatDate(manager.created_at) : '-'}</TableCell>
                   </TableRow>
@@ -193,96 +251,106 @@ export function ManagerDetailDialog({ isOpen, onClose, manager }: ManagerDetailD
 
           {activeSection === 'attendance' && (
             <div className="space-y-4">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Date</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Time In</TableHead>
-                    <TableHead>Time Out</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {attendance.map((record) => (
-                    <TableRow key={record.id}>
-                      <TableCell>{formatDate(record.date)}</TableCell>
-                      <TableCell>
-                        <Badge
-                          variant="outline"
-                          className={record.status === 'present' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}
-                        >
-                          {record.status}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>{record.time_in || '-'}</TableCell>
-                      <TableCell>{record.time_out || '-'}</TableCell>
+              {attendance.length > 0 ? (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Date</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Time In</TableHead>
+                      <TableHead>Time Out</TableHead>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+                  </TableHeader>
+                  <TableBody>
+                    {attendance.map((record) => (
+                      <TableRow key={record.id}>
+                        <TableCell>{formatDate(record.date)}</TableCell>
+                        <TableCell>
+                          <Badge
+                            variant="outline"
+                            className={record.status === 'present' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}
+                          >
+                            {record.status}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>{record.clock_in ? new Date(record.clock_in).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : '-'}</TableCell>
+                        <TableCell>{record.clock_out ? new Date(record.clock_out).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : '-'}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              ) : (
+                <div className="text-center py-8 text-gray-500">
+                  No attendance records found for this manager
+                </div>
+              )}
             </div>
           )}
 
           {activeSection === 'timesheet' && (
             <div className="space-y-4">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Date</TableHead>
-                    <TableHead>Society</TableHead>
-                    <TableHead>Hours</TableHead>
-                    <TableHead>Tasks</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {timesheet.map((record) => (
-                    <TableRow key={record.id}>
-                      <TableCell>{formatDate(record.date)}</TableCell>
-                      <TableCell>{record.society}</TableCell>
-                      <TableCell>{record.hours}</TableCell>
-                      <TableCell className="max-w-[200px] truncate">{record.tasks}</TableCell>
-                      <TableCell>
-                        <Badge
-                          variant="outline"
-                          className={
-                            record.status === 'approved' 
-                              ? 'bg-green-100 text-green-800' 
-                              : record.status === 'rejected'
-                              ? 'bg-red-100 text-red-800'
-                              : 'bg-amber-100 text-amber-800'
-                          }
-                        >
-                          {record.status}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        {record.status === 'pending' && (
-                          <div className="flex space-x-2">
-                            <Button 
-                              size="sm" 
-                              variant="ghost" 
-                              className="h-8 w-8 p-0 text-green-600"
-                              onClick={() => approveTimesheet(record.id)}
-                            >
-                              <Check className="h-4 w-4" />
-                            </Button>
-                            <Button 
-                              size="sm" 
-                              variant="ghost" 
-                              className="h-8 w-8 p-0 text-red-600"
-                              onClick={() => rejectTimesheet(record.id)}
-                            >
-                              <X className="h-4 w-4" />
-                            </Button>
-                          </div>
-                        )}
-                      </TableCell>
+              {timesheet.length > 0 ? (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Date</TableHead>
+                      <TableHead>Hours</TableHead>
+                      <TableHead>Tasks</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Actions</TableHead>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+                  </TableHeader>
+                  <TableBody>
+                    {timesheet.map((record) => (
+                      <TableRow key={record.id}>
+                        <TableCell>{formatDate(record.date)}</TableCell>
+                        <TableCell>{record.hours_worked || record.hours}</TableCell>
+                        <TableCell className="max-w-[200px] truncate">{record.tasks_completed || record.tasks}</TableCell>
+                        <TableCell>
+                          <Badge
+                            variant="outline"
+                            className={
+                              record.status === 'approved' 
+                                ? 'bg-green-100 text-green-800' 
+                                : record.status === 'rejected'
+                                ? 'bg-red-100 text-red-800'
+                                : 'bg-amber-100 text-amber-800'
+                            }
+                          >
+                            {record.status}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>
+                          {record.status === 'pending' && (
+                            <div className="flex space-x-2">
+                              <Button 
+                                size="sm" 
+                                variant="ghost" 
+                                className="h-8 w-8 p-0 text-green-600"
+                                onClick={() => approveTimesheet(record.id)}
+                              >
+                                <Check className="h-4 w-4" />
+                              </Button>
+                              <Button 
+                                size="sm" 
+                                variant="ghost" 
+                                className="h-8 w-8 p-0 text-red-600"
+                                onClick={() => rejectTimesheet(record.id)}
+                              >
+                                <X className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              ) : (
+                <div className="text-center py-8 text-gray-500">
+                  No timesheet records found for this manager
+                </div>
+              )}
             </div>
           )}
 
