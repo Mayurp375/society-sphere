@@ -1,5 +1,4 @@
-
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { formatDate } from '@/lib/utils';
@@ -86,6 +85,8 @@ function MemberDetailDialog({ isOpen, onClose, member, onMemberUpdated }: Member
   const [activeTab, setActiveTab] = useState('basic');
   const [familyMembers, setFamilyMembers] = useState<any[]>([]);
   const [ownershipHistory, setOwnershipHistory] = useState<any[]>([]);
+  const [memberName, setMemberName] = useState('');
+  const [memberEmail, setMemberEmail] = useState('');
 
   const form = useForm<z.infer<typeof memberFormSchema>>({
     resolver: zodResolver(memberFormSchema),
@@ -123,14 +124,30 @@ function MemberDetailDialog({ isOpen, onClose, member, onMemberUpdated }: Member
   });
 
   useEffect(() => {
-    if (member) {
-      // Get member name and email from auth_users
-      if (member.auth_users) {
-        form.setValue('name', member.auth_users.name || '');
-        form.setValue('email', member.auth_users.email || '');
+    const fetchMemberDetails = async () => {
+      if (member && member.auth_user_id) {
+        try {
+          const { data, error } = await supabase
+            .from('auth_users')
+            .select('name, email')
+            .eq('id', member.auth_user_id)
+            .single();
+
+          if (error) throw error;
+
+          setMemberName(data?.name || '');
+          setMemberEmail(data?.email || '');
+        } catch (error) {
+          console.error('Error fetching member details:', error);
+        }
       }
+    };
+
+    if (member) {
+      fetchMemberDetails();
       
-      // Set other fields from society_member
+      form.setValue('name', memberName || member.flat_owner_name || '');
+      form.setValue('email', memberEmail || member.email || '');
       form.setValue('phone', member.phone || '');
       form.setValue('flat_number', member.flat_number || '');
       form.setValue('member_type', member.member_type || 'regular');
@@ -159,13 +176,10 @@ function MemberDetailDialog({ isOpen, onClose, member, onMemberUpdated }: Member
       form.setValue('remarks', member.remarks || '');
       form.setValue('stilt', member.stilt || false);
       
-      // Fetch family members
       fetchFamilyMembers(member.id);
-      
-      // Fetch ownership history
       fetchOwnershipHistory(member.id);
     }
-  }, [member, form]);
+  }, [member, form, memberName, memberEmail]);
 
   const fetchFamilyMembers = async (memberId: string) => {
     try {
