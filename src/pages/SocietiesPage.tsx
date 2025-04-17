@@ -89,6 +89,7 @@ const SocietiesPage = () => {
   const [newColumnName, setNewColumnName] = useState('');
   const [dynamicColumns, setDynamicColumns] = useState<DynamicChargeColumn[]>([]);
   const [dynamicColumnValues, setDynamicColumnValues] = useState<Record<string, Record<string, number>>>({});
+  const [isDataFetched, setIsDataFetched] = useState(false); // New state for data fetch status
 
   const isAdmin = user?.role === UserRole.ADMIN;
 
@@ -244,11 +245,24 @@ const SocietiesPage = () => {
   };
 
   useEffect(() => {
-    fetchSocieties();
-    fetchSocietyCharges();
-    if (isAdmin) {
-      fetchManagers();
-    }
+    const fetchData = async () => {
+      setIsLoading(true);
+      setIsDataFetched(false); // Set to false before fetching data
+      try {
+        await fetchSocieties();
+        await fetchSocietyCharges();
+        if (isAdmin) {
+          await fetchManagers();
+        }
+      } catch (error) {
+        console.error('Error fetching data:', error);
+      } finally {
+        setIsLoading(false);
+        setIsDataFetched(true); // Set to true after data is fetched
+      }
+    };
+
+    fetchData();
   }, [isAdmin, adminBranchId]);
 
   const onSubmit = async (values: z.infer<typeof formSchema>) => {
@@ -493,170 +507,176 @@ const SocietiesPage = () => {
 
   return (
     <PageLayout title="Societies" icon={<Building className="h-6 w-6" />}>
-      <div className="space-y-6">
-        <div className="flex justify-between items-center">
-          <p className="text-muted-foreground">
-            View and manage all societies in your organization.
-          </p>
+      {!isDataFetched ? ( // Show a loading indicator until data is fetched
+        <div className="text-center py-10">
+          <p>Loading data...</p>
+        </div>
+      ) : (
+        <div className="space-y-6">
+          <div className="flex justify-between items-center">
+            <p className="text-muted-foreground">
+              View and manage all societies in your organization.
+            </p>
+            
+            {isAdmin && (
+              <Button onClick={() => setIsDialogOpen(true)}>
+                <Plus className="h-4 w-4 mr-2" />
+                Add Society
+              </Button>
+            )}
+          </div>
           
-          {isAdmin && (
-            <Button onClick={() => setIsDialogOpen(true)}>
-              <Plus className="h-4 w-4 mr-2" />
-              Add Society
-            </Button>
-          )}
-        </div>
-        
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="bg-card rounded-lg border p-6">
-            <h3 className="font-medium mb-2">Total Societies</h3>
-            <div className="text-3xl font-bold text-primary">{societies.length}</div>
-          </div>
-          <div className="bg-card rounded-lg border p-6">
-            <h3 className="font-medium mb-2">Active Societies</h3>
-            <div className="text-3xl font-bold text-green-500">{societies.filter(s => s.status === 'active').length}</div>
-          </div>
-          <div className="bg-card rounded-lg border p-6">
-            <h3 className="font-medium mb-2">Pending Approval</h3>
-            <div className="text-3xl font-bold text-amber-500">{societies.filter(s => s.status === 'pending').length}</div>
-          </div>
-        </div>
-        
-        <div className="bg-card rounded-lg border p-6">
-          <h3 className="font-medium mb-4">Society Directory</h3>
-          {societies.length === 0 ? (
-            <div className="text-center p-8 text-muted-foreground">
-              No societies found. {isAdmin ? 'Add a society to get started.' : 'Contact your administrator for more information.'}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="bg-card rounded-lg border p-6">
+              <h3 className="font-medium mb-2">Total Societies</h3>
+              <div className="text-3xl font-bold text-primary">{societies.length}</div>
             </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b">
-                    <th className="text-left py-2 font-medium">Name</th>
-                    <th className="text-left py-2 font-medium">Address</th>
-                    <th className="text-left py-2 font-medium">Status</th>
-                    {isAdmin && <th className="text-left py-2 font-medium">Actions</th>}
-                  </tr>
-                </thead>
-                <tbody>
-                  {societies.map((society) => (
-                    <tr key={society.id} className="border-b last:border-0 hover:bg-muted/50">
-                      <td className="py-3">{society.name}</td>
-                      <td className="py-3">{society.address}</td>
-                      <td className="py-3">
-                        <span className={`inline-block px-2 py-1 rounded-full text-xs ${
-                          society.status === 'active' 
-                            ? 'bg-green-100 text-green-800'
-                            : 'bg-amber-100 text-amber-800'
-                        }`}>
-                          {society.status}
-                        </span>
-                      </td>
-                      {isAdmin && (
-                        <td className="py-3">
-                          <div className="flex space-x-2">
-                            <Button variant="ghost" size="sm" onClick={() => handleEdit(society)}>
-                              <Edit className="h-4 w-4" />
-                            </Button>
-                            <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" onClick={() => handleDelete(society)}>
-                              <Trash className="h-4 w-4" />
-                            </Button>
-                            <Button variant="ghost" size="sm" className="text-blue-600 hover:text-blue-800" onClick={() => handleCharges(society)}>
-                              <CreditCard className="h-4 w-4" />
-                            </Button>
-                          </div>
-                        </td>
-                      )}
+            <div className="bg-card rounded-lg border p-6">
+              <h3 className="font-medium mb-2">Active Societies</h3>
+              <div className="text-3xl font-bold text-green-500">{societies.filter(s => s.status === 'active').length}</div>
+            </div>
+            <div className="bg-card rounded-lg border p-6">
+              <h3 className="font-medium mb-2">Pending Approval</h3>
+              <div className="text-3xl font-bold text-amber-500">{societies.filter(s => s.status === 'pending').length}</div>
+            </div>
+          </div>
+          
+          <div className="bg-card rounded-lg border p-6">
+            <h3 className="font-medium mb-4">Society Directory</h3>
+            {societies.length === 0 ? (
+              <div className="text-center p-8 text-muted-foreground">
+                No societies found. {isAdmin ? 'Add a society to get started.' : 'Contact your administrator for more information.'}
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b">
+                      <th className="text-left py-2 font-medium">Name</th>
+                      <th className="text-left py-2 font-medium">Address</th>
+                      <th className="text-left py-2 font-medium">Status</th>
+                      {isAdmin && <th className="text-left py-2 font-medium">Actions</th>}
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
+                  </thead>
+                  <tbody>
+                    {societies.map((society) => (
+                      <tr key={society.id} className="border-b last:border-0 hover:bg-muted/50">
+                        <td className="py-3">{society.name}</td>
+                        <td className="py-3">{society.address}</td>
+                        <td className="py-3">
+                          <span className={`inline-block px-2 py-1 rounded-full text-xs ${
+                            society.status === 'active' 
+                              ? 'bg-green-100 text-green-800'
+                              : 'bg-amber-100 text-amber-800'
+                          }`}>
+                            {society.status}
+                          </span>
+                        </td>
+                        {isAdmin && (
+                          <td className="py-3">
+                            <div className="flex space-x-2">
+                              <Button variant="ghost" size="sm" onClick={() => handleEdit(society)}>
+                                <Edit className="h-4 w-4" />
+                              </Button>
+                              <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" onClick={() => handleDelete(society)}>
+                                <Trash className="h-4 w-4" />
+                              </Button>
+                              <Button variant="ghost" size="sm" className="text-blue-600 hover:text-blue-800" onClick={() => handleCharges(society)}>
+                                <CreditCard className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          </td>
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
 
-        {societies.length > 0 && (
-          <div className="bg-card rounded-lg border p-6">
-            <div className="flex justify-between items-center mb-4">
-              <h3 className="font-medium">Society Charges</h3>
-              <div className="flex space-x-2">
-                <Button 
-                  variant="outline" 
-                  size="sm"
-                  onClick={() => setIsAddColumnDialogOpen(true)}
-                >
-                  <FilePlus className="h-4 w-4 mr-2" />
-                  Add Column
-                </Button>
-                {dynamicColumns.length > 0 && (
+          {societies.length > 0 && (
+            <div className="bg-card rounded-lg border p-6">
+              <div className="flex justify-between items-center mb-4">
+                <h3 className="font-medium">Society Charges</h3>
+                <div className="flex space-x-2">
                   <Button 
                     variant="outline" 
                     size="sm"
-                    onClick={handleManageColumns}
+                    onClick={() => setIsAddColumnDialogOpen(true)}
                   >
-                    <Calculator className="h-4 w-4 mr-2" />
-                    Manage Columns
+                    <FilePlus className="h-4 w-4 mr-2" />
+                    Add Column
                   </Button>
-                )}
+                  {dynamicColumns.length > 0 && (
+                    <Button 
+                      variant="outline" 
+                      size="sm"
+                      onClick={handleManageColumns}
+                    >
+                      <Calculator className="h-4 w-4 mr-2" />
+                      Manage Columns
+                    </Button>
+                  )}
+                </div>
+              </div>
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Society</TableHead>
+                      <TableHead>Maintenance</TableHead>
+                      <TableHead>Rate per sq.ft</TableHead>
+                      <TableHead>Stilt Charges</TableHead>
+                      <TableHead>Parking Charges</TableHead>
+                      <TableHead>Fine Charges</TableHead>
+                      <TableHead>Outstanding</TableHead>
+                      {dynamicColumns.map((column) => (
+                        <TableHead key={`dynamic-column-${column.id}`}>
+                          {column.name}
+                        </TableHead>
+                      ))}
+                      {isAdmin && <TableHead>Actions</TableHead>}
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {societies.map((society) => {
+                      const charges = societyCharges.find(c => c.society_id === society.id) || {};
+                      return (
+                        <TableRow key={`charges-${society.id}`}>
+                          <TableCell>{society.name}</TableCell>
+                          <TableCell>₹{charges.maintenance_charge || 0}</TableCell>
+                          <TableCell>₹{charges.sqft_rate || 0}/sq.ft</TableCell>
+                          <TableCell>₹{charges.stilt_charge || 0}</TableCell>
+                          <TableCell>₹{charges.parking_charge || 0}</TableCell>
+                          <TableCell>₹{charges.fine_charge || 0}</TableCell>
+                          <TableCell>₹{charges.outstanding_charge || 0}</TableCell>
+                          {dynamicColumns.map((column) => (
+                            <TableCell key={`${society.id}-${column.id}`}>
+                              ₹{dynamicColumnValues[society.id]?.[column.id] || 0}
+                            </TableCell>
+                          ))}
+                          {isAdmin && (
+                            <TableCell>
+                              <Button 
+                                variant="outline" 
+                                size="sm"
+                                onClick={() => handleCharges(society)}
+                              >
+                                Update
+                              </Button>
+                            </TableCell>
+                          )}
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
               </div>
             </div>
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Society</TableHead>
-                    <TableHead>Maintenance</TableHead>
-                    <TableHead>Rate per sq.ft</TableHead>
-                    <TableHead>Stilt Charges</TableHead>
-                    <TableHead>Parking Charges</TableHead>
-                    <TableHead>Fine Charges</TableHead>
-                    <TableHead>Outstanding</TableHead>
-                    {dynamicColumns.map((column) => (
-                      <TableHead key={`dynamic-column-${column.id}`}>
-                        {column.name}
-                      </TableHead>
-                    ))}
-                    {isAdmin && <TableHead>Actions</TableHead>}
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {societies.map((society) => {
-                    const charges = societyCharges.find(c => c.society_id === society.id) || {};
-                    return (
-                      <TableRow key={`charges-${society.id}`}>
-                        <TableCell>{society.name}</TableCell>
-                        <TableCell>₹{charges.maintenance_charge || 0}</TableCell>
-                        <TableCell>₹{charges.sqft_rate || 0}/sq.ft</TableCell>
-                        <TableCell>₹{charges.stilt_charge || 0}</TableCell>
-                        <TableCell>₹{charges.parking_charge || 0}</TableCell>
-                        <TableCell>₹{charges.fine_charge || 0}</TableCell>
-                        <TableCell>₹{charges.outstanding_charge || 0}</TableCell>
-                        {dynamicColumns.map((column) => (
-                          <TableCell key={`${society.id}-${column.id}`}>
-                            ₹{dynamicColumnValues[society.id]?.[column.id] || 0}
-                          </TableCell>
-                        ))}
-                        {isAdmin && (
-                          <TableCell>
-                            <Button 
-                              variant="outline" 
-                              size="sm"
-                              onClick={() => handleCharges(society)}
-                            >
-                              Update
-                            </Button>
-                          </TableCell>
-                        )}
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-            </div>
-          </div>
-        )}
-      </div>
+          )}
+        </div>
+      )}
 
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent className="sm:max-w-md">
