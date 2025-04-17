@@ -1,3 +1,4 @@
+
 import React, { useState } from 'react';
 import { SocietyMember } from '@/lib/database.types';
 import { supabase } from '@/integrations/supabase/client';
@@ -32,6 +33,7 @@ const FlatInfoDialog = ({ isOpen, onClose, member }: FlatInfoDialogProps) => {
   const [isEditing, setIsEditing] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [editedData, setEditedData] = useState<Partial<SocietyMember>>({});
+  const [regNumber, setRegNumber] = useState('');
 
   if (!member) return null;
 
@@ -59,7 +61,7 @@ const FlatInfoDialog = ({ isOpen, onClose, member }: FlatInfoDialogProps) => {
     }
   };
 
-  const handleEdit = (field: string, value: any) => {
+  const handleEdit = (field: keyof SocietyMember, value: any) => {
     setEditedData(prev => ({
       ...prev,
       [field]: value
@@ -77,6 +79,19 @@ const FlatInfoDialog = ({ isOpen, onClose, member }: FlatInfoDialogProps) => {
       );
     }
     return value ?? 'N/A';
+  };
+
+  // Special handling for registration number which is not in SocietyMember type
+  const renderRegNumber = () => {
+    if (isEditing) {
+      return (
+        <Input
+          value={regNumber}
+          onChange={(e) => setRegNumber(e.target.value)}
+        />
+      );
+    }
+    return regNumber || 'N/A';
   };
 
   const renderYesNo = (value: boolean | null | undefined) => {
@@ -131,7 +146,7 @@ const FlatInfoDialog = ({ isOpen, onClose, member }: FlatInfoDialogProps) => {
             <TableBody>
               <TableRow>
                 <TableCell className="font-medium">Registration Number</TableCell>
-                <TableCell>{renderEditableCell('registration_number', member.registration_number)}</TableCell>
+                <TableCell>{renderRegNumber()}</TableCell>
               </TableRow>
               <TableRow>
                 <TableCell className="font-medium">Society ID</TableCell>
