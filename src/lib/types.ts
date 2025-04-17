@@ -1,11 +1,11 @@
-
 export enum UserRole {
   SUPER_ADMIN = "SUPER_ADMIN",
   ADMIN = "ADMIN",
   MANAGER = "MANAGER",
   SCT = "SCT",
   COMMITTEE = "COMMITTEE",
-  MEMBER = "MEMBER"
+  MEMBER = "MEMBER",
+  TENANT = "TENANT"
 }
 
 export interface User {
@@ -35,7 +35,6 @@ export interface Branch {
   };
 }
 
-// Rules and constraints for entities as defined in the requirements
 export interface SystemRules {
   branches: {
     max_branches: 'n'; // Unlimited branches
@@ -61,7 +60,6 @@ export interface SystemRules {
   };
 }
 
-// Default system rules
 export const DEFAULT_SYSTEM_RULES: SystemRules = {
   branches: {
     max_branches: 'n',

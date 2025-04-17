@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { UserPlus, Edit2, Trash2, Search, Plus, Upload } from 'lucide-react';
+import { UserPlus, Edit2, Trash2, Search, Plus, Upload, Info } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/lib/types';
 import { supabase } from '@/integrations/supabase/client';
@@ -43,6 +43,7 @@ import { z } from 'zod';
 import PageLayout from '@/components/layout/PageLayout';
 import MemberDetailDialog from '@/components/members/MemberDetailDialog';
 import ImportMembersDialog from '@/components/members/ImportMembersDialog';
+import FlatInfoDialog from '@/components/members/FlatInfoDialog';
 
 interface Society {
   id: string;
@@ -89,6 +90,8 @@ const MemberPage = () => {
   const [isAddMemberDialogOpen, setIsAddMemberDialogOpen] = useState(false);
   const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
   const [memberToDelete, setMemberToDelete] = useState<SocietyMember | null>(null);
+  const [isFlatInfoOpen, setIsFlatInfoOpen] = useState(false);
+  const [selectedFlatInfo, setSelectedFlatInfo] = useState<SocietyMember | null>(null);
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -216,6 +219,16 @@ const MemberPage = () => {
     setIsDeleteConfirmOpen(true);
   };
 
+  const handleViewFlatInfo = (member: SocietyMember) => {
+    setSelectedFlatInfo(member);
+    setIsFlatInfoOpen(true);
+  };
+
+  const handleCloseFlatInfo = () => {
+    setIsFlatInfoOpen(false);
+    setSelectedFlatInfo(null);
+  };
+
   const confirmDeleteMember = async () => {
     if (!memberToDelete) return;
     
@@ -309,6 +322,9 @@ const MemberPage = () => {
           break;
         case 'committee':
           authUserRole = 'COMMITTEE';
+          break;
+        case 'tenant':
+          authUserRole = 'TENANT';
           break;
         default:
           authUserRole = 'MEMBER';
@@ -502,7 +518,16 @@ const MemberPage = () => {
                           <Button 
                             variant="ghost" 
                             size="icon"
+                            onClick={() => handleViewFlatInfo(member)}
+                            title="View Flat Info"
+                          >
+                            <Info className="h-4 w-4" />
+                          </Button>
+                          <Button 
+                            variant="ghost" 
+                            size="icon"
                             onClick={() => handleViewMemberDetails(member)}
+                            title="Edit Member"
                           >
                             <Edit2 className="h-4 w-4" />
                           </Button>
@@ -511,6 +536,7 @@ const MemberPage = () => {
                             size="icon" 
                             className="text-destructive"
                             onClick={() => handleDeleteMember(member)}
+                            title="Delete Member"
                           >
                             <Trash2 className="h-4 w-4" />
                           </Button>
@@ -530,6 +556,14 @@ const MemberPage = () => {
           isOpen={isMemberDetailOpen}
           onClose={handleCloseMemberDetail}
           member={selectedMember}
+        />
+      )}
+
+      {selectedFlatInfo && (
+        <FlatInfoDialog
+          isOpen={isFlatInfoOpen}
+          onClose={handleCloseFlatInfo}
+          member={selectedFlatInfo}
         />
       )}
 
@@ -670,6 +704,7 @@ const MemberPage = () => {
                         <SelectItem value="regular">Regular Member</SelectItem>
                         <SelectItem value="committee">Committee Member</SelectItem>
                         <SelectItem value="sct">SCT Member</SelectItem>
+                        <SelectItem value="tenant">Tenant Member</SelectItem>
                       </SelectContent>
                     </Select>
                     <FormMessage />
