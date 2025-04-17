@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from 'react';
 import { SocietyMember } from '@/lib/database.types';
 import { getRoleHistory, getOwnershipHistory, getFamilyMembers } from '@/lib/database-operations';
@@ -927,4 +928,77 @@ export function MemberDetailDialog({ isOpen, onClose, member }: MemberDetailDial
                     <TableRow>
                       <TableHead>Owner</TableHead>
                       <TableHead>Purchase Date</TableHead>
-                      <Table
+                      <TableHead>Sale Date</TableHead>
+                      <TableHead>Change Type</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {ownershipHistory.map((history) => (
+                      <TableRow key={history.id}>
+                        <TableCell>{history.owner_name}</TableCell>
+                        <TableCell>{formatDate(history.purchase_date)}</TableCell>
+                        <TableCell>{formatDate(history.sale_date)}</TableCell>
+                        <TableCell>{history.change_type}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              ) : (
+                <div className="text-center py-8 text-gray-500">
+                  No ownership history records found
+                </div>
+              )}
+            </div>
+          )}
+
+          {activeSection === 'roles' && (
+            <div className="space-y-4">
+              <div className="bg-muted p-4 rounded-md mb-4">
+                <h3 className="font-medium mb-2">Current Role Status</h3>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <span className="text-sm text-muted-foreground">Current Role:</span>
+                    <p className="font-medium capitalize">{getUserRole()}</p>
+                  </div>
+                  <div>
+                    <span className="text-sm text-muted-foreground">Member Type:</span>
+                    <p className="font-medium capitalize">{editedMember?.member_type || 'Regular'}</p>
+                  </div>
+                </div>
+              </div>
+              
+              {roleHistory.length > 0 ? (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Role</TableHead>
+                      <TableHead>Date</TableHead>
+                      <TableHead>Changed By</TableHead>
+                      <TableHead>Remarks</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {roleHistory.map((history) => (
+                      <TableRow key={history.id}>
+                        <TableCell className="capitalize">{history.role}</TableCell>
+                        <TableCell>{formatDate(history.date)}</TableCell>
+                        <TableCell>{history.changed_by}</TableCell>
+                        <TableCell>{history.remarks || '-'}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              ) : (
+                <div className="text-center py-8 text-gray-500">
+                  No role history records found
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export default MemberDetailDialog;
