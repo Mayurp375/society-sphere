@@ -306,6 +306,34 @@ const MemberPage = () => {
     }
   };
 
+  const handleMemberUpdated = async () => {
+    if (selectedSocietyId) {
+      try {
+        const { data, error } = await supabase
+          .from('society_members')
+          .select(`
+            id, created_at, society_id, user_id, flat_number, member_type, phone, status,
+            auth_users (name, email, phone)
+          `)
+          .eq('society_id', selectedSocietyId)
+          .order('created_at', { ascending: false });
+
+        if (error) {
+          console.error("Error fetching members:", error);
+          toast.error("Failed to refresh members list");
+          return;
+        }
+
+        if (data) {
+          setMembers(data as SocietyMember[]);
+        }
+      } catch (error) {
+        console.error("Unexpected error:", error);
+        toast.error("An unexpected error occurred");
+      }
+    }
+  };
+
   const onSubmit = async (values: z.infer<typeof formSchema>) => {
     try {
       setIsLoading(true);
@@ -556,6 +584,7 @@ const MemberPage = () => {
           isOpen={isMemberDetailOpen}
           onClose={handleCloseMemberDetail}
           member={selectedMember}
+          onMemberUpdated={handleMemberUpdated}
         />
       )}
 
