@@ -1,10 +1,13 @@
-
+import React, { useState } from 'react';
 import { SocietyMember } from '@/lib/database.types';
+import { supabase } from '@/integrations/supabase/client';
+import { toast } from 'sonner';
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
+  DialogFooter,
 } from '@/components/ui/dialog';
 import {
   Table,
@@ -14,7 +17,10 @@ import {
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { formatDate } from '@/lib/utils';
+import { Edit, Save } from 'lucide-react';
 
 interface FlatInfoDialogProps {
   isOpen: boolean;
@@ -23,9 +29,55 @@ interface FlatInfoDialogProps {
 }
 
 const FlatInfoDialog = ({ isOpen, onClose, member }: FlatInfoDialogProps) => {
+  const [isEditing, setIsEditing] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [editedData, setEditedData] = useState<Partial<SocietyMember>>({});
+
   if (!member) return null;
 
   const isTenant = member.member_type === 'tenant';
+
+  const handleSave = async () => {
+    if (!member) return;
+    setIsLoading(true);
+
+    try {
+      const { error } = await supabase
+        .from('society_members')
+        .update(editedData)
+        .eq('id', member.id);
+
+      if (error) throw error;
+
+      toast.success('Information updated successfully');
+      setIsEditing(false);
+    } catch (error: any) {
+      console.error('Error updating member:', error);
+      toast.error(error.message || 'Failed to update information');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleEdit = (field: string, value: any) => {
+    setEditedData(prev => ({
+      ...prev,
+      [field]: value
+    }));
+  };
+
+  const renderEditableCell = (field: keyof SocietyMember, value: any, type: string = 'text') => {
+    if (isEditing) {
+      return (
+        <Input
+          type={type}
+          value={editedData[field] ?? value ?? ''}
+          onChange={(e) => handleEdit(field, e.target.value)}
+        />
+      );
+    }
+    return value ?? 'N/A';
+  };
 
   const renderYesNo = (value: boolean | null | undefined) => {
     if (value === null || value === undefined) return 'No';
@@ -36,7 +88,33 @@ const FlatInfoDialog = ({ isOpen, onClose, member }: FlatInfoDialogProps) => {
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Flat Information</DialogTitle>
+          <div className="flex items-center justify-between">
+            <DialogTitle>Flat Information</DialogTitle>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                if (isEditing) {
+                  handleSave();
+                } else {
+                  setIsEditing(true);
+                }
+              }}
+              disabled={isLoading}
+            >
+              {isEditing ? (
+                <>
+                  <Save className="w-4 h-4 mr-2" />
+                  Save
+                </>
+              ) : (
+                <>
+                  <Edit className="w-4 h-4 mr-2" />
+                  Edit
+                </>
+              )}
+            </Button>
+          </div>
         </DialogHeader>
 
         <div className="space-y-4">
@@ -52,20 +130,24 @@ const FlatInfoDialog = ({ isOpen, onClose, member }: FlatInfoDialogProps) => {
           <Table>
             <TableBody>
               <TableRow>
+                <TableCell className="font-medium">Registration Number</TableCell>
+                <TableCell>{renderEditableCell('registration_number', member.registration_number)}</TableCell>
+              </TableRow>
+              <TableRow>
                 <TableCell className="font-medium">Society ID</TableCell>
                 <TableCell>{member.society_id}</TableCell>
                 <TableCell className="font-medium">Flat Number</TableCell>
-                <TableCell>{member.flat_number}</TableCell>
+                <TableCell>{renderEditableCell('flat_number', member.flat_number)}</TableCell>
               </TableRow>
               <TableRow>
                 <TableCell className="font-medium">Wing/Building</TableCell>
-                <TableCell>{member.wing_building_no || 'N/A'}</TableCell>
+                <TableCell>{renderEditableCell('wing_building_no', member.wing_building_no || 'N/A')}</TableCell>
                 <TableCell className="font-medium">Flat Type</TableCell>
-                <TableCell>{member.flat_type || 'N/A'}</TableCell>
+                <TableCell>{renderEditableCell('flat_type', member.flat_type || 'N/A')}</TableCell>
               </TableRow>
               <TableRow>
                 <TableCell className="font-medium">Flat Area</TableCell>
-                <TableCell>{member.flat_area_sqft ? `${member.flat_area_sqft} sqft` : 'N/A'}</TableCell>
+                <TableCell>{renderEditableCell('flat_area_sqft', member.flat_area_sqft ? `${member.flat_area_sqft} sqft` : 'N/A')}</TableCell>
                 <TableCell className="font-medium">Member Type</TableCell>
                 <TableCell className="capitalize">{member.member_type || 'Regular'}</TableCell>
               </TableRow>
@@ -80,9 +162,9 @@ const FlatInfoDialog = ({ isOpen, onClose, member }: FlatInfoDialogProps) => {
                   </TableRow>
                   <TableRow>
                     <TableCell className="font-medium">Owner Name</TableCell>
-                    <TableCell>{member.flat_owner_name || 'N/A'}</TableCell>
+                    <TableCell>{renderEditableCell('flat_owner_name', member.flat_owner_name || 'N/A')}</TableCell>
                     <TableCell className="font-medium">Owner Contact</TableCell>
-                    <TableCell>{member.owner_contact || 'N/A'}</TableCell>
+                    <TableCell>{renderEditableCell('owner_contact', member.owner_contact || 'N/A')}</TableCell>
                   </TableRow>
                   <TableRow>
                     <TableCell colSpan={4} className="pb-0">
@@ -92,25 +174,25 @@ const FlatInfoDialog = ({ isOpen, onClose, member }: FlatInfoDialogProps) => {
                   </TableRow>
                   <TableRow>
                     <TableCell className="font-medium">Tenant Name</TableCell>
-                    <TableCell>{member.tenant_name || 'N/A'}</TableCell>
+                    <TableCell>{renderEditableCell('tenant_name', member.tenant_name || 'N/A')}</TableCell>
                     <TableCell className="font-medium">Tenant Contact</TableCell>
-                    <TableCell>{member.tenant_contact || 'N/A'}</TableCell>
+                    <TableCell>{renderEditableCell('tenant_contact', member.tenant_contact || 'N/A')}</TableCell>
                   </TableRow>
                 </>
               ) : (
                 <TableRow>
                   <TableCell className="font-medium">Owner Name</TableCell>
-                  <TableCell>{member.flat_owner_name || 'N/A'}</TableCell>
+                  <TableCell>{renderEditableCell('flat_owner_name', member.flat_owner_name || 'N/A')}</TableCell>
                   <TableCell className="font-medium">Owner Contact</TableCell>
-                  <TableCell>{member.owner_contact || 'N/A'}</TableCell>
+                  <TableCell>{renderEditableCell('owner_contact', member.owner_contact || 'N/A')}</TableCell>
                 </TableRow>
               )}
 
               <TableRow>
                 <TableCell className="font-medium">Email</TableCell>
-                <TableCell>{member.email || 'N/A'}</TableCell>
+                <TableCell>{renderEditableCell('email', member.email || 'N/A')}</TableCell>
                 <TableCell className="font-medium">Phone</TableCell>
-                <TableCell>{member.phone || 'N/A'}</TableCell>
+                <TableCell>{renderEditableCell('phone', member.phone || 'N/A')}</TableCell>
               </TableRow>
               <TableRow>
                 <TableCell className="font-medium">User ID</TableCell>
@@ -133,15 +215,15 @@ const FlatInfoDialog = ({ isOpen, onClose, member }: FlatInfoDialogProps) => {
               </TableRow>
               <TableRow>
                 <TableCell className="font-medium">Maintenance Charge</TableCell>
-                <TableCell>{member.maintenance_charge ? `₹${member.maintenance_charge}` : 'No'}</TableCell>
+                <TableCell>{renderEditableCell('maintenance_charge', member.maintenance_charge ? `₹${member.maintenance_charge}` : 'No')}</TableCell>
                 <TableCell className="font-medium">Parking Charges</TableCell>
-                <TableCell>{member.parking_charges ? `₹${member.parking_charges}` : 'No'}</TableCell>
+                <TableCell>{renderEditableCell('parking_charges', member.parking_charges ? `₹${member.parking_charges}` : 'No')}</TableCell>
               </TableRow>
               <TableRow>
                 <TableCell className="font-medium">Outstanding</TableCell>
-                <TableCell>{member.outstanding ? `₹${member.outstanding}` : 'No'}</TableCell>
+                <TableCell>{renderEditableCell('outstanding', member.outstanding ? `₹${member.outstanding}` : 'No')}</TableCell>
                 <TableCell className="font-medium">Stilt Parking</TableCell>
-                <TableCell>{renderYesNo(member.stilt)}</TableCell>
+                <TableCell>{renderEditableCell('stilt', renderYesNo(member.stilt))}</TableCell>
               </TableRow>
 
               <TableRow>
@@ -152,9 +234,9 @@ const FlatInfoDialog = ({ isOpen, onClose, member }: FlatInfoDialogProps) => {
               </TableRow>
               <TableRow>
                 <TableCell className="font-medium">Four Wheelers</TableCell>
-                <TableCell>{member.four_wheelers || '0'}</TableCell>
+                <TableCell>{renderEditableCell('four_wheelers', member.four_wheelers || '0')}</TableCell>
                 <TableCell className="font-medium">Two Wheelers</TableCell>
-                <TableCell>{member.two_wheelers || '0'}</TableCell>
+                <TableCell>{renderEditableCell('two_wheelers', member.two_wheelers || '0')}</TableCell>
               </TableRow>
 
               <TableRow>
@@ -165,9 +247,9 @@ const FlatInfoDialog = ({ isOpen, onClose, member }: FlatInfoDialogProps) => {
               </TableRow>
               <TableRow>
                 <TableCell className="font-medium">Has Pet</TableCell>
-                <TableCell>{renderYesNo(member.has_pet)}</TableCell>
+                <TableCell>{renderEditableCell('has_pet', renderYesNo(member.has_pet))}</TableCell>
                 <TableCell className="font-medium">Has Maid</TableCell>
-                <TableCell>{renderYesNo(member.has_maid)}</TableCell>
+                <TableCell>{renderEditableCell('has_maid', renderYesNo(member.has_maid))}</TableCell>
               </TableRow>
 
               <TableRow>
@@ -178,41 +260,52 @@ const FlatInfoDialog = ({ isOpen, onClose, member }: FlatInfoDialogProps) => {
               </TableRow>
               <TableRow>
                 <TableCell className="font-medium">Share Certificate</TableCell>
-                <TableCell>{renderYesNo(member.has_share_certificate)}</TableCell>
+                <TableCell>{renderEditableCell('has_share_certificate', renderYesNo(member.has_share_certificate))}</TableCell>
                 <TableCell className="font-medium">Property Tax</TableCell>
-                <TableCell>{renderYesNo(member.has_property_tax)}</TableCell>
+                <TableCell>{renderEditableCell('has_property_tax', renderYesNo(member.has_property_tax))}</TableCell>
               </TableRow>
               <TableRow>
                 <TableCell className="font-medium">Maintenance Receipt</TableCell>
-                <TableCell>{renderYesNo(member.has_maintenance_receipt)}</TableCell>
+                <TableCell>{renderEditableCell('has_maintenance_receipt', renderYesNo(member.has_maintenance_receipt))}</TableCell>
                 <TableCell className="font-medium">Electricity Bill</TableCell>
-                <TableCell>{renderYesNo(member.has_electricity_bill)}</TableCell>
+                <TableCell>{renderEditableCell('has_electricity_bill', renderYesNo(member.has_electricity_bill))}</TableCell>
               </TableRow>
               <TableRow>
                 <TableCell className="font-medium">ID Proof</TableCell>
-                <TableCell>{renderYesNo(member.has_id_proof)}</TableCell>
+                <TableCell>{renderEditableCell('has_id_proof', renderYesNo(member.has_id_proof))}</TableCell>
                 <TableCell className="font-medium">Police Verification</TableCell>
-                <TableCell>{renderYesNo(member.has_police_verification)}</TableCell>
+                <TableCell>{renderEditableCell('has_police_verification', renderYesNo(member.has_police_verification))}</TableCell>
               </TableRow>
 
               {isTenant && (
                 <TableRow>
                   <TableCell className="font-medium">NOC</TableCell>
-                  <TableCell>{renderYesNo(member.has_noc)}</TableCell>
+                  <TableCell>{renderEditableCell('has_noc', renderYesNo(member.has_noc))}</TableCell>
                   <TableCell className="font-medium">Rent Agreement</TableCell>
-                  <TableCell>{renderYesNo(member.has_rent_agreement)}</TableCell>
+                  <TableCell>{renderEditableCell('has_rent_agreement', renderYesNo(member.has_rent_agreement))}</TableCell>
                 </TableRow>
               )}
 
               {member.remarks && (
                 <TableRow>
                   <TableCell className="font-medium">Remarks</TableCell>
-                  <TableCell colSpan={3}>{member.remarks}</TableCell>
+                  <TableCell colSpan={3}>{renderEditableCell('remarks', member.remarks)}</TableCell>
                 </TableRow>
               )}
             </TableBody>
           </Table>
         </div>
+
+        {isEditing && (
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsEditing(false)}>
+              Cancel
+            </Button>
+            <Button onClick={handleSave} disabled={isLoading}>
+              {isLoading ? 'Saving...' : 'Save Changes'}
+            </Button>
+          </DialogFooter>
+        )}
       </DialogContent>
     </Dialog>
   );

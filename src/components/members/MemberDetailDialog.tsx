@@ -1,9 +1,9 @@
-
 import React, { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { formatDate } from '@/lib/utils';
 import { SocietyMember } from '@/lib/database.types';
+import { Plus, Trash, ArrowRight } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -42,6 +42,8 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import RoleChangeForm from './RoleChangeForm';
+import FamilyMemberFormDialog from './FamilyMemberFormDialog';
+import OwnershipChangeForm from './OwnershipChangeForm';
 
 const memberFormSchema = z.object({
   name: z.string().min(2, { message: "Name must be at least 2 characters" }),
@@ -58,7 +60,7 @@ interface MemberDetailDialogProps {
   onMemberUpdated?: () => void;
 }
 
-function MemberDetailDialog({ isOpen, onClose, member, onMemberUpdated }: MemberDetailDialogProps) {
+const MemberDetailDialog = ({ isOpen, onClose, member, onMemberUpdated }: MemberDetailDialogProps) => {
   const [isLoading, setIsLoading] = useState(false);
   const [activeTab, setActiveTab] = useState('basic');
   const [familyMembers, setFamilyMembers] = useState<any[]>([]);
@@ -66,6 +68,8 @@ function MemberDetailDialog({ isOpen, onClose, member, onMemberUpdated }: Member
   const [memberName, setMemberName] = useState('');
   const [memberEmail, setMemberEmail] = useState('');
   const [showRoleChangeForm, setShowRoleChangeForm] = useState(false);
+  const [showFamilyMemberForm, setShowFamilyMemberForm] = useState(false);
+  const [showOwnershipForm, setShowOwnershipForm] = useState(false);
 
   const form = useForm<z.infer<typeof memberFormSchema>>({
     resolver: zodResolver(memberFormSchema),
@@ -197,6 +201,23 @@ function MemberDetailDialog({ isOpen, onClose, member, onMemberUpdated }: Member
     setShowRoleChangeForm(true);
   };
 
+  const handleDeleteFamilyMember = async (familyMemberId: string) => {
+    try {
+      const { error } = await supabase
+        .from('family_members')
+        .delete()
+        .eq('id', familyMemberId);
+
+      if (error) throw error;
+
+      toast.success('Family member removed successfully');
+      fetchFamilyMembers(member!.id);
+    } catch (error: any) {
+      console.error('Error deleting family member:', error);
+      toast.error(error.message || 'Failed to remove family member');
+    }
+  };
+
   return (
     <>
       <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
@@ -318,6 +339,16 @@ function MemberDetailDialog({ isOpen, onClose, member, onMemberUpdated }: Member
                 </TabsContent>
                 
                 <TabsContent value="ownership" className="space-y-4">
+                  <div className="flex justify-end">
+                    <Button 
+                      type="button"
+                      onClick={() => setShowOwnershipForm(true)}
+                      className="mb-4"
+                    >
+                      <Plus className="w-4 h-4 mr-2" />
+                      Transfer Ownership
+                    </Button>
+                  </div>
                   <div className="border rounded-md">
                     <Table>
                       <TableHeader>
@@ -351,6 +382,16 @@ function MemberDetailDialog({ isOpen, onClose, member, onMemberUpdated }: Member
                 </TabsContent>
                 
                 <TabsContent value="family" className="space-y-4">
+                  <div className="flex justify-end">
+                    <Button 
+                      type="button"
+                      onClick={() => setShowFamilyMemberForm(true)}
+                      className="mb-4"
+                    >
+                      <Plus className="w-4 h-4 mr-2" />
+                      Add Family Member
+                    </Button>
+                  </div>
                   <div className="border rounded-md">
                     <Table>
                       <TableHeader>
@@ -358,13 +399,14 @@ function MemberDetailDialog({ isOpen, onClose, member, onMemberUpdated }: Member
                           <TableHead>Name</TableHead>
                           <TableHead>Relation</TableHead>
                           <TableHead>Age</TableHead>
-                          <TableHead>Sex</TableHead>
+                          <TableHead>Gender</TableHead>
+                          <TableHead>Actions</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
                         {familyMembers.length === 0 ? (
                           <TableRow>
-                            <TableCell colSpan={4} className="text-center py-4 text-muted-foreground">
+                            <TableCell colSpan={5} className="text-center">
                               No family members added
                             </TableCell>
                           </TableRow>
@@ -375,6 +417,15 @@ function MemberDetailDialog({ isOpen, onClose, member, onMemberUpdated }: Member
                               <TableCell>{family.relation}</TableCell>
                               <TableCell>{family.age}</TableCell>
                               <TableCell>{family.sex}</TableCell>
+                              <TableCell>
+                                <Button
+                                  variant="destructive"
+                                  size="sm"
+                                  onClick={() => handleDeleteFamilyMember(family.id)}
+                                >
+                                  <Trash className="w-4 h-4" />
+                                </Button>
+                              </TableCell>
                             </TableRow>
                           ))
                         )}
@@ -408,9 +459,26 @@ function MemberDetailDialog({ isOpen, onClose, member, onMemberUpdated }: Member
           }}
         />
       )}
+
+      {showFamilyMemberForm && member && (
+        <FamilyMemberFormDialog
+          isOpen={showFamilyMemberForm}
+          onClose={() => setShowFamilyMemberForm(false)}
+          onSuccess={() => fetchFamilyMembers(member.id)}
+          societyMemberId={member.id}
+        />
+      )}
+
+      {showOwnershipForm && member && (
+        <OwnershipChangeForm
+          isOpen={showOwnershipForm}
+          onClose={() => setShowOwnershipForm(false)}
+          societyMemberId={member.id}
+          currentOwnerName={member.flat_owner_name || ''}
+        />
+      )}
     </>
   );
-}
+};
 
 export default MemberDetailDialog;
-
