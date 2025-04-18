@@ -542,10 +542,10 @@ const SocietiesPage = () => {
               <h3 className="font-medium mb-2">Active Societies</h3>
               <div className="text-3xl font-bold text-green-500">{societies.filter(s => s.status === 'active').length}</div>
             </div>
-            <div className="bg-card rounded-lg border p-6">
+            {/* <div className="bg-card rounded-lg border p-6">
               <h3 className="font-medium mb-2">Pending Approval</h3>
               <div className="text-3xl font-bold text-amber-500">{societies.filter(s => s.status === 'pending').length}</div>
-            </div>
+            </div> */}
           </div>
           
           <div className="bg-card rounded-lg border p-6">
@@ -632,7 +632,7 @@ const SocietiesPage = () => {
                   <TableHeader>
                     <TableRow>
                       <TableHead>Society</TableHead>
-                      <TableHead>Maintenance</TableHead>
+                      {/* <TableHead>Maintenance</TableHead> */}
                       <TableHead>Rate per sq.ft</TableHead>
                       <TableHead>Stilt Charges</TableHead>
                       <TableHead>Parking Charges</TableHead>
@@ -652,7 +652,7 @@ const SocietiesPage = () => {
                       return (
                         <TableRow key={`charges-${society.id}`}>
                           <TableCell>{society.name}</TableCell>
-                          <TableCell>₹{charges.maintenance_charge || 0}</TableCell>
+                          {/* <TableCell>₹{charges.maintenance_charge || 0}</TableCell> */}
                           <TableCell>₹{charges.sqft_rate || 0}/sq.ft</TableCell>
                           <TableCell>₹{charges.stilt_charge || 0}</TableCell>
                           <TableCell>₹{charges.parking_charge || 0}</TableCell>
@@ -893,7 +893,7 @@ const SocietiesPage = () => {
                 </div>
               )}
               
-              <FormField
+              {/* <FormField
                 control={chargesForm.control}
                 name="maintenance_charge"
                 render={({ field }) => (
@@ -910,7 +910,7 @@ const SocietiesPage = () => {
                     <FormMessage />
                   </FormItem>
                 )}
-              />
+              /> */}
               
               <FormField
                 control={chargesForm.control}

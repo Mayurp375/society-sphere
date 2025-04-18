@@ -159,9 +159,7 @@ const MemberPage = () => {
       try {
         const { data, error } = await supabase
           .from('society_members')
-          .select(`
-            id, created_at, society_id, user_id, flat_number, member_type, phone, status,
-            auth_users (name, email, phone)
+          .select(`*,auth_users (name, email, phone)
           `)
           .eq('society_id', selectedSocietyId)
           .order('created_at', { ascending: false });

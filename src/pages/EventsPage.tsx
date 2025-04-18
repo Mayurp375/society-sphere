@@ -98,7 +98,8 @@ const EventsPage = () => {
   const fetchSocieties = async () => {
     try {
       const { data, error } = await getSocietiesTable()
-        .select('id, name')
+        .select('id, name, branch_id')
+        .eq('branch_id', user?.branchId) // Assuming user has branchId
         .eq('status', 'active');
       
       if (error) throw error;
@@ -304,7 +305,7 @@ const EventsPage = () => {
                         </span>
                       </div>
                     )}
-
+                    
                     {canEditEvents && (
                       <div className="mt-4 flex space-x-2">
                         <Button
@@ -345,6 +346,9 @@ const EventsPage = () => {
                     <th className="text-left py-2 font-medium">Date</th>
                     <th className="text-left py-2 font-medium">Location</th>
                     <th className="text-left py-2 font-medium">Status</th>
+                    {canEditEvents  && (
+                      <th className="text-left py-2 font-medium">Actions</th>
+                    )}
                   </tr>
                 </thead>
                 <tbody>
@@ -368,6 +372,26 @@ const EventsPage = () => {
                             {event.status}
                           </span>
                         </td>
+                        {canEditEvents && (
+                          <td className="py-3">
+                            <div className="flex space-x-2">
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => onEditEvent(event)}
+                              >
+                                Edit
+                              </Button>
+                              <Button
+                                variant="destructive"
+                                size="sm"
+                                onClick={() => onDeleteEvent(event.id)}
+                              >
+                                Delete
+                              </Button>
+                            </div>
+                          </td>
+                        )}
                       </tr>
                     ))}
                 </tbody>
@@ -427,7 +451,7 @@ const EventsPage = () => {
                         {societies.find((society) => society.id === user.societyId)?.name || 'Unknown Society'} {/* Fixed: Using societyId instead of society_id */}
                       </div>
                     ) : (
-                      <Select 
+                      <Select
                         value={field.value || undefined}
                         onValueChange={(value) => field.onChange(value === "none" ? null : value)}
                       >
@@ -437,7 +461,7 @@ const EventsPage = () => {
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
-                          <SelectItem value="none">General Event</SelectItem>
+                          {/* <SelectItem value="none">General Event</SelectItem> */}
                           {societies.map((society) => (
                             <SelectItem key={society.id} value={society.id}>
                               {society.name}

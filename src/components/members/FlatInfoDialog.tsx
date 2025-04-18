@@ -565,12 +565,12 @@ const FlatInfoDialog = ({ isOpen, onClose, member }: FlatInfoDialogProps) => {
                 </TableRow>
               )}
 
-              <TableRow>
+              {/* <TableRow>
                 <TableCell className="font-medium">Registration Number</TableCell>
                 <TableCell>
                   {renderRegNumber()}
                 </TableCell>
-              </TableRow>
+              </TableRow> */}
 
               {member.remarks && (
                 <TableRow>
