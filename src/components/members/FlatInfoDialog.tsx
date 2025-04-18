@@ -128,6 +128,86 @@ const FlatInfoDialog = ({ isOpen, onClose, member }: FlatInfoDialogProps) => {
     return value ? 'Yes' : 'No';
   };
 
+  // Add new subscription for real-time updates
+  useEffect(() => {
+    if (!member) return;
+
+    const channel = supabase
+      .channel('society_members_changes')
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'society_members',
+          filter: `id=eq.${member.id}`
+        },
+        (payload) => {
+          console.log('Member updated:', payload);
+          if (onClose) {
+            onClose();
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [member, onClose]);
+
+  const onSubmit = async (values: any) => {
+    if (!member) return;
+    
+    setIsLoading(true);
+    
+    try {
+      // First update the auth_user if it exists
+      if (member.auth_user_id) {
+        const { error: authError } = await supabase
+          .from('auth_users')
+          .update({
+            name: values.name,
+            email: values.email,
+            phone: values.phone
+          })
+          .eq('id', member.auth_user_id);
+          
+        if (authError) throw authError;
+      }
+      
+      // Now update the society_member with real-time trigger
+      const { error: memberError } = await supabase
+        .from('society_members')
+        .update({
+          phone: values.phone,
+          member_type: values.member_type,
+          remarks: values.remarks,
+          email: values.email,
+          flat_owner_name: values.name,
+          updated_at: new Date().toISOString() // Add updated timestamp
+        })
+        .eq('id', member.id);
+        
+      if (memberError) throw memberError;
+      
+      toast.success('Member updated successfully');
+      
+      // Call the update callback to refresh the member list
+      if (onClose) {
+        onClose();
+      }
+      
+      onClose();
+      
+    } catch (error: any) {
+      console.error('Error updating member:', error);
+      toast.error(error.message || 'Failed to update member');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto">
