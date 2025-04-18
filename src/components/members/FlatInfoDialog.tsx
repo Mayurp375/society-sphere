@@ -264,7 +264,7 @@ const FlatInfoDialog = ({ isOpen, onClose, member }: FlatInfoDialogProps) => {
                 <TableCell className="capitalize">{member.status || 'N/A'}</TableCell>
               </TableRow>
 
-              <TableRow className='bg-gray-500'>
+              <TableRow className=''>
                 <TableCell colSpan={4} className="pb-0">
                   <h4 className="font-semibold  text-md">Financial Information</h4>
                   <Separator className="my-2" />
@@ -296,7 +296,7 @@ const FlatInfoDialog = ({ isOpen, onClose, member }: FlatInfoDialogProps) => {
                 </TableCell>
               </TableRow>
 
-              <TableRow className='bg-gray-500'>
+              <TableRow className=''>
                 <TableCell colSpan={4} className="pb-0">
                   <h4 className="font-semibold text-md">Vehicle Information</h4>
                   <Separator className="my-2" />
@@ -309,7 +309,7 @@ const FlatInfoDialog = ({ isOpen, onClose, member }: FlatInfoDialogProps) => {
                 <TableCell>{renderEditableCell('two_wheelers', member.two_wheelers || '0')}</TableCell>
               </TableRow>
 
-              <TableRow className='bg-gray-500'>
+              <TableRow className=''>
                 <TableCell colSpan={4} className="pb-0">
                   <h4 className="font-semibold text-md">Household Information</h4>
                   <Separator className="my-2" />
@@ -348,7 +348,7 @@ const FlatInfoDialog = ({ isOpen, onClose, member }: FlatInfoDialogProps) => {
                 </TableCell>
               </TableRow>
 
-              <TableRow className='bg-gray-500'>
+              <TableRow className=''>
                 <TableCell colSpan={4} className="pb-0">
                   <h4 className="font-semibold text-md">Document Information</h4>
                   <Separator className="my-2" />

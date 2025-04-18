@@ -249,10 +249,13 @@ const SocietiesPage = () => {
       setIsLoading(true);
       setIsDataFetched(false); // Set to false before fetching data
       try {
-        await fetchSocieties();
-        await fetchSocietyCharges();
-        if (isAdmin) {
+        if (isAdmin && adminBranchId !== null) {
+          await fetchSocieties();
+          await fetchSocietyCharges();
           await fetchManagers();
+        } else if (!isAdmin) {
+          await fetchSocieties();
+          await fetchSocietyCharges();
         }
       } catch (error) {
         console.error('Error fetching data:', error);
@@ -262,7 +265,11 @@ const SocietiesPage = () => {
       }
     };
 
-    fetchData();
+    if (isAdmin && adminBranchId !== null) {
+      fetchData();
+    } else if (!isAdmin) {
+      fetchData();
+    }
   }, [isAdmin, adminBranchId]);
 
   const onSubmit = async (values: z.infer<typeof formSchema>) => {
