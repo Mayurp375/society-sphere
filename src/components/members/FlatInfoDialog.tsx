@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { SocietyMember } from '@/lib/database.types';
 import { supabase } from '@/integrations/supabase/client';
@@ -23,6 +22,7 @@ import { Input } from '@/components/ui/input';
 import { formatDate } from '@/lib/utils';
 import { Edit, Save } from 'lucide-react';
 import { DocumentVerificationPanel } from './DocumentVerificationPanel';
+import { DocumentRangeDialog } from './DocumentRangeDialog';
 
 interface FlatInfoDialogProps {
   isOpen: boolean;
@@ -36,13 +36,13 @@ const FlatInfoDialog = ({ isOpen, onClose, member }: FlatInfoDialogProps) => {
   const [editedData, setEditedData] = useState<Partial<SocietyMember>>({});
   const [regNumber, setRegNumber] = useState('');
   const [isCommitteeMember, setIsCommitteeMember] = useState(false);
+  const [showRangeDialog, setShowRangeDialog] = useState(false);
 
   if (!member) return null;
 
   const isTenant = member.member_type === 'tenant';
 
   useEffect(() => {
-    // Check if current user is a committee member
     const checkCommitteeMember = async () => {
       const { data: { user } } = await supabase.auth.getUser();
       if (user) {
@@ -111,7 +111,6 @@ const FlatInfoDialog = ({ isOpen, onClose, member }: FlatInfoDialogProps) => {
     return value ?? 'N/A';
   };
 
-  // Special handling for registration number which is not in SocietyMember type
   const renderRegNumber = () => {
     if (isEditing) {
       return (
@@ -163,7 +162,7 @@ const FlatInfoDialog = ({ isOpen, onClose, member }: FlatInfoDialogProps) => {
         </DialogHeader>
 
         <div className="space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex justify-between items-center">
             <h3 className="text-lg font-medium">
               {member.wing_building_no} {member.flat_number}
             </h3>
@@ -508,6 +507,14 @@ const FlatInfoDialog = ({ isOpen, onClose, member }: FlatInfoDialogProps) => {
           />
         </div>
 
+        {isCommitteeMember && (
+          <DocumentRangeDialog
+            isOpen={showRangeDialog}
+            onClose={() => setShowRangeDialog(false)}
+            societyId={member.society_id}
+          />
+        )}
+        
         {isEditing && (
           <DialogFooter>
             <Button variant="outline" onClick={() => setIsEditing(false)}>

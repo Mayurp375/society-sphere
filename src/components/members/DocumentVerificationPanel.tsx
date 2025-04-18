@@ -4,6 +4,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { DocumentVerification } from '@/lib/database.types';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { toast } from 'sonner';
 
 interface DocumentVerificationPanelProps {
@@ -14,6 +15,7 @@ interface DocumentVerificationPanelProps {
 export const DocumentVerificationPanel = ({ societyMemberId, isCommitteeMember }: DocumentVerificationPanelProps) => {
   const [documents, setDocuments] = useState<DocumentVerification[]>([]);
   const [loading, setLoading] = useState(true);
+  const [documentNumbers, setDocumentNumbers] = useState<Record<string, string>>({});
 
   useEffect(() => {
     fetchDocuments();
@@ -28,6 +30,13 @@ export const DocumentVerificationPanel = ({ societyMemberId, isCommitteeMember }
 
       if (error) throw error;
       setDocuments(data || []);
+      const numbers: Record<string, string> = {};
+      data?.forEach(doc => {
+        if (doc.document_number) {
+          numbers[doc.id] = doc.document_number;
+        }
+      });
+      setDocumentNumbers(numbers);
     } catch (error: any) {
       console.error('Error fetching documents:', error);
       toast.error('Failed to load document verification status');
@@ -43,7 +52,8 @@ export const DocumentVerificationPanel = ({ societyMemberId, isCommitteeMember }
         .update({
           verified,
           verification_date: verified ? new Date().toISOString() : null,
-          verified_by: verified ? (await supabase.auth.getUser()).data.user?.id : null
+          verified_by: verified ? (await supabase.auth.getUser()).data.user?.id : null,
+          document_number: documentNumbers[documentId] || null
         })
         .eq('id', documentId);
 
@@ -56,18 +66,36 @@ export const DocumentVerificationPanel = ({ societyMemberId, isCommitteeMember }
     }
   };
 
+  const handleDocumentNumberChange = (documentId: string, value: string) => {
+    setDocumentNumbers(prev => ({
+      ...prev,
+      [documentId]: value
+    }));
+  };
+
   return (
     <div className="space-y-4">
       <h3 className="text-lg font-medium">Document Verification</h3>
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 gap-4">
         {documents.map((doc) => (
-          <div key={doc.id} className="flex items-center justify-between p-2 border rounded">
-            <span className="capitalize">{doc.document_type.replace(/_/g, ' ')}</span>
-            <Checkbox
-              checked={doc.verified}
-              disabled={!isCommitteeMember}
-              onCheckedChange={(checked) => updateDocumentStatus(doc.id, checked as boolean)}
-            />
+          <div key={doc.id} className="flex items-center justify-between p-3 border rounded">
+            <div className="flex items-center space-x-4">
+              <Checkbox
+                checked={doc.verified}
+                disabled={!isCommitteeMember}
+                onCheckedChange={(checked) => updateDocumentStatus(doc.id, checked as boolean)}
+              />
+              <span className="capitalize">{doc.document_type.replace(/_/g, ' ')}</span>
+            </div>
+            {doc.verified && (
+              <Input
+                className="w-48"
+                placeholder="Document Number"
+                value={documentNumbers[doc.id] || ''}
+                onChange={(e) => handleDocumentNumberChange(doc.id, e.target.value)}
+                disabled={!isCommitteeMember}
+              />
+            )}
           </div>
         ))}
       </div>

@@ -237,10 +237,49 @@ export type Database = {
           },
         ]
       }
+      document_ranges: {
+        Row: {
+          created_at: string | null
+          document_type: string
+          end_number: string
+          id: string
+          society_id: string | null
+          start_number: string
+          updated_at: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          document_type: string
+          end_number: string
+          id?: string
+          society_id?: string | null
+          start_number: string
+          updated_at?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          document_type?: string
+          end_number?: string
+          id?: string
+          society_id?: string | null
+          start_number?: string
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "document_ranges_society_id_fkey"
+            columns: ["society_id"]
+            isOneToOne: false
+            referencedRelation: "societies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       document_verification: {
         Row: {
           comments: string | null
           created_at: string | null
+          document_number: string | null
           document_type: string
           id: string
           society_member_id: string | null
@@ -252,6 +291,7 @@ export type Database = {
         Insert: {
           comments?: string | null
           created_at?: string | null
+          document_number?: string | null
           document_type: string
           id?: string
           society_member_id?: string | null
@@ -263,6 +303,7 @@ export type Database = {
         Update: {
           comments?: string | null
           created_at?: string | null
+          document_number?: string | null
           document_type?: string
           id?: string
           society_member_id?: string | null
@@ -648,6 +689,7 @@ export type Database = {
           tenant_contact: string | null
           tenant_name: string | null
           two_wheelers: number | null
+          updated_at: string | null
           user_id: string | null
           wing_building_no: string | null
         }
@@ -685,6 +727,7 @@ export type Database = {
           tenant_contact?: string | null
           tenant_name?: string | null
           two_wheelers?: number | null
+          updated_at?: string | null
           user_id?: string | null
           wing_building_no?: string | null
         }
@@ -722,6 +765,7 @@ export type Database = {
           tenant_contact?: string | null
           tenant_name?: string | null
           two_wheelers?: number | null
+          updated_at?: string | null
           user_id?: string | null
           wing_building_no?: string | null
         }

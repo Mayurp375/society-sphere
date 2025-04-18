@@ -208,6 +208,16 @@ export interface Attendance {
   created_at: string | null;
 }
 
+export interface DocumentRange {
+  id: string;
+  society_id: string;
+  document_type: string;
+  start_number: string;
+  end_number: string;
+  created_at?: string;
+  updated_at?: string;
+}
+
 export interface DocumentVerification {
   id: string;
   society_member_id: string;
@@ -218,6 +228,7 @@ export interface DocumentVerification {
   comments: string | null;
   created_at: string | null;
   updated_at: string | null;
+  document_number?: string | null;
 }
 
 export interface Database {
