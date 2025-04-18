@@ -237,6 +237,57 @@ export type Database = {
           },
         ]
       }
+      document_verification: {
+        Row: {
+          comments: string | null
+          created_at: string | null
+          document_type: string
+          id: string
+          society_member_id: string | null
+          updated_at: string | null
+          verification_date: string | null
+          verified: boolean | null
+          verified_by: string | null
+        }
+        Insert: {
+          comments?: string | null
+          created_at?: string | null
+          document_type: string
+          id?: string
+          society_member_id?: string | null
+          updated_at?: string | null
+          verification_date?: string | null
+          verified?: boolean | null
+          verified_by?: string | null
+        }
+        Update: {
+          comments?: string | null
+          created_at?: string | null
+          document_type?: string
+          id?: string
+          society_member_id?: string | null
+          updated_at?: string | null
+          verification_date?: string | null
+          verified?: boolean | null
+          verified_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "document_verification_society_member_id_fkey"
+            columns: ["society_member_id"]
+            isOneToOne: false
+            referencedRelation: "society_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "document_verification_verified_by_fkey"
+            columns: ["verified_by"]
+            isOneToOne: false
+            referencedRelation: "auth_users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       events: {
         Row: {
           created_at: string | null
@@ -589,6 +640,7 @@ export type Database = {
           owner_contact: string | null
           parking_charges: number | null
           phone: string
+          registration_number: string | null
           remarks: string | null
           society_id: string
           status: string
@@ -625,6 +677,7 @@ export type Database = {
           owner_contact?: string | null
           parking_charges?: number | null
           phone: string
+          registration_number?: string | null
           remarks?: string | null
           society_id: string
           status?: string
@@ -661,6 +714,7 @@ export type Database = {
           owner_contact?: string | null
           parking_charges?: number | null
           phone?: string
+          registration_number?: string | null
           remarks?: string | null
           society_id?: string
           status?: string

@@ -1,5 +1,4 @@
-
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { SocietyMember } from '@/lib/database.types';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
@@ -22,6 +21,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { formatDate } from '@/lib/utils';
 import { Edit, Save } from 'lucide-react';
+import { DocumentVerificationPanel } from './DocumentVerificationPanel';
 
 interface FlatInfoDialogProps {
   isOpen: boolean;
@@ -34,10 +34,36 @@ const FlatInfoDialog = ({ isOpen, onClose, member }: FlatInfoDialogProps) => {
   const [isLoading, setIsLoading] = useState(false);
   const [editedData, setEditedData] = useState<Partial<SocietyMember>>({});
   const [regNumber, setRegNumber] = useState('');
+  const [isCommitteeMember, setIsCommitteeMember] = useState(false);
 
   if (!member) return null;
 
   const isTenant = member.member_type === 'tenant';
+
+  useEffect(() => {
+    // Check if current user is a committee member
+    const checkCommitteeMember = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) {
+        const { data } = await supabase
+          .from('society_members')
+          .select('member_type')
+          .eq('auth_user_id', user.id)
+          .single();
+        
+        setIsCommitteeMember(data?.member_type === 'committee' || data?.member_type === 'sct');
+      }
+    };
+    
+    checkCommitteeMember();
+  }, []);
+
+  useEffect(() => {
+    if (member) {
+      setEditedData({});
+      setRegNumber(member.registration_number || '');
+    }
+  }, [member]);
 
   const handleSave = async () => {
     if (!member) return;
@@ -46,7 +72,10 @@ const FlatInfoDialog = ({ isOpen, onClose, member }: FlatInfoDialogProps) => {
     try {
       const { error } = await supabase
         .from('society_members')
-        .update(editedData)
+        .update({
+          ...editedData,
+          registration_number: regNumber
+        })
         .eq('id', member.id);
 
       if (error) throw error;
@@ -417,6 +446,20 @@ const FlatInfoDialog = ({ isOpen, onClose, member }: FlatInfoDialogProps) => {
                 </TableRow>
               )}
 
+              <TableRow>
+                <TableCell className="font-medium">Registration Number</TableCell>
+                <TableCell>
+                  {isEditing ? (
+                    <Input
+                      value={regNumber}
+                      onChange={(e) => setRegNumber(e.target.value)}
+                    />
+                  ) : (
+                    regNumber || 'N/A'
+                  )}
+                </TableCell>
+              </TableRow>
+
               {member.remarks && (
                 <TableRow>
                   <TableCell className="font-medium">Remarks</TableCell>
@@ -425,6 +468,11 @@ const FlatInfoDialog = ({ isOpen, onClose, member }: FlatInfoDialogProps) => {
               )}
             </TableBody>
           </Table>
+          
+          <DocumentVerificationPanel 
+            societyMemberId={member.id} 
+            isCommitteeMember={isCommitteeMember}
+          />
         </div>
 
         {isEditing && (

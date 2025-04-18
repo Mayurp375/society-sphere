@@ -44,6 +44,7 @@ export interface SocietyMember {
   outstanding?: number | null;
   name?: string;
   auth_user_id?: string | null;
+  registration_number?: string | null;
 }
 
 export interface Event {
@@ -205,6 +206,18 @@ export interface Attendance {
   clock_out: string | null;
   status: 'present' | 'absent' | 'half-day' | 'leave';
   created_at: string | null;
+}
+
+export interface DocumentVerification {
+  id: string;
+  society_member_id: string;
+  document_type: string;
+  verified: boolean;
+  verification_date: string | null;
+  verified_by: string | null;
+  comments: string | null;
+  created_at: string | null;
+  updated_at: string | null;
 }
 
 export interface Database {
