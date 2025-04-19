@@ -273,59 +273,58 @@ const EventsPage = () => {
         
         <div className="bg-card rounded-lg border p-6">
           <h3 className="font-medium mb-4">Upcoming Events</h3>
-          {events.length === 0 ? (
+          {events.filter(event => isUpcoming(event.start_date)).length === 0 ? (
             <div className="text-center p-8 text-muted-foreground">
-              No events found. {isAdminOrManagerOrSCT ? 'Create an event to get started.' : 'Check back later for scheduled events.'}
+              No upcoming events found.
             </div>
           ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              {events
-                .filter(event => isUpcoming(event.start_date))
-                .sort((a, b) => new Date(a.start_date).getTime() - new Date(b.start_date).getTime())
-                .map(event => (
-                  <div key={event.id} className="border rounded-lg p-4 hover:bg-accent/10 transition-colors">
-                    <h4 className="font-medium text-lg">{event.title}</h4>
-                    <p className="text-sm text-muted-foreground mb-3">{event.description}</p>
-                    
-                    <div className="flex flex-wrap gap-y-2">
-                      <div className="w-full sm:w-1/2 flex items-center text-xs text-muted-foreground">
-                        <Clock className="h-3 w-3 mr-1" />
-                        {formatDate(event.start_date)}
-                      </div>
-                      <div className="w-full sm:w-1/2 flex items-center text-xs text-muted-foreground">
-                        <MapPin className="h-3 w-3 mr-1" />
-                        {event.location}
-                      </div>
-                    </div>
-                    
-                    {!isSCTOrCommitteeOrRegular && event.society_id && (
-                      <div className="mt-2 flex items-center">
-                        <span className="text-xs px-2 py-1 bg-primary/10 text-primary rounded-full">
-                          {(event as any).society?.name || 'Unknown Society'}
-                        </span>
-                      </div>
-                    )}
-                    
-                    {canEditEvents && (
-                      <div className="mt-4 flex space-x-2">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => onEditEvent(event)}
-                        >
-                          Edit Event
-                        </Button>
-                        <Button
-                          variant="destructive"
-                          size="sm"
-                          onClick={() => onDeleteEvent(event.id)}
-                        >
-                          Delete Event
-                        </Button>
-                      </div>
-                    )}
-                  </div>
-                ))}
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b">
+                    <th className="text-left py-2 font-medium">Title</th>
+                    <th className="text-left py-2 font-medium">Society</th>
+                    <th className="text-left py-2 font-medium">Date</th>
+                    <th className="text-left py-2 font-medium">Location</th>
+                    {canEditEvents && <th className="text-left py-2 font-medium">Actions</th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  {events
+                    .filter(event => isUpcoming(event.start_date))
+                    .sort((a, b) => new Date(a.start_date).getTime() - new Date(b.start_date).getTime())
+                    .map(event => (
+                      <tr key={event.id} className="border-b last:border-0 hover:bg-muted/50">
+                        <td className="py-3">{event.title}</td>
+                        <td className="py-3">
+                          {!isSCTOrCommitteeOrRegular && ((event as any).society?.name || 'General Event')}
+                        </td>
+                        <td className="py-3">{formatDate(event.start_date)}</td>
+                        <td className="py-3">{event.location}</td>
+                        {canEditEvents && (
+                          <td className="py-3">
+                            <div className="flex space-x-2">
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => onEditEvent(event)}
+                              >
+                                Edit
+                              </Button>
+                              <Button
+                                variant="destructive"
+                                size="sm"
+                                onClick={() => onDeleteEvent(event.id)}
+                              >
+                                Delete
+                              </Button>
+                            </div>
+                          </td>
+                        )}
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
             </div>
           )}
         </div>
