@@ -232,12 +232,18 @@ const MaintenancePage = () => {
           
           <TabsContent value="society" className="mt-6">
             <div className="flex justify-between items-center mb-4">
-              <h2 className="text-xl font-semibold">Society Maintenance Requests</h2>
+              <h2 className="text-xl font-semibold">Society Maintenance History</h2>
               
-              <Button onClick={() => setIsRequestDialogOpen(true)}>
-                <Plus className="mr-2 h-4 w-4" />
-                New Request
-              </Button>
+              <div className="flex gap-3">
+                <Button onClick={() => setIsRequestDialogOpen(true)}>
+                  <Plus className="mr-2 h-4 w-4" />
+                  New Request
+                </Button>
+                <Button>
+                  <Plus className="mr-2 h-4 w-4" />
+                  Add Bill
+                </Button>
+              </div>
             </div>
             
             <MaintenanceRequestTable 
