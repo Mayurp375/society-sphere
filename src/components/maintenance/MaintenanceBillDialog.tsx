@@ -141,7 +141,7 @@ export default function MaintenanceBillDialog({
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
-                      <SelectItem value="">All Flats</SelectItem>
+                      <SelectItem value="all">All Flats</SelectItem>
                       {members.map((member) => (
                         <SelectItem key={member.flat_number} value={member.flat_number}>
                           {member.flat_number}
