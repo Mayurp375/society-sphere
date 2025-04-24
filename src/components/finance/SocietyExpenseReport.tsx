@@ -91,7 +91,7 @@ const SocietyExpenseReport = ({ societyId, startDate, endDate }: SocietyExpenseP
   }, [societyId, startDate, endDate]);
   
   // Prepare data for CSV export
-  const prepareExportData = () => {
+  const prepareExportData = (): any[] => {
     return expenses.map(exp => ({
       Date: exp.date,
       Description: exp.description,

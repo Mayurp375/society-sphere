@@ -103,7 +103,7 @@ const FDDetailsReport = ({ societyId, startDate, endDate }: FDDetailsReportProps
   }, [societyId, startDate, endDate]);
   
   // Prepare data for CSV export
-  const prepareExportData = () => {
+  const prepareExportData = (): any[] => {
     const today = new Date().toLocaleDateString();
     
     return fdDetails.map(fd => ({

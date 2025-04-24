@@ -39,7 +39,7 @@ const CollectionReport = ({ societyId, startDate, endDate }: CollectionReportPro
     const fetchCollections = async () => {
       setIsLoading(true);
       try {
-        // Fetch income transactions with member data
+        // Fetch income transactions
         let query = supabase
           .from('transactions')
           .select(`
@@ -48,12 +48,7 @@ const CollectionReport = ({ societyId, startDate, endDate }: CollectionReportPro
             description, 
             transaction_date, 
             reference_number, 
-            payment_method,
-            society_members!inner(
-              flat_number, 
-              flat_owner_name, 
-              wing_building_no
-            )
+            payment_method
           `)
           .eq('society_id', societyId)
           .eq('type', 'income')
@@ -77,16 +72,13 @@ const CollectionReport = ({ societyId, startDate, endDate }: CollectionReportPro
         
         // Transform the data for the collection report
         const formattedCollections: CollectionRecord[] = data.map((transaction, index) => {
-          // Handle the nested society_members data
-          const memberData = transaction.society_members;
-          const wingBuilding = memberData?.wing_building_no ? memberData.wing_building_no.split('-') : ['', ''];
-          
+          // Since we're not joining with society_members now, we'll use placeholder values
           return {
             serial: index + 1,
-            member_name: memberData?.flat_owner_name || 'Unknown',
-            building: wingBuilding[0] || '',
-            wing: wingBuilding[1] || '',
-            flat_number: memberData?.flat_number || 'N/A',
+            member_name: 'Unknown', // We don't have member data without the join
+            building: '',
+            wing: '',
+            flat_number: 'N/A',
             payment_method: transaction.payment_method || 'Cash',
             reference_number: transaction.reference_number || '',
             transaction_date: new Date(transaction.transaction_date).toLocaleDateString(),
