@@ -25,6 +25,20 @@ interface FDRecord {
   comment?: string;
 }
 
+// Define the export format interface
+interface ExportDataFormat {
+  'Sr. No.': number;
+  'BANK NAME': string;
+  'FD / RECEIPT NO.': string;
+  'AMOUNT': number;
+  'Source of Funds': string;
+  'FD DATE': string;
+  'FD MATURITY DATE': string;
+  'Todays date': string;
+  'No of days left for maturity': number;
+  'COMMENT IF ANY': string;
+}
+
 const FDDetailsReport = ({ societyId, startDate, endDate }: FDDetailsReportProps) => {
   const [isLoading, setIsLoading] = useState(true);
   const [fdDetails, setFdDetails] = useState<FDRecord[]>([]);
@@ -102,8 +116,8 @@ const FDDetailsReport = ({ societyId, startDate, endDate }: FDDetailsReportProps
     fetchFDDetails();
   }, [societyId, startDate, endDate]);
   
-  // Prepare data for CSV export
-  const prepareExportData = (): any[] => {
+  // Prepare data for CSV export - updated with correct typing
+  const prepareExportData = (): ExportDataFormat[] => {
     const today = new Date().toLocaleDateString();
     
     return fdDetails.map(fd => ({

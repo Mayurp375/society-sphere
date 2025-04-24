@@ -27,6 +27,15 @@ interface ExpenseRecord {
   transaction_id: string;
 }
 
+// Define the export data format
+interface ExportDataFormat {
+  Date: string;
+  Description: string;
+  Credit: number;
+  Debit: number;
+  'Current Balance': number;
+}
+
 const SocietyExpenseReport = ({ societyId, startDate, endDate }: SocietyExpenseProps) => {
   const [isLoading, setIsLoading] = useState(true);
   const [expenses, setExpenses] = useState<ExpenseRecord[]>([]);
@@ -90,8 +99,8 @@ const SocietyExpenseReport = ({ societyId, startDate, endDate }: SocietyExpenseP
     fetchExpenses();
   }, [societyId, startDate, endDate]);
   
-  // Prepare data for CSV export
-  const prepareExportData = (): any[] => {
+  // Prepare data for CSV export - update the return type
+  const prepareExportData = (): ExportDataFormat[] => {
     return expenses.map(exp => ({
       Date: exp.date,
       Description: exp.description,

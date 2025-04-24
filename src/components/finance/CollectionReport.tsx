@@ -29,6 +29,24 @@ interface CollectionRecord {
   transaction_id: string;
 }
 
+// Define the export data format that matches what we're actually returning
+interface ExportDataFormat {
+  'S.NO.': number;
+  'NAME OF THE MEMBER': string;
+  'Bldg': string;
+  'Wing': string;
+  'Flat no. / Shop no.': string;
+  'Transaction Type': string;
+  'Cheque No. / Reference No.': string;
+  'Cheque / Transaction Date': string;
+  'Members Bank Name': string;
+  'Amount Received': number;
+  'Deposited in Society Bank Name': string;
+  'Clearing / reconcile Date': string;
+  'Comment': string;
+  'Bank Comment': string;
+}
+
 const CollectionReport = ({ societyId, startDate, endDate }: CollectionReportProps) => {
   const [isLoading, setIsLoading] = useState(true);
   const [collections, setCollections] = useState<CollectionRecord[]>([]);
@@ -103,23 +121,23 @@ const CollectionReport = ({ societyId, startDate, endDate }: CollectionReportPro
     fetchCollections();
   }, [societyId, startDate, endDate]);
   
-  // Prepare data for CSV export
-  const prepareExportData = () => {
+  // Prepare data for CSV export - fix the return type to match CsvExporter expectations
+  const prepareExportData = (): ExportDataFormat[] => {
     return collections.map(item => ({
       'S.NO.': item.serial,
       'NAME OF THE MEMBER': item.member_name,
-      'Bldg': item.building,
-      'Wing': item.wing,
+      'Bldg': item.building || '',
+      'Wing': item.wing || '',
       'Flat no. / Shop no.': item.flat_number,
       'Transaction Type': item.payment_method,
-      'Cheque No. / Reference No.': item.reference_number,
+      'Cheque No. / Reference No.': item.reference_number || '',
       'Cheque / Transaction Date': item.transaction_date,
-      'Members Bank Name': item.bank_name,
+      'Members Bank Name': item.bank_name || '',
       'Amount Received': item.amount,
-      'Deposited in Society Bank Name': item.society_bank,
-      'Clearing / reconcile Date': item.clearing_date,
-      'Comment': item.comment,
-      'Bank Comment': item.bank_comment
+      'Deposited in Society Bank Name': item.society_bank || '',
+      'Clearing / reconcile Date': item.clearing_date || '',
+      'Comment': item.comment || '',
+      'Bank Comment': item.bank_comment || ''
     }));
   };
 

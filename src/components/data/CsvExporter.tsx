@@ -8,7 +8,7 @@ interface CsvExporterProps<T> {
   data: T[];
   filename: string;
   buttonText?: string;
-  onBeforeExport?: () => T[];
+  onBeforeExport?: () => any[]; // Updated to allow any array return type
   disabled?: boolean;
   className?: string;
 }
