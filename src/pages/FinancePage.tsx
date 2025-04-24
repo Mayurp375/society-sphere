@@ -18,6 +18,7 @@ import { format } from 'date-fns';
 import { toast } from '@/hooks/use-toast';
 import { Separator } from '@/components/ui/separator';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import ReportsSection from '@/components/finance/ReportsSection';
 
 // Transaction form schema
 const transactionSchema = z.object({
@@ -40,6 +41,7 @@ const FinancePage = () => {
   const [selectedSociety, setSelectedSociety] = useState<string | null>(null);
   const [societies, setSocieties] = useState<{ id: string, name: string }[]>([]);
   const [openTransactionDialog, setOpenTransactionDialog] = useState(false);
+  const [activeTab, setActiveTab] = useState<'transactions' | 'reports'>('transactions');
 
   // Summary calculations
   const totalIncome = transactions
@@ -201,12 +203,22 @@ const FinancePage = () => {
     <PageLayout title="Finance" icon={<BriefcaseBusiness className="h-6 w-6" />}>
       <div className="space-y-6">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-          <p className="text-muted-foreground">
-            Manage financial records, transactions, and reports.
-          </p>
+          <div>
+            <p className="text-muted-foreground">
+              Manage financial records, transactions, and reports.
+            </p>
+            <div className="mt-2">
+              <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as 'transactions' | 'reports')}>
+                <TabsList>
+                  <TabsTrigger value="transactions">Transactions</TabsTrigger>
+                  <TabsTrigger value="reports">Reports</TabsTrigger>
+                </TabsList>
+              </Tabs>
+            </div>
+          </div>
           
-          {/* Society selector */}
-          {societies.length > 0 && (
+          {/* Society selector and Add Transaction button moved here to always be visible */}
+          {societies.length > 0 && activeTab === 'transactions' && (
             <div className="flex flex-wrap gap-2 w-full sm:w-auto">
               <Select
                 value={selectedSociety || ''}
@@ -355,94 +367,104 @@ const FinancePage = () => {
           )}
         </div>
         
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="bg-card rounded-lg border p-6">
-            <h3 className="font-medium mb-2">Total Income</h3>
-            <div className="text-3xl font-bold text-green-500 flex items-center">
-              <IndianRupee className="h-6 w-6 mr-1" />
-              {isLoading ? (
-                <div className="h-8 w-8 rounded-full border-2 border-green-500 border-t-transparent animate-spin" />
-              ) : (
-                totalIncome.toFixed(2)
-              )}
+        <TabsContent value="transactions" className={activeTab === 'transactions' ? 'block' : 'hidden'}>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="bg-card rounded-lg border p-6">
+              <h3 className="font-medium mb-2">Total Income</h3>
+              <div className="text-3xl font-bold text-green-500 flex items-center">
+                <IndianRupee className="h-6 w-6 mr-1" />
+                {isLoading ? (
+                  <div className="h-8 w-8 rounded-full border-2 border-green-500 border-t-transparent animate-spin" />
+                ) : (
+                  totalIncome.toFixed(2)
+                )}
+              </div>
             </div>
-          </div>
-          <div className="bg-card rounded-lg border p-6">
-            <h3 className="font-medium mb-2">Total Expenses</h3>
-            <div className="text-3xl font-bold text-destructive flex items-center">
-              <IndianRupee className="h-6 w-6 mr-1" />
-              {isLoading ? (
-                <div className="h-8 w-8 rounded-full border-2 border-destructive border-t-transparent animate-spin" />
-              ) : (
-                totalExpenses.toFixed(2)
-              )}
+            <div className="bg-card rounded-lg border p-6">
+              <h3 className="font-medium mb-2">Total Expenses</h3>
+              <div className="text-3xl font-bold text-destructive flex items-center">
+                <IndianRupee className="h-6 w-6 mr-1" />
+                {isLoading ? (
+                  <div className="h-8 w-8 rounded-full border-2 border-destructive border-t-transparent animate-spin" />
+                ) : (
+                  totalExpenses.toFixed(2)
+                )}
+              </div>
             </div>
-          </div>
-          <div className="bg-card rounded-lg border p-6">
-            <h3 className="font-medium mb-2">Balance</h3>
-            <div className={`text-3xl font-bold flex items-center ${balance >= 0 ? 'text-green-500' : 'text-destructive'}`}>
-              <IndianRupee className="h-6 w-6 mr-1" />
-              {isLoading ? (
-                <div className="h-8 w-8 rounded-full border-2 border-primary border-t-transparent animate-spin" />
-              ) : (
-                balance.toFixed(2)
-              )}
-            </div>
-          </div>
-        </div>
-        
-        <div className="bg-card rounded-lg border p-6">
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4">
-            <h3 className="font-medium">Recent Transactions</h3>
-            
-            <div className="flex items-center mt-2 sm:mt-0">
-              <Filter className="h-4 w-4 mr-2" />
-              <Tabs value={filter} onValueChange={(value) => setFilter(value as 'all' | 'income' | 'expense')}>
-                <TabsList>
-                  <TabsTrigger value="all">All</TabsTrigger>
-                  <TabsTrigger value="income">Income</TabsTrigger>
-                  <TabsTrigger value="expense">Expense</TabsTrigger>
-                </TabsList>
-              </Tabs>
+            <div className="bg-card rounded-lg border p-6">
+              <h3 className="font-medium mb-2">Balance</h3>
+              <div className={`text-3xl font-bold flex items-center ${balance >= 0 ? 'text-green-500' : 'text-destructive'}`}>
+                <IndianRupee className="h-6 w-6 mr-1" />
+                {isLoading ? (
+                  <div className="h-8 w-8 rounded-full border-2 border-primary border-t-transparent animate-spin" />
+                ) : (
+                  balance.toFixed(2)
+                )}
+              </div>
             </div>
           </div>
           
-          {isLoading ? (
-            <div className="flex justify-center items-center h-40">
-              <div className="h-10 w-10 rounded-full border-2 border-primary border-t-transparent animate-spin" />
+          <div className="bg-card rounded-lg border p-6 mt-4">
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4">
+              <h3 className="font-medium">Recent Transactions</h3>
+              
+              <div className="flex items-center mt-2 sm:mt-0">
+                <Filter className="h-4 w-4 mr-2" />
+                <Tabs value={filter} onValueChange={(value) => setFilter(value as 'all' | 'income' | 'expense')}>
+                  <TabsList>
+                    <TabsTrigger value="all">All</TabsTrigger>
+                    <TabsTrigger value="income">Income</TabsTrigger>
+                    <TabsTrigger value="expense">Expense</TabsTrigger>
+                  </TabsList>
+                </Tabs>
+              </div>
             </div>
-          ) : transactions.length === 0 ? (
-            <div className="text-center p-8 text-muted-foreground">
-              No transactions found. Add a transaction to get started.
-            </div>
-          ) : (
-            <div className="space-y-4 mt-4">
-              {transactions.map((transaction) => (
-                <div key={transaction.id} className="border rounded-md p-4">
-                  <div className="flex justify-between items-start mb-2">
-                    <div>
-                      <h4 className="font-medium">{transaction.description}</h4>
-                      <p className="text-sm text-muted-foreground">{transaction.category}</p>
+            
+            {isLoading ? (
+              <div className="flex justify-center items-center h-40">
+                <div className="h-10 w-10 rounded-full border-2 border-primary border-t-transparent animate-spin" />
+              </div>
+            ) : transactions.length === 0 ? (
+              <div className="text-center p-8 text-muted-foreground">
+                No transactions found. Add a transaction to get started.
+              </div>
+            ) : (
+              <div className="space-y-4 mt-4">
+                {transactions.map((transaction) => (
+                  <div key={transaction.id} className="border rounded-md p-4">
+                    <div className="flex justify-between items-start mb-2">
+                      <div>
+                        <h4 className="font-medium">{transaction.description}</h4>
+                        <p className="text-sm text-muted-foreground">{transaction.category}</p>
+                      </div>
+                      <div className={`font-semibold flex items-center ${transaction.type === 'income' ? 'text-green-500' : 'text-destructive'}`}>
+                        <IndianRupee className="h-4 w-4 mr-1" />
+                        {transaction.amount.toFixed(2)}
+                      </div>
                     </div>
-                    <div className={`font-semibold flex items-center ${transaction.type === 'income' ? 'text-green-500' : 'text-destructive'}`}>
-                      <IndianRupee className="h-4 w-4 mr-1" />
-                      {transaction.amount.toFixed(2)}
+                    <Separator className="my-2" />
+                    <div className="flex justify-between text-sm">
+                      <div className="text-muted-foreground">
+                        {transaction.payment_method && `${transaction.payment_method}${transaction.reference_number ? ` • ${transaction.reference_number}` : ''}`}
+                      </div>
+                      <div className="text-muted-foreground">
+                        {new Date(transaction.transaction_date).toLocaleDateString()}
+                      </div>
                     </div>
                   </div>
-                  <Separator className="my-2" />
-                  <div className="flex justify-between text-sm">
-                    <div className="text-muted-foreground">
-                      {transaction.payment_method && `${transaction.payment_method}${transaction.reference_number ? ` • ${transaction.reference_number}` : ''}`}
-                    </div>
-                    <div className="text-muted-foreground">
-                      {new Date(transaction.transaction_date).toLocaleDateString()}
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </TabsContent>
+        
+        <TabsContent value="reports" className={activeTab === 'reports' ? 'block' : 'hidden'}>
+          <ReportsSection 
+            societies={societies} 
+            selectedSociety={selectedSociety} 
+            onSocietyChange={setSelectedSociety}
+          />
+        </TabsContent>
       </div>
     </PageLayout>
   );
