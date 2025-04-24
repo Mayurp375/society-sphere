@@ -1,15 +1,15 @@
 import { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Wrench, Calendar, Building2, AlertTriangle, Plus } from 'lucide-react';
+import { Wrench, Calendar, Building2, Plus } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import PageLayout from '@/components/layout/PageLayout';
 import AMCDialog from '@/components/maintenance/AMCDialog';
 import AMCTable from '@/components/maintenance/AMCTable';
-import CreateMaintenanceRequestDialog from '@/components/maintenance/CreateMaintenanceRequestDialog';
 import MaintenanceRequestTable from '@/components/maintenance/MaintenanceRequestTable';
+import MaintenanceBillsTable from '@/components/maintenance/MaintenanceBillsTable';
+import MaintenanceBillDialog from '@/components/maintenance/MaintenanceBillDialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
-import { Separator } from '@/components/ui/separator';
 import { 
   Select, 
   SelectContent, 
@@ -33,7 +33,7 @@ const MaintenancePage = () => {
   const [societies, setSocieties] = useState<Society[]>([]);
   const [members, setMembers] = useState<SocietyMember[]>([]);
   const [isAMCDialogOpen, setIsAMCDialogOpen] = useState(false);
-  const [isRequestDialogOpen, setIsRequestDialogOpen] = useState(false);
+  const [isBillDialogOpen, setIsBillDialogOpen] = useState(false);
   
   useEffect(() => {
     const fetchSocieties = async () => {
@@ -234,27 +234,23 @@ const MaintenancePage = () => {
             <div className="flex justify-between items-center mb-4">
               <h2 className="text-xl font-semibold">Society Maintenance History</h2>
               
-              <div className="flex gap-3">
-                <Button onClick={() => setIsRequestDialogOpen(true)}>
-                  <Plus className="mr-2 h-4 w-4" />
-                  New Request
-                </Button>
-                <Button>
-                  <Plus className="mr-2 h-4 w-4" />
-                  Add Bill
-                </Button>
-              </div>
+              <Button onClick={() => setIsBillDialogOpen(true)}>
+                <Plus className="mr-2 h-4 w-4" />
+                Add Bill
+              </Button>
             </div>
             
-            <MaintenanceRequestTable 
-              requests={maintenanceRequests || []} 
-              onRefresh={refetchRequests}
+            <MaintenanceBillsTable 
+              societyId={selectedSocietyId} 
+              onRefresh={() => {
+                // Add refresh logic if needed
+              }}
             />
           </TabsContent>
           
           <TabsContent value="flat" className="mt-6">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 gap-4">
-              <h2 className="text-xl font-semibold">Flat Maintenance Requests</h2>
+              <h2 className="text-xl font-semibold">Flat Maintenance Bills</h2>
               
               <div className="flex flex-wrap gap-3 items-center">
                 <Select 
@@ -278,18 +274,21 @@ const MaintenancePage = () => {
                 </Select>
                 
                 <Button 
-                  onClick={() => setIsRequestDialogOpen(true)}
+                  onClick={() => setIsBillDialogOpen(true)}
                   disabled={!selectedSocietyId}
                 >
                   <Plus className="mr-2 h-4 w-4" />
-                  New Request
+                  Add Bill
                 </Button>
               </div>
             </div>
             
-            <MaintenanceRequestTable 
-              requests={flatMaintenanceRequests || []} 
-              onRefresh={refetchFlatRequests}
+            <MaintenanceBillsTable 
+              societyId={selectedSocietyId}
+              flatNumber={selectedFlatNumber}
+              onRefresh={() => {
+                // Add refresh logic if needed
+              }}
             />
           </TabsContent>
           
@@ -321,12 +320,14 @@ const MaintenancePage = () => {
         onSuccess={handleAMCSuccess}
       />
       
-      <CreateMaintenanceRequestDialog
-        open={isRequestDialogOpen}
-        onOpenChange={setIsRequestDialogOpen}
+      <MaintenanceBillDialog
+        open={isBillDialogOpen}
+        onOpenChange={setIsBillDialogOpen}
         societyId={selectedSocietyId}
         members={members}
-        onSuccess={handleRequestSuccess}
+        onSuccess={() => {
+          // Add refresh logic if needed
+        }}
       />
     </PageLayout>
   );

@@ -427,6 +427,59 @@ export type Database = {
           },
         ]
       }
+      maintenance_bills: {
+        Row: {
+          amount: number
+          bill_date: string
+          bill_number: string
+          created_at: string | null
+          created_by: string
+          description: string | null
+          due_date: string
+          flat_number: string | null
+          id: string
+          society_id: string
+          status: string
+          updated_at: string | null
+        }
+        Insert: {
+          amount: number
+          bill_date: string
+          bill_number: string
+          created_at?: string | null
+          created_by: string
+          description?: string | null
+          due_date: string
+          flat_number?: string | null
+          id?: string
+          society_id: string
+          status?: string
+          updated_at?: string | null
+        }
+        Update: {
+          amount?: number
+          bill_date?: string
+          bill_number?: string
+          created_at?: string | null
+          created_by?: string
+          description?: string | null
+          due_date?: string
+          flat_number?: string | null
+          id?: string
+          society_id?: string
+          status?: string
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "maintenance_bills_society_id_fkey"
+            columns: ["society_id"]
+            isOneToOne: false
+            referencedRelation: "societies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       maintenance_requests: {
         Row: {
           assigned_to: string | null
