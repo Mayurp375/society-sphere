@@ -13,6 +13,10 @@ interface CsvExporterProps<T> {
   className?: string;
 }
 
+/**
+ * Component for exporting data to CSV files
+ * Supports custom transformation of data before export via onBeforeExport prop
+ */
 function CsvExporter<T extends Record<string, any>>({
   data,
   filename,
@@ -26,7 +30,10 @@ function CsvExporter<T extends Record<string, any>>({
     try {
       // If there's a transform function, use it
       const exportData = onBeforeExport ? onBeforeExport() : data;
-      exportToCSV(exportData, filename);
+      
+      // Ensure filename has .csv extension
+      const finalFilename = filename.endsWith('.csv') ? filename : `${filename}.csv`;
+      exportToCSV(exportData, finalFilename);
     } catch (error) {
       console.error('Export error:', error);
     }

@@ -425,6 +425,62 @@ export async function getTransactionsByDate(societyId: string, startDate: string
   }
 }
 
+export async function getTransactionsByDateAndType(
+  societyId: string, 
+  startDate: string, 
+  endDate: string, 
+  type: 'income' | 'expense'
+): Promise<Transaction[]> {
+  try {
+    const { data, error } = await supabase
+      .from('transactions')
+      .select('*')
+      .eq('society_id', societyId)
+      .eq('type', type)
+      .gte('transaction_date', startDate)
+      .lte('transaction_date', endDate)
+      .order('transaction_date', { ascending: false });
+      
+    if (error) {
+      console.error(`Error fetching ${type} transactions by date:`, error);
+      throw error;
+    }
+    
+    return data as Transaction[];
+  } catch (error) {
+    console.error(`Error in getTransactionsByDateAndType for ${type}:`, error);
+    throw error;
+  }
+}
+
+export async function getTransactionsByDateAndCategory(
+  societyId: string, 
+  startDate: string, 
+  endDate: string, 
+  category: string
+): Promise<Transaction[]> {
+  try {
+    const { data, error } = await supabase
+      .from('transactions')
+      .select('*')
+      .eq('society_id', societyId)
+      .eq('category', category)
+      .gte('transaction_date', startDate)
+      .lte('transaction_date', endDate)
+      .order('transaction_date', { ascending: false });
+      
+    if (error) {
+      console.error(`Error fetching ${category} transactions:`, error);
+      throw error;
+    }
+    
+    return data as Transaction[];
+  } catch (error) {
+    console.error(`Error in getTransactionsByDateAndCategory for ${category}:`, error);
+    throw error;
+  }
+}
+
 export async function addTransaction(transaction: Omit<Transaction, 'id' | 'created_at'>): Promise<Transaction> {
   try {
     const { data, error } = await supabase

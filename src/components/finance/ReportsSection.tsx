@@ -1,5 +1,5 @@
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { FileChartColumn, FileSpreadsheet, FileChartPie, Download, CalendarRange, CalendarDays, Building, Plus } from 'lucide-react';
@@ -19,6 +19,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { toast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
+import { addTransaction } from '@/lib/database-operations';
+import { Transaction } from '@/lib/database.types';
 
 interface ReportsSectionProps {
   societies: { id: string, name: string }[];
@@ -74,6 +76,9 @@ const ReportsSection = ({ societies, selectedSociety, onSocietyChange }: Reports
   const [openExpenseDialog, setOpenExpenseDialog] = useState(false);
   const [openCollectionDialog, setOpenCollectionDialog] = useState(false);
   const [openFDDialog, setOpenFDDialog] = useState(false);
+  
+  // Force refresh the reports after adding new data
+  const [refreshTrigger, setRefreshTrigger] = useState(0);
 
   // Forms
   const expenseForm = useForm<ExpenseFormValues>({
@@ -166,7 +171,7 @@ const ReportsSection = ({ societies, selectedSociety, onSocietyChange }: Reports
     }
 
     try {
-      const expenseData = {
+      const expenseData: Omit<Transaction, 'id' | 'created_at'> = {
         society_id: selectedSociety,
         amount: values.amount,
         type: 'expense',
@@ -175,22 +180,17 @@ const ReportsSection = ({ societies, selectedSociety, onSocietyChange }: Reports
         transaction_date: values.transaction_date,
         payment_method: values.payment_method || null,
         reference_number: values.reference_number || null,
-        created_by: user.id
+        created_by: user.id,
+        updated_at: null
       };
       
-      const { error } = await supabase
-        .from('transactions')
-        .insert(expenseData);
-        
-      if (error) {
-        console.error('Error adding expense:', error);
-        toast.error('Failed to add expense');
-        return;
-      }
+      await addTransaction(expenseData);
       
       toast.success('Expense added successfully');
       expenseForm.reset();
       setOpenExpenseDialog(false);
+      // Refresh the report
+      setRefreshTrigger(prev => prev + 1);
     } catch (error) {
       console.error('Error adding expense:', error);
       toast.error('Failed to add expense');
@@ -204,7 +204,7 @@ const ReportsSection = ({ societies, selectedSociety, onSocietyChange }: Reports
     }
 
     try {
-      const collectionData = {
+      const collectionData: Omit<Transaction, 'id' | 'created_at'> = {
         society_id: selectedSociety,
         amount: values.amount,
         type: 'income',
@@ -213,22 +213,17 @@ const ReportsSection = ({ societies, selectedSociety, onSocietyChange }: Reports
         transaction_date: values.transaction_date,
         payment_method: values.payment_method,
         reference_number: values.reference_number || null,
-        created_by: user.id
+        created_by: user.id,
+        updated_at: null
       };
       
-      const { error } = await supabase
-        .from('transactions')
-        .insert(collectionData);
-        
-      if (error) {
-        console.error('Error adding collection:', error);
-        toast.error('Failed to add collection');
-        return;
-      }
+      await addTransaction(collectionData);
       
       toast.success('Collection added successfully');
       collectionForm.reset();
       setOpenCollectionDialog(false);
+      // Refresh the report
+      setRefreshTrigger(prev => prev + 1);
     } catch (error) {
       console.error('Error adding collection:', error);
       toast.error('Failed to add collection');
@@ -242,31 +237,26 @@ const ReportsSection = ({ societies, selectedSociety, onSocietyChange }: Reports
     }
 
     try {
-      const fdData = {
+      const fdData: Omit<Transaction, 'id' | 'created_at'> = {
         society_id: selectedSociety,
         amount: values.amount,
         type: 'income',
-        description: `FD: ${values.bank_name} - ${values.receipt_number}`,
+        description: `FD: ${values.bank_name} - ${values.receipt_number}${values.comments ? ` - ${values.comments}` : ''}`,
         category: 'fixed deposit',
         transaction_date: values.fd_date,
         payment_method: 'bank transfer',
         reference_number: values.receipt_number,
-        created_by: user.id
+        created_by: user.id,
+        updated_at: null
       };
       
-      const { error } = await supabase
-        .from('transactions')
-        .insert(fdData);
-        
-      if (error) {
-        console.error('Error adding FD:', error);
-        toast.error('Failed to add FD');
-        return;
-      }
+      await addTransaction(fdData);
       
       toast.success('FD added successfully');
       fdForm.reset();
       setOpenFDDialog(false);
+      // Refresh the report
+      setRefreshTrigger(prev => prev + 1);
     } catch (error) {
       console.error('Error adding FD:', error);
       toast.error('Failed to add FD');
@@ -811,6 +801,7 @@ const ReportsSection = ({ societies, selectedSociety, onSocietyChange }: Reports
                   societyId={selectedSociety} 
                   startDate={startDate} 
                   endDate={endDate} 
+                  refreshKey={refreshTrigger}  // Pass refresh trigger
                 />
               ) : (
                 <div className="text-center p-8 text-muted-foreground">
@@ -825,6 +816,7 @@ const ReportsSection = ({ societies, selectedSociety, onSocietyChange }: Reports
                   societyId={selectedSociety} 
                   startDate={startDate} 
                   endDate={endDate} 
+                  refreshKey={refreshTrigger}  // Pass refresh trigger
                 />
               ) : (
                 <div className="text-center p-8 text-muted-foreground">
@@ -839,6 +831,7 @@ const ReportsSection = ({ societies, selectedSociety, onSocietyChange }: Reports
                   societyId={selectedSociety} 
                   startDate={startDate} 
                   endDate={endDate} 
+                  refreshKey={refreshTrigger}  // Pass refresh trigger
                 />
               ) : (
                 <div className="text-center p-8 text-muted-foreground">
