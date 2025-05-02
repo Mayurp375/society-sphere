@@ -1,1 +1,5 @@
+
 project_id = "dilmngwacsleokakpxol"
+
+[functions.finance-operations]
+verify_jwt = true

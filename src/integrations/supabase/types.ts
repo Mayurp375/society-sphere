@@ -1000,9 +1000,11 @@ export type Database = {
           created_by: string
           description: string
           id: string
+          metadata: Json | null
           payment_method: string | null
           reference_number: string | null
           society_id: string
+          subtype: string | null
           transaction_date: string
           type: string
           updated_at: string | null
@@ -1014,9 +1016,11 @@ export type Database = {
           created_by: string
           description: string
           id?: string
+          metadata?: Json | null
           payment_method?: string | null
           reference_number?: string | null
           society_id: string
+          subtype?: string | null
           transaction_date: string
           type: string
           updated_at?: string | null
@@ -1028,9 +1032,11 @@ export type Database = {
           created_by?: string
           description?: string
           id?: string
+          metadata?: Json | null
           payment_method?: string | null
           reference_number?: string | null
           society_id?: string
+          subtype?: string | null
           transaction_date?: string
           type?: string
           updated_at?: string | null
@@ -1050,6 +1056,50 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      add_collection: {
+        Args: {
+          p_society_id: string
+          p_amount: number
+          p_description: string
+          p_transaction_date: string
+          p_payment_method: string
+          p_reference_number: string
+          p_created_by: string
+          p_flat_number?: string
+          p_member_name?: string
+          p_metadata?: Json
+        }
+        Returns: string
+      }
+      add_fixed_deposit: {
+        Args: {
+          p_society_id: string
+          p_amount: number
+          p_description: string
+          p_transaction_date: string
+          p_created_by: string
+          p_bank_name: string
+          p_account_number: string
+          p_interest_rate: number
+          p_maturity_date: string
+          p_reference_number?: string
+          p_metadata?: Json
+        }
+        Returns: string
+      }
+      add_society_expense: {
+        Args: {
+          p_society_id: string
+          p_amount: number
+          p_description: string
+          p_transaction_date: string
+          p_payment_method: string
+          p_reference_number: string
+          p_created_by: string
+          p_metadata?: Json
+        }
+        Returns: string
+      }
       get_member_data: {
         Args: { user_id: string }
         Returns: {
@@ -1061,7 +1111,7 @@ export type Database = {
       }
     }
     Enums: {
-      [_ in never]: never
+      transaction_category: "society_expense" | "collection" | "fixed_deposit"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -1176,6 +1226,8 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      transaction_category: ["society_expense", "collection", "fixed_deposit"],
+    },
   },
 } as const

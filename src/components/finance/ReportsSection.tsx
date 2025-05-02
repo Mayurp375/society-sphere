@@ -17,10 +17,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { Textarea } from '@/components/ui/textarea';
 import { toast } from '@/hooks/use-toast';
-import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
-import { addTransaction } from '@/lib/database-operations';
-import { Transaction } from '@/lib/database.types';
+import { financeService } from '@/services/financeService';
 
 interface ReportsSectionProps {
   societies: { id: string, name: string }[];
@@ -53,11 +51,13 @@ const collectionFormSchema = z.object({
 // Schema for FD Details form
 const fdFormSchema = z.object({
   bank_name: z.string().min(1, 'Bank name is required'),
-  receipt_number: z.string().min(1, 'Receipt number is required'),
+  account_number: z.string().min(1, 'Account number is required'),
   amount: z.coerce.number().positive('Amount must be positive'),
+  interest_rate: z.coerce.number().min(0, 'Interest rate must be positive or zero'),
   source_of_funds: z.string().min(1, 'Source of funds is required'),
   fd_date: z.string(),
   maturity_date: z.string(),
+  reference_number: z.string().optional(),
   comments: z.string().optional(),
 });
 
@@ -111,11 +111,13 @@ const ReportsSection = ({ societies, selectedSociety, onSocietyChange }: Reports
     resolver: zodResolver(fdFormSchema),
     defaultValues: {
       bank_name: '',
-      receipt_number: '',
+      account_number: '',
       amount: 0,
+      interest_rate: 0,
       source_of_funds: '',
       fd_date: format(new Date(), 'yyyy-MM-dd'),
       maturity_date: format(new Date(new Date().setFullYear(new Date().getFullYear() + 1)), 'yyyy-MM-dd'),
+      reference_number: '',
       comments: '',
     },
   });
@@ -171,20 +173,15 @@ const ReportsSection = ({ societies, selectedSociety, onSocietyChange }: Reports
     }
 
     try {
-      const expenseData: Omit<Transaction, 'id' | 'created_at'> = {
-        society_id: selectedSociety,
+      await financeService.addExpense({
+        societyId: selectedSociety,
         amount: values.amount,
-        type: 'expense',
         description: values.description,
         category: values.category,
-        transaction_date: values.transaction_date,
-        payment_method: values.payment_method || null,
-        reference_number: values.reference_number || null,
-        created_by: user.id,
-        updated_at: null
-      };
-      
-      await addTransaction(expenseData);
+        transactionDate: values.transaction_date,
+        paymentMethod: values.payment_method || undefined,
+        referenceNumber: values.reference_number || undefined
+      });
       
       toast.success('Expense added successfully');
       expenseForm.reset();
@@ -204,20 +201,17 @@ const ReportsSection = ({ societies, selectedSociety, onSocietyChange }: Reports
     }
 
     try {
-      const collectionData: Omit<Transaction, 'id' | 'created_at'> = {
-        society_id: selectedSociety,
+      await financeService.addCollection({
+        societyId: selectedSociety,
         amount: values.amount,
-        type: 'income',
-        description: `${values.description} - ${values.member_name} (${values.flat_number})`,
+        description: values.description,
         category: values.category,
-        transaction_date: values.transaction_date,
-        payment_method: values.payment_method,
-        reference_number: values.reference_number || null,
-        created_by: user.id,
-        updated_at: null
-      };
-      
-      await addTransaction(collectionData);
+        transactionDate: values.transaction_date,
+        paymentMethod: values.payment_method,
+        referenceNumber: values.reference_number,
+        flatNumber: values.flat_number,
+        memberName: values.member_name
+      });
       
       toast.success('Collection added successfully');
       collectionForm.reset();
@@ -237,20 +231,19 @@ const ReportsSection = ({ societies, selectedSociety, onSocietyChange }: Reports
     }
 
     try {
-      const fdData: Omit<Transaction, 'id' | 'created_at'> = {
-        society_id: selectedSociety,
+      await financeService.addFD({
+        societyId: selectedSociety,
         amount: values.amount,
-        type: 'income',
-        description: `FD: ${values.bank_name} - ${values.receipt_number}${values.comments ? ` - ${values.comments}` : ''}`,
-        category: 'fixed deposit',
-        transaction_date: values.fd_date,
-        payment_method: 'bank transfer',
-        reference_number: values.receipt_number,
-        created_by: user.id,
-        updated_at: null
-      };
-      
-      await addTransaction(fdData);
+        description: `FD: ${values.bank_name} - ${values.account_number}`,
+        transactionDate: values.fd_date,
+        bankName: values.bank_name,
+        accountNumber: values.account_number,
+        interestRate: values.interest_rate,
+        maturityDate: values.maturity_date,
+        referenceNumber: values.reference_number,
+        sourceOfFunds: values.source_of_funds,
+        comments: values.comments
+      });
       
       toast.success('FD added successfully');
       fdForm.reset();
@@ -702,13 +695,13 @@ const ReportsSection = ({ societies, selectedSociety, onSocietyChange }: Reports
                             </FormItem>
                           )}
                         />
-                        
+
                         <FormField
                           control={fdForm.control}
-                          name="receipt_number"
+                          name="account_number"
                           render={({ field }) => (
                             <FormItem>
-                              <FormLabel>FD/Receipt Number</FormLabel>
+                              <FormLabel>Account Number</FormLabel>
                               <FormControl>
                                 <Input {...field} />
                               </FormControl>
@@ -723,6 +716,20 @@ const ReportsSection = ({ societies, selectedSociety, onSocietyChange }: Reports
                           render={({ field }) => (
                             <FormItem>
                               <FormLabel>Amount (₹)</FormLabel>
+                              <FormControl>
+                                <Input type="number" step="0.01" min="0" {...field} />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+
+                        <FormField
+                          control={fdForm.control}
+                          name="interest_rate"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Interest Rate (%)</FormLabel>
                               <FormControl>
                                 <Input type="number" step="0.01" min="0" {...field} />
                               </FormControl>
@@ -745,28 +752,44 @@ const ReportsSection = ({ societies, selectedSociety, onSocietyChange }: Reports
                           )}
                         />
                         
-                        <FormField
-                          control={fdForm.control}
-                          name="fd_date"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>FD Date</FormLabel>
-                              <FormControl>
-                                <Input type="date" {...field} />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          <FormField
+                            control={fdForm.control}
+                            name="fd_date"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>FD Date</FormLabel>
+                                <FormControl>
+                                  <Input type="date" {...field} />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                          
+                          <FormField
+                            control={fdForm.control}
+                            name="maturity_date"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Maturity Date</FormLabel>
+                                <FormControl>
+                                  <Input type="date" {...field} />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                        </div>
                         
                         <FormField
                           control={fdForm.control}
-                          name="maturity_date"
+                          name="reference_number"
                           render={({ field }) => (
                             <FormItem>
-                              <FormLabel>Maturity Date</FormLabel>
+                              <FormLabel>Reference Number</FormLabel>
                               <FormControl>
-                                <Input type="date" {...field} />
+                                <Input {...field} />
                               </FormControl>
                               <FormMessage />
                             </FormItem>
@@ -787,57 +810,39 @@ const ReportsSection = ({ societies, selectedSociety, onSocietyChange }: Reports
                           )}
                         />
                         
-                        <Button type="submit" className="w-full">Add FD</Button>
+                        <Button type="submit" className="w-full">Add Fixed Deposit</Button>
                       </form>
                     </Form>
                   </DialogContent>
                 </Dialog>
               )}
             </div>
-            
+
             <TabsContent value="expense">
-              {selectedSociety ? (
-                <SocietyExpenseReport 
-                  societyId={selectedSociety} 
-                  startDate={startDate} 
-                  endDate={endDate} 
-                  refreshKey={refreshTrigger}  // Pass refresh trigger
-                />
-              ) : (
-                <div className="text-center p-8 text-muted-foreground">
-                  Please select a society to view the expense report.
-                </div>
-              )}
+              <SocietyExpenseReport
+                societyId={selectedSociety || ''}
+                startDate={startDate}
+                endDate={endDate}
+                refreshKey={refreshTrigger}
+              />
             </TabsContent>
             
             <TabsContent value="collection">
-              {selectedSociety ? (
-                <CollectionReport 
-                  societyId={selectedSociety} 
-                  startDate={startDate} 
-                  endDate={endDate} 
-                  refreshKey={refreshTrigger}  // Pass refresh trigger
-                />
-              ) : (
-                <div className="text-center p-8 text-muted-foreground">
-                  Please select a society to view the collection report.
-                </div>
-              )}
+              <CollectionReport
+                societyId={selectedSociety || ''}
+                startDate={startDate}
+                endDate={endDate}
+                refreshKey={refreshTrigger}
+              />
             </TabsContent>
             
             <TabsContent value="fd">
-              {selectedSociety ? (
-                <FDDetailsReport 
-                  societyId={selectedSociety} 
-                  startDate={startDate} 
-                  endDate={endDate} 
-                  refreshKey={refreshTrigger}  // Pass refresh trigger
-                />
-              ) : (
-                <div className="text-center p-8 text-muted-foreground">
-                  Please select a society to view the FD details.
-                </div>
-              )}
+              <FDDetailsReport
+                societyId={selectedSociety || ''}
+                startDate={startDate}
+                endDate={endDate}
+                refreshKey={refreshTrigger}
+              />
             </TabsContent>
           </Tabs>
         </div>
