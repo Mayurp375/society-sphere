@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -9,6 +8,7 @@ interface CollectionReportProps {
   societyId: string;
   startDate?: string;
   endDate?: string;
+  refreshKey?: number; // Added refreshKey prop
 }
 
 interface CollectionRecord {
@@ -47,7 +47,7 @@ interface ExportDataFormat {
   'Bank Comment': string;
 }
 
-const CollectionReport = ({ societyId, startDate, endDate }: CollectionReportProps) => {
+const CollectionReport = ({ societyId, startDate, endDate, refreshKey = 0 }: CollectionReportProps) => {
   const [isLoading, setIsLoading] = useState(true);
   const [collections, setCollections] = useState<CollectionRecord[]>([]);
 
@@ -119,7 +119,7 @@ const CollectionReport = ({ societyId, startDate, endDate }: CollectionReportPro
     };
     
     fetchCollections();
-  }, [societyId, startDate, endDate]);
+  }, [societyId, startDate, endDate, refreshKey]); // Added refreshKey dependency
   
   // Prepare data for CSV export - fix the return type to match CsvExporter expectations
   const prepareExportData = (): ExportDataFormat[] => {

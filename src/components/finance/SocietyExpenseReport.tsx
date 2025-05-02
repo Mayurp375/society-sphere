@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { 
@@ -16,6 +15,7 @@ interface SocietyExpenseProps {
   societyId: string;
   startDate?: string;
   endDate?: string;
+  refreshKey?: number; // Added refreshKey prop
 }
 
 interface ExpenseRecord {
@@ -36,7 +36,7 @@ interface ExportDataFormat {
   'Current Balance': number;
 }
 
-const SocietyExpenseReport = ({ societyId, startDate, endDate }: SocietyExpenseProps) => {
+const SocietyExpenseReport = ({ societyId, startDate, endDate, refreshKey = 0 }: SocietyExpenseProps) => {
   const [isLoading, setIsLoading] = useState(true);
   const [expenses, setExpenses] = useState<ExpenseRecord[]>([]);
 
@@ -97,7 +97,7 @@ const SocietyExpenseReport = ({ societyId, startDate, endDate }: SocietyExpenseP
     };
     
     fetchExpenses();
-  }, [societyId, startDate, endDate]);
+  }, [societyId, startDate, endDate, refreshKey]); // Added refreshKey dependency
   
   // Prepare data for CSV export - update the return type
   const prepareExportData = (): ExportDataFormat[] => {
