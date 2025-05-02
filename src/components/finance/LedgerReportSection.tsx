@@ -101,10 +101,18 @@ const LedgerReportSection = () => {
           
         if (error) throw error;
         
-        // Extract vendor names from metadata
+        // Extract vendor names from metadata with proper type checking
         const vendors = data
-          ?.map(item => item.metadata?.vendor_name)
-          .filter(Boolean);
+          ?.map(item => {
+            // Check if metadata is an object and has vendor_name property
+            if (item.metadata && 
+                typeof item.metadata === 'object' && 
+                'vendor_name' in item.metadata) {
+              return item.metadata.vendor_name as string;
+            }
+            return null;
+          })
+          .filter(Boolean) as string[];
           
         const uniqueVendors = [...new Set(vendors)];
         setVendorNames(uniqueVendors);
