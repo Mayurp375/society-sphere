@@ -1,6 +1,6 @@
 
 import { useState, useEffect } from 'react';
-import { Ticket, Plus, MessageCircle, Clock } from 'lucide-react';
+import { Ticket, Plus, MessageCircle, Clock, MapPin } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/lib/types';
 import PageLayout from '@/components/layout/PageLayout';
@@ -90,9 +90,12 @@ const TicketsPage = () => {
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [selectedTicket, setSelectedTicket] = useState<TicketType | null>(null);
+  const [editingTicket, setEditingTicket] = useState<TicketType | null>(null);
 
   const isAdmin = user?.role === UserRole.ADMIN || user?.role === UserRole.MANAGER;
   const isMember = user?.role === UserRole.SCT || user?.role === UserRole.COMMITTEE || user?.role === UserRole.MEMBER;
+  
+  const canEditTickets = isAdmin;
 
   // Use the admin form for admin users and member form for members
   const adminForm = useForm<AdminFormValues>({
@@ -191,6 +194,31 @@ const TicketsPage = () => {
     }
   }, [statusFilter, tickets]);
 
+  useEffect(() => {
+    if (editingTicket) {
+      if (isAdmin) {
+        adminForm.reset({
+          title: editingTicket.title,
+          description: editingTicket.description,
+          category: editingTicket.category,
+          priority: editingTicket.priority,
+          society_id: editingTicket.society_id,
+          location_of_issue: editingTicket.location_of_issue || '',
+          wing_no: editingTicket.wing_no || '',
+          flat_no: editingTicket.flat_no || '',
+        });
+      } else {
+        memberForm.reset({
+          title: editingTicket.title,
+          description: editingTicket.description,
+          location_of_issue: editingTicket.location_of_issue || '',
+          wing_no: editingTicket.wing_no || '',
+          flat_no: editingTicket.flat_no || '',
+        });
+      }
+    }
+  }, [editingTicket, isAdmin]);
+
   // Handle form submission with proper typing
   const onSubmit = async (values: MemberFormValues | AdminFormValues) => {
     try {
@@ -200,7 +228,6 @@ const TicketsPage = () => {
       const ticketData: any = {
         title: values.title,
         description: values.description,
-        created_by: user?.id || '',
         location_of_issue: values.location_of_issue,
         wing_no: values.wing_no || null,
         flat_no: values.flat_no || null,
@@ -220,17 +247,55 @@ const TicketsPage = () => {
         ticketData.priority = 'medium';
       }
       
-      const { error } = await getTicketsTable().insert(ticketData);
+      if (editingTicket) {
+        // Update existing ticket
+        const { error } = await getTicketsTable().update(ticketData).eq('id', editingTicket.id);
+        
+        if (error) throw error;
+        
+        toast.success('Ticket updated successfully');
+      } else {
+        // Create new ticket
+        ticketData.created_by = user?.id || '';
+        
+        const { error } = await getTicketsTable().insert(ticketData);
+        
+        if (error) throw error;
+        
+        toast.success('Ticket created successfully');
+      }
       
-      if (error) throw error;
-      
-      toast.success('Ticket created successfully');
       form.reset();
       setIsDialogOpen(false);
+      setEditingTicket(null);
       fetchTickets();
     } catch (error: any) {
-      console.error('Error creating ticket:', error);
-      toast.error(error.message || 'Failed to create ticket');
+      console.error('Error saving ticket:', error);
+      toast.error(error.message || 'Failed to save ticket');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const onEditTicket = (ticket: TicketType) => {
+    setEditingTicket(ticket);
+    setIsDialogOpen(true);
+  };
+
+  const onDeleteTicket = async (ticketId: string) => {
+    if (!confirm('Are you sure you want to delete this ticket?')) return;
+
+    try {
+      setIsLoading(true);
+      const { error } = await getTicketsTable().delete().eq('id', ticketId);
+
+      if (error) throw error;
+
+      toast.success('Ticket deleted successfully');
+      fetchTickets();
+    } catch (error: any) {
+      console.error('Error deleting ticket:', error);
+      toast.error(error.message || 'Failed to delete ticket');
     } finally {
       setIsLoading(false);
     }
@@ -245,7 +310,7 @@ const TicketsPage = () => {
     if (!dateString) return 'N/A';
     
     const date = new Date(dateString);
-    return date.toLocaleDateString();
+    return date.toLocaleDateString() + ' ' + date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   };
 
   const getPriorityColor = (priority: string) => {
@@ -276,15 +341,19 @@ const TicketsPage = () => {
     }
   };
 
+  const isOpenTicket = (status: string) => {
+    return status === 'open' || status === 'in-progress';
+  };
+
   return (
     <PageLayout title="Tickets" icon={<Ticket className="h-6 w-6" />}>
       <div className="space-y-6">
-        <div className="flex flex-wrap justify-between items-center gap-2">
+        <div className="flex justify-between items-center">
           <p className="text-muted-foreground">
             Submit and track support tickets for your community.
           </p>
           
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-2">
             <Select onValueChange={setStatusFilter} defaultValue="all">
               <SelectTrigger className="w-[150px]">
                 <SelectValue placeholder="Filter by status" />
@@ -298,9 +367,9 @@ const TicketsPage = () => {
               </SelectContent>
             </Select>
             
-            <Button onClick={() => setIsDialogOpen(true)}>
+            <Button onClick={() => { setEditingTicket(null); setIsDialogOpen(true); }}>
               <Plus className="h-4 w-4 mr-2" />
-              New Ticket
+              Add Ticket
             </Button>
           </div>
         </div>
@@ -313,7 +382,7 @@ const TicketsPage = () => {
           <div className="bg-card rounded-lg border p-6">
             <h3 className="font-medium mb-2">Open Tickets</h3>
             <div className="text-3xl font-bold text-blue-500">
-              {tickets.filter(t => t.status === 'open').length}
+              {tickets.filter(t => isOpenTicket(t.status)).length}
             </div>
           </div>
           <div className="bg-card rounded-lg border p-6">
@@ -324,78 +393,163 @@ const TicketsPage = () => {
           </div>
         </div>
         
-        {filteredTickets.length === 0 ? (
-          <div className="bg-card rounded-lg border p-16 text-center">
-            <MessageCircle className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-            <h3 className="text-lg font-medium mb-2">No Tickets Found</h3>
-            <p className="text-muted-foreground mb-4">
-              {statusFilter === 'all' 
-                ? 'You have no tickets yet. Create a new ticket to get started.' 
-                : `No tickets with "${statusFilter}" status found.`}
-            </p>
-            <Button onClick={() => setIsDialogOpen(true)}>Create Ticket</Button>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {filteredTickets.map(ticket => (
-              <Card key={ticket.id} className="overflow-hidden cursor-pointer hover:bg-muted/50 transition-colors" onClick={() => handleTicketClick(ticket)}>
-                <CardHeader className="pb-3">
-                  <div className="flex justify-between items-start">
-                    <div>
-                      <CardTitle>{ticket.title}</CardTitle>
-                      <CardDescription className="mt-1">
-                        Reported by {(ticket as any).creator?.name || 'Unknown'}
-                      </CardDescription>
-                    </div>
-                    <Badge className={getStatusColor(ticket.status)}>
-                      {ticket.status.charAt(0).toUpperCase() + ticket.status.slice(1)}
-                    </Badge>
-                  </div>
-                </CardHeader>
-                <CardContent>
-                  <p className="text-sm text-card-foreground">{ticket.description}</p>
-                </CardContent>
-                <CardFooter className="border-t pt-3 flex-wrap gap-2">
-                  <div className="flex items-center gap-2 flex-wrap text-xs text-muted-foreground">
-                    <div className="flex items-center">
-                      <Clock className="h-3 w-3 mr-1" />
-                      {formatDate(ticket.created_at)}
-                    </div>
-                    <span>•</span>
-                    <div className="flex items-center">
-                      <span className={`px-2 py-1 rounded-full ${getPriorityColor(ticket.priority)}`}>
-                        {ticket.priority}
-                      </span>
-                    </div>
-                    <span>•</span>
-                    <div>{ticket.category}</div>
-                    
-                    {ticket.society_id && (
-                      <>
-                        <span>•</span>
-                        <div>{(ticket as any).society?.name || 'Unknown Society'}</div>
-                      </>
-                    )}
-                  </div>
-                  
-                  {isAdmin && (
-                    <Button variant="outline" size="sm" className="ml-auto">
-                      Manage
-                    </Button>
-                  )}
-                </CardFooter>
-              </Card>
-            ))}
-          </div>
-        )}
+        {/* Open Tickets Section */}
+        <div className="bg-card rounded-lg border p-6">
+          <h3 className="font-medium mb-4">Open Tickets</h3>
+          {filteredTickets.filter(ticket => isOpenTicket(ticket.status)).length === 0 ? (
+            <div className="text-center p-8 text-muted-foreground">
+              No open tickets found.
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b">
+                    <th className="text-left py-2 font-medium">Title</th>
+                    {isAdmin && <th className="text-left py-2 font-medium">Society</th>}
+                    <th className="text-left py-2 font-medium">Date</th>
+                    <th className="text-left py-2 font-medium">Location</th>
+                    <th className="text-left py-2 font-medium">Status</th>
+                    {canEditTickets && <th className="text-left py-2 font-medium">Actions</th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredTickets
+                    .filter(ticket => isOpenTicket(ticket.status))
+                    .sort((a, b) => new Date(a.created_at || '').getTime() - new Date(b.created_at || '').getTime())
+                    .map(ticket => (
+                      <tr key={ticket.id} className="border-b last:border-0 hover:bg-muted/50">
+                        <td className="py-3">
+                          <a
+                            href="#"
+                            onClick={(e) => { e.preventDefault(); handleTicketClick(ticket); }}
+                            className="hover:underline text-primary"
+                          >
+                            {ticket.title}
+                          </a>
+                        </td>
+                        {isAdmin && (
+                          <td className="py-3">
+                            {(ticket as any).society?.name || 'General Ticket'}
+                          </td>
+                        )}
+                        <td className="py-3">{formatDate(ticket.created_at)}</td>
+                        <td className="py-3">{ticket.location_of_issue || 'Not specified'}</td>
+                        <td className="py-3">
+                          <span className={`inline-block px-2 py-1 rounded-full text-xs ${getStatusColor(ticket.status)}`}>
+                            {ticket.status}
+                          </span>
+                        </td>
+                        {canEditTickets && (
+                          <td className="py-3">
+                            <div className="flex space-x-2">
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => onEditTicket(ticket)}
+                              >
+                                Edit
+                              </Button>
+                              <Button
+                                variant="destructive"
+                                size="sm"
+                                onClick={() => onDeleteTicket(ticket.id)}
+                              >
+                                Delete
+                              </Button>
+                            </div>
+                          </td>
+                        )}
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+        
+        {/* Closed/Resolved Tickets Section */}
+        <div className="bg-card rounded-lg border p-6">
+          <h3 className="font-medium mb-4">Resolved Tickets</h3>
+          {filteredTickets.filter(ticket => !isOpenTicket(ticket.status)).length === 0 ? (
+            <div className="text-center p-8 text-muted-foreground">
+              No resolved tickets found.
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b">
+                    <th className="text-left py-2 font-medium">Title</th>
+                    {isAdmin && <th className="text-left py-2 font-medium">Society</th>}
+                    <th className="text-left py-2 font-medium">Date</th>
+                    <th className="text-left py-2 font-medium">Location</th>
+                    <th className="text-left py-2 font-medium">Status</th>
+                    {canEditTickets && <th className="text-left py-2 font-medium">Actions</th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredTickets
+                    .filter(ticket => !isOpenTicket(ticket.status))
+                    .sort((a, b) => new Date(b.created_at || '').getTime() - new Date(a.created_at || '').getTime())
+                    .map(ticket => (
+                      <tr key={ticket.id} className="border-b last:border-0 hover:bg-muted/50">
+                        <td className="py-3">
+                          <a
+                            href="#"
+                            onClick={(e) => { e.preventDefault(); handleTicketClick(ticket); }}
+                            className="hover:underline text-primary"
+                          >
+                            {ticket.title}
+                          </a>
+                        </td>
+                        {isAdmin && (
+                          <td className="py-3">
+                            {(ticket as any).society?.name || 'General Ticket'}
+                          </td>
+                        )}
+                        <td className="py-3">{formatDate(ticket.created_at)}</td>
+                        <td className="py-3">{ticket.location_of_issue || 'Not specified'}</td>
+                        <td className="py-3">
+                          <span className={`inline-block px-2 py-1 rounded-full text-xs ${getStatusColor(ticket.status)}`}>
+                            {ticket.status}
+                          </span>
+                        </td>
+                        {canEditTickets && (
+                          <td className="py-3">
+                            <div className="flex space-x-2">
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => onEditTicket(ticket)}
+                              >
+                                Edit
+                              </Button>
+                              <Button
+                                variant="destructive"
+                                size="sm"
+                                onClick={() => onDeleteTicket(ticket.id)}
+                              >
+                                Delete
+                              </Button>
+                            </div>
+                          </td>
+                        )}
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
       </div>
 
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Create New Ticket</DialogTitle>
+            <DialogTitle>{editingTicket ? 'Edit Ticket' : 'Create New Ticket'}</DialogTitle>
             <DialogDescription>
-              Submit a new ticket for assistance or resolution.
+              {editingTicket ? 'Update the ticket details.' : 'Submit a new ticket for assistance or resolution.'}
             </DialogDescription>
           </DialogHeader>
           
@@ -579,7 +733,7 @@ const TicketsPage = () => {
                   Cancel
                 </Button>
                 <Button type="submit" disabled={isLoading}>
-                  {isLoading ? 'Creating...' : 'Create Ticket'}
+                  {isLoading ? 'Saving...' : editingTicket ? 'Save Changes' : 'Create Ticket'}
                 </Button>
               </DialogFooter>
             </form>
@@ -662,9 +816,9 @@ const TicketsPage = () => {
                   </div>
                   
                   {isAdmin && (
-                    <div className="pt-4">
+                    <div className="pt-4 border-t">
                       <h3 className="text-sm font-medium mb-2">Manage Ticket</h3>
-                      <div className="flex space-x-2">
+                      <div className="flex flex-wrap gap-2">
                         {selectedTicket.status === 'open' && (
                           <Button size="sm" variant="outline">
                             Mark In Progress
@@ -683,7 +837,7 @@ const TicketsPage = () => {
                           </Button>
                         )}
                         
-                        <Button size="sm" variant="outline" className="text-blue-600 ml-auto">
+                        <Button size="sm" variant="outline" className="text-blue-600">
                           Assign
                         </Button>
                         
@@ -692,6 +846,30 @@ const TicketsPage = () => {
                             Set Category
                           </Button>
                         )}
+                        
+                        <Button 
+                          size="sm" 
+                          variant="outline" 
+                          className="text-primary"
+                          onClick={() => {
+                            setIsDrawerOpen(false);
+                            onEditTicket(selectedTicket);
+                          }}
+                        >
+                          Edit
+                        </Button>
+                        
+                        <Button 
+                          size="sm" 
+                          variant="outline" 
+                          className="text-red-600"
+                          onClick={() => {
+                            setIsDrawerOpen(false);
+                            onDeleteTicket(selectedTicket.id);
+                          }}
+                        >
+                          Delete
+                        </Button>
                       </div>
                     </div>
                   )}
