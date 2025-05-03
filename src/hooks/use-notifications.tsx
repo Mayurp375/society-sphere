@@ -51,7 +51,7 @@ const mockNotifications: NotificationItemProps[] = [
     id: '6',
     type: 'password',
     title: 'Security Alert',
-    message: 'Your password was changed recently. If this wasn't you, please contact support.',
+    message: 'Your password was changed recently. If this wasn\'t you, please contact support.',
     createdAt: new Date(Date.now() - 1000 * 60 * 30), // 30 minutes ago
     isRead: false,
   },
