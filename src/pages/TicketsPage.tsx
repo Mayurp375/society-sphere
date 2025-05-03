@@ -373,6 +373,7 @@ const TicketsPage = () => {
           </div>
         </div>
         
+        {/* Stats cards section - same style as EventsPage */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="bg-card rounded-lg border p-6">
             <h3 className="font-medium mb-2">Total Tickets</h3>
@@ -392,7 +393,7 @@ const TicketsPage = () => {
           </div>
         </div>
         
-        {/* Open Tickets Section */}
+        {/* Open Tickets Table - styled like EventsPage */}
         <div className="bg-card rounded-lg border p-6">
           <h3 className="font-medium mb-4">Open Tickets</h3>
           {filteredTickets.filter(ticket => isOpenTicket(ticket.status)).length === 0 ? (
@@ -452,7 +453,7 @@ const TicketsPage = () => {
                                 }
                               }}
                             >
-                              <SelectTrigger>
+                              <SelectTrigger className="h-8 w-[100px]">
                                 <SelectValue placeholder="Select priority" />
                               </SelectTrigger>
                               <SelectContent>
@@ -482,7 +483,7 @@ const TicketsPage = () => {
                                 }
                               }}
                             >
-                              <SelectTrigger>
+                              <SelectTrigger className="h-8 w-[120px]">
                                 <SelectValue placeholder="Select status" />
                               </SelectTrigger>
                               <SelectContent>
@@ -526,7 +527,7 @@ const TicketsPage = () => {
           )}
         </div>
         
-        {/* Closed/Resolved Tickets Section */}
+        {/* Closed/Resolved Tickets Table - styled like EventsPage */}
         <div className="bg-card rounded-lg border p-6">
           <h3 className="font-medium mb-4">Resolved Tickets</h3>
           {filteredTickets.filter(ticket => !isOpenTicket(ticket.status)).length === 0 ? (
@@ -586,13 +587,14 @@ const TicketsPage = () => {
                                 }
                               }}
                             >
-                              <SelectTrigger>
+                              <SelectTrigger className="h-8 w-[100px]">
                                 <SelectValue placeholder="Select priority" />
                               </SelectTrigger>
                               <SelectContent>
                                 <SelectItem value="low">Low</SelectItem>
                                 <SelectItem value="medium">Medium</SelectItem>
-                                <SelectItem value="high">High</SelectContent>
+                                <SelectItem value="high">High</SelectItem>
+                              </SelectContent>
                             </Select>
                           ) : (
                             <span className={`inline-block px-2 py-1 rounded-full text-xs ${getPriorityColor(ticket.priority)}`}>
@@ -615,14 +617,15 @@ const TicketsPage = () => {
                                 }
                               }}
                             >
-                              <SelectTrigger>
+                              <SelectTrigger className="h-8 w-[120px]">
                                 <SelectValue placeholder="Select status" />
                               </SelectTrigger>
                               <SelectContent>
                                 <SelectItem value="open">Open</SelectItem>
                                 <SelectItem value="in-progress">In Progress</SelectItem>
                                 <SelectItem value="resolved">Resolved</SelectItem>
-                                <SelectItem value="closed">Closed</SelectContent>
+                                <SelectItem value="closed">Closed</SelectItem>
+                              </SelectContent>
                             </Select>
                           ) : (
                             <span className={`inline-block px-2 py-1 rounded-full text-xs ${getStatusColor(ticket.status)}`}>
@@ -659,6 +662,7 @@ const TicketsPage = () => {
         </div>
       </div>
 
+      {/* Dialog for creating/editing tickets */}
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
@@ -670,6 +674,7 @@ const TicketsPage = () => {
           
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 py-4">
+              {/* Form fields - keep the same structure as before */}
               <FormField
                 control={form.control}
                 name="title"
@@ -856,6 +861,7 @@ const TicketsPage = () => {
         </DialogContent>
       </Dialog>
       
+      {/* Drawer for ticket details */}
       <Drawer open={isDrawerOpen} onOpenChange={setIsDrawerOpen}>
         <DrawerContent>
           <div className="mx-auto w-full max-w-3xl">
