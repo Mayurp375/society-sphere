@@ -137,7 +137,36 @@ const TicketsPage = () => {
           society:society_id(id, name)
         `);
       
-      if (!isAdmin) {
+      // Apply filtering based on user role and permissions
+      if (user?.role === UserRole.ADMIN && user.branchId) {
+        // Admin: Filter by branch ID (get all tickets from societies belonging to the branch)
+        const { data: societyIds } = await getSocietiesTable()
+          .select('id')
+          .eq('branch_id', user.branchId);
+          
+        if (societyIds && societyIds.length > 0) {
+          query = query.in('society_id', societyIds.map(s => s.id));
+        }
+      } else if (user?.role === UserRole.MANAGER) {
+        // Manager: Get tickets from societies they have access to
+        const { data: managedSocieties } = await getSocietiesTable()
+          .select('id')
+          .eq('manager_id', user?.id || '');
+          
+        if (managedSocieties && managedSocieties.length > 0) {
+          query = query.in('society_id', managedSocieties.map(s => s.id));
+        } else {
+          // If manager doesn't have any societies, show nothing
+          setTickets([]);
+          setFilteredTickets([]);
+          setIsLoading(false);
+          return;
+        }
+      } else if (user?.societyId) {
+        // Member/SCT/Committee: Only show tickets from their society
+        query = query.eq('society_id', user.societyId);
+      } else {
+        // If not admin/manager and no society ID, only show tickets created by the user
         query = query.eq('created_by', user?.id || '');
       }
       
@@ -145,6 +174,7 @@ const TicketsPage = () => {
       
       if (error) throw error;
       
+      console.log('Fetched tickets:', data?.length || 0);
       setTickets(data || []);
       setFilteredTickets(data || []);
     } catch (error: any) {
@@ -158,21 +188,39 @@ const TicketsPage = () => {
   const fetchSocieties = async () => {
     try {
       if (isMember && user?.societyId) {
+        // For members, just fetch their specific society
         const { data, error } = await getSocietiesTable()
           .select('id, name')
           .eq('id', user.societyId)
           .eq('status', 'active');
         
         if (error) throw error;
+        setSocieties(data || []);
+      } else if (user?.role === UserRole.MANAGER) {
+        // For managers, fetch societies they manage
+        const { data, error } = await getSocietiesTable()
+          .select('id, name')
+          .eq('manager_id', user.id)
+          .eq('status', 'active');
         
+        if (error) throw error;
+        setSocieties(data || []);
+      } else if (user?.role === UserRole.ADMIN && user.branchId) {
+        // For admins, fetch societies in their branch
+        const { data, error } = await getSocietiesTable()
+          .select('id, name')
+          .eq('branch_id', user.branchId)
+          .eq('status', 'active');
+        
+        if (error) throw error;
         setSocieties(data || []);
       } else {
+        // Super admin can see all societies
         const { data, error } = await getSocietiesTable()
           .select('id, name')
           .eq('status', 'active');
         
         if (error) throw error;
-        
         setSocieties(data || []);
       }
     } catch (error: any) {
