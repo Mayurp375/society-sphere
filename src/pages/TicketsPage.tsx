@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { Ticket, Plus, MessageCircle, Clock, MapPin } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -405,10 +404,12 @@ const TicketsPage = () => {
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b">
+                    <th className="text-left py-2 font-medium">Ticket No</th>
                     <th className="text-left py-2 font-medium">Title</th>
                     {isAdmin && <th className="text-left py-2 font-medium">Society</th>}
                     <th className="text-left py-2 font-medium">Date</th>
                     <th className="text-left py-2 font-medium">Location</th>
+                    <th className="text-left py-2 font-medium">Priority</th>
                     <th className="text-left py-2 font-medium">Status</th>
                     {canEditTickets && <th className="text-left py-2 font-medium">Actions</th>}
                   </tr>
@@ -419,6 +420,7 @@ const TicketsPage = () => {
                     .sort((a, b) => new Date(a.created_at || '').getTime() - new Date(b.created_at || '').getTime())
                     .map(ticket => (
                       <tr key={ticket.id} className="border-b last:border-0 hover:bg-muted/50">
+                        <td className="py-3">{ticket.id.substring(0, 8)}</td>
                         <td className="py-3">
                           <a
                             href="#"
@@ -436,9 +438,65 @@ const TicketsPage = () => {
                         <td className="py-3">{formatDate(ticket.created_at)}</td>
                         <td className="py-3">{ticket.location_of_issue || 'Not specified'}</td>
                         <td className="py-3">
-                          <span className={`inline-block px-2 py-1 rounded-full text-xs ${getStatusColor(ticket.status)}`}>
-                            {ticket.status}
-                          </span>
+                          {canEditTickets ? (
+                            <Select
+                              value={ticket.priority}
+                              onValueChange={async (value) => {
+                                try {
+                                  await getTicketsTable().update({ priority: value }).eq('id', ticket.id);
+                                  fetchTickets();
+                                  toast.success('Priority updated successfully');
+                                } catch (error) {
+                                  console.error('Error updating priority:', error);
+                                  toast.error('Failed to update priority');
+                                }
+                              }}
+                            >
+                              <SelectTrigger>
+                                <SelectValue placeholder="Select priority" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="low">Low</SelectItem>
+                                <SelectItem value="medium">Medium</SelectItem>
+                                <SelectItem value="high">High</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          ) : (
+                            <span className={`inline-block px-2 py-1 rounded-full text-xs ${getPriorityColor(ticket.priority)}`}>
+                              {ticket.priority}
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-3">
+                          {canEditTickets ? (
+                            <Select
+                              value={ticket.status}
+                              onValueChange={async (value) => {
+                                try {
+                                  await getTicketsTable().update({ status: value }).eq('id', ticket.id);
+                                  fetchTickets();
+                                  toast.success('Status updated successfully');
+                                } catch (error) {
+                                  console.error('Error updating status:', error);
+                                  toast.error('Failed to update status');
+                                }
+                              }}
+                            >
+                              <SelectTrigger>
+                                <SelectValue placeholder="Select status" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="open">Open</SelectItem>
+                                <SelectItem value="in-progress">In Progress</SelectItem>
+                                <SelectItem value="resolved">Resolved</SelectItem>
+                                <SelectItem value="closed">Closed</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          ) : (
+                            <span className={`inline-block px-2 py-1 rounded-full text-xs ${getStatusColor(ticket.status)}`}>
+                              {ticket.status}
+                            </span>
+                          )}
                         </td>
                         {canEditTickets && (
                           <td className="py-3">
@@ -480,10 +538,12 @@ const TicketsPage = () => {
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b">
+                    <th className="text-left py-2 font-medium">Ticket No</th>
                     <th className="text-left py-2 font-medium">Title</th>
                     {isAdmin && <th className="text-left py-2 font-medium">Society</th>}
                     <th className="text-left py-2 font-medium">Date</th>
                     <th className="text-left py-2 font-medium">Location</th>
+                    <th className="text-left py-2 font-medium">Priority</th>
                     <th className="text-left py-2 font-medium">Status</th>
                     {canEditTickets && <th className="text-left py-2 font-medium">Actions</th>}
                   </tr>
@@ -494,6 +554,7 @@ const TicketsPage = () => {
                     .sort((a, b) => new Date(b.created_at || '').getTime() - new Date(a.created_at || '').getTime())
                     .map(ticket => (
                       <tr key={ticket.id} className="border-b last:border-0 hover:bg-muted/50">
+                        <td className="py-3">{ticket.id.substring(0, 8)}</td>
                         <td className="py-3">
                           <a
                             href="#"
@@ -511,9 +572,63 @@ const TicketsPage = () => {
                         <td className="py-3">{formatDate(ticket.created_at)}</td>
                         <td className="py-3">{ticket.location_of_issue || 'Not specified'}</td>
                         <td className="py-3">
-                          <span className={`inline-block px-2 py-1 rounded-full text-xs ${getStatusColor(ticket.status)}`}>
-                            {ticket.status}
-                          </span>
+                          {canEditTickets ? (
+                            <Select
+                              value={ticket.priority}
+                              onValueChange={async (value) => {
+                                try {
+                                  await getTicketsTable().update({ priority: value }).eq('id', ticket.id);
+                                  fetchTickets();
+                                  toast.success('Priority updated successfully');
+                                } catch (error) {
+                                  console.error('Error updating priority:', error);
+                                  toast.error('Failed to update priority');
+                                }
+                              }}
+                            >
+                              <SelectTrigger>
+                                <SelectValue placeholder="Select priority" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="low">Low</SelectItem>
+                                <SelectItem value="medium">Medium</SelectItem>
+                                <SelectItem value="high">High</SelectContent>
+                            </Select>
+                          ) : (
+                            <span className={`inline-block px-2 py-1 rounded-full text-xs ${getPriorityColor(ticket.priority)}`}>
+                              {ticket.priority}
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-3">
+                          {canEditTickets ? (
+                            <Select
+                              value={ticket.status}
+                              onValueChange={async (value) => {
+                                try {
+                                  await getTicketsTable().update({ status: value }).eq('id', ticket.id);
+                                  fetchTickets();
+                                  toast.success('Status updated successfully');
+                                } catch (error) {
+                                  console.error('Error updating status:', error);
+                                  toast.error('Failed to update status');
+                                }
+                              }}
+                            >
+                              <SelectTrigger>
+                                <SelectValue placeholder="Select status" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="open">Open</SelectItem>
+                                <SelectItem value="in-progress">In Progress</SelectItem>
+                                <SelectItem value="resolved">Resolved</SelectItem>
+                                <SelectItem value="closed">Closed</SelectContent>
+                            </Select>
+                          ) : (
+                            <span className={`inline-block px-2 py-1 rounded-full text-xs ${getStatusColor(ticket.status)}`}>
+                              {ticket.status}
+                            </span>
+                          )}
                         </td>
                         {canEditTickets && (
                           <td className="py-3">
