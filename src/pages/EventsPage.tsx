@@ -66,7 +66,7 @@ const EventsPage = () => {
     defaultValues: {
       title: '',
       description: '',
-      society_id: user?.role === UserRole.SCT ? user.societyId : null, // Fixed: Using societyId instead of society_id and null instead of societyid
+      society_id: user?.role === UserRole.SCT ? user.societyId : null,
       location: '',
       start_date: '',
       end_date: '',
@@ -77,15 +77,50 @@ const EventsPage = () => {
   const fetchEvents = async () => {
     try {
       setIsLoading(true);
-      const { data, error } = await getEventsTable()
+      let query = getEventsTable()
         .select(`
           *,
           society:society_id(id, name),
           creator:created_by(id, name)
         `);
       
+      // Apply filtering based on user role and permissions
+      if (user?.role === UserRole.ADMIN && user.branchId) {
+        // Admin: Filter by branch ID (get all events from societies belonging to the branch)
+        const { data: societyIds } = await getSocietiesTable()
+          .select('id')
+          .eq('branch_id', user.branchId);
+          
+        if (societyIds && societyIds.length > 0) {
+          query = query.in('society_id', societyIds.map(s => s.id));
+        }
+      } else if (user?.role === UserRole.MANAGER) {
+        // Manager: Get events from societies they have access to
+        const { data: managedSocieties } = await getSocietiesTable()
+          .select('id')
+          .eq('manager_id', user?.id || '');
+          
+        if (managedSocieties && managedSocieties.length > 0) {
+          query = query.in('society_id', managedSocieties.map(s => s.id));
+        } else {
+          // If manager doesn't have any societies, show nothing
+          setEvents([]);
+          setIsLoading(false);
+          return;
+        }
+      } else if (user?.societyId) {
+        // Member/SCT/Committee: Only show events from their society
+        query = query.eq('society_id', user.societyId);
+      } else if (user?.role !== UserRole.SUPER_ADMIN) {
+        // If not admin/manager/super admin and no society ID, only show events created by the user
+        query = query.eq('created_by', user?.id || '');
+      }
+      
+      const { data, error } = await query;
+      
       if (error) throw error;
       
+      console.log('Fetched events:', data?.length || 0);
       setEvents(data || []);
     } catch (error: any) {
       console.error('Error fetching events:', error);
@@ -97,25 +132,46 @@ const EventsPage = () => {
 
   const fetchSocieties = async () => {
     try {
-      const { data, error } = await getSocietiesTable()
-        .select('id, name, branch_id')
-        .eq('branch_id', user?.branchId) // Assuming user has branchId
-        .eq('status', 'active');
-      
-      if (error) throw error;
-      
-      setSocieties(data || []);
+      if (user?.role === UserRole.SCT && user.societyId) {
+        // For SCT members, just fetch their specific society
+        const { data, error } = await getSocietiesTable()
+          .select('id, name')
+          .eq('id', user.societyId)
+          .eq('status', 'active');
+        
+        if (error) throw error;
+        setSocieties(data || []);
+      } else if (user?.role === UserRole.MANAGER) {
+        // For managers, fetch societies they manage
+        const { data, error } = await getSocietiesTable()
+          .select('id, name')
+          .eq('manager_id', user.id)
+          .eq('status', 'active');
+        
+        if (error) throw error;
+        setSocieties(data || []);
+      } else if (user?.role === UserRole.ADMIN && user.branchId) {
+        // For admins, fetch societies in their branch
+        const { data, error } = await getSocietiesTable()
+          .select('id, name')
+          .eq('branch_id', user.branchId)
+          .eq('status', 'active');
+        
+        if (error) throw error;
+        setSocieties(data || []);
+      } else {
+        // Super admin can see all societies
+        const { data, error } = await getSocietiesTable()
+          .select('id, name')
+          .eq('status', 'active');
+        
+        if (error) throw error;
+        setSocieties(data || []);
+      }
     } catch (error: any) {
       console.error('Error fetching societies:', error);
     }
   };
-
-  useEffect(() => {
-    fetchEvents();
-    if (isAdminOrManagerOrSCT) {
-      fetchSocieties();
-    }
-  }, [isAdminOrManagerOrSCT]);
 
   const onEditEvent = (event: Event) => {
     setEditingEvent(event);
@@ -235,6 +291,13 @@ const EventsPage = () => {
       return options.filter(option => !['manager', 'sct', 'committee'].includes(option.value));
     }
   };
+
+  useEffect(() => {
+    fetchEvents();
+    if (isAdminOrManagerOrSCT) {
+      fetchSocieties();
+    }
+  }, [isAdminOrManagerOrSCT, user]);
 
   return (
     <PageLayout title="Events" icon={<Calendar className="h-6 w-6" />}>
@@ -447,7 +510,7 @@ const EventsPage = () => {
                     <FormLabel>Society (Optional)</FormLabel>
                     {user?.role === UserRole.SCT ? (
                       <div className="text-sm font-medium text-muted-foreground">
-                        {societies.find((society) => society.id === user.societyId)?.name || 'Unknown Society'} {/* Fixed: Using societyId instead of society_id */}
+                        {societies.find((society) => society.id === user.societyId)?.name || 'Unknown Society'}
                       </div>
                     ) : (
                       <Select
