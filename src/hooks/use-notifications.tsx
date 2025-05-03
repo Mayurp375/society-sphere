@@ -1,0 +1,169 @@
+
+import { useState, useEffect } from 'react';
+import { useAuth } from '@/contexts/AuthContext';
+import { NotificationItemProps } from '@/components/notifications/NotificationItem';
+import { useToast } from './use-toast';
+import { UserRole } from '@/lib/types';
+
+// Mock notifications data - in a real app, this would come from the server
+const mockNotifications: NotificationItemProps[] = [
+  {
+    id: '1',
+    type: 'event',
+    title: 'New Event',
+    message: 'Annual General Meeting scheduled for next week.',
+    createdAt: new Date(Date.now() - 1000 * 60 * 60 * 2), // 2 hours ago
+    isRead: false,
+  },
+  {
+    id: '2',
+    type: 'ticket',
+    title: 'Ticket Updated',
+    message: 'Your maintenance ticket #12345 has been resolved.',
+    createdAt: new Date(Date.now() - 1000 * 60 * 60 * 5), // 5 hours ago
+    isRead: false,
+  },
+  {
+    id: '3',
+    type: 'amc',
+    title: 'AMC Due Reminder',
+    message: 'Elevator AMC payment is due in 7 days.',
+    createdAt: new Date(Date.now() - 1000 * 60 * 60 * 24), // 1 day ago
+    isRead: true,
+  },
+  {
+    id: '4',
+    type: 'timesheet',
+    title: 'Timesheet Approval',
+    message: 'Your timesheet for last week has been approved.',
+    createdAt: new Date(Date.now() - 1000 * 60 * 60 * 48), // 2 days ago
+    isRead: true,
+  },
+  {
+    id: '5',
+    type: 'attendance',
+    title: 'Attendance Marked',
+    message: 'Your attendance for today has been marked.',
+    createdAt: new Date(Date.now() - 1000 * 60 * 60 * 3), // 3 hours ago
+    isRead: false,
+  },
+  {
+    id: '6',
+    type: 'password',
+    title: 'Security Alert',
+    message: 'Your password was changed recently. If this wasn't you, please contact support.',
+    createdAt: new Date(Date.now() - 1000 * 60 * 30), // 30 minutes ago
+    isRead: false,
+  },
+];
+
+// Filter notifications based on user role and access
+const filterNotificationsByRole = (
+  notifications: NotificationItemProps[], 
+  role?: UserRole,
+  branchId?: number,
+  societyId?: string
+) => {
+  if (!role) return [];
+  
+  // Super Admin sees all notifications
+  if (role === UserRole.SUPER_ADMIN) {
+    return notifications;
+  }
+  
+  // Admin sees branch-related notifications
+  if (role === UserRole.ADMIN) {
+    // In a real app, filter by branch ID
+    return notifications;
+  }
+  
+  // Manager sees society-related notifications
+  if (role === UserRole.MANAGER) {
+    // In a real app, filter by societies managed
+    return notifications;
+  }
+  
+  // Society roles (SCT, COMMITTEE, MEMBER) see society-specific notifications
+  if ([UserRole.SCT, UserRole.COMMITTEE, UserRole.MEMBER].includes(role)) {
+    // In a real app, filter by society ID
+    return notifications;
+  }
+  
+  return [];
+};
+
+export const useNotifications = () => {
+  const { user } = useAuth();
+  const { toast } = useToast();
+  const [notifications, setNotifications] = useState<NotificationItemProps[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  // Load notifications
+  useEffect(() => {
+    if (user) {
+      // In a real app, fetch notifications from the server
+      // For now, use mock data filtered by role
+      const filteredNotifications = filterNotificationsByRole(
+        mockNotifications, 
+        user.role,
+        user.branchId,
+        user.societyId
+      );
+      setNotifications(filteredNotifications);
+      setUnreadCount(filteredNotifications.filter(n => !n.isRead).length);
+    } else {
+      setNotifications([]);
+      setUnreadCount(0);
+    }
+  }, [user]);
+
+  // Mark a single notification as read
+  const markAsRead = (id: string) => {
+    setNotifications(prev => 
+      prev.map(notification => 
+        notification.id === id 
+          ? { ...notification, isRead: true } 
+          : notification
+      )
+    );
+    setUnreadCount(prev => Math.max(0, prev - 1));
+  };
+
+  // Mark all notifications as read
+  const markAllAsRead = () => {
+    setNotifications(prev => 
+      prev.map(notification => ({ ...notification, isRead: true }))
+    );
+    setUnreadCount(0);
+    toast({
+      title: "Success",
+      description: "All notifications marked as read",
+    });
+  };
+
+  // Add a new notification (for demo purposes)
+  const addNotification = (notification: Omit<NotificationItemProps, 'id' | 'createdAt' | 'isRead'>) => {
+    const newNotification: NotificationItemProps = {
+      id: Date.now().toString(),
+      ...notification,
+      createdAt: new Date(),
+      isRead: false,
+    };
+    
+    setNotifications(prev => [newNotification, ...prev]);
+    setUnreadCount(prev => prev + 1);
+    
+    toast({
+      title: notification.title,
+      description: notification.message,
+    });
+  };
+
+  return {
+    notifications,
+    unreadCount,
+    markAsRead,
+    markAllAsRead,
+    addNotification,
+  };
+};

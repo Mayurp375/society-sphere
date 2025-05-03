@@ -1,4 +1,3 @@
-
 import React, { useEffect, useState } from 'react';
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as SonnerToaster } from "@/components/ui/sonner";
@@ -32,6 +31,7 @@ import ManagersPage from "./pages/ManagersPage";
 import UsersPage from "./pages/UsersPage";
 import PaymentsPage from "./pages/PaymentsPage";
 import MemberPage from "./pages/MemberPage";
+import NotificationsPage from './pages/NotificationsPage';
 
 // Create a new QueryClient instance
 const queryClient = new QueryClient();
@@ -154,6 +154,13 @@ const App = () => {
                           </MobileLayout>
                         } />
                       </Route>
+                      
+                      {/* Add NotificationsPage route before the catch-all route */}
+                      <Route path="/notifications" element={
+                        <ProtectedRoute>
+                          <NotificationsPage />
+                        </ProtectedRoute>
+                      } />
                       
                       {/* Catch-all route */}
                       <Route path="*" element={<NotFound />} />

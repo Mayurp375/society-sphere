@@ -4,6 +4,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import AppSidebar from '@/components/navigation/AppSidebar';
 import { useLocation } from 'react-router-dom';
+import NotificationDropdown from '@/components/notifications/NotificationDropdown';
 
 export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user } = useAuth();
@@ -42,6 +43,17 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
       <div className="min-h-screen bg-background flex w-full">
         <AppSidebar />
         <div className="flex-1 w-full overflow-y-auto">
+          <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b bg-background px-4 md:px-6">
+            <div className="flex items-center">
+              {/* Sidebar toggle button moved from DashboardLayout */}
+            </div>
+            <div className="flex items-center gap-4">
+              <NotificationDropdown />
+              <div className="text-sm font-medium">
+                {user?.name && `${user.name} (${user.role})`}
+              </div>
+            </div>
+          </header>
           <main className="px-4 py-6">
             {children}
           </main>
