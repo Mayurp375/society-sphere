@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import PageLayout from '@/components/layout/PageLayout';
 import LedgerReportSection from '@/components/finance/LedgerReportSection';
 import { useAuth } from '@/contexts/AuthContext';
-import { getEventsTable } from '@/integrations/supabase/client';
+import { getEventsTable, getSocietiesTable } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Calendar, Clock, MapPin } from 'lucide-react';
 
@@ -30,8 +30,7 @@ const AdministrationPage = () => {
           query = query.eq('society_id', user.societyId);
         } else if (user?.role === 'MANAGER') {
           // For managers, we need to get their societies first
-          const { data: societies } = await supabase
-            .from('societies')
+          const { data: societies } = await getSocietiesTable()
             .select('id')
             .eq('manager_id', user.id);
           
