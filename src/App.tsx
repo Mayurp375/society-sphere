@@ -156,11 +156,9 @@ const App = () => {
                       </Route>
                       
                       {/* Add NotificationsPage route before the catch-all route */}
-                      <Route path="/notifications" element={
-                        <ProtectedRoute>
-                          <NotificationsPage />
-                        </ProtectedRoute>
-                      } />
+                      <Route element={<ProtectedRoute />}>
+                        <Route path="/notifications" element={<NotificationsPage />} />
+                      </Route>
                       
                       {/* Catch-all route */}
                       <Route path="*" element={<NotFound />} />
@@ -218,6 +216,11 @@ const App = () => {
                       {/* Emergency Contacts - for members and committee */}
                       <Route element={<ProtectedRoute allowedRoles={[UserRole.MEMBER, UserRole.COMMITTEE, UserRole.ADMIN, UserRole.MANAGER, UserRole.SCT]} />}>
                         <Route path="/emergency" element={<EmergencyPage />} />
+                      </Route>
+                      
+                      {/* Add NotificationsPage route */}
+                      <Route element={<ProtectedRoute />}>
+                        <Route path="/notifications" element={<NotificationsPage />} />
                       </Route>
                       
                       {/* Catch-all route */}
