@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { PhoneCall, User as UserIcon, Phone, Plus, Trash, Edit } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -166,7 +165,7 @@ const EmergencyPage = () => {
           type: values.type,
           designation: values.designation,
           address: values.address,
-          society_id: values.society_id || null,
+          society_id: values.society_id === 'all_societies' ? null : values.society_id,
           is_emergency: values.is_emergency,
           created_by: user?.id,
         });
@@ -218,7 +217,7 @@ const EmergencyPage = () => {
           type: values.type,
           designation: values.designation,
           address: values.address,
-          society_id: values.society_id || null,
+          society_id: values.society_id === 'all_societies' ? null : values.society_id,
           is_emergency: values.is_emergency,
         })
         .eq('id', selectedContact.id);
@@ -488,7 +487,7 @@ const EmergencyPage = () => {
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
-                          <SelectItem value="">All Societies</SelectItem>
+                          <SelectItem value="all_societies">All Societies</SelectItem>
                           {societies.map((society) => (
                             <SelectItem key={society.id} value={society.id}>
                               {society.name}
@@ -650,7 +649,7 @@ const EmergencyPage = () => {
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
-                          <SelectItem value="">All Societies</SelectItem>
+                          <SelectItem value="all_societies">All Societies</SelectItem>
                           {societies.map((society) => (
                             <SelectItem key={society.id} value={society.id}>
                               {society.name}
