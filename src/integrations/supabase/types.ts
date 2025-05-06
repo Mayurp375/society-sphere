@@ -329,6 +329,42 @@ export type Database = {
           },
         ]
       }
+      emergency_contacts: {
+        Row: {
+          address: string | null
+          contact_type: string | null
+          created_at: string
+          designation: string | null
+          emergency_contact: boolean | null
+          id: number
+          name: string | null
+          phone: number | null
+          society_name: string | null
+        }
+        Insert: {
+          address?: string | null
+          contact_type?: string | null
+          created_at?: string
+          designation?: string | null
+          emergency_contact?: boolean | null
+          id?: number
+          name?: string | null
+          phone?: number | null
+          society_name?: string | null
+        }
+        Update: {
+          address?: string | null
+          contact_type?: string | null
+          created_at?: string
+          designation?: string | null
+          emergency_contact?: boolean | null
+          id?: number
+          name?: string | null
+          phone?: number | null
+          society_name?: string | null
+        }
+        Relationships: []
+      }
       events: {
         Row: {
           created_at: string | null

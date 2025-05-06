@@ -1,6 +1,5 @@
-
 import { useState, useEffect } from 'react';
-import { Calendar, Plus, Clock, MapPin } from 'lucide-react';
+import { Calendar, Plus, Clock, MapPin, Phone, Trash, Edit } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/lib/types';
 import PageLayout from '@/components/layout/PageLayout';
@@ -28,7 +27,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
 import { supabase, getSocietiesTable, getEventsTable } from '@/integrations/supabase/client';
-import { Event } from '@/lib/database.types';
+import { Event, Contact } from '@/lib/database.types';
 import {
   Select,
   SelectContent,
@@ -41,7 +40,9 @@ import DatePicker from 'react-datepicker';
 import "react-datepicker/dist/react-datepicker.css";
 import { format, parseISO } from 'date-fns';
 import { Card, CardContent } from '@/components/ui/card';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
+// Event form schema
 const formSchema = z.object({
   title: z.string().min(2, { message: "Title must be at least 2 characters" }),
   description: z.string().min(10, { message: "Description must be at least 10 characters" }),
@@ -52,13 +53,46 @@ const formSchema = z.object({
   recipients: z.array(z.string()).min(1, { message: "Select at least one recipient" }),
 });
 
+// Contact form schema
+const contactFormSchema = z.object({
+  name: z.string().min(2, { message: "Name must be at least 2 characters" }),
+  phone: z.string().min(10, { message: "Phone number must be at least 10 digits" }),
+  type: z.string().min(1, { message: "Contact type is required" }),
+  designation: z.string().optional(),
+  address: z.string().optional(),
+  society_id: z.string().optional(),
+  is_emergency: z.boolean().default(true),
+});
+
+const contactTypes = [
+  'Emergency',
+  'Security',
+  'Maintenance',
+  'Plumber',
+  'Electrician',
+  'Carpenter',
+  'Painter',
+  'Housekeeping',
+  'Medical',
+  'Fire',
+  'Police',
+  'Ambulance',
+  'Other',
+];
+
 const EventsPage = () => {
   const { user } = useAuth();
+  const [activeTab, setActiveTab] = useState("events");
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [isContactDialogOpen, setIsContactDialogOpen] = useState(false);
+  const [isDeleteContactDialogOpen, setIsDeleteContactDialogOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [events, setEvents] = useState<Event[]>([]);
+  const [contacts, setContacts] = useState<Contact[]>([]);
   const [societies, setSocieties] = useState<{ id: string; name: string }[]>([]);
   const [editingEvent, setEditingEvent] = useState<Event | null>(null);
+  const [editingContact, setEditingContact] = useState<Contact | null>(null);
+  const [selectedContact, setSelectedContact] = useState<Contact | null>(null);
 
   // For date and time selection
   const [startDate, setStartDate] = useState<Date | null>(null);
@@ -71,7 +105,9 @@ const EventsPage = () => {
   const isSCTOrCommitteeOrRegular = [UserRole.SCT, UserRole.COMMITTEE, UserRole.MEMBER].includes(user?.role as UserRole);
 
   const canEditEvents = user?.role === UserRole.ADMIN || user?.role === UserRole.SCT;
+  const canManageContacts = user?.role === UserRole.ADMIN || user?.role === UserRole.SCT;
 
+  // Event form
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
@@ -85,7 +121,21 @@ const EventsPage = () => {
     },
   });
 
-  // Combine date and time into a ISO string for DB storage
+  // Contact form
+  const contactForm = useForm<z.infer<typeof contactFormSchema>>({
+    resolver: zodResolver(contactFormSchema),
+    defaultValues: {
+      name: '',
+      phone: '',
+      type: 'Emergency',
+      designation: '',
+      address: '',
+      society_id: user?.role === UserRole.SCT ? user.societyId : '',
+      is_emergency: true,
+    }
+  });
+
+  // Combine date and time
   const combineDateAndTime = (date: Date | null, timeStr: string): string => {
     if (!date) return '';
     
@@ -95,6 +145,7 @@ const EventsPage = () => {
     return newDate.toISOString();
   };
 
+  // Fetch events
   const fetchEvents = async () => {
     try {
       setIsLoading(true);
@@ -151,6 +202,30 @@ const EventsPage = () => {
     }
   };
 
+  // Fetch contacts from the emergency-contacts edge function
+  const fetchContacts = async () => {
+    try {
+      setIsLoading(true);
+      
+      const response = await supabase.functions.invoke('emergency-contacts', {
+        method: 'GET',
+      });
+      
+      if (!response.data || response.error) {
+        throw new Error(response.error?.message || 'Failed to fetch contacts');
+      }
+      
+      console.log('Fetched contacts:', response.data.contacts?.length || 0);
+      setContacts(response.data.contacts || []);
+    } catch (error: any) {
+      console.error('Error fetching contacts:', error);
+      toast.error('Failed to fetch contacts');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // Fetch societies
   const fetchSocieties = async () => {
     try {
       if (user?.role === UserRole.SCT && user.societyId) {
@@ -194,6 +269,7 @@ const EventsPage = () => {
     }
   };
 
+  // Event handling
   const onEditEvent = (event: Event) => {
     setEditingEvent(event);
 
@@ -294,6 +370,105 @@ const EventsPage = () => {
     }
   };
 
+  // Contact handling
+  const onEditContact = (contact: Contact) => {
+    setEditingContact(contact);
+    contactForm.reset({
+      name: contact.name,
+      phone: contact.phone,
+      type: contact.type,
+      designation: contact.designation || '',
+      address: contact.address || '',
+      society_id: contact.society_id || '',
+      is_emergency: contact.is_emergency,
+    });
+    setIsContactDialogOpen(true);
+  };
+
+  const onDeleteContact = (contact: Contact) => {
+    setSelectedContact(contact);
+    setIsDeleteContactDialogOpen(true);
+  };
+
+  const confirmDeleteContact = async () => {
+    if (!selectedContact) return;
+    
+    try {
+      setIsLoading(true);
+      
+      const response = await supabase.functions.invoke(`emergency-contacts`, {
+        method: 'DELETE',
+        path: selectedContact.id,
+      });
+      
+      if (response.error) {
+        throw new Error(response.error.message);
+      }
+      
+      toast.success('Contact deleted successfully');
+      setIsDeleteContactDialogOpen(false);
+      fetchContacts();
+    } catch (error: any) {
+      console.error('Error deleting contact:', error);
+      toast.error(error.message || 'Failed to delete contact');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const onContactSubmit = async (values: z.infer<typeof contactFormSchema>) => {
+    try {
+      setIsLoading(true);
+      console.log('Submitting contact values:', values);
+
+      // Add created_by field
+      const contactData = {
+        ...values,
+        created_by: user?.id,
+      };
+      
+      let response;
+      
+      if (editingContact) {
+        // Update existing contact
+        response = await supabase.functions.invoke(`emergency-contacts`, {
+          method: 'PUT',
+          path: editingContact.id,
+          body: contactData,
+        });
+        
+        if (response.error) {
+          throw new Error(response.error.message);
+        }
+        
+        toast.success('Contact updated successfully');
+      } else {
+        // Create new contact
+        response = await supabase.functions.invoke('emergency-contacts', {
+          method: 'POST',
+          body: contactData,
+        });
+        
+        if (response.error) {
+          throw new Error(response.error.message);
+        }
+        
+        toast.success('Contact added successfully');
+      }
+      
+      contactForm.reset();
+      setIsContactDialogOpen(false);
+      setEditingContact(null);
+      fetchContacts();
+    } catch (error: any) {
+      console.error('Error saving contact:', error);
+      toast.error(error.message || 'Failed to save contact');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // Unchanged useEffect hooks
   useEffect(() => {
     if (editingEvent) {
       form.reset({
@@ -307,6 +482,21 @@ const EventsPage = () => {
       });
     }
   }, [editingEvent]);
+
+  // Reset contact form when editing contact changes
+  useEffect(() => {
+    if (editingContact) {
+      contactForm.reset({
+        name: editingContact.name,
+        phone: editingContact.phone,
+        type: editingContact.type,
+        designation: editingContact.designation || '',
+        address: editingContact.address || '',
+        society_id: editingContact.society_id || '',
+        is_emergency: editingContact.is_emergency,
+      });
+    }
+  }, [editingContact]);
 
   const formatDate = (dateString: string) => {
     const date = new Date(dateString);
@@ -337,8 +527,10 @@ const EventsPage = () => {
     }
   };
 
+  // Load data on component mount
   useEffect(() => {
     fetchEvents();
+    fetchContacts();
     if (isAdminOrManagerOrSCT) {
       fetchSocieties();
     }
@@ -356,217 +548,354 @@ const EventsPage = () => {
     }
   }, [isDialogOpen]);
 
+  // Group contacts by type
+  const groupedContacts = contacts.reduce((groups, contact) => {
+    const group = groups[contact.type] || [];
+    group.push(contact);
+    groups[contact.type] = group;
+    return groups;
+  }, {} as Record<string, Contact[]>);
+
   return (
-    <PageLayout title="Events" icon={<Calendar className="h-6 w-6" />}>
-      <div className="space-y-6">
-        {/* Header section */}
-        <div className="bg-card rounded-lg border p-4 flex justify-between items-center">
-          <p className="text-muted-foreground">
-            View and manage events across all societies.
-          </p>
+    <PageLayout title={activeTab === "events" ? "Events" : "Contacts"} icon={<Calendar className="h-6 w-6" />}>
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+        <TabsList className="grid w-full grid-cols-2">
+          <TabsTrigger value="events">Events</TabsTrigger>
+          <TabsTrigger value="contacts">Contacts</TabsTrigger>
+        </TabsList>
 
-          {isAdminOrManagerOrSCT && (
-            <Button onClick={() => setIsDialogOpen(true)} className="bg-primary hover:bg-primary/90">
-              <Plus className="h-4 w-4 mr-2" />
-              Add Event
-            </Button>
-          )}
-        </div>
+        <TabsContent value="events" className="mt-4 space-y-6">
+          {/* Events content */}
+          <div className="bg-card rounded-lg border p-4 flex justify-between items-center">
+            <p className="text-muted-foreground">
+              View and manage events across all societies.
+            </p>
 
-        {/* Stats cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <Card className="border shadow-sm">
-            <CardContent className="p-6">
-              <h3 className="font-medium text-sm text-muted-foreground mb-2">Total Events</h3>
-              <div className="text-3xl font-bold text-primary">{events.length}</div>
-            </CardContent>
-          </Card>
-          
-          <Card className="border shadow-sm">
-            <CardContent className="p-6">
-              <h3 className="font-medium text-sm text-muted-foreground mb-2">Upcoming Events</h3>
-              <div className="text-3xl font-bold text-green-500">
-                {events.filter(e => isUpcoming(e.start_date)).length}
-              </div>
-            </CardContent>
-          </Card>
-          
-          <Card className="border shadow-sm">
-            <CardContent className="p-6">
-              <h3 className="font-medium text-sm text-muted-foreground mb-2">Past Events</h3>
-              <div className="text-3xl font-bold text-amber-500">
-                {events.filter(e => !isUpcoming(e.start_date)).length}
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+            {isAdminOrManagerOrSCT && (
+              <Button onClick={() => setIsDialogOpen(true)} className="bg-primary hover:bg-primary/90">
+                <Plus className="h-4 w-4 mr-2" />
+                Add Event
+              </Button>
+            )}
+          </div>
 
-        {/* Upcoming Events table */}
-        <Card className="border shadow-sm">
-          <CardContent className="p-6">
-            <div className="flex items-center gap-2 mb-4">
-              <Calendar className="h-5 w-5 text-primary" />
-              <h3 className="font-medium text-lg">Upcoming Events</h3>
-            </div>
+          {/* Stats cards */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <Card className="border shadow-sm">
+              <CardContent className="p-6">
+                <h3 className="font-medium text-sm text-muted-foreground mb-2">Total Events</h3>
+                <div className="text-3xl font-bold text-primary">{events.length}</div>
+              </CardContent>
+            </Card>
             
-            {events.filter(event => isUpcoming(event.start_date)).length === 0 ? (
-              <div className="text-center p-8 text-muted-foreground bg-muted/20 rounded-md">
-                No upcoming events found.
+            <Card className="border shadow-sm">
+              <CardContent className="p-6">
+                <h3 className="font-medium text-sm text-muted-foreground mb-2">Upcoming Events</h3>
+                <div className="text-3xl font-bold text-green-500">
+                  {events.filter(e => isUpcoming(e.start_date)).length}
+                </div>
+              </CardContent>
+            </Card>
+            
+            <Card className="border shadow-sm">
+              <CardContent className="p-6">
+                <h3 className="font-medium text-sm text-muted-foreground mb-2">Past Events</h3>
+                <div className="text-3xl font-bold text-amber-500">
+                  {events.filter(e => !isUpcoming(e.start_date)).length}
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Upcoming Events table */}
+          <Card className="border shadow-sm">
+            <CardContent className="p-6">
+              <div className="flex items-center gap-2 mb-4">
+                <Calendar className="h-5 w-5 text-primary" />
+                <h3 className="font-medium text-lg">Upcoming Events</h3>
               </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b">
-                      <th className="text-left py-3 px-4 font-medium">Title</th>
-                      {!isSCTOrCommitteeOrRegular && <th className="text-left py-3 px-4 font-medium">Society</th>}
-                      <th className="text-left py-3 px-4 font-medium">Date</th>
-                      <th className="text-left py-3 px-4 font-medium">Location</th>
-                      {canEditEvents && <th className="text-left py-3 px-4 font-medium">Actions</th>}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {events
-                      .filter(event => isUpcoming(event.start_date))
-                      .sort((a, b) => new Date(a.start_date).getTime() - new Date(b.start_date).getTime())
-                      .map(event => (
-                        <tr key={event.id} className="border-b last:border-0 hover:bg-muted/50">
-                          <td className="py-3 px-4">{event.title}</td>
-                          {!isSCTOrCommitteeOrRegular && (
+              
+              {events.filter(event => isUpcoming(event.start_date)).length === 0 ? (
+                <div className="text-center p-8 text-muted-foreground bg-muted/20 rounded-md">
+                  No upcoming events found.
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b">
+                        <th className="text-left py-3 px-4 font-medium">Title</th>
+                        {!isSCTOrCommitteeOrRegular && <th className="text-left py-3 px-4 font-medium">Society</th>}
+                        <th className="text-left py-3 px-4 font-medium">Date</th>
+                        <th className="text-left py-3 px-4 font-medium">Location</th>
+                        {canEditEvents && <th className="text-left py-3 px-4 font-medium">Actions</th>}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {events
+                        .filter(event => isUpcoming(event.start_date))
+                        .sort((a, b) => new Date(a.start_date).getTime() - new Date(b.start_date).getTime())
+                        .map(event => (
+                          <tr key={event.id} className="border-b last:border-0 hover:bg-muted/50">
+                            <td className="py-3 px-4">{event.title}</td>
+                            {!isSCTOrCommitteeOrRegular && (
+                              <td className="py-3 px-4">
+                                {(event as any).society?.name || 'General Event'}
+                              </td>
+                            )}
                             <td className="py-3 px-4">
-                              {(event as any).society?.name || 'General Event'}
-                            </td>
-                          )}
-                          <td className="py-3 px-4">
-                            <div className="flex items-center">
-                              <Clock className="h-4 w-4 mr-2 text-muted-foreground" />
-                              {formatDate(event.start_date)}
-                            </div>
-                          </td>
-                          <td className="py-3 px-4">
-                            <div className="flex items-center">
-                              <MapPin className="h-4 w-4 mr-2 text-muted-foreground" />
-                              {event.location}
-                            </div>
-                          </td>
-                          {canEditEvents && (
-                            <td className="py-3 px-4">
-                              <div className="flex space-x-2">
-                                <Button
-                                  variant="outline"
-                                  size="sm"
-                                  onClick={() => onEditEvent(event)}
-                                >
-                                  Edit
-                                </Button>
-                                <Button
-                                  variant="destructive"
-                                  size="sm"
-                                  onClick={() => onDeleteEvent(event.id)}
-                                >
-                                  Delete
-                                </Button>
+                              <div className="flex items-center">
+                                <Clock className="h-4 w-4 mr-2 text-muted-foreground" />
+                                {formatDate(event.start_date)}
                               </div>
                             </td>
-                          )}
-                        </tr>
-                      ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Past Events table */}
-        <Card className="border shadow-sm">
-          <CardContent className="p-6">
-            <div className="flex items-center gap-2 mb-4">
-              <Calendar className="h-5 w-5 text-amber-500" />
-              <h3 className="font-medium text-lg">Past Events</h3>
-            </div>
-            
-            {events.filter(event => !isUpcoming(event.start_date)).length === 0 ? (
-              <div className="text-center p-8 text-muted-foreground bg-muted/20 rounded-md">
-                No past events found.
-              </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b">
-                      <th className="text-left py-3 px-4 font-medium">Title</th>
-                      {!isSCTOrCommitteeOrRegular && <th className="text-left py-3 px-4 font-medium">Society</th>}
-                      <th className="text-left py-3 px-4 font-medium">Date</th>
-                      <th className="text-left py-3 px-4 font-medium">Location</th>
-                      <th className="text-left py-3 px-4 font-medium">Status</th>
-                      {canEditEvents && <th className="text-left py-3 px-4 font-medium">Actions</th>}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {events
-                      .filter(event => !isUpcoming(event.start_date))
-                      .sort((a, b) => new Date(b.start_date).getTime() - new Date(a.start_date).getTime())
-                      .map(event => (
-                        <tr key={event.id} className="border-b last:border-0 hover:bg-muted/50">
-                          <td className="py-3 px-4">{event.title}</td>
-                          {!isSCTOrCommitteeOrRegular && (
                             <td className="py-3 px-4">
-                              {(event as any).society?.name || 'General Event'}
+                              <div className="flex items-center">
+                                <MapPin className="h-4 w-4 mr-2 text-muted-foreground" />
+                                {event.location}
+                              </div>
                             </td>
-                          )}
-                          <td className="py-3 px-4">
-                            <div className="flex items-center">
-                              <Clock className="h-4 w-4 mr-2 text-muted-foreground" />
-                              {formatDate(event.start_date)}
-                            </div>
-                          </td>
-                          <td className="py-3 px-4">
-                            <div className="flex items-center">
-                              <MapPin className="h-4 w-4 mr-2 text-muted-foreground" />
-                              {event.location}
-                            </div>
-                          </td>
-                          <td className="py-3 px-4">
-                            <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium ${
-                              event.status === 'completed'
-                                ? 'bg-green-100 text-green-800'
-                                : 'bg-amber-100 text-amber-800'
-                            }`}>
-                              {event.status || 'past'}
+                            {canEditEvents && (
+                              <td className="py-3 px-4">
+                                <div className="flex space-x-2">
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => onEditEvent(event)}
+                                  >
+                                    Edit
+                                  </Button>
+                                  <Button
+                                    variant="destructive"
+                                    size="sm"
+                                    onClick={() => onDeleteEvent(event.id)}
+                                  >
+                                    Delete
+                                  </Button>
+                                </div>
+                              </td>
+                            )}
+                          </tr>
+                        ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Past Events table */}
+          <Card className="border shadow-sm">
+            <CardContent className="p-6">
+              <div className="flex items-center gap-2 mb-4">
+                <Calendar className="h-5 w-5 text-amber-500" />
+                <h3 className="font-medium text-lg">Past Events</h3>
+              </div>
+              
+              {events.filter(event => !isUpcoming(event.start_date)).length === 0 ? (
+                <div className="text-center p-8 text-muted-foreground bg-muted/20 rounded-md">
+                  No past events found.
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b">
+                        <th className="text-left py-3 px-4 font-medium">Title</th>
+                        {!isSCTOrCommitteeOrRegular && <th className="text-left py-3 px-4 font-medium">Society</th>}
+                        <th className="text-left py-3 px-4 font-medium">Date</th>
+                        <th className="text-left py-3 px-4 font-medium">Location</th>
+                        <th className="text-left py-3 px-4 font-medium">Status</th>
+                        {canEditEvents && <th className="text-left py-3 px-4 font-medium">Actions</th>}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {events
+                        .filter(event => !isUpcoming(event.start_date))
+                        .sort((a, b) => new Date(b.start_date).getTime() - new Date(a.start_date).getTime())
+                        .map(event => (
+                          <tr key={event.id} className="border-b last:border-0 hover:bg-muted/50">
+                            <td className="py-3 px-4">{event.title}</td>
+                            {!isSCTOrCommitteeOrRegular && (
+                              <td className="py-3 px-4">
+                                {(event as any).society?.name || 'General Event'}
+                              </td>
+                            )}
+                            <td className="py-3 px-4">
+                              <div className="flex items-center">
+                                <Clock className="h-4 w-4 mr-2 text-muted-foreground" />
+                                {formatDate(event.start_date)}
+                              </div>
+                            </td>
+                            <td className="py-3 px-4">
+                              <div className="flex items-center">
+                                <MapPin className="h-4 w-4 mr-2 text-muted-foreground" />
+                                {event.location}
+                              </div>
+                            </td>
+                            <td className="py-3 px-4">
+                              <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium ${
+                                event.status === 'completed'
+                                  ? 'bg-green-100 text-green-800'
+                                  : 'bg-amber-100 text-amber-800'
+                              }`}>
+                                {event.status || 'past'}
+                              </span>
+                            </td>
+                            {canEditEvents && (
+                              <td className="py-3 px-4">
+                                <div className="flex space-x-2">
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => onEditEvent(event)}
+                                  >
+                                    Edit
+                                  </Button>
+                                  <Button
+                                    variant="destructive"
+                                    size="sm"
+                                    onClick={() => onDeleteEvent(event.id)}
+                                  >
+                                    Delete
+                                  </Button>
+                                </div>
+                              </td>
+                            )}
+                          </tr>
+                        ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="contacts" className="mt-4 space-y-6">
+          {/* Contacts content */}
+          <div className="bg-card rounded-lg border p-4 flex justify-between items-center">
+            <p className="text-muted-foreground">
+              View and manage important contacts for your society and community.
+            </p>
+
+            {canManageContacts && (
+              <Button onClick={() => {
+                setEditingContact(null);
+                contactForm.reset({
+                  name: '',
+                  phone: '',
+                  type: 'Emergency',
+                  designation: '',
+                  address: '',
+                  society_id: user?.role === UserRole.SCT ? user.societyId : '',
+                  is_emergency: true,
+                });
+                setIsContactDialogOpen(true);
+              }}>
+                <Plus className="h-4 w-4 mr-2" />
+                Add Contact
+              </Button>
+            )}
+          </div>
+
+          {/* Contact stats */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="bg-card rounded-lg border p-6">
+              <h3 className="font-medium mb-2">Emergency Contacts</h3>
+              <div className="text-3xl font-bold text-red-500">
+                {contacts.filter(c => c.is_emergency).length}
+              </div>
+            </div>
+            <div className="bg-card rounded-lg border p-6">
+              <h3 className="font-medium mb-2">Service Contacts</h3>
+              <div className="text-3xl font-bold text-blue-500">
+                {contacts.filter(c => !c.is_emergency).length}
+              </div>
+            </div>
+            <div className="bg-card rounded-lg border p-6">
+              <h3 className="font-medium mb-2">Total Contacts</h3>
+              <div className="text-3xl font-bold text-primary">{contacts.length}</div>
+            </div>
+          </div>
+
+          {/* Contact list */}
+          {Object.keys(groupedContacts).length === 0 ? (
+            <div className="bg-card rounded-lg border p-8 text-center">
+              <p className="text-muted-foreground">No contacts found. Add contacts to get started.</p>
+            </div>
+          ) : (
+            Object.keys(groupedContacts).map((type) => (
+              <div key={type} className="bg-card rounded-lg border p-6">
+                <h3 className="font-medium mb-4">{type} Contacts</h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {groupedContacts[type].map((contact) => (
+                    <div 
+                      key={contact.id} 
+                      className={`relative rounded-lg border p-4 hover:shadow-md transition-shadow ${
+                        contact.is_emergency ? 'border-red-200 bg-red-50' : 'border-blue-200 bg-blue-50'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between">
+                        <div className="flex items-center">
+                          <div className={`p-2 rounded-full ${
+                            contact.is_emergency ? 'bg-red-100 text-red-600' : 'bg-blue-100 text-blue-600'
+                          }`}>
+                            <Phone className="h-5 w-5" />
+                          </div>
+                          <div className="ml-3">
+                            <h4 className="font-medium text-base">{contact.name}</h4>
+                            {contact.designation && (
+                              <p className="text-sm text-muted-foreground">{contact.designation}</p>
+                            )}
+                          </div>
+                        </div>
+                        
+                        {canManageContacts && (
+                          <div className="flex space-x-1">
+                            <Button variant="ghost" size="sm" onClick={() => onEditContact(contact)}>
+                              <Edit className="h-4 w-4" />
+                            </Button>
+                            <Button variant="ghost" size="sm" className="text-destructive" onClick={() => onDeleteContact(contact)}>
+                              <Trash className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        )}
+                      </div>
+                      
+                      <div className="mt-3 pt-3 border-t">
+                        <a 
+                          href={`tel:${contact.phone}`} 
+                          className="flex items-center text-primary hover:underline"
+                        >
+                          <Phone className="h-4 w-4 mr-2" />
+                          {contact.phone}
+                        </a>
+                        
+                        {contact.address && (
+                          <p className="text-sm text-muted-foreground mt-1 truncate">
+                            {contact.address}
+                          </p>
+                        )}
+                        
+                        {contact.society && (
+                          <div className="mt-2">
+                            <span className="inline-block px-2 py-1 text-xs bg-primary/10 text-primary rounded">
+                              {contact.society.name}
                             </span>
-                          </td>
-                          {canEditEvents && (
-                            <td className="py-3 px-4">
-                              <div className="flex space-x-2">
-                                <Button
-                                  variant="outline"
-                                  size="sm"
-                                  onClick={() => onEditEvent(event)}
-                                >
-                                  Edit
-                                </Button>
-                                <Button
-                                  variant="destructive"
-                                  size="sm"
-                                  onClick={() => onDeleteEvent(event.id)}
-                                >
-                                  Delete
-                                </Button>
-                              </div>
-                            </td>
-                          )}
-                        </tr>
-                      ))}
-                  </tbody>
-                </table>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
-            )}
-          </CardContent>
-        </Card>
-      </div>
+            ))
+          )}
+        </TabsContent>
+      </Tabs>
 
-      {/* Event Form Dialog */}
+      {/* Event Dialog */}
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
@@ -798,6 +1127,200 @@ const EventsPage = () => {
               </DialogFooter>
             </form>
           </Form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Contact Dialog */}
+      <Dialog open={isContactDialogOpen} onOpenChange={setIsContactDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{editingContact ? 'Edit Contact' : 'Add New Contact'}</DialogTitle>
+            <DialogDescription>
+              {editingContact ? 'Update contact information.' : 'Add a new contact to your directory.'}
+            </DialogDescription>
+          </DialogHeader>
+          
+          <Form {...contactForm}>
+            <form onSubmit={contactForm.handleSubmit(onContactSubmit)} className="space-y-4 py-4">
+              <FormField
+                control={contactForm.control}
+                name="name"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Name</FormLabel>
+                    <FormControl>
+                      <Input {...field} placeholder="Enter contact name" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              
+              <FormField
+                control={contactForm.control}
+                name="phone"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Phone Number</FormLabel>
+                    <FormControl>
+                      <Input {...field} placeholder="Enter phone number" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              
+              <FormField
+                control={contactForm.control}
+                name="type"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Contact Type</FormLabel>
+                    <Select 
+                      value={field.value}
+                      onValueChange={field.onChange}
+                    >
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select contact type" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {contactTypes.map((type) => (
+                          <SelectItem key={type} value={type}>
+                            {type}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              
+              <FormField
+                control={contactForm.control}
+                name="designation"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Designation (Optional)</FormLabel>
+                    <FormControl>
+                      <Input {...field} placeholder="Enter designation" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              
+              <FormField
+                control={contactForm.control}
+                name="address"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Address (Optional)</FormLabel>
+                    <FormControl>
+                      <Input {...field} placeholder="Enter address" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              
+              {isAdmin && (
+                <FormField
+                  control={contactForm.control}
+                  name="society_id"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Society (Optional)</FormLabel>
+                      <Select 
+                        value={field.value || ""}
+                        onValueChange={field.onChange}
+                      >
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Select a society (optional)" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="all_societies">All Societies</SelectItem>
+                          {societies.map((society) => (
+                            <SelectItem key={society.id} value={society.id}>
+                              {society.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              )}
+              
+              <FormField
+                control={contactForm.control}
+                name="is_emergency"
+                render={({ field }) => (
+                  <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4">
+                    <FormControl>
+                      <Checkbox
+                        checked={field.value}
+                        onCheckedChange={field.onChange}
+                      />
+                    </FormControl>
+                    <div className="space-y-1 leading-none">
+                      <FormLabel>
+                        Mark as Emergency Contact
+                      </FormLabel>
+                      <DialogDescription>
+                        Emergency contacts will be highlighted in the directory
+                      </DialogDescription>
+                    </div>
+                  </FormItem>
+                )}
+              />
+              
+              <DialogFooter className="pt-4">
+                <Button variant="outline" type="button" onClick={() => setIsContactDialogOpen(false)} disabled={isLoading}>
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={isLoading}>
+                  {isLoading ? (editingContact ? 'Updating...' : 'Adding...') : (editingContact ? 'Update Contact' : 'Add Contact')}
+                </Button>
+              </DialogFooter>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Contact Confirmation Dialog */}
+      <Dialog open={isDeleteContactDialogOpen} onOpenChange={setIsDeleteContactDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Delete Contact</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to delete this contact? This action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="py-4">
+            {selectedContact && (
+              <div className="mb-4">
+                <p><strong>Name:</strong> {selectedContact.name}</p>
+                <p><strong>Phone:</strong> {selectedContact.phone}</p>
+                <p><strong>Type:</strong> {selectedContact.type}</p>
+              </div>
+            )}
+            
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setIsDeleteContactDialogOpen(false)} disabled={isLoading}>
+                Cancel
+              </Button>
+              <Button variant="destructive" onClick={confirmDeleteContact} disabled={isLoading}>
+                {isLoading ? 'Deleting...' : 'Delete Contact'}
+              </Button>
+            </DialogFooter>
+          </div>
         </DialogContent>
       </Dialog>
     </PageLayout>
