@@ -1,32 +1,5 @@
 
 project_id = "dilmngwacsleokakpxol"
 
-[api]
-enabled = true
-port = 54321
-schemas = ["public", "storage", "graphql_public"]
-
-[db]
-port = 54322
-
-[studio]
-port = 54323
-
-[inbucket]
-port = 54324
-
-[auth]
-enabled = true
-port = 54325
-
-[realtime]
-enabled = true
-
-[storage]
-enabled = true
-
-[edge_functions]
-enabled = true
-
-[functions.emergency_contact]
+[functions.finance-operations]
 verify_jwt = true
