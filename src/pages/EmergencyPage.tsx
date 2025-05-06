@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { PhoneCall, User as UserIcon, Phone, Plus, Trash, Edit } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -27,7 +26,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
-import { supabase } from '@/integrations/supabase/client';
+import { supabase, getEmergencyContactsTable } from '@/integrations/supabase/client';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
   Select,
@@ -107,25 +106,44 @@ const EmergencyPage = () => {
   const fetchContacts = async () => {
     try {
       setIsLoading(true);
-      
-      let query = supabase
-        .from('contacts')
+
+      let query = getEmergencyContactsTable()
         .select(`
-          *,
-          society:society_id(id, name)
+          id,
+          name,
+          phone,
+          contact_type,
+          designation,
+          address,
+          society_id,
+          society_name:society(name),
+          emergency_contact:is_emergency,
+          created_at
         `);
-      
+
       // If user is a member or committee, only show contacts for their society
       if (isMemberOrCommittee && user?.societyId) {
         query = query.or(`society_id.is.null,society_id.eq.${user.societyId}`);
       }
-      
+
       const { data, error } = await query;
-      
+
       if (error) throw error;
-      
+
       console.log('Fetched contacts:', data);
-      setContacts(data || []);
+      setContacts(
+        (data || []).map((item) => ({
+          id: item.id,
+          name: item.name,
+          phone: item.phone.toString(),
+          type: item.contact_type,
+          designation: item.designation,
+          address: item.address,
+          society: item.society_name,
+          is_emergency: item.emergency_contact,
+          created_at: item.created_at,
+        }))
+      );
     } catch (error: any) {
       console.error('Error fetching contacts:', error);
       toast.error('Failed to fetch contacts');
@@ -171,7 +189,7 @@ const EmergencyPage = () => {
       // Handle "All Societies" selection appropriately
       const contactData = {
         name: values.name,
-        phone: values.phone,
+        phone: Number(values.phone), // Convert phone to a number
         type: values.type,
         designation: values.designation || '',
         address: values.address || '',
@@ -182,8 +200,7 @@ const EmergencyPage = () => {
       
       console.log('Contact data to insert:', contactData);
       
-      const { data, error } = await supabase
-        .from('contacts')
+      const { data, error } = await getEmergencyContactsTable()
         .insert(contactData)
         .select();
       
@@ -242,10 +259,9 @@ const EmergencyPage = () => {
         is_emergency: values.is_emergency,
       };
       
-      const { error } = await supabase
-        .from('contacts')
-        .update(updateData)
-        .eq('id', selectedContact.id);
+      const { error } = await getEmergencyContactsTable()
+        .update({ ...updateData, phone: Number(updateData.phone) })
+        .eq('id', Number(selectedContact.id));
       
       if (error) throw error;
       
@@ -267,10 +283,9 @@ const EmergencyPage = () => {
     try {
       setIsLoading(true);
       
-      const { error } = await supabase
-        .from('contacts')
+      const { error } = await getEmergencyContactsTable()
         .delete()
-        .eq('id', selectedContact.id);
+        .eq('id', Number(selectedContact.id));
       
       if (error) throw error;
       
