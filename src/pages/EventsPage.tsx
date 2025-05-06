@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from 'react';
 import { Calendar, Plus, Clock, MapPin } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -38,10 +39,8 @@ import {
 import { Checkbox } from '@/components/ui/checkbox';
 import DatePicker from 'react-datepicker';
 import "react-datepicker/dist/react-datepicker.css";
-import { format } from 'date-fns';
+import { format, parseISO } from 'date-fns';
 import { Card, CardContent } from '@/components/ui/card';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { cn } from '@/lib/utils';
 
 const formSchema = z.object({
   title: z.string().min(2, { message: "Title must be at least 2 characters" }),
@@ -61,6 +60,12 @@ const EventsPage = () => {
   const [societies, setSocieties] = useState<{ id: string; name: string }[]>([]);
   const [editingEvent, setEditingEvent] = useState<Event | null>(null);
 
+  // For date and time selection
+  const [startDate, setStartDate] = useState<Date | null>(null);
+  const [startTime, setStartTime] = useState<string>("12:00");
+  const [endDate, setEndDate] = useState<Date | null>(null);
+  const [endTime, setEndTime] = useState<string>("13:00");
+
   const isAdmin = user?.role === UserRole.ADMIN;
   const isAdminOrManagerOrSCT = [UserRole.ADMIN, UserRole.MANAGER, UserRole.SCT].includes(user?.role as UserRole);
   const isSCTOrCommitteeOrRegular = [UserRole.SCT, UserRole.COMMITTEE, UserRole.MEMBER].includes(user?.role as UserRole);
@@ -79,6 +84,16 @@ const EventsPage = () => {
       recipients: [],
     },
   });
+
+  // Combine date and time into a ISO string for DB storage
+  const combineDateAndTime = (date: Date | null, timeStr: string): string => {
+    if (!date) return '';
+    
+    const [hours, minutes] = timeStr.split(':').map(num => parseInt(num));
+    const newDate = new Date(date);
+    newDate.setHours(hours, minutes, 0, 0);
+    return newDate.toISOString();
+  };
 
   const fetchEvents = async () => {
     try {
@@ -181,6 +196,16 @@ const EventsPage = () => {
 
   const onEditEvent = (event: Event) => {
     setEditingEvent(event);
+
+    // Parse the event dates for editing
+    const startDateTime = new Date(event.start_date);
+    setStartDate(startDateTime);
+    setStartTime(format(startDateTime, 'HH:mm'));
+    
+    const endDateTime = new Date(event.end_date);
+    setEndDate(endDateTime);
+    setEndTime(format(endDateTime, 'HH:mm'));
+    
     setIsDialogOpen(true);
   };
 
@@ -206,6 +231,16 @@ const EventsPage = () => {
   const onSubmit = async (values: z.infer<typeof formSchema>) => {
     try {
       setIsLoading(true);
+      
+      // Combine the date and time values
+      const finalStartDate = combineDateAndTime(startDate, startTime);
+      const finalEndDate = combineDateAndTime(endDate, endTime);
+      
+      if (!startDate || !endDate) {
+        toast.error('Please select both start and end dates');
+        setIsLoading(false);
+        return;
+      }
 
       if (editingEvent) {
         // Update existing event
@@ -215,8 +250,8 @@ const EventsPage = () => {
             description: values.description,
             society_id: values.society_id,
             location: values.location,
-            start_date: values.start_date,
-            end_date: values.end_date,
+            start_date: finalStartDate,
+            end_date: finalEndDate,
             recipients: values.recipients,
           })
           .eq('id', editingEvent.id);
@@ -232,8 +267,8 @@ const EventsPage = () => {
             description: values.description,
             society_id: values.society_id,
             location: values.location,
-            start_date: values.start_date,
-            end_date: values.end_date,
+            start_date: finalStartDate,
+            end_date: finalEndDate,
             created_by: user?.id || '',
             recipients: values.recipients,
           });
@@ -244,6 +279,10 @@ const EventsPage = () => {
       }
 
       form.reset();
+      setStartDate(null);
+      setStartTime("12:00");
+      setEndDate(null);
+      setEndTime("13:00");
       setIsDialogOpen(false);
       setEditingEvent(null);
       fetchEvents();
@@ -304,6 +343,18 @@ const EventsPage = () => {
       fetchSocieties();
     }
   }, [isAdminOrManagerOrSCT, user]);
+
+  // Reset form when dialog closes
+  useEffect(() => {
+    if (!isDialogOpen) {
+      if (!editingEvent) {
+        setStartDate(null);
+        setStartTime("12:00");
+        setEndDate(null);
+        setEndTime("13:00");
+      }
+    }
+  }, [isDialogOpen]);
 
   return (
     <PageLayout title="Events" icon={<Calendar className="h-6 w-6" />}>
@@ -644,123 +695,97 @@ const EventsPage = () => {
               />
 
               <div className="grid grid-cols-2 gap-4">
-                <FormField
-                  control={form.control}
-                  name="start_date"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Start Date</FormLabel>
-                      <FormControl>
-                        <div className="border rounded-md p-2">
-                          <DatePicker
-                            selected={field.value ? new Date(field.value) : null}
-                            onChange={(date: Date | null) => {
-                              // Preserve time if already set
-                              const currentTime = field.value 
-                                ? new Date(field.value).toTimeString().substring(0, 8) 
-                                : '00:00:00';
-                              field.onChange(date ? new Date(date.toDateString() + ' ' + currentTime).toISOString() : '');
-                            }}
-                            className="w-full border-0 focus-visible:ring-0"
-                            wrapperClassName="w-full"
-                            showMonthDropdown
-                            showYearDropdown
-                            dropdownMode="select"
-                            dateFormat="dd MMM yyyy"
-                          />
-                        </div>
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
+                {/* Start Date Picker with Month/Year selection */}
+                <div>
+                  <FormLabel>Start Date</FormLabel>
+                  <div className="border rounded-md p-2">
+                    <DatePicker
+                      selected={startDate}
+                      onChange={(date: Date | null) => {
+                        setStartDate(date);
+                        if (date) {
+                          const isoString = combineDateAndTime(date, startTime);
+                          form.setValue("start_date", isoString);
+                        }
+                      }}
+                      className="w-full border-0 focus-visible:ring-0"
+                      dateFormat="dd MMM yyyy"
+                      showMonthDropdown
+                      showYearDropdown
+                      dropdownMode="select"
+                      placeholderText="Select date"
+                    />
+                  </div>
+                  {form.formState.errors.start_date && (
+                    <p className="text-sm font-medium text-destructive mt-1">{form.formState.errors.start_date.message}</p>
                   )}
-                />
-                <FormField
-                  control={form.control}
-                  name="start_date"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Start Time</FormLabel>
-                      <FormControl>
-                        <div className="border rounded-md p-2">
-                          <input
-                            type="time"
-                            value={field.value ? new Date(field.value).toTimeString().substring(0, 5) : ''}
-                            onChange={(e) => {
-                              // Preserve date if already set
-                              const currentDate = field.value 
-                                ? new Date(field.value).toDateString() 
-                                : new Date().toDateString();
-                              const newDateTime = new Date(currentDate + ' ' + e.target.value + ':00');
-                              field.onChange(newDateTime.toISOString());
-                            }}
-                            className="w-full border-0 focus-visible:ring-0"
-                          />
-                        </div>
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                </div>
+
+                {/* Start Time Input */}
+                <div>
+                  <FormLabel>Start Time</FormLabel>
+                  <div className="border rounded-md p-2">
+                    <input
+                      type="time"
+                      value={startTime}
+                      onChange={(e) => {
+                        setStartTime(e.target.value);
+                        if (startDate) {
+                          const isoString = combineDateAndTime(startDate, e.target.value);
+                          form.setValue("start_date", isoString);
+                        }
+                      }}
+                      className="w-full border-0 focus-visible:ring-0"
+                    />
+                  </div>
+                </div>
               </div>
 
               <div className="grid grid-cols-2 gap-4">
-                <FormField
-                  control={form.control}
-                  name="end_date"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>End Date</FormLabel>
-                      <FormControl>
-                        <div className="border rounded-md p-2">
-                          <DatePicker
-                            selected={field.value ? new Date(field.value) : null}
-                            onChange={(date: Date | null) => {
-                              // Preserve time if already set
-                              const currentTime = field.value 
-                                ? new Date(field.value).toTimeString().substring(0, 8) 
-                                : '00:00:00';
-                              field.onChange(date ? new Date(date.toDateString() + ' ' + currentTime).toISOString() : '');
-                            }}
-                            className="w-full border-0 focus-visible:ring-0"
-                            wrapperClassName="w-full"
-                            showMonthDropdown
-                            showYearDropdown
-                            dropdownMode="select" 
-                            dateFormat="dd MMM yyyy"
-                          />
-                        </div>
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
+                {/* End Date Picker with Month/Year selection */}
+                <div>
+                  <FormLabel>End Date</FormLabel>
+                  <div className="border rounded-md p-2">
+                    <DatePicker
+                      selected={endDate}
+                      onChange={(date: Date | null) => {
+                        setEndDate(date);
+                        if (date) {
+                          const isoString = combineDateAndTime(date, endTime);
+                          form.setValue("end_date", isoString);
+                        }
+                      }}
+                      className="w-full border-0 focus-visible:ring-0"
+                      dateFormat="dd MMM yyyy"
+                      showMonthDropdown
+                      showYearDropdown
+                      dropdownMode="select"
+                      placeholderText="Select date"
+                    />
+                  </div>
+                  {form.formState.errors.end_date && (
+                    <p className="text-sm font-medium text-destructive mt-1">{form.formState.errors.end_date.message}</p>
                   )}
-                />
-                <FormField
-                  control={form.control}
-                  name="end_date"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>End Time</FormLabel>
-                      <FormControl>
-                        <div className="border rounded-md p-2">
-                          <input
-                            type="time"
-                            value={field.value ? new Date(field.value).toTimeString().substring(0, 5) : ''}
-                            onChange={(e) => {
-                              // Preserve date if already set
-                              const currentDate = field.value 
-                                ? new Date(field.value).toDateString() 
-                                : new Date().toDateString();
-                              const newDateTime = new Date(currentDate + ' ' + e.target.value + ':00');
-                              field.onChange(newDateTime.toISOString());
-                            }}
-                            className="w-full border-0 focus-visible:ring-0"
-                          />
-                        </div>
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                </div>
+
+                {/* End Time Input */}
+                <div>
+                  <FormLabel>End Time</FormLabel>
+                  <div className="border rounded-md p-2">
+                    <input
+                      type="time"
+                      value={endTime}
+                      onChange={(e) => {
+                        setEndTime(e.target.value);
+                        if (endDate) {
+                          const isoString = combineDateAndTime(endDate, e.target.value);
+                          form.setValue("end_date", isoString);
+                        }
+                      }}
+                      className="w-full border-0 focus-visible:ring-0"
+                    />
+                  </div>
+                </div>
               </div>
 
               <DialogFooter className="pt-4">
