@@ -1,6 +1,6 @@
 
 import { useState, useEffect } from 'react';
-import { PhoneCall, User as UserIcon, Phone, Plus, Trash, Edit } from 'lucide-react';
+import { PhoneCall, Plus } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/lib/types';
 import PageLayout from '@/components/layout/PageLayout';
@@ -37,6 +37,8 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Contact } from '@/lib/database.types';
+import ContactTable from '@/components/contacts/ContactTable';
+import { emergencyContactApi } from '@/lib/api';
 
 // Form schema for contact creation
 const formSchema = z.object({
@@ -180,19 +182,9 @@ const EmergencyPage = () => {
         created_by: user?.id,
       };
       
-      console.log('Contact data to insert:', contactData);
+      // Use the emergencyContactApi to create the contact
+      await emergencyContactApi.create(contactData);
       
-      const { data, error } = await supabase
-        .from('contacts')
-        .insert(contactData)
-        .select();
-      
-      if (error) {
-        console.error('Error details:', error);
-        throw error;
-      }
-      
-      console.log('Contact added:', data);
       toast.success('Contact added successfully');
       form.reset();
       setIsDialogOpen(false);
@@ -285,14 +277,6 @@ const EmergencyPage = () => {
     }
   };
 
-  // Group contacts by type
-  const groupedContacts = contacts.reduce((groups, contact) => {
-    const group = groups[contact.type] || [];
-    group.push(contact);
-    groups[contact.type] = group;
-    return groups;
-  }, {} as Record<string, any[]>);
-
   return (
     <PageLayout title="Contacts" icon={<PhoneCall className="h-6 w-6" />}>
       <div className="space-y-6">
@@ -326,78 +310,13 @@ const EmergencyPage = () => {
           </div>
         </div>
         
-        {Object.keys(groupedContacts).length === 0 ? (
-          <div className="bg-card rounded-lg border p-8 text-center">
-            <p className="text-muted-foreground">No contacts found. Add contacts to get started.</p>
-          </div>
-        ) : (
-          Object.keys(groupedContacts).map((type) => (
-            <div key={type} className="bg-card rounded-lg border p-6">
-              <h3 className="font-medium mb-4">{type} Contacts</h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {groupedContacts[type].map((contact) => (
-                  <div 
-                    key={contact.id} 
-                    className={`relative rounded-lg border p-4 hover:shadow-md transition-shadow ${
-                      contact.is_emergency ? 'border-red-200 bg-red-50' : 'border-blue-200 bg-blue-50'
-                    }`}
-                  >
-                    <div className="flex items-start justify-between">
-                      <div className="flex items-center">
-                        <div className={`p-2 rounded-full ${
-                          contact.is_emergency ? 'bg-red-100 text-red-600' : 'bg-blue-100 text-blue-600'
-                        }`}>
-                          <UserIcon className="h-5 w-5" />
-                        </div>
-                        <div className="ml-3">
-                          <h4 className="font-medium text-base">{contact.name}</h4>
-                          {contact.designation && (
-                            <p className="text-sm text-muted-foreground">{contact.designation}</p>
-                          )}
-                        </div>
-                      </div>
-                      
-                      {isAdmin && (
-                        <div className="flex space-x-1">
-                          <Button variant="ghost" size="sm" onClick={() => handleEdit(contact)}>
-                            <Edit className="h-4 w-4" />
-                          </Button>
-                          <Button variant="ghost" size="sm" className="text-destructive" onClick={() => handleDelete(contact)}>
-                            <Trash className="h-4 w-4" />
-                          </Button>
-                        </div>
-                      )}
-                    </div>
-                    
-                    <div className="mt-3 pt-3 border-t">
-                      <a 
-                        href={`tel:${contact.phone}`} 
-                        className="flex items-center text-primary hover:underline"
-                      >
-                        <Phone className="h-4 w-4 mr-2" />
-                        {contact.phone}
-                      </a>
-                      
-                      {contact.address && (
-                        <p className="text-sm text-muted-foreground mt-1 truncate">
-                          {contact.address}
-                        </p>
-                      )}
-                      
-                      {contact.society && (
-                        <div className="mt-2">
-                          <span className="inline-block px-2 py-1 text-xs bg-primary/10 text-primary rounded">
-                            {contact.society.name}
-                          </span>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          ))
-        )}
+        <ContactTable 
+          contacts={contacts}
+          groupedByType={true}
+          isAdmin={isAdmin}
+          onEdit={handleEdit}
+          onDelete={handleDelete}
+        />
       </div>
 
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
