@@ -5,7 +5,8 @@ import type {
   RoleHistory, 
   MaintenanceRequest, 
   AnnualMaintenanceContract, 
-  Transaction 
+  Transaction,
+  Contact
 } from './database.types';
 import { useAuth } from '@/contexts/AuthContext';
 
@@ -974,5 +975,90 @@ export async function memberLogin(email: string, password: string = 'Pass@123') 
   } catch (error) {
     console.error('Error in memberLogin:', error);
     return { success: false, message: 'An unexpected error occurred' };
+  }
+}
+
+export async function getContacts(societyId?: string): Promise<Contact[]> {
+  try {
+    let query = supabase
+      .from('contacts')
+      .select(`
+        *,
+        society:society_id(id, name)
+      `);
+    
+    if (societyId) {
+      query = query.or(`society_id.is.null,society_id.eq.${societyId}`);
+    }
+    
+    const { data, error } = await query;
+    
+    if (error) {
+      console.error('Error fetching contacts:', error);
+      throw error;
+    }
+    
+    return data as Contact[];
+  } catch (error) {
+    console.error('Error in getContacts:', error);
+    throw error;
+  }
+}
+
+export async function addContact(contact: Omit<Contact, 'id' | 'created_at'>): Promise<Contact> {
+  try {
+    const { data, error } = await supabase
+      .from('contacts')
+      .insert(contact)
+      .select();
+    
+    if (error) {
+      console.error('Error adding contact:', error);
+      throw error;
+    }
+    
+    return data[0] as Contact;
+  } catch (error) {
+    console.error('Error in addContact:', error);
+    throw error;
+  }
+}
+
+export async function updateContact(id: string, updateData: Partial<Contact>): Promise<Contact> {
+  try {
+    const { data, error } = await supabase
+      .from('contacts')
+      .update(updateData)
+      .eq('id', id)
+      .select();
+    
+    if (error) {
+      console.error('Error updating contact:', error);
+      throw error;
+    }
+    
+    return data[0] as Contact;
+  } catch (error) {
+    console.error('Error in updateContact:', error);
+    throw error;
+  }
+}
+
+export async function deleteContact(id: string): Promise<boolean> {
+  try {
+    const { error } = await supabase
+      .from('contacts')
+      .delete()
+      .eq('id', id);
+    
+    if (error) {
+      console.error('Error deleting contact:', error);
+      throw error;
+    }
+    
+    return true;
+  } catch (error) {
+    console.error('Error in deleteContact:', error);
+    throw error;
   }
 }

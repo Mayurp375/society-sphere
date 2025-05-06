@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from 'react';
 import { PhoneCall, User as UserIcon, Phone, Plus, Trash, Edit } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -35,6 +36,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { Contact } from '@/lib/database.types';
 
 // Form schema for contact creation
 const formSchema = z.object({
@@ -69,9 +71,9 @@ const EmergencyPage = () => {
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [contacts, setContacts] = useState<any[]>([]);
+  const [contacts, setContacts] = useState<Contact[]>([]);
   const [societies, setSocieties] = useState<any[]>([]);
-  const [selectedContact, setSelectedContact] = useState<any | null>(null);
+  const [selectedContact, setSelectedContact] = useState<Contact | null>(null);
 
   const isAdmin = user?.role === UserRole.ADMIN;
   const isMemberOrCommittee = [UserRole.MEMBER, UserRole.COMMITTEE].includes(user?.role as UserRole);
@@ -115,13 +117,14 @@ const EmergencyPage = () => {
       
       // If user is a member or committee, only show contacts for their society
       if (isMemberOrCommittee && user?.societyId) {
-        query = query.eq('society_id', user.societyId).or('society_id.is.null');
+        query = query.or(`society_id.is.null,society_id.eq.${user.societyId}`);
       }
       
       const { data, error } = await query;
       
       if (error) throw error;
       
+      console.log('Fetched contacts:', data);
       setContacts(data || []);
     } catch (error: any) {
       console.error('Error fetching contacts:', error);
@@ -133,13 +136,20 @@ const EmergencyPage = () => {
 
   const fetchSocieties = async () => {
     try {
-      const { data, error } = await supabase
-        .from('societies')
-        .select('id, name')
-        .eq('status', 'active');
+      let query = supabase.from('societies').select('id, name');
+      
+      // If admin has branchId, filter societies by branch
+      if (isAdmin && user?.branchId) {
+        query = query.eq('branch_id', user.branchId);
+      }
+      
+      query = query.eq('status', 'active');
+      
+      const { data, error } = await query;
       
       if (error) throw error;
       
+      console.log('Fetched societies:', data);
       setSocieties(data || []);
     } catch (error: any) {
       console.error('Error fetching societies:', error);
@@ -156,22 +166,32 @@ const EmergencyPage = () => {
   const onSubmit = async (values: z.infer<typeof formSchema>) => {
     try {
       setIsLoading(true);
+      console.log('Submitting contact values:', values);
       
-      const { error } = await supabase
+      const contactData = {
+        name: values.name,
+        phone: values.phone,
+        type: values.type,
+        designation: values.designation,
+        address: values.address,
+        society_id: values.society_id === 'all_societies' ? null : values.society_id,
+        is_emergency: values.is_emergency,
+        created_by: user?.id,
+      };
+      
+      console.log('Contact data to insert:', contactData);
+      
+      const { data, error } = await supabase
         .from('contacts')
-        .insert({
-          name: values.name,
-          phone: values.phone,
-          type: values.type,
-          designation: values.designation,
-          address: values.address,
-          society_id: values.society_id === 'all_societies' ? null : values.society_id,
-          is_emergency: values.is_emergency,
-          created_by: user?.id,
-        });
+        .insert(contactData)
+        .select();
       
-      if (error) throw error;
+      if (error) {
+        console.error('Error details:', error);
+        throw error;
+      }
       
+      console.log('Contact added:', data);
       toast.success('Contact added successfully');
       form.reset();
       setIsDialogOpen(false);
@@ -184,7 +204,7 @@ const EmergencyPage = () => {
     }
   };
 
-  const handleEdit = (contact: any) => {
+  const handleEdit = (contact: Contact) => {
     setSelectedContact(contact);
     editForm.reset({
       name: contact.name,
@@ -198,7 +218,7 @@ const EmergencyPage = () => {
     setIsEditDialogOpen(true);
   };
 
-  const handleDelete = (contact: any) => {
+  const handleDelete = (contact: Contact) => {
     setSelectedContact(contact);
     setIsDeleteDialogOpen(true);
   };
@@ -208,6 +228,8 @@ const EmergencyPage = () => {
     
     try {
       setIsLoading(true);
+      
+      console.log('Updating contact with values:', values);
       
       const { error } = await supabase
         .from('contacts')
@@ -640,7 +662,7 @@ const EmergencyPage = () => {
                     <FormItem>
                       <FormLabel>Society (Optional)</FormLabel>
                       <Select 
-                        value={field.value || undefined}
+                        value={field.value || "all_societies"}
                         onValueChange={field.onChange}
                       >
                         <FormControl>
