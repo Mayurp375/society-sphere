@@ -168,13 +168,14 @@ const EmergencyPage = () => {
       setIsLoading(true);
       console.log('Submitting contact values:', values);
       
+      // Handle "All Societies" selection appropriately
       const contactData = {
         name: values.name,
         phone: values.phone,
         type: values.type,
-        designation: values.designation,
-        address: values.address,
-        society_id: values.society_id === 'all_societies' ? null : values.society_id,
+        designation: values.designation || '',
+        address: values.address || '',
+        society_id: values.society_id === 'all_societies' ? null : values.society_id || null,
         is_emergency: values.is_emergency,
         created_by: user?.id,
       };
@@ -231,17 +232,19 @@ const EmergencyPage = () => {
       
       console.log('Updating contact with values:', values);
       
+      const updateData = {
+        name: values.name,
+        phone: values.phone,
+        type: values.type,
+        designation: values.designation || '',
+        address: values.address || '',
+        society_id: values.society_id === 'all_societies' ? null : values.society_id || null,
+        is_emergency: values.is_emergency,
+      };
+      
       const { error } = await supabase
         .from('contacts')
-        .update({
-          name: values.name,
-          phone: values.phone,
-          type: values.type,
-          designation: values.designation,
-          address: values.address,
-          society_id: values.society_id === 'all_societies' ? null : values.society_id,
-          is_emergency: values.is_emergency,
-        })
+        .update(updateData)
         .eq('id', selectedContact.id);
       
       if (error) throw error;
@@ -500,7 +503,7 @@ const EmergencyPage = () => {
                     <FormItem>
                       <FormLabel>Society (Optional)</FormLabel>
                       <Select 
-                        value={field.value || undefined}
+                        value={field.value || ""}
                         onValueChange={field.onChange}
                       >
                         <FormControl>
