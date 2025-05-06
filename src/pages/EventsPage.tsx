@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from 'react';
 import { Calendar, Plus, Clock, MapPin } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -38,6 +39,7 @@ import {
 import { Checkbox } from '@/components/ui/checkbox';
 import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';
+import { Card, CardContent } from '@/components/ui/card';
 
 const formSchema = z.object({
   title: z.string().min(2, { message: "Title must be at least 2 characters" }),
@@ -304,166 +306,214 @@ const EventsPage = () => {
   return (
     <PageLayout title="Events" icon={<Calendar className="h-6 w-6" />}>
       <div className="space-y-6">
-        <div className="flex justify-between items-center">
+        {/* Header section */}
+        <div className="bg-card rounded-lg border p-4 flex justify-between items-center">
           <p className="text-muted-foreground">
             View and manage events across all societies.
           </p>
 
           {isAdminOrManagerOrSCT && (
-            <Button onClick={() => setIsDialogOpen(true)}>
+            <Button onClick={() => setIsDialogOpen(true)} className="bg-primary hover:bg-primary/90">
               <Plus className="h-4 w-4 mr-2" />
               Add Event
             </Button>
           )}
         </div>
 
+        {/* Stats cards */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="bg-card rounded-lg border p-6">
-            <h3 className="font-medium mb-2">Total Events</h3>
-            <div className="text-3xl font-bold text-primary">{events.length}</div>
-          </div>
-          <div className="bg-card rounded-lg border p-6">
-            <h3 className="font-medium mb-2">Upcoming Events</h3>
-            <div className="text-3xl font-bold text-green-500">
-              {events.filter(e => isUpcoming(e.start_date)).length}
-            </div>
-          </div>
-          <div className="bg-card rounded-lg border p-6">
-            <h3 className="font-medium mb-2">Past Events</h3>
-            <div className="text-3xl font-bold text-amber-500">
-              {events.filter(e => !isUpcoming(e.start_date)).length}
-            </div>
-          </div>
+          <Card className="border shadow-sm">
+            <CardContent className="p-6">
+              <h3 className="font-medium text-sm text-muted-foreground mb-2">Total Events</h3>
+              <div className="text-3xl font-bold text-primary">{events.length}</div>
+            </CardContent>
+          </Card>
+          
+          <Card className="border shadow-sm">
+            <CardContent className="p-6">
+              <h3 className="font-medium text-sm text-muted-foreground mb-2">Upcoming Events</h3>
+              <div className="text-3xl font-bold text-green-500">
+                {events.filter(e => isUpcoming(e.start_date)).length}
+              </div>
+            </CardContent>
+          </Card>
+          
+          <Card className="border shadow-sm">
+            <CardContent className="p-6">
+              <h3 className="font-medium text-sm text-muted-foreground mb-2">Past Events</h3>
+              <div className="text-3xl font-bold text-amber-500">
+                {events.filter(e => !isUpcoming(e.start_date)).length}
+              </div>
+            </CardContent>
+          </Card>
         </div>
 
-        <div className="bg-card rounded-lg border p-6">
-          <h3 className="font-medium mb-4">Upcoming Events</h3>
-          {events.filter(event => isUpcoming(event.start_date)).length === 0 ? (
-            <div className="text-center p-8 text-muted-foreground">
-              No upcoming events found.
+        {/* Upcoming Events table */}
+        <Card className="border shadow-sm">
+          <CardContent className="p-6">
+            <div className="flex items-center gap-2 mb-4">
+              <Calendar className="h-5 w-5 text-primary" />
+              <h3 className="font-medium text-lg">Upcoming Events</h3>
             </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b">
-                    <th className="text-left py-2 font-medium">Title</th>
-                    <th className="text-left py-2 font-medium">Society</th>
-                    <th className="text-left py-2 font-medium">Date</th>
-                    <th className="text-left py-2 font-medium">Location</th>
-                    {canEditEvents && <th className="text-left py-2 font-medium">Actions</th>}
-                  </tr>
-                </thead>
-                <tbody>
-                  {events
-                    .filter(event => isUpcoming(event.start_date))
-                    .sort((a, b) => new Date(a.start_date).getTime() - new Date(b.start_date).getTime())
-                    .map(event => (
-                      <tr key={event.id} className="border-b last:border-0 hover:bg-muted/50">
-                        <td className="py-3">{event.title}</td>
-                        <td className="py-3">
-                          {!isSCTOrCommitteeOrRegular && ((event as any).society?.name || 'General Event')}
-                        </td>
-                        <td className="py-3">{formatDate(event.start_date)}</td>
-                        <td className="py-3">{event.location}</td>
-                        {canEditEvents && (
-                          <td className="py-3">
-                            <div className="flex space-x-2">
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => onEditEvent(event)}
-                              >
-                                Edit
-                              </Button>
-                              <Button
-                                variant="destructive"
-                                size="sm"
-                                onClick={() => onDeleteEvent(event.id)}
-                              >
-                                Delete
-                              </Button>
+            
+            {events.filter(event => isUpcoming(event.start_date)).length === 0 ? (
+              <div className="text-center p-8 text-muted-foreground bg-muted/20 rounded-md">
+                No upcoming events found.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b">
+                      <th className="text-left py-3 px-4 font-medium">Title</th>
+                      {!isSCTOrCommitteeOrRegular && <th className="text-left py-3 px-4 font-medium">Society</th>}
+                      <th className="text-left py-3 px-4 font-medium">Date</th>
+                      <th className="text-left py-3 px-4 font-medium">Location</th>
+                      {canEditEvents && <th className="text-left py-3 px-4 font-medium">Actions</th>}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {events
+                      .filter(event => isUpcoming(event.start_date))
+                      .sort((a, b) => new Date(a.start_date).getTime() - new Date(b.start_date).getTime())
+                      .map(event => (
+                        <tr key={event.id} className="border-b last:border-0 hover:bg-muted/50">
+                          <td className="py-3 px-4">{event.title}</td>
+                          {!isSCTOrCommitteeOrRegular && (
+                            <td className="py-3 px-4">
+                              {(event as any).society?.name || 'General Event'}
+                            </td>
+                          )}
+                          <td className="py-3 px-4">
+                            <div className="flex items-center">
+                              <Clock className="h-4 w-4 mr-2 text-muted-foreground" />
+                              {formatDate(event.start_date)}
                             </div>
                           </td>
-                        )}
-                      </tr>
-                    ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
+                          <td className="py-3 px-4">
+                            <div className="flex items-center">
+                              <MapPin className="h-4 w-4 mr-2 text-muted-foreground" />
+                              {event.location}
+                            </div>
+                          </td>
+                          {canEditEvents && (
+                            <td className="py-3 px-4">
+                              <div className="flex space-x-2">
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => onEditEvent(event)}
+                                >
+                                  Edit
+                                </Button>
+                                <Button
+                                  variant="destructive"
+                                  size="sm"
+                                  onClick={() => onDeleteEvent(event.id)}
+                                >
+                                  Delete
+                                </Button>
+                              </div>
+                            </td>
+                          )}
+                        </tr>
+                      ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </CardContent>
+        </Card>
 
-        <div className="bg-card rounded-lg border p-6">
-          <h3 className="font-medium mb-4">Past Events</h3>
-          {events.filter(event => !isUpcoming(event.start_date)).length === 0 ? (
-            <div className="text-center p-8 text-muted-foreground">
-              No past events found.
+        {/* Past Events table */}
+        <Card className="border shadow-sm">
+          <CardContent className="p-6">
+            <div className="flex items-center gap-2 mb-4">
+              <Calendar className="h-5 w-5 text-amber-500" />
+              <h3 className="font-medium text-lg">Past Events</h3>
             </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b">
-                    <th className="text-left py-2 font-medium">Title</th>
-                    <th className="text-left py-2 font-medium">Society</th>
-                    <th className="text-left py-2 font-medium">Date</th>
-                    <th className="text-left py-2 font-medium">Location</th>
-                    <th className="text-left py-2 font-medium">Status</th>
-                    {canEditEvents && (
-                      <th className="text-left py-2 font-medium">Actions</th>
-                    )}
-                  </tr>
-                </thead>
-                <tbody>
-                  {events
-                    .filter(event => !isUpcoming(event.start_date))
-                    .sort((a, b) => new Date(b.start_date).getTime() - new Date(a.start_date).getTime())
-                    .map(event => (
-                      <tr key={event.id} className="border-b last:border-0 hover:bg-muted/50">
-                        <td className="py-3">{event.title}</td>
-                        <td className="py-3">
-                          {!isSCTOrCommitteeOrRegular && ((event as any).society?.name || 'General Event')}
-                        </td>
-                        <td className="py-3">{formatDate(event.start_date)}</td>
-                        <td className="py-3">{event.location}</td>
-                        <td className="py-3">
-                          <span className={`inline-block px-2 py-1 rounded-full text-xs ${event.status === 'completed'
-                              ? 'bg-green-100 text-green-800'
-                              : 'bg-amber-100 text-amber-800'
+            
+            {events.filter(event => !isUpcoming(event.start_date)).length === 0 ? (
+              <div className="text-center p-8 text-muted-foreground bg-muted/20 rounded-md">
+                No past events found.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b">
+                      <th className="text-left py-3 px-4 font-medium">Title</th>
+                      {!isSCTOrCommitteeOrRegular && <th className="text-left py-3 px-4 font-medium">Society</th>}
+                      <th className="text-left py-3 px-4 font-medium">Date</th>
+                      <th className="text-left py-3 px-4 font-medium">Location</th>
+                      <th className="text-left py-3 px-4 font-medium">Status</th>
+                      {canEditEvents && <th className="text-left py-3 px-4 font-medium">Actions</th>}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {events
+                      .filter(event => !isUpcoming(event.start_date))
+                      .sort((a, b) => new Date(b.start_date).getTime() - new Date(a.start_date).getTime())
+                      .map(event => (
+                        <tr key={event.id} className="border-b last:border-0 hover:bg-muted/50">
+                          <td className="py-3 px-4">{event.title}</td>
+                          {!isSCTOrCommitteeOrRegular && (
+                            <td className="py-3 px-4">
+                              {(event as any).society?.name || 'General Event'}
+                            </td>
+                          )}
+                          <td className="py-3 px-4">
+                            <div className="flex items-center">
+                              <Clock className="h-4 w-4 mr-2 text-muted-foreground" />
+                              {formatDate(event.start_date)}
+                            </div>
+                          </td>
+                          <td className="py-3 px-4">
+                            <div className="flex items-center">
+                              <MapPin className="h-4 w-4 mr-2 text-muted-foreground" />
+                              {event.location}
+                            </div>
+                          </td>
+                          <td className="py-3 px-4">
+                            <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium ${
+                              event.status === 'completed'
+                                ? 'bg-green-100 text-green-800'
+                                : 'bg-amber-100 text-amber-800'
                             }`}>
-                            {event.status}
-                          </span>
-                        </td>
-                        {canEditEvents && (
-                          <td className="py-3">
-                            <div className="flex space-x-2">
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => onEditEvent(event)}
-                              >
-                                Edit
-                              </Button>
-                              <Button
-                                variant="destructive"
-                                size="sm"
-                                onClick={() => onDeleteEvent(event.id)}
-                              >
-                                Delete
-                              </Button>
-                            </div>
+                              {event.status || 'past'}
+                            </span>
                           </td>
-                        )}
-                      </tr>
-                    ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
+                          {canEditEvents && (
+                            <td className="py-3 px-4">
+                              <div className="flex space-x-2">
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => onEditEvent(event)}
+                                >
+                                  Edit
+                                </Button>
+                                <Button
+                                  variant="destructive"
+                                  size="sm"
+                                  onClick={() => onDeleteEvent(event.id)}
+                                >
+                                  Delete
+                                </Button>
+                              </div>
+                            </td>
+                          )}
+                        </tr>
+                      ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </CardContent>
+        </Card>
       </div>
 
+      {/* Event Form Dialog */}
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
@@ -475,6 +525,7 @@ const EventsPage = () => {
 
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 py-4">
+              {/* Form fields */}
               <FormField
                 control={form.control}
                 name="title"
@@ -523,8 +574,7 @@ const EventsPage = () => {
                             <SelectValue placeholder="Select a society (optional)" />
                           </SelectTrigger>
                         </FormControl>
-                        <SelectContent>
-                          {/* <SelectItem value="none">General Event</SelectItem> */}
+                        <SelectContent className="bg-background">
                           {societies.map((society) => (
                             <SelectItem key={society.id} value={society.id}>
                               {society.name}
@@ -544,7 +594,7 @@ const EventsPage = () => {
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Send To</FormLabel>
-                    <div className="space-y-2">
+                    <div className="space-y-2 border rounded-md p-4">
                       {getRecipientOptions().map((option) => (
                         <div key={option.value} className="flex items-center space-x-2">
                           <Checkbox
@@ -581,7 +631,10 @@ const EventsPage = () => {
                   <FormItem>
                     <FormLabel>Location</FormLabel>
                     <FormControl>
-                      <Input {...field} placeholder="Event location" />
+                      <div className="flex items-center border rounded-md focus-within:ring-1 focus-within:ring-ring">
+                        <MapPin className="h-4 w-4 ml-3 text-muted-foreground" />
+                        <Input {...field} placeholder="Event location" className="border-0 focus-visible:ring-0" />
+                      </div>
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -596,13 +649,17 @@ const EventsPage = () => {
                     <FormItem>
                       <FormLabel>Start Date</FormLabel>
                       <FormControl>
-                        <DatePicker
-                          selected={field.value ? new Date(field.value) : null}
-                          onChange={(date: Date | null) => {
-                            const time = field.value ? new Date(field.value).toTimeString() : '00:00:00';
-                            field.onChange(date ? new Date(date.toDateString() + ' ' + time).toISOString() : '');
-                          }}
-                        />
+                        <div className="border rounded-md p-2">
+                          <DatePicker
+                            selected={field.value ? new Date(field.value) : null}
+                            onChange={(date: Date | null) => {
+                              const time = field.value ? new Date(field.value).toTimeString() : '00:00:00';
+                              field.onChange(date ? new Date(date.toDateString() + ' ' + time).toISOString() : '');
+                            }}
+                            className="w-full border-0 focus-visible:ring-0"
+                            wrapperClassName="w-full"
+                          />
+                        </div>
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -615,15 +672,17 @@ const EventsPage = () => {
                     <FormItem>
                       <FormLabel>Start Time</FormLabel>
                       <FormControl>
-                        <input
-                          type="time"
-                          value={field.value ? new Date(field.value).toISOString().substring(11, 16) : ''}
-                          onChange={(e) => {
-                            const date = field.value ? new Date(field.value).toDateString() : new Date().toDateString();
-                            field.onChange(new Date(date + ' ' + e.target.value).toISOString());
-                          }}
-                          className="input"
-                        />
+                        <div className="border rounded-md p-2">
+                          <input
+                            type="time"
+                            value={field.value ? new Date(field.value).toISOString().substring(11, 16) : ''}
+                            onChange={(e) => {
+                              const date = field.value ? new Date(field.value).toDateString() : new Date().toDateString();
+                              field.onChange(new Date(date + ' ' + e.target.value).toISOString());
+                            }}
+                            className="w-full border-0 focus-visible:ring-0"
+                          />
+                        </div>
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -639,13 +698,17 @@ const EventsPage = () => {
                     <FormItem>
                       <FormLabel>End Date</FormLabel>
                       <FormControl>
-                        <DatePicker
-                          selected={field.value ? new Date(field.value) : null}
-                          onChange={(date: Date | null) => {
-                            const time = field.value ? new Date(field.value).toTimeString() : '00:00:00';
-                            field.onChange(date ? new Date(date.toDateString() + ' ' + time).toISOString() : '');
-                          }}
-                        />
+                        <div className="border rounded-md p-2">
+                          <DatePicker
+                            selected={field.value ? new Date(field.value) : null}
+                            onChange={(date: Date | null) => {
+                              const time = field.value ? new Date(field.value).toTimeString() : '00:00:00';
+                              field.onChange(date ? new Date(date.toDateString() + ' ' + time).toISOString() : '');
+                            }}
+                            className="w-full border-0 focus-visible:ring-0"
+                            wrapperClassName="w-full"
+                          />
+                        </div>
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -658,15 +721,17 @@ const EventsPage = () => {
                     <FormItem>
                       <FormLabel>End Time</FormLabel>
                       <FormControl>
-                        <input
+                        <div className="border rounded-md p-2">
+                          <input
                             type="time"
                             value={field.value ? new Date(field.value).toISOString().substring(11, 16) : ''}
                             onChange={(e) => {
                               const date = field.value ? new Date(field.value).toDateString() : new Date().toDateString();
                               field.onChange(new Date(date + ' ' + e.target.value).toISOString());
                             }}
-                            className="input"
+                            className="w-full border-0 focus-visible:ring-0"
                           />
+                        </div>
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -678,7 +743,7 @@ const EventsPage = () => {
                 <Button variant="outline" type="button" onClick={() => setIsDialogOpen(false)} disabled={isLoading}>
                   Cancel
                 </Button>
-                <Button type="submit" disabled={isLoading}>
+                <Button type="submit" disabled={isLoading} className="bg-primary hover:bg-primary/90">
                   {isLoading ? 'Saving...' : editingEvent ? 'Save Changes' : 'Create Event'}
                 </Button>
               </DialogFooter>
