@@ -21,7 +21,7 @@ serve(async (req) => {
     const supabase = createClient(supabaseUrl, supabaseKey);
 
     const url = new URL(req.url);
-    const path = url.pathname.split('/').pop();
+    const contactId = url.pathname.split('/').pop();
     
     // GET all contacts
     if (req.method === 'GET') {
@@ -72,13 +72,13 @@ serve(async (req) => {
     }
     
     // DELETE - delete a contact by ID
-    else if (req.method === 'DELETE' && path) {
-      console.log("Deleting contact with ID:", path);
+    else if (req.method === 'DELETE' && contactId) {
+      console.log("Deleting contact with ID:", contactId);
       
       const { error } = await supabase
         .from('contacts')
         .delete()
-        .eq('id', path);
+        .eq('id', contactId);
       
       if (error) {
         console.error("Error deleting contact:", error);
@@ -92,9 +92,9 @@ serve(async (req) => {
     }
     
     // PUT - update a contact by ID
-    else if (req.method === 'PUT' && path) {
+    else if (req.method === 'PUT' && contactId) {
       const contactData = await req.json();
-      console.log("Updating contact with ID:", path, contactData);
+      console.log("Updating contact with ID:", contactId, contactData);
       
       // Process society_id for "All Societies" selection
       if (contactData.society_id === 'all_societies') {
@@ -104,7 +104,7 @@ serve(async (req) => {
       const { data, error } = await supabase
         .from('contacts')
         .update(contactData)
-        .eq('id', path)
+        .eq('id', contactId)
         .select();
       
       if (error) {

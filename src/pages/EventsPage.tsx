@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from 'react';
 import { Calendar, Plus, Clock, MapPin, Phone, Trash, Edit } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -64,6 +65,14 @@ const contactFormSchema = z.object({
   is_emergency: z.boolean().default(true),
 });
 
+// Extended Contact type with society data included
+interface ExtendedContact extends Contact {
+  society?: {
+    id: string;
+    name: string;
+  } | null;
+}
+
 const contactTypes = [
   'Emergency',
   'Security',
@@ -88,11 +97,11 @@ const EventsPage = () => {
   const [isDeleteContactDialogOpen, setIsDeleteContactDialogOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [events, setEvents] = useState<Event[]>([]);
-  const [contacts, setContacts] = useState<Contact[]>([]);
+  const [contacts, setContacts] = useState<ExtendedContact[]>([]);
   const [societies, setSocieties] = useState<{ id: string; name: string }[]>([]);
   const [editingEvent, setEditingEvent] = useState<Event | null>(null);
-  const [editingContact, setEditingContact] = useState<Contact | null>(null);
-  const [selectedContact, setSelectedContact] = useState<Contact | null>(null);
+  const [editingContact, setEditingContact] = useState<ExtendedContact | null>(null);
+  const [selectedContact, setSelectedContact] = useState<ExtendedContact | null>(null);
 
   // For date and time selection
   const [startDate, setStartDate] = useState<Date | null>(null);
@@ -371,7 +380,7 @@ const EventsPage = () => {
   };
 
   // Contact handling
-  const onEditContact = (contact: Contact) => {
+  const onEditContact = (contact: ExtendedContact) => {
     setEditingContact(contact);
     contactForm.reset({
       name: contact.name,
@@ -385,7 +394,7 @@ const EventsPage = () => {
     setIsContactDialogOpen(true);
   };
 
-  const onDeleteContact = (contact: Contact) => {
+  const onDeleteContact = (contact: ExtendedContact) => {
     setSelectedContact(contact);
     setIsDeleteContactDialogOpen(true);
   };
@@ -396,9 +405,9 @@ const EventsPage = () => {
     try {
       setIsLoading(true);
       
-      const response = await supabase.functions.invoke(`emergency-contacts`, {
+      const response = await supabase.functions.invoke('emergency-contacts', {
         method: 'DELETE',
-        path: selectedContact.id,
+        body: { id: selectedContact.id }
       });
       
       if (response.error) {
@@ -431,10 +440,9 @@ const EventsPage = () => {
       
       if (editingContact) {
         // Update existing contact
-        response = await supabase.functions.invoke(`emergency-contacts`, {
+        response = await supabase.functions.invoke('emergency-contacts', {
           method: 'PUT',
-          path: editingContact.id,
-          body: contactData,
+          body: { ...contactData, id: editingContact.id }
         });
         
         if (response.error) {
@@ -554,7 +562,7 @@ const EventsPage = () => {
     group.push(contact);
     groups[contact.type] = group;
     return groups;
-  }, {} as Record<string, Contact[]>);
+  }, {} as Record<string, ExtendedContact[]>);
 
   return (
     <PageLayout title={activeTab === "events" ? "Events" : "Contacts"} icon={<Calendar className="h-6 w-6" />}>
