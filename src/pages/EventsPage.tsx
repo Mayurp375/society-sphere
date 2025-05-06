@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { Calendar, Plus, Clock, MapPin } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -38,8 +37,11 @@ import {
 } from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
 import DatePicker from 'react-datepicker';
-import 'react-datepicker/dist/react-datepicker.css';
+import "react-datepicker/dist/react-datepicker.css";
+import { format } from 'date-fns';
 import { Card, CardContent } from '@/components/ui/card';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { cn } from '@/lib/utils';
 
 const formSchema = z.object({
   title: z.string().min(2, { message: "Title must be at least 2 characters" }),
@@ -653,11 +655,18 @@ const EventsPage = () => {
                           <DatePicker
                             selected={field.value ? new Date(field.value) : null}
                             onChange={(date: Date | null) => {
-                              const time = field.value ? new Date(field.value).toTimeString() : '00:00:00';
-                              field.onChange(date ? new Date(date.toDateString() + ' ' + time).toISOString() : '');
+                              // Preserve time if already set
+                              const currentTime = field.value 
+                                ? new Date(field.value).toTimeString().substring(0, 8) 
+                                : '00:00:00';
+                              field.onChange(date ? new Date(date.toDateString() + ' ' + currentTime).toISOString() : '');
                             }}
                             className="w-full border-0 focus-visible:ring-0"
                             wrapperClassName="w-full"
+                            showMonthDropdown
+                            showYearDropdown
+                            dropdownMode="select"
+                            dateFormat="dd MMM yyyy"
                           />
                         </div>
                       </FormControl>
@@ -675,10 +684,14 @@ const EventsPage = () => {
                         <div className="border rounded-md p-2">
                           <input
                             type="time"
-                            value={field.value ? new Date(field.value).toISOString().substring(11, 16) : ''}
+                            value={field.value ? new Date(field.value).toTimeString().substring(0, 5) : ''}
                             onChange={(e) => {
-                              const date = field.value ? new Date(field.value).toDateString() : new Date().toDateString();
-                              field.onChange(new Date(date + ' ' + e.target.value).toISOString());
+                              // Preserve date if already set
+                              const currentDate = field.value 
+                                ? new Date(field.value).toDateString() 
+                                : new Date().toDateString();
+                              const newDateTime = new Date(currentDate + ' ' + e.target.value + ':00');
+                              field.onChange(newDateTime.toISOString());
                             }}
                             className="w-full border-0 focus-visible:ring-0"
                           />
@@ -702,11 +715,18 @@ const EventsPage = () => {
                           <DatePicker
                             selected={field.value ? new Date(field.value) : null}
                             onChange={(date: Date | null) => {
-                              const time = field.value ? new Date(field.value).toTimeString() : '00:00:00';
-                              field.onChange(date ? new Date(date.toDateString() + ' ' + time).toISOString() : '');
+                              // Preserve time if already set
+                              const currentTime = field.value 
+                                ? new Date(field.value).toTimeString().substring(0, 8) 
+                                : '00:00:00';
+                              field.onChange(date ? new Date(date.toDateString() + ' ' + currentTime).toISOString() : '');
                             }}
                             className="w-full border-0 focus-visible:ring-0"
                             wrapperClassName="w-full"
+                            showMonthDropdown
+                            showYearDropdown
+                            dropdownMode="select" 
+                            dateFormat="dd MMM yyyy"
                           />
                         </div>
                       </FormControl>
@@ -724,10 +744,14 @@ const EventsPage = () => {
                         <div className="border rounded-md p-2">
                           <input
                             type="time"
-                            value={field.value ? new Date(field.value).toISOString().substring(11, 16) : ''}
+                            value={field.value ? new Date(field.value).toTimeString().substring(0, 5) : ''}
                             onChange={(e) => {
-                              const date = field.value ? new Date(field.value).toDateString() : new Date().toDateString();
-                              field.onChange(new Date(date + ' ' + e.target.value).toISOString());
+                              // Preserve date if already set
+                              const currentDate = field.value 
+                                ? new Date(field.value).toDateString() 
+                                : new Date().toDateString();
+                              const newDateTime = new Date(currentDate + ' ' + e.target.value + ':00');
+                              field.onChange(newDateTime.toISOString());
                             }}
                             className="w-full border-0 focus-visible:ring-0"
                           />
