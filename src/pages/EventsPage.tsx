@@ -36,6 +36,8 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
+import DatePicker from 'react-datepicker';
+import 'react-datepicker/dist/react-datepicker.css';
 
 const formSchema = z.object({
   title: z.string().min(2, { message: "Title must be at least 2 characters" }),
@@ -83,14 +85,14 @@ const EventsPage = () => {
           society:society_id(id, name),
           creator:created_by(id, name)
         `);
-      
+
       // Apply filtering based on user role and permissions
       if (user?.role === UserRole.ADMIN && user.branchId) {
         // Admin: Filter by branch ID (get all events from societies belonging to the branch)
         const { data: societyIds } = await getSocietiesTable()
           .select('id')
           .eq('branch_id', user.branchId);
-          
+
         if (societyIds && societyIds.length > 0) {
           query = query.in('society_id', societyIds.map(s => s.id));
         }
@@ -99,7 +101,7 @@ const EventsPage = () => {
         const { data: managedSocieties } = await getSocietiesTable()
           .select('id')
           .eq('manager_id', user?.id || '');
-          
+
         if (managedSocieties && managedSocieties.length > 0) {
           query = query.in('society_id', managedSocieties.map(s => s.id));
         } else {
@@ -115,11 +117,11 @@ const EventsPage = () => {
         // If not admin/manager/super admin and no society ID, only show events created by the user
         query = query.eq('created_by', user?.id || '');
       }
-      
+
       const { data, error } = await query;
-      
+
       if (error) throw error;
-      
+
       console.log('Fetched events:', data?.length || 0);
       setEvents(data || []);
     } catch (error: any) {
@@ -138,7 +140,7 @@ const EventsPage = () => {
           .select('id, name')
           .eq('id', user.societyId)
           .eq('status', 'active');
-        
+
         if (error) throw error;
         setSocieties(data || []);
       } else if (user?.role === UserRole.MANAGER) {
@@ -147,7 +149,7 @@ const EventsPage = () => {
           .select('id, name')
           .eq('manager_id', user.id)
           .eq('status', 'active');
-        
+
         if (error) throw error;
         setSocieties(data || []);
       } else if (user?.role === UserRole.ADMIN && user.branchId) {
@@ -156,7 +158,7 @@ const EventsPage = () => {
           .select('id, name')
           .eq('branch_id', user.branchId)
           .eq('status', 'active');
-        
+
         if (error) throw error;
         setSocieties(data || []);
       } else {
@@ -164,7 +166,7 @@ const EventsPage = () => {
         const { data, error } = await getSocietiesTable()
           .select('id, name')
           .eq('status', 'active');
-        
+
         if (error) throw error;
         setSocieties(data || []);
       }
@@ -280,7 +282,7 @@ const EventsPage = () => {
       { value: 'member', label: 'Regular Members' },
       { value: 'all', label: 'All Society Members' },
     ];
-    
+
     if (user?.role === UserRole.ADMIN) {
       return options;
     } else if (user?.role === UserRole.MANAGER) {
@@ -306,7 +308,7 @@ const EventsPage = () => {
           <p className="text-muted-foreground">
             View and manage events across all societies.
           </p>
-          
+
           {isAdminOrManagerOrSCT && (
             <Button onClick={() => setIsDialogOpen(true)}>
               <Plus className="h-4 w-4 mr-2" />
@@ -314,7 +316,7 @@ const EventsPage = () => {
             </Button>
           )}
         </div>
-        
+
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="bg-card rounded-lg border p-6">
             <h3 className="font-medium mb-2">Total Events</h3>
@@ -333,7 +335,7 @@ const EventsPage = () => {
             </div>
           </div>
         </div>
-        
+
         <div className="bg-card rounded-lg border p-6">
           <h3 className="font-medium mb-4">Upcoming Events</h3>
           {events.filter(event => isUpcoming(event.start_date)).length === 0 ? (
@@ -391,7 +393,7 @@ const EventsPage = () => {
             </div>
           )}
         </div>
-        
+
         <div className="bg-card rounded-lg border p-6">
           <h3 className="font-medium mb-4">Past Events</h3>
           {events.filter(event => !isUpcoming(event.start_date)).length === 0 ? (
@@ -408,7 +410,7 @@ const EventsPage = () => {
                     <th className="text-left py-2 font-medium">Date</th>
                     <th className="text-left py-2 font-medium">Location</th>
                     <th className="text-left py-2 font-medium">Status</th>
-                    {canEditEvents  && (
+                    {canEditEvents && (
                       <th className="text-left py-2 font-medium">Actions</th>
                     )}
                   </tr>
@@ -426,11 +428,10 @@ const EventsPage = () => {
                         <td className="py-3">{formatDate(event.start_date)}</td>
                         <td className="py-3">{event.location}</td>
                         <td className="py-3">
-                          <span className={`inline-block px-2 py-1 rounded-full text-xs ${
-                            event.status === 'completed' 
+                          <span className={`inline-block px-2 py-1 rounded-full text-xs ${event.status === 'completed'
                               ? 'bg-green-100 text-green-800'
                               : 'bg-amber-100 text-amber-800'
-                          }`}>
+                            }`}>
                             {event.status}
                           </span>
                         </td>
@@ -471,7 +472,7 @@ const EventsPage = () => {
               {editingEvent ? 'Update the event details.' : 'Schedule a new event for your community.'}
             </DialogDescription>
           </DialogHeader>
-          
+
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 py-4">
               <FormField
@@ -487,7 +488,7 @@ const EventsPage = () => {
                   </FormItem>
                 )}
               />
-              
+
               <FormField
                 control={form.control}
                 name="description"
@@ -501,7 +502,7 @@ const EventsPage = () => {
                   </FormItem>
                 )}
               />
-              
+
               <FormField
                 control={form.control}
                 name="society_id"
@@ -536,7 +537,7 @@ const EventsPage = () => {
                   </FormItem>
                 )}
               />
-              
+
               <FormField
                 control={form.control}
                 name="recipients"
@@ -572,7 +573,7 @@ const EventsPage = () => {
                   </FormItem>
                 )}
               />
-              
+
               <FormField
                 control={form.control}
                 name="location"
@@ -586,37 +587,93 @@ const EventsPage = () => {
                   </FormItem>
                 )}
               />
-              
+
               <div className="grid grid-cols-2 gap-4">
                 <FormField
                   control={form.control}
                   name="start_date"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Start Date & Time</FormLabel>
+                      <FormLabel>Start Date</FormLabel>
                       <FormControl>
-                        <Input {...field} type="datetime-local" />
+                        <DatePicker
+                          selected={field.value ? new Date(field.value) : null}
+                          onChange={(date: Date | null) => {
+                            const time = field.value ? new Date(field.value).toTimeString() : '00:00:00';
+                            field.onChange(date ? new Date(date.toDateString() + ' ' + time).toISOString() : '');
+                          }}
+                        />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
                   )}
                 />
-                
                 <FormField
                   control={form.control}
-                  name="end_date"
+                  name="start_date"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>End Date & Time</FormLabel>
+                      <FormLabel>Start Time</FormLabel>
                       <FormControl>
-                        <Input {...field} type="datetime-local" />
+                        <input
+                          type="time"
+                          value={field.value ? new Date(field.value).toISOString().substring(11, 16) : ''}
+                          onChange={(e) => {
+                            const date = field.value ? new Date(field.value).toDateString() : new Date().toDateString();
+                            field.onChange(new Date(date + ' ' + e.target.value).toISOString());
+                          }}
+                          className="input"
+                        />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
                   )}
                 />
               </div>
-              
+
+              <div className="grid grid-cols-2 gap-4">
+                <FormField
+                  control={form.control}
+                  name="end_date"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>End Date</FormLabel>
+                      <FormControl>
+                        <DatePicker
+                          selected={field.value ? new Date(field.value) : null}
+                          onChange={(date: Date | null) => {
+                            const time = field.value ? new Date(field.value).toTimeString() : '00:00:00';
+                            field.onChange(date ? new Date(date.toDateString() + ' ' + time).toISOString() : '');
+                          }}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="end_date"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>End Time</FormLabel>
+                      <FormControl>
+                        <input
+                            type="time"
+                            value={field.value ? new Date(field.value).toISOString().substring(11, 16) : ''}
+                            onChange={(e) => {
+                              const date = field.value ? new Date(field.value).toDateString() : new Date().toDateString();
+                              field.onChange(new Date(date + ' ' + e.target.value).toISOString());
+                            }}
+                            className="input"
+                          />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+
               <DialogFooter className="pt-4">
                 <Button variant="outline" type="button" onClick={() => setIsDialogOpen(false)} disabled={isLoading}>
                   Cancel
