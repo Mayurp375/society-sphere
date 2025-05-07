@@ -13,9 +13,9 @@ import { cn } from '@/lib/utils';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
 import { toast } from '@/hooks/use-toast';
-import { SocietyLedgerReport } from './SocietyLedgerReport';
-import { FlatOwnerLedgerReport } from './FlatOwnerLedgerReport';
-import { VendorLedgerReport } from './VendorLedgerReport';
+import SocietyLedgerReport from './SocietyLedgerReport';
+import FlatOwnerLedgerReport from './FlatOwnerLedgerReport';
+import VendorLedgerReport from './VendorLedgerReport';
 import { supabase } from '@/integrations/supabase/client';
 
 const LedgerReportSection = () => {
