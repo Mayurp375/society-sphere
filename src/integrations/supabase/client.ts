@@ -468,5 +468,67 @@ export const getTransactionsTable = () => {
   return supabase.from('transactions') as any;
 };
 
+// Utility function to handle emergency contacts
 export const getEmergencyContactsTable = () => supabase.from('emergency_contacts');
 
+// Helper function for creating an emergency contact
+export const createEmergencyContact = async (contactData: {
+  name: string;
+  phone: number;
+  contact_type: string;
+  designation?: string;
+  address?: string;
+  society_name?: string;
+  emergency_contact?: boolean;
+}) => {
+  try {
+    const { data, error } = await getEmergencyContactsTable()
+      .insert(contactData)
+      .select();
+    
+    if (error) throw error;
+    return { data, error: null };
+  } catch (error) {
+    console.error('Error creating emergency contact:', error);
+    return { data: null, error };
+  }
+};
+
+// Helper function for updating an emergency contact
+export const updateEmergencyContact = async (id: number, contactData: {
+  name?: string;
+  phone?: number;
+  contact_type?: string;
+  designation?: string;
+  address?: string;
+  society_name?: string;
+  emergency_contact?: boolean;
+}) => {
+  try {
+    const { data, error } = await getEmergencyContactsTable()
+      .update(contactData)
+      .eq('id', id)
+      .select();
+    
+    if (error) throw error;
+    return { data, error: null };
+  } catch (error) {
+    console.error('Error updating emergency contact:', error);
+    return { data: null, error };
+  }
+};
+
+// Helper function for deleting an emergency contact
+export const deleteEmergencyContact = async (id: number) => {
+  try {
+    const { error } = await getEmergencyContactsTable()
+      .delete()
+      .eq('id', id);
+    
+    if (error) throw error;
+    return { error: null };
+  } catch (error) {
+    console.error('Error deleting emergency contact:', error);
+    return { error };
+  }
+};

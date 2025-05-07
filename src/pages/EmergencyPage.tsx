@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from 'react';
 import { PhoneCall, User as UserIcon, Phone, Plus, Trash, Edit } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -26,7 +27,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
-import { supabase, getEmergencyContactsTable } from '@/integrations/supabase/client';
+import { supabase, createEmergencyContact, updateEmergencyContact, deleteEmergencyContact, getEmergencyContactsTable } from '@/integrations/supabase/client';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
   Select,
@@ -35,7 +36,19 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Contact } from '@/lib/database.types';
+
+// Interface for emergency contact to match the database schema
+interface EmergencyContact {
+  id: number;
+  created_at: string;
+  name: string | null;
+  phone: number | null;
+  emergency_contact: boolean | null;
+  society_name: string | null;
+  contact_type: string | null;
+  designation: string | null;
+  address: string | null;
+}
 
 // Form schema for contact creation
 const formSchema = z.object({
@@ -70,9 +83,9 @@ const EmergencyPage = () => {
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [contacts, setContacts] = useState<Contact[]>([]);
+  const [contacts, setContacts] = useState<EmergencyContact[]>([]);
   const [societies, setSocieties] = useState<any[]>([]);
-  const [selectedContact, setSelectedContact] = useState<Contact | null>(null);
+  const [selectedContact, setSelectedContact] = useState<EmergencyContact | null>(null);
 
   const isAdmin = user?.role === UserRole.ADMIN;
   const isMemberOrCommittee = [UserRole.MEMBER, UserRole.COMMITTEE].includes(user?.role as UserRole);
@@ -106,24 +119,13 @@ const EmergencyPage = () => {
   const fetchContacts = async () => {
     try {
       setIsLoading(true);
-
-      let query = getEmergencyContactsTable()
-        .select(`
-          id,
-          name,
-          phone,
-          contact_type,
-          designation,
-          address,
-          society_id,
-          society_name:society(name),
-          emergency_contact:is_emergency,
-          created_at
-        `);
-
+      
+      // Direct query to emergency_contacts table
+      let query = getEmergencyContactsTable().select('*');
+      
       // If user is a member or committee, only show contacts for their society
       if (isMemberOrCommittee && user?.societyId) {
-        query = query.or(`society_id.is.null,society_id.eq.${user.societyId}`);
+        query = query.eq('society_name', user.societyId);
       }
 
       const { data, error } = await query;
@@ -131,19 +133,7 @@ const EmergencyPage = () => {
       if (error) throw error;
 
       console.log('Fetched contacts:', data);
-      setContacts(
-        (data || []).map((item) => ({
-          id: item.id,
-          name: item.name,
-          phone: item.phone.toString(),
-          type: item.contact_type,
-          designation: item.designation,
-          address: item.address,
-          society: item.society_name,
-          is_emergency: item.emergency_contact,
-          created_at: item.created_at,
-        }))
-      );
+      setContacts(data || []);
     } catch (error: any) {
       console.error('Error fetching contacts:', error);
       toast.error('Failed to fetch contacts');
@@ -186,30 +176,25 @@ const EmergencyPage = () => {
       setIsLoading(true);
       console.log('Submitting contact values:', values);
       
-      // Handle "All Societies" selection appropriately
       const contactData = {
         name: values.name,
-        phone: Number(values.phone), // Convert phone to a number
-        type: values.type,
-        designation: values.designation || '',
-        address: values.address || '',
-        society_id: values.society_id === 'all_societies' ? null : values.society_id || null,
-        is_emergency: values.is_emergency,
-        created_by: user?.id,
+        phone: Number(values.phone),
+        contact_type: values.type,
+        designation: values.designation || null,
+        address: values.address || null,
+        society_name: values.society_id === 'all_societies' ? null : values.society_id || null,
+        emergency_contact: values.is_emergency,
       };
       
       console.log('Contact data to insert:', contactData);
       
-      const { data, error } = await getEmergencyContactsTable()
-        .insert(contactData)
-        .select();
+      const { error } = await createEmergencyContact(contactData);
       
       if (error) {
         console.error('Error details:', error);
         throw error;
       }
       
-      console.log('Contact added:', data);
       toast.success('Contact added successfully');
       form.reset();
       setIsDialogOpen(false);
@@ -222,21 +207,21 @@ const EmergencyPage = () => {
     }
   };
 
-  const handleEdit = (contact: Contact) => {
+  const handleEdit = (contact: EmergencyContact) => {
     setSelectedContact(contact);
     editForm.reset({
-      name: contact.name,
-      phone: contact.phone,
-      type: contact.type,
+      name: contact.name || '',
+      phone: contact.phone?.toString() || '',
+      type: contact.contact_type || '',
       designation: contact.designation || '',
       address: contact.address || '',
-      society_id: contact.society_id || '',
-      is_emergency: contact.is_emergency,
+      society_id: contact.society_name || '',
+      is_emergency: contact.emergency_contact || false,
     });
     setIsEditDialogOpen(true);
   };
 
-  const handleDelete = (contact: Contact) => {
+  const handleDelete = (contact: EmergencyContact) => {
     setSelectedContact(contact);
     setIsDeleteDialogOpen(true);
   };
@@ -251,17 +236,15 @@ const EmergencyPage = () => {
       
       const updateData = {
         name: values.name,
-        phone: values.phone,
-        type: values.type,
-        designation: values.designation || '',
-        address: values.address || '',
-        society_id: values.society_id === 'all_societies' ? null : values.society_id || null,
-        is_emergency: values.is_emergency,
+        phone: Number(values.phone),
+        contact_type: values.type,
+        designation: values.designation || null,
+        address: values.address || null,
+        society_name: values.society_id === 'all_societies' ? null : values.society_id || null,
+        emergency_contact: values.is_emergency,
       };
       
-      const { error } = await getEmergencyContactsTable()
-        .update({ ...updateData, phone: Number(updateData.phone) })
-        .eq('id', Number(selectedContact.id));
+      const { error } = await updateEmergencyContact(selectedContact.id, updateData);
       
       if (error) throw error;
       
@@ -283,9 +266,7 @@ const EmergencyPage = () => {
     try {
       setIsLoading(true);
       
-      const { error } = await getEmergencyContactsTable()
-        .delete()
-        .eq('id', Number(selectedContact.id));
+      const { error } = await deleteEmergencyContact(selectedContact.id);
       
       if (error) throw error;
       
@@ -302,11 +283,12 @@ const EmergencyPage = () => {
 
   // Group contacts by type
   const groupedContacts = contacts.reduce((groups, contact) => {
-    const group = groups[contact.type] || [];
+    const type = contact.contact_type || 'Other';
+    const group = groups[type] || [];
     group.push(contact);
-    groups[contact.type] = group;
+    groups[type] = group;
     return groups;
-  }, {} as Record<string, any[]>);
+  }, {} as Record<string, EmergencyContact[]>);
 
   return (
     <PageLayout title="Contacts" icon={<PhoneCall className="h-6 w-6" />}>
@@ -326,13 +308,13 @@ const EmergencyPage = () => {
           <div className="bg-card rounded-lg border p-6">
             <h3 className="font-medium mb-2">Emergency Contacts</h3>
             <div className="text-3xl font-bold text-red-500">
-              {contacts.filter(c => c.is_emergency).length}
+              {contacts.filter(c => c.emergency_contact).length}
             </div>
           </div>
           <div className="bg-card rounded-lg border p-6">
             <h3 className="font-medium mb-2">Service Contacts</h3>
             <div className="text-3xl font-bold text-blue-500">
-              {contacts.filter(c => !c.is_emergency).length}
+              {contacts.filter(c => !c.emergency_contact).length}
             </div>
           </div>
           <div className="bg-card rounded-lg border p-6">
@@ -354,13 +336,13 @@ const EmergencyPage = () => {
                   <div 
                     key={contact.id} 
                     className={`relative rounded-lg border p-4 hover:shadow-md transition-shadow ${
-                      contact.is_emergency ? 'border-red-200 bg-red-50' : 'border-blue-200 bg-blue-50'
+                      contact.emergency_contact ? 'border-red-200 bg-red-50' : 'border-blue-200 bg-blue-50'
                     }`}
                   >
                     <div className="flex items-start justify-between">
                       <div className="flex items-center">
                         <div className={`p-2 rounded-full ${
-                          contact.is_emergency ? 'bg-red-100 text-red-600' : 'bg-blue-100 text-blue-600'
+                          contact.emergency_contact ? 'bg-red-100 text-red-600' : 'bg-blue-100 text-blue-600'
                         }`}>
                           <UserIcon className="h-5 w-5" />
                         </div>
@@ -399,10 +381,10 @@ const EmergencyPage = () => {
                         </p>
                       )}
                       
-                      {contact.society && (
+                      {contact.society_name && (
                         <div className="mt-2">
                           <span className="inline-block px-2 py-1 text-xs bg-primary/10 text-primary rounded">
-                            {contact.society.name}
+                            {contact.society_name}
                           </span>
                         </div>
                       )}
@@ -753,7 +735,7 @@ const EmergencyPage = () => {
               <div className="mb-4">
                 <p><strong>Name:</strong> {selectedContact.name}</p>
                 <p><strong>Phone:</strong> {selectedContact.phone}</p>
-                <p><strong>Type:</strong> {selectedContact.type}</p>
+                <p><strong>Type:</strong> {selectedContact.contact_type}</p>
               </div>
             )}
             
