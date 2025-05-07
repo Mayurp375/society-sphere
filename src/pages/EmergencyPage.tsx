@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { PhoneCall, User as UserIcon, Phone, Plus, Trash, Edit, Search } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -27,7 +26,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
-import { supabase, createEmergencyContact, updateEmergencyContact, deleteEmergencyContact, getEmergencyContactsTable } from '@/integrations/supabase/client';
+import { supabase } from '@/integrations/supabase/client';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
   Select,
@@ -299,9 +298,11 @@ const EmergencyPage = () => {
     try {
       setIsLoading(true);
       
+      // Fix: Remove the path property and update to use the method parameter correctly
+      // The contactId should be passed as part of the body
       const response = await supabase.functions.invoke('emergency-contacts', {
         method: 'DELETE',
-        path: selectedContact.id.toString(),
+        body: { id: selectedContact.id }
       });
       
       if (response.error) throw response.error;
