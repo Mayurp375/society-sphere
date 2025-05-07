@@ -52,7 +52,11 @@ interface EmergencyContact {
   name: string | null;
   phone: number | null;
   emergency_contact: boolean | null;
-  society_name: string | null;
+  society_id: string | null;
+  society: {
+    id: string;
+    name: string;
+  } | null;
   contact_type: string | null;
   designation: string | null;
   address: string | null;
@@ -130,21 +134,14 @@ const EmergencyPage = () => {
     try {
       setIsLoading(true);
       
-      // Direct query to emergency_contacts table
-      let query = getEmergencyContactsTable().select('*');
+      // Use the edge function to fetch contacts
+      const { data, error } = await supabase.functions.invoke('emergency-contacts');
       
-      // If user is a member or committee, only show contacts for their society
-      if (isMemberOrCommittee && user?.societyId) {
-        query = query.eq('society_name', user.societyId);
-      }
-
-      const { data, error } = await query;
-
       if (error) throw error;
-
-      console.log('Fetched contacts:', data);
-      setContacts(data || []);
-      setFilteredContacts(data || []);
+      
+      console.log('Fetched contacts:', data?.contacts || []);
+      setContacts(data?.contacts || []);
+      setFilteredContacts(data?.contacts || []);
     } catch (error: any) {
       console.error('Error fetching contacts:', error);
       toast.error('Failed to fetch contacts');
@@ -168,7 +165,7 @@ const EmergencyPage = () => {
       
       if (error) throw error;
       
-      console.log('Fetched societies:', data);
+      console.log('Fetched societies:', data || []);
       setSocieties(data || []);
     } catch (error: any) {
       console.error('Error fetching societies:', error);
@@ -194,7 +191,8 @@ const EmergencyPage = () => {
       (contact.name && contact.name.toLowerCase().includes(lowercaseQuery)) || 
       (contact.designation && contact.designation.toLowerCase().includes(lowercaseQuery)) ||
       (contact.contact_type && contact.contact_type.toLowerCase().includes(lowercaseQuery)) ||
-      (contact.phone && contact.phone.toString().includes(lowercaseQuery))
+      (contact.phone && contact.phone.toString().includes(lowercaseQuery)) ||
+      (contact.society && contact.society.name && contact.society.name.toLowerCase().includes(lowercaseQuery))
     );
     
     setFilteredContacts(filtered);
@@ -211,17 +209,20 @@ const EmergencyPage = () => {
         contact_type: values.type,
         designation: values.designation || null,
         address: values.address || null,
-        society_name: values.society_id === 'all_societies' ? null : values.society_id || null,
-        emergency_contact: values.is_emergency,
+        society_id: values.society_id === 'all_societies' ? null : values.society_id || null,
+        is_emergency: values.is_emergency,
       };
       
       console.log('Contact data to insert:', contactData);
       
-      const { error } = await createEmergencyContact(contactData);
+      const response = await supabase.functions.invoke('emergency-contacts', {
+        body: contactData,
+        method: 'POST',
+      });
       
-      if (error) {
-        console.error('Error details:', error);
-        throw error;
+      if (response.error) {
+        console.error('Error details:', response.error);
+        throw response.error;
       }
       
       toast.success('Contact added successfully');
@@ -244,7 +245,7 @@ const EmergencyPage = () => {
       type: contact.contact_type || '',
       designation: contact.designation || '',
       address: contact.address || '',
-      society_id: contact.society_name || '',
+      society_id: contact.society_id || '',
       is_emergency: contact.emergency_contact || false,
     });
     setIsEditDialogOpen(true);
@@ -269,13 +270,16 @@ const EmergencyPage = () => {
         contact_type: values.type,
         designation: values.designation || null,
         address: values.address || null,
-        society_name: values.society_id === 'all_societies' ? null : values.society_id || null,
-        emergency_contact: values.is_emergency,
+        society_id: values.society_id === 'all_societies' ? null : values.society_id || null,
+        is_emergency: values.is_emergency,
       };
       
-      const { error } = await updateEmergencyContact(selectedContact.id, updateData);
+      const response = await supabase.functions.invoke('emergency-contacts', {
+        body: { ...updateData, id: selectedContact.id },
+        method: 'PUT',
+      });
       
-      if (error) throw error;
+      if (response.error) throw response.error;
       
       toast.success('Contact updated successfully');
       editForm.reset();
@@ -295,9 +299,12 @@ const EmergencyPage = () => {
     try {
       setIsLoading(true);
       
-      const { error } = await deleteEmergencyContact(selectedContact.id);
+      const response = await supabase.functions.invoke('emergency-contacts', {
+        method: 'DELETE',
+        path: selectedContact.id.toString(),
+      });
       
-      if (error) throw error;
+      if (response.error) throw response.error;
       
       toast.success('Contact deleted successfully');
       setIsDeleteDialogOpen(false);
@@ -347,7 +354,7 @@ const EmergencyPage = () => {
           <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
           <Input
             type="text"
-            placeholder="Search contacts by name, type, or phone number..."
+            placeholder="Search contacts by name, type, society, or phone number..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="pl-10"
@@ -394,8 +401,8 @@ const EmergencyPage = () => {
                       </a>
                     </TableCell>
                     <TableCell>
-                      {contact.society_name ? (
-                        <span className="text-sm">{contact.society_name}</span>
+                      {contact.society ? (
+                        <span className="text-sm">{contact.society.name}</span>
                       ) : (
                         <span className="text-sm text-muted-foreground">All Societies</span>
                       )}
