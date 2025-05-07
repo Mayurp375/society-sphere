@@ -367,7 +367,7 @@ const EmergencyPage = () => {
                   <TableHead>Type</TableHead>
                   <TableHead>Phone</TableHead>
                   <TableHead>Society</TableHead>
-                  <TableHead>Status</TableHead>
+                  <TableHead>Contact Type</TableHead>
                   {isAdmin && <TableHead>Actions</TableHead>}
                 </TableRow>
               </TableHeader>
