@@ -1,6 +1,6 @@
 
 import { useState, useEffect } from 'react';
-import { PhoneCall, User as UserIcon, Phone, Plus, Trash, Edit } from 'lucide-react';
+import { PhoneCall, User as UserIcon, Phone, Plus, Trash, Edit, Search } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/lib/types';
 import PageLayout from '@/components/layout/PageLayout';
@@ -36,6 +36,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 
 // Interface for emergency contact to match the database schema
 interface EmergencyContact {
@@ -84,6 +92,8 @@ const EmergencyPage = () => {
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [contacts, setContacts] = useState<EmergencyContact[]>([]);
+  const [filteredContacts, setFilteredContacts] = useState<EmergencyContact[]>([]);
+  const [searchQuery, setSearchQuery] = useState('');
   const [societies, setSocieties] = useState<any[]>([]);
   const [selectedContact, setSelectedContact] = useState<EmergencyContact | null>(null);
 
@@ -134,6 +144,7 @@ const EmergencyPage = () => {
 
       console.log('Fetched contacts:', data);
       setContacts(data || []);
+      setFilteredContacts(data || []);
     } catch (error: any) {
       console.error('Error fetching contacts:', error);
       toast.error('Failed to fetch contacts');
@@ -170,6 +181,24 @@ const EmergencyPage = () => {
       fetchSocieties();
     }
   }, [isAdmin, isMemberOrCommittee, user]);
+
+  useEffect(() => {
+    // Filter contacts based on search query
+    if (!searchQuery) {
+      setFilteredContacts(contacts);
+      return;
+    }
+    
+    const lowercaseQuery = searchQuery.toLowerCase();
+    const filtered = contacts.filter(contact => 
+      (contact.name && contact.name.toLowerCase().includes(lowercaseQuery)) || 
+      (contact.designation && contact.designation.toLowerCase().includes(lowercaseQuery)) ||
+      (contact.contact_type && contact.contact_type.toLowerCase().includes(lowercaseQuery)) ||
+      (contact.phone && contact.phone.toString().includes(lowercaseQuery))
+    );
+    
+    setFilteredContacts(filtered);
+  }, [searchQuery, contacts]);
 
   const onSubmit = async (values: z.infer<typeof formSchema>) => {
     try {
@@ -281,21 +310,12 @@ const EmergencyPage = () => {
     }
   };
 
-  // Group contacts by type
-  const groupedContacts = contacts.reduce((groups, contact) => {
-    const type = contact.contact_type || 'Other';
-    const group = groups[type] || [];
-    group.push(contact);
-    groups[type] = group;
-    return groups;
-  }, {} as Record<string, EmergencyContact[]>);
-
   return (
-    <PageLayout title="Contacts" icon={<PhoneCall className="h-6 w-6" />}>
+    <PageLayout title="Emergency Contacts" icon={<PhoneCall className="h-6 w-6" />}>
       <div className="space-y-6">
         <div className="flex justify-between items-center">
           <p className="text-muted-foreground">
-            Important contacts for your society and community.
+            Important emergency and service contacts for your society.
           </p>
           
           <Button onClick={() => setIsDialogOpen(true)}>
@@ -323,38 +343,76 @@ const EmergencyPage = () => {
           </div>
         </div>
         
-        {Object.keys(groupedContacts).length === 0 ? (
+        <div className="relative mb-4">
+          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
+          <Input
+            type="text"
+            placeholder="Search contacts by name, type, or phone number..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="pl-10"
+          />
+        </div>
+        
+        {filteredContacts.length === 0 ? (
           <div className="bg-card rounded-lg border p-8 text-center">
             <p className="text-muted-foreground">No contacts found. Add contacts to get started.</p>
           </div>
         ) : (
-          Object.keys(groupedContacts).map((type) => (
-            <div key={type} className="bg-card rounded-lg border p-6">
-              <h3 className="font-medium mb-4">{type} Contacts</h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {groupedContacts[type].map((contact) => (
-                  <div 
-                    key={contact.id} 
-                    className={`relative rounded-lg border p-4 hover:shadow-md transition-shadow ${
-                      contact.emergency_contact ? 'border-red-200 bg-red-50' : 'border-blue-200 bg-blue-50'
-                    }`}
-                  >
-                    <div className="flex items-start justify-between">
-                      <div className="flex items-center">
-                        <div className={`p-2 rounded-full ${
-                          contact.emergency_contact ? 'bg-red-100 text-red-600' : 'bg-blue-100 text-blue-600'
-                        }`}>
-                          <UserIcon className="h-5 w-5" />
-                        </div>
-                        <div className="ml-3">
-                          <h4 className="font-medium text-base">{contact.name}</h4>
-                          {contact.designation && (
-                            <p className="text-sm text-muted-foreground">{contact.designation}</p>
-                          )}
-                        </div>
-                      </div>
-                      
-                      {isAdmin && (
+          <div className="rounded-lg border">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Name / Designation</TableHead>
+                  <TableHead>Type</TableHead>
+                  <TableHead>Phone</TableHead>
+                  <TableHead>Society</TableHead>
+                  <TableHead>Status</TableHead>
+                  {isAdmin && <TableHead>Actions</TableHead>}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filteredContacts.map((contact) => (
+                  <TableRow key={contact.id}>
+                    <TableCell>
+                      <div className="font-medium">{contact.name}</div>
+                      {contact.designation && (
+                        <div className="text-sm text-muted-foreground">{contact.designation}</div>
+                      )}
+                      {contact.address && (
+                        <div className="text-xs text-muted-foreground truncate max-w-[200px]">{contact.address}</div>
+                      )}
+                    </TableCell>
+                    <TableCell>{contact.contact_type}</TableCell>
+                    <TableCell>
+                      <a 
+                        href={`tel:${contact.phone}`} 
+                        className="flex items-center text-primary hover:underline"
+                      >
+                        <Phone className="h-3 w-3 mr-1" />
+                        {contact.phone}
+                      </a>
+                    </TableCell>
+                    <TableCell>
+                      {contact.society_name ? (
+                        <span className="text-sm">{contact.society_name}</span>
+                      ) : (
+                        <span className="text-sm text-muted-foreground">All Societies</span>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      {contact.emergency_contact ? (
+                        <span className="inline-flex items-center px-2 py-1 text-xs font-medium bg-red-100 text-red-800 rounded-md">
+                          Emergency
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center px-2 py-1 text-xs font-medium bg-blue-100 text-blue-800 rounded-md">
+                          Service
+                        </span>
+                      )}
+                    </TableCell>
+                    {isAdmin && (
+                      <TableCell>
                         <div className="flex space-x-1">
                           <Button variant="ghost" size="sm" onClick={() => handleEdit(contact)}>
                             <Edit className="h-4 w-4" />
@@ -363,37 +421,13 @@ const EmergencyPage = () => {
                             <Trash className="h-4 w-4" />
                           </Button>
                         </div>
-                      )}
-                    </div>
-                    
-                    <div className="mt-3 pt-3 border-t">
-                      <a 
-                        href={`tel:${contact.phone}`} 
-                        className="flex items-center text-primary hover:underline"
-                      >
-                        <Phone className="h-4 w-4 mr-2" />
-                        {contact.phone}
-                      </a>
-                      
-                      {contact.address && (
-                        <p className="text-sm text-muted-foreground mt-1 truncate">
-                          {contact.address}
-                        </p>
-                      )}
-                      
-                      {contact.society_name && (
-                        <div className="mt-2">
-                          <span className="inline-block px-2 py-1 text-xs bg-primary/10 text-primary rounded">
-                            {contact.society_name}
-                          </span>
-                        </div>
-                      )}
-                    </div>
-                  </div>
+                      </TableCell>
+                    )}
+                  </TableRow>
                 ))}
-              </div>
-            </div>
-          ))
+              </TableBody>
+            </Table>
+          </div>
         )}
       </div>
 
