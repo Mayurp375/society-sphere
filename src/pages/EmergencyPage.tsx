@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from 'react';
 import { PhoneCall, User as UserIcon, Phone, Plus, Trash, Edit, Search } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -26,7 +27,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
-import { supabase } from '@/integrations/supabase/client';
+import { supabase, createEmergencyContact, updateEmergencyContact, deleteEmergencyContact, getEmergencyContactsTable } from '@/integrations/supabase/client';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
   Select,
@@ -51,11 +52,7 @@ interface EmergencyContact {
   name: string | null;
   phone: number | null;
   emergency_contact: boolean | null;
-  society_id: string | null;
-  society: {
-    id: string;
-    name: string;
-  } | null;
+  society_name: string | null;
   contact_type: string | null;
   designation: string | null;
   address: string | null;
@@ -133,14 +130,21 @@ const EmergencyPage = () => {
     try {
       setIsLoading(true);
       
-      // Use the edge function to fetch contacts
-      const { data, error } = await supabase.functions.invoke('emergency-contacts');
+      // Direct query to emergency_contacts table
+      let query = getEmergencyContactsTable().select('*');
       
+      // If user is a member or committee, only show contacts for their society
+      if (isMemberOrCommittee && user?.societyId) {
+        query = query.eq('society_name', user.societyId);
+      }
+
+      const { data, error } = await query;
+
       if (error) throw error;
-      
-      console.log('Fetched contacts:', data?.contacts || []);
-      setContacts(data?.contacts || []);
-      setFilteredContacts(data?.contacts || []);
+
+      console.log('Fetched contacts:', data);
+      setContacts(data || []);
+      setFilteredContacts(data || []);
     } catch (error: any) {
       console.error('Error fetching contacts:', error);
       toast.error('Failed to fetch contacts');
@@ -164,7 +168,7 @@ const EmergencyPage = () => {
       
       if (error) throw error;
       
-      console.log('Fetched societies:', data || []);
+      console.log('Fetched societies:', data);
       setSocieties(data || []);
     } catch (error: any) {
       console.error('Error fetching societies:', error);
@@ -190,8 +194,7 @@ const EmergencyPage = () => {
       (contact.name && contact.name.toLowerCase().includes(lowercaseQuery)) || 
       (contact.designation && contact.designation.toLowerCase().includes(lowercaseQuery)) ||
       (contact.contact_type && contact.contact_type.toLowerCase().includes(lowercaseQuery)) ||
-      (contact.phone && contact.phone.toString().includes(lowercaseQuery)) ||
-      (contact.society && contact.society.name && contact.society.name.toLowerCase().includes(lowercaseQuery))
+      (contact.phone && contact.phone.toString().includes(lowercaseQuery))
     );
     
     setFilteredContacts(filtered);
@@ -208,20 +211,17 @@ const EmergencyPage = () => {
         contact_type: values.type,
         designation: values.designation || null,
         address: values.address || null,
-        society_id: values.society_id === 'all_societies' ? null : values.society_id || null,
-        is_emergency: values.is_emergency,
+        society_name: values.society_id === 'all_societies' ? null : values.society_id || null,
+        emergency_contact: values.is_emergency,
       };
       
       console.log('Contact data to insert:', contactData);
       
-      const response = await supabase.functions.invoke('emergency-contacts', {
-        body: contactData,
-        method: 'POST',
-      });
+      const { error } = await createEmergencyContact(contactData);
       
-      if (response.error) {
-        console.error('Error details:', response.error);
-        throw response.error;
+      if (error) {
+        console.error('Error details:', error);
+        throw error;
       }
       
       toast.success('Contact added successfully');
@@ -244,7 +244,7 @@ const EmergencyPage = () => {
       type: contact.contact_type || '',
       designation: contact.designation || '',
       address: contact.address || '',
-      society_id: contact.society_id || '',
+      society_id: contact.society_name || '',
       is_emergency: contact.emergency_contact || false,
     });
     setIsEditDialogOpen(true);
@@ -269,16 +269,13 @@ const EmergencyPage = () => {
         contact_type: values.type,
         designation: values.designation || null,
         address: values.address || null,
-        society_id: values.society_id === 'all_societies' ? null : values.society_id || null,
-        is_emergency: values.is_emergency,
+        society_name: values.society_id === 'all_societies' ? null : values.society_id || null,
+        emergency_contact: values.is_emergency,
       };
       
-      const response = await supabase.functions.invoke('emergency-contacts', {
-        body: { ...updateData, id: selectedContact.id },
-        method: 'PUT',
-      });
+      const { error } = await updateEmergencyContact(selectedContact.id, updateData);
       
-      if (response.error) throw response.error;
+      if (error) throw error;
       
       toast.success('Contact updated successfully');
       editForm.reset();
@@ -298,14 +295,9 @@ const EmergencyPage = () => {
     try {
       setIsLoading(true);
       
-      // Fix: Remove the path property and update to use the method parameter correctly
-      // The contactId should be passed as part of the body
-      const response = await supabase.functions.invoke('emergency-contacts', {
-        method: 'DELETE',
-        body: { id: selectedContact.id }
-      });
+      const { error } = await deleteEmergencyContact(selectedContact.id);
       
-      if (response.error) throw response.error;
+      if (error) throw error;
       
       toast.success('Contact deleted successfully');
       setIsDeleteDialogOpen(false);
@@ -355,7 +347,7 @@ const EmergencyPage = () => {
           <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
           <Input
             type="text"
-            placeholder="Search contacts by name, type, society, or phone number..."
+            placeholder="Search contacts by name, type, or phone number..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="pl-10"
@@ -402,8 +394,8 @@ const EmergencyPage = () => {
                       </a>
                     </TableCell>
                     <TableCell>
-                      {contact.society ? (
-                        <span className="text-sm">{contact.society.name}</span>
+                      {contact.society_name ? (
+                        <span className="text-sm">{contact.society_name}</span>
                       ) : (
                         <span className="text-sm text-muted-foreground">All Societies</span>
                       )}
