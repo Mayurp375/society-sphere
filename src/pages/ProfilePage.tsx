@@ -207,18 +207,18 @@ const ProfilePage = () => {
               <h3 className="font-medium text-lg">{profileData.name}</h3>
               <p className="text-sm text-muted-foreground">{user?.role}</p>
 
-              {(user?.societyId || user?.branchId) && (
+              {/* {(user?.societyId || user?.branchId) && (
                 <div className="mt-2 px-3 py-1 bg-primary/10 text-primary text-xs rounded-full">
                   {user?.societyId ? `Society: ${profileData.societyName}` : ''}
                   {user?.branchId ? `Branch: ${profileData.branchName}` : ''}
                 </div>
-              )}
+              )} */}
 
-              {user?.memberType && (
+              {/* {user?.memberType && (
                 <div className="mt-2 px-3 py-1 bg-green-100 text-green-800 text-xs rounded-full">
                   Member Type: {profileData.memberType}
                 </div>
-              )}
+              )} */}
 
               <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
                 <DialogTrigger asChild>
@@ -313,8 +313,8 @@ const ProfilePage = () => {
                   </div>
                   {user?.branchId && (
                     <div>
-                      <p className="text-sm text-muted-foreground">Branch</p>
-                      <p>{isLoading ? 'Loading...' : profileData.branchName}</p>
+                      <p className="text-sm text-muted-foreground">Society</p>
+                      <p>{isLoading ? 'Loading...' : profileData.societyName}</p>
                     </div>
                   )}
                 </div>
