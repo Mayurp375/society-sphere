@@ -1,250 +1,182 @@
 
-import React, { useEffect, useState } from 'react';
-import { supabase } from '@/integrations/supabase/client';
+import React, { useState, useEffect } from 'react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Card } from '@/components/ui/card';
-import { Download, Loader2 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { format, parseISO } from 'date-fns';
+import { IndianRupee } from 'lucide-react';
+import CsvExporter from '@/components/data/CsvExporter';
+import { financeService } from '@/services/financeService';
 import { toast } from '@/hooks/use-toast';
-import * as XLSX from 'xlsx';
-import { saveAs } from 'file-saver';
 
 interface VendorLedgerReportProps {
   societyId: string;
   vendorName: string;
   startDate: string;
   endDate: string;
-  refreshKey: number;
+  refreshKey?: number;
 }
 
-export const VendorLedgerReport: React.FC<VendorLedgerReportProps> = ({
-  societyId,
-  vendorName,
-  startDate,
-  endDate,
-  refreshKey
-}) => {
-  const [transactions, setTransactions] = useState<any[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [societyName, setSocietyName] = useState<string>('');
+interface TransactionWithBalance {
+  id: string;
+  transaction_date: string;
+  type: 'income' | 'expense';
+  description: string;
+  category: string;
+  payment_method: string | null;
+  reference_number: string | null;
+  amount: number;
+  balance: number;
+  metadata?: Record<string, any>;
+}
 
-  // Fetch society name
+// Define the export format
+interface ExportDataFormat {
+  'Date': string;
+  'Description': string;
+  'Category': string;
+  'Payment Method': string;
+  'Reference': string;
+  'Amount': number;
+  'Balance': number;
+}
+
+const VendorLedgerReport = ({ societyId, vendorName, startDate, endDate, refreshKey = 0 }: VendorLedgerReportProps) => {
+  const [isLoading, setIsLoading] = useState(true);
+  const [transactions, setTransactions] = useState<TransactionWithBalance[]>([]);
+  const [totalExpense, setTotalExpense] = useState(0);
+  
   useEffect(() => {
-    const fetchSocietyName = async () => {
+    if (!societyId || !vendorName || !startDate || !endDate) return;
+    
+    const fetchLedgerData = async () => {
+      setIsLoading(true);
       try {
-        const { data, error } = await supabase
-          .from('societies')
-          .select('name')
-          .eq('id', societyId)
-          .single();
-          
-        if (error) throw error;
-        
-        if (data) {
-          setSocietyName(data.name);
-        }
-      } catch (error) {
-        console.error('Error fetching society name:', error);
-      }
-    };
-
-    fetchSocietyName();
-  }, [societyId]);
-
-  // Fetch vendor transactions
-  useEffect(() => {
-    const fetchTransactions = async () => {
-      try {
-        setLoading(true);
-        
-        // Get expense transactions where metadata.vendor_name = vendorName
-        const { data, error } = await supabase
-          .from('transactions')
-          .select('*')
-          .eq('society_id', societyId)
-          .eq('type', 'expense') // Typically vendors are associated with expenses
-          .gte('transaction_date', startDate)
-          .lte('transaction_date', endDate)
-          .filter('metadata->vendor_name', 'eq', vendorName);
-          
-        if (error) throw error;
-        
-        // Sort by date
-        const sortedTransactions = (data || []).sort((a, b) => 
-          new Date(a.transaction_date).getTime() - new Date(b.transaction_date).getTime()
+        const data = await financeService.getVendorLedger(
+          societyId,
+          vendorName,
+          startDate,
+          endDate
         );
         
-        setTransactions(sortedTransactions);
+        setTransactions(data);
+        
+        // Calculate total expense
+        let expenseTotal = 0;
+        
+        data.forEach((transaction: TransactionWithBalance) => {
+          expenseTotal += transaction.amount;
+        });
+        
+        setTotalExpense(expenseTotal);
       } catch (error) {
-        console.error('Error fetching vendor transactions:', error);
+        console.error('Error fetching vendor ledger data:', error);
         toast({
           variant: "destructive",
           title: "Error",
-          description: "Failed to load vendor transactions",
+          description: "Failed to load vendor ledger data",
         });
       } finally {
-        setLoading(false);
+        setIsLoading(false);
       }
     };
     
-    fetchTransactions();
+    fetchLedgerData();
   }, [societyId, vendorName, startDate, endDate, refreshKey]);
-
-  // Calculate running balance
-  const transactionsWithBalance = transactions.reduce<any[]>((acc, transaction) => {
-    const previousBalance = acc.length > 0 ? acc[acc.length - 1].runningBalance : 0;
-    // For vendors, expenses are payments to them
-    const newBalance = previousBalance + parseFloat(transaction.amount);
-    
-    acc.push({
-      ...transaction,
-      runningBalance: newBalance
-    });
-    
-    return acc;
-  }, []);
-
-  // Download as Excel
-  const handleDownload = () => {
-    try {
-      // Format data for export
-      const exportData = transactionsWithBalance.map(t => ({
-        'Date': format(parseISO(t.transaction_date), 'dd/MM/yyyy'),
-        'Description': t.description,
-        'Category': t.category,
-        'Payment Method': t.payment_method || '-',
-        'Reference': t.reference_number || '-',
-        'Amount': t.amount,
-        'Running Total': t.runningBalance
-      }));
-
-      // Create workbook
-      const wb = XLSX.utils.book_new();
-      const ws = XLSX.utils.json_to_sheet(exportData);
-      
-      // Add title rows
-      XLSX.utils.sheet_add_aoa(ws, [
-        [`Vendor Ledger: ${vendorName}`],
-        [`Society: ${societyName}`],
-        [`Period: ${format(parseISO(startDate), 'dd/MM/yyyy')} to ${format(parseISO(endDate), 'dd/MM/yyyy')}`],
-        [''] // empty row
-      ], { origin: 'A1' });
-      
-      // Set column widths
-      const wscols = [
-        { wch: 12 }, // Date
-        { wch: 30 }, // Description
-        { wch: 15 }, // Category
-        { wch: 15 }, // Payment Method
-        { wch: 15 }, // Reference
-        { wch: 10 }, // Amount
-        { wch: 12 }, // Running Total
-      ];
-      ws['!cols'] = wscols;
-
-      XLSX.utils.book_append_sheet(wb, ws, 'Vendor Ledger');
-      
-      // Generate Excel file and save
-      const excelBuffer = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
-      const fileData = new Blob([excelBuffer], { type: 'application/octet-stream' });
-      saveAs(fileData, `Vendor_Ledger_${vendorName.replace(/\s+/g, '_')}_${startDate}_to_${endDate}.xlsx`);
-      
-      toast({
-        title: "Success",
-        description: "Report downloaded successfully",
-      });
-    } catch (error) {
-      console.error('Error downloading report:', error);
-      toast({
-        variant: "destructive",
-        title: "Error",
-        description: "Failed to download report",
-      });
-    }
+  
+  // Prepare data for CSV export
+  const prepareExportData = (): ExportDataFormat[] => {
+    return transactions.map(transaction => ({
+      'Date': new Date(transaction.transaction_date).toLocaleDateString(),
+      'Description': transaction.description,
+      'Category': transaction.category,
+      'Payment Method': transaction.payment_method || '-',
+      'Reference': transaction.reference_number || '-',
+      'Amount': transaction.amount,
+      'Balance': transaction.balance
+    }));
   };
 
-  // Calculate total amount paid to vendor
-  const totalPaid = transactions.reduce((sum, t) => sum + parseFloat(t.amount), 0);
-
   return (
-    <Card className="p-4">
-      <div className="flex items-center justify-between mb-4">
-        <div>
-          <h3 className="text-lg font-medium">Vendor Ledger: {vendorName}</h3>
-          <p className="text-muted-foreground text-sm">
-            Society: {societyName}
-          </p>
-          <p className="text-muted-foreground text-sm">
-            Period: {format(parseISO(startDate), 'dd MMM yyyy')} to {format(parseISO(endDate), 'dd MMM yyyy')}
-          </p>
-        </div>
-        
-        <Button 
-          variant="outline" 
-          size="sm" 
-          onClick={handleDownload}
-          disabled={loading || transactions.length === 0}
-        >
-          <Download className="mr-2 h-4 w-4" />
-          Export
-        </Button>
+    <div className="space-y-4">
+      <div className="flex justify-between mb-4">
+        <h3 className="font-medium">Vendor: {vendorName}</h3>
+        <CsvExporter
+          data={transactions}
+          filename={`vendor_${vendorName.replace(/\s+/g, '_').toLowerCase()}_ledger_report`}
+          buttonText="Export Report"
+          onBeforeExport={prepareExportData}
+          disabled={isLoading || transactions.length === 0}
+        />
       </div>
       
-      {loading ? (
-        <div className="flex items-center justify-center py-8">
-          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-        </div>
-      ) : transactions.length === 0 ? (
-        <div className="text-center py-8 text-muted-foreground">
-          No transactions found for this vendor in the selected period.
-        </div>
-      ) : (
-        <>
-          <div className="rounded-md border mb-4">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Date</TableHead>
-                  <TableHead>Description</TableHead>
-                  <TableHead>Category</TableHead>
-                  <TableHead>Payment Method</TableHead>
-                  <TableHead className="text-right">Amount</TableHead>
-                  <TableHead className="text-right">Running Total</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {transactionsWithBalance.map((transaction) => (
-                  <TableRow key={transaction.id}>
-                    <TableCell>
-                      {format(parseISO(transaction.transaction_date), 'dd/MM/yyyy')}
-                    </TableCell>
-                    <TableCell>{transaction.description}</TableCell>
-                    <TableCell>{transaction.category}</TableCell>
-                    <TableCell>{transaction.payment_method || '-'}</TableCell>
-                    <TableCell className="text-right">
-                      ₹{parseFloat(transaction.amount).toFixed(2)}
-                    </TableCell>
-                    <TableCell className="text-right font-medium">
-                      ₹{transaction.runningBalance.toFixed(2)}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-          
-          {/* Summary */}
-          <div className="flex justify-end mt-4">
-            <div className="w-60 border rounded-md p-4 bg-muted/30">
-              <div className="flex justify-between">
-                <span className="font-medium">Total Paid to Vendor:</span>
-                <span className="font-medium">₹{totalPaid.toFixed(2)}</span>
-              </div>
+      <Card className="p-4 mb-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <p className="text-sm text-muted-foreground">Total Payments to Vendor</p>
+            <div className="flex items-center text-xl font-medium text-destructive">
+              <IndianRupee className="h-5 w-5" />
+              {totalExpense.toFixed(2)}
             </div>
           </div>
-        </>
+          
+          <div>
+            <p className="text-sm text-muted-foreground">Number of Transactions</p>
+            <div className="text-xl font-medium">
+              {transactions.length}
+            </div>
+          </div>
+        </div>
+      </Card>
+      
+      {isLoading ? (
+        <div className="flex justify-center items-center h-40">
+          <div className="h-10 w-10 rounded-full border-2 border-primary border-t-transparent animate-spin" />
+        </div>
+      ) : transactions.length === 0 ? (
+        <div className="text-center p-8 text-muted-foreground">
+          No transactions available for this vendor in the selected period.
+        </div>
+      ) : (
+        <div className="border rounded-md overflow-x-auto">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Date</TableHead>
+                <TableHead>Description</TableHead>
+                <TableHead>Category</TableHead>
+                <TableHead>Payment Method</TableHead>
+                <TableHead>Reference</TableHead>
+                <TableHead className="text-right">Amount</TableHead>
+                <TableHead className="text-right">Balance</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {transactions.map((transaction) => (
+                <TableRow key={transaction.id}>
+                  <TableCell>{new Date(transaction.transaction_date).toLocaleDateString()}</TableCell>
+                  <TableCell>{transaction.description}</TableCell>
+                  <TableCell>{transaction.category}</TableCell>
+                  <TableCell>{transaction.payment_method || '-'}</TableCell>
+                  <TableCell>{transaction.reference_number || '-'}</TableCell>
+                  <TableCell className="text-right">
+                    <div className="flex items-center justify-end text-destructive">
+                      <IndianRupee className="h-4 w-4 mr-1" />
+                      {transaction.amount.toFixed(2)}
+                    </div>
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <div className="flex items-center justify-end text-destructive">
+                      <IndianRupee className="h-4 w-4 mr-1" />
+                      {Math.abs(transaction.balance).toFixed(2)}
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
       )}
-    </Card>
+    </div>
   );
 };
+
+export default VendorLedgerReport;

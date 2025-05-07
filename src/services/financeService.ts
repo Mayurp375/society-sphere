@@ -132,20 +132,20 @@ export const financeService = {
       throw new Error('User is not authenticated');
     }
 
-    const { data, error } = await supabase
-      .from('transactions')
-      .select('*')
-      .eq('society_id', societyId)
-      .gte('transaction_date', startDate)
-      .lte('transaction_date', endDate)
-      .order('transaction_date', { ascending: true });
+    const { data, error } = await supabase.functions.invoke('finance-operations/get-society-ledger', {
+      body: {
+        societyId,
+        startDate,
+        endDate
+      }
+    });
 
     if (error) {
       console.error('Error fetching society ledger:', error);
       throw error;
     }
 
-    return data;
+    return data?.data || [];
   },
 
   /**
@@ -158,48 +158,21 @@ export const financeService = {
       throw new Error('User is not authenticated');
     }
 
-    // Get collections (income transactions with metadata.flat_number = flatNumber)
-    const { data: collectionsData, error: collectionsError } = await supabase
-      .from('transactions')
-      .select('*')
-      .eq('society_id', societyId)
-      .eq('type', 'income')
-      .eq('category', 'collection')
-      .gte('transaction_date', startDate)
-      .lte('transaction_date', endDate)
-      .filter('metadata->flat_number', 'eq', flatNumber);
-      
-    if (collectionsError) {
-      console.error('Error fetching flat owner collections:', collectionsError);
-      throw collectionsError;
-    }
-
-    // Get other transactions related to this flat (could be maintenance charges, etc.)
-    const { data: otherTransactionsData, error: otherTransactionsError } = await supabase
-      .from('transactions')
-      .select('*')
-      .eq('society_id', societyId)
-      .gte('transaction_date', startDate)
-      .lte('transaction_date', endDate)
-      .filter('metadata->related_flat', 'eq', flatNumber);
-      
-    if (otherTransactionsError) {
-      console.error('Error fetching flat owner other transactions:', otherTransactionsError);
-      throw otherTransactionsError;
+    const { data, error } = await supabase.functions.invoke('finance-operations/get-flatowner-ledger', {
+      body: {
+        societyId,
+        flatNumber,
+        startDate,
+        endDate
+      }
+    });
+    
+    if (error) {
+      console.error('Error fetching flat owner ledger:', error);
+      throw error;
     }
     
-    // Combine all transactions
-    const allTransactions = [
-      ...(collectionsData || []),
-      ...(otherTransactionsData || [])
-    ];
-    
-    // Sort by date
-    allTransactions.sort((a, b) => 
-      new Date(a.transaction_date).getTime() - new Date(b.transaction_date).getTime()
-    );
-    
-    return allTransactions;
+    return data?.data || [];
   },
 
   /**
@@ -212,26 +185,46 @@ export const financeService = {
       throw new Error('User is not authenticated');
     }
 
-    // Get expense transactions where metadata.vendor_name = vendorName
-    const { data, error } = await supabase
-      .from('transactions')
-      .select('*')
-      .eq('society_id', societyId)
-      .eq('type', 'expense') // Typically vendors are associated with expenses
-      .gte('transaction_date', startDate)
-      .lte('transaction_date', endDate)
-      .filter('metadata->vendor_name', 'eq', vendorName);
+    const { data, error } = await supabase.functions.invoke('finance-operations/get-vendor-ledger', {
+      body: {
+        societyId,
+        vendorName,
+        startDate,
+        endDate
+      }
+    });
       
     if (error) {
       console.error('Error fetching vendor ledger:', error);
       throw error;
     }
     
-    // Sort by date
-    const sortedTransactions = (data || []).sort((a, b) => 
-      new Date(a.transaction_date).getTime() - new Date(b.transaction_date).getTime()
-    );
+    return data?.data || [];
+  },
+
+  /**
+   * Get FD details for a society
+   */
+  getFDDetails: async (societyId: string, startDate: string, endDate: string) => {
+    const { data: sessionData } = await supabase.auth.getSession();
+
+    if (!sessionData.session) {
+      throw new Error('User is not authenticated');
+    }
+
+    const { data, error } = await supabase.functions.invoke('finance-operations/get-fd-details', {
+      body: {
+        societyId,
+        startDate,
+        endDate
+      }
+    });
+      
+    if (error) {
+      console.error('Error fetching FD details:', error);
+      throw error;
+    }
     
-    return sortedTransactions;
+    return data?.data || [];
   }
 };

@@ -1,15 +1,16 @@
+
 import React, { useState, useEffect } from 'react';
-import { supabase } from '@/integrations/supabase/client';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { IndianRupee } from 'lucide-react';
 import CsvExporter from '@/components/data/CsvExporter';
-import { differenceInDays } from 'date-fns';
+import { financeService } from '@/services/financeService';
+import { toast } from '@/hooks/use-toast';
 
 interface FDDetailsReportProps {
   societyId: string;
   startDate?: string;
   endDate?: string;
-  refreshKey?: number; // Added refreshKey prop
+  refreshKey?: number;
 }
 
 interface FDRecord {
@@ -21,6 +22,7 @@ interface FDRecord {
   source_of_funds: string;
   fd_date: string;
   maturity_date: string;
+  interest_rate: number;
   days_left: number;
   comment?: string;
 }
@@ -34,6 +36,7 @@ interface ExportDataFormat {
   'Source of Funds': string;
   'FD DATE': string;
   'FD MATURITY DATE': string;
+  'INTEREST RATE': number;
   'Todays date': string;
   'No of days left for maturity': number;
   'COMMENT IF ANY': string;
@@ -44,79 +47,34 @@ const FDDetailsReport = ({ societyId, startDate, endDate, refreshKey = 0 }: FDDe
   const [fdDetails, setFdDetails] = useState<FDRecord[]>([]);
 
   useEffect(() => {
-    if (!societyId) return;
+    if (!societyId || !startDate || !endDate) return;
     
     const fetchFDDetails = async () => {
       setIsLoading(true);
       try {
-        // In a real application, you would fetch from a fixed_deposits table
-        // Since we don't have this table yet, we'll use dummy data
-        // This should be replaced with actual database calls
+        const data = await financeService.getFDDetails(
+          societyId,
+          startDate,
+          endDate
+        );
         
-        // Simulate API call delay
-        await new Promise(resolve => setTimeout(resolve, 1000));
-        
-        // Sample data - in production, this would come from the database
-        const dummyData = [
-          {
-            id: '1',
-            bank_name: 'State Bank of India',
-            receipt_number: 'FD12345678',
-            amount: 500000,
-            source_of_funds: 'Maintenance Collection',
-            fd_date: '2024-01-15',
-            maturity_date: '2025-01-15',
-            comment: 'Annual renewal'
-          },
-          {
-            id: '2',
-            bank_name: 'HDFC Bank',
-            receipt_number: 'HD87654321',
-            amount: 250000,
-            source_of_funds: 'Emergency Fund',
-            fd_date: '2024-03-10',
-            maturity_date: '2024-09-10',
-            comment: 'Short-term deposit'
-          },
-          {
-            id: '3',
-            bank_name: 'Bank of Baroda',
-            receipt_number: 'BOB2023001',
-            amount: 750000,
-            source_of_funds: 'Sinking Fund',
-            fd_date: '2023-11-05',
-            maturity_date: '2025-11-05',
-            comment: 'Long-term investment'
-          }
-        ];
-        
-        // Calculate days left for maturity
-        const today = new Date();
-        const formattedFDs: FDRecord[] = dummyData.map((fd, index) => {
-          const maturityDate = new Date(fd.maturity_date);
-          const daysLeft = differenceInDays(maturityDate, today);
-          
-          return {
-            ...fd,
-            serial: index + 1,
-            days_left: daysLeft > 0 ? daysLeft : 0,
-            fd_date: new Date(fd.fd_date).toLocaleDateString(),
-            maturity_date: new Date(fd.maturity_date).toLocaleDateString()
-          };
-        });
-        
-        setFdDetails(formattedFDs);
+        setFdDetails(data);
       } catch (error) {
         console.error('Error fetching FD details:', error);
+        toast({
+          variant: "destructive",
+          title: "Error",
+          description: "Failed to load FD details",
+        });
       } finally {
         setIsLoading(false);
       }
     };
     
     fetchFDDetails();
-  }, [societyId, startDate, endDate, refreshKey]); // Added refreshKey dependency
+  }, [societyId, startDate, endDate, refreshKey]);
   
-  // Prepare data for CSV export - updated with correct typing
+  // Prepare data for CSV export
   const prepareExportData = (): ExportDataFormat[] => {
     const today = new Date().toLocaleDateString();
     
@@ -128,6 +86,7 @@ const FDDetailsReport = ({ societyId, startDate, endDate, refreshKey = 0 }: FDDe
       'Source of Funds': fd.source_of_funds,
       'FD DATE': fd.fd_date,
       'FD MATURITY DATE': fd.maturity_date,
+      'INTEREST RATE': fd.interest_rate,
       'Todays date': today,
       'No of days left for maturity': fd.days_left,
       'COMMENT IF ANY': fd.comment || ''
@@ -165,6 +124,7 @@ const FDDetailsReport = ({ societyId, startDate, endDate, refreshKey = 0 }: FDDe
                 <TableHead className="text-right">Amount</TableHead>
                 <TableHead>Source of Funds</TableHead>
                 <TableHead>FD Date</TableHead>
+                <TableHead>Interest Rate</TableHead>
                 <TableHead>Maturity Date</TableHead>
                 <TableHead className="text-right">Days Left</TableHead>
                 <TableHead>Comment</TableHead>
@@ -184,6 +144,7 @@ const FDDetailsReport = ({ societyId, startDate, endDate, refreshKey = 0 }: FDDe
                   </TableCell>
                   <TableCell>{fd.source_of_funds}</TableCell>
                   <TableCell>{fd.fd_date}</TableCell>
+                  <TableCell>{fd.interest_rate}%</TableCell>
                   <TableCell>{fd.maturity_date}</TableCell>
                   <TableCell className="text-right">{fd.days_left}</TableCell>
                   <TableCell>{fd.comment}</TableCell>
