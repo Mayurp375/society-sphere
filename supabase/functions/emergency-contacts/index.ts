@@ -22,17 +22,58 @@ serve(async (req) => {
 
     const url = new URL(req.url);
     const contactId = url.pathname.split('/').pop();
+    const body = req.method !== 'GET' ? await req.json() : {};
     
-    // GET all contacts
-    if (req.method === 'GET') {
-      console.log("Fetching contacts");
+    // Extract user information for role-based access control
+    const authHeader = req.headers.get('Authorization');
+    let user = null;
+    
+    if (authHeader && authHeader.startsWith('Bearer ')) {
+      const token = authHeader.replace('Bearer ', '');
+      const { data: userData, error: authError } = await supabase.auth.getUser(token);
       
-      const { data, error } = await supabase
-        .from('contacts')
-        .select(`
-          *,
-          society:society_id(id, name)
-        `);
+      if (authError) {
+        console.error("Authentication error:", authError);
+        throw authError;
+      }
+      
+      user = userData?.user || null;
+    }
+    
+    // GET all contacts with role-based filtering
+    if (req.method === 'GET') {
+      console.log("Fetching contacts with role-based access control");
+      
+      // Extract role and societyId/branchId from the request
+      const role = url.searchParams.get('role');
+      const societyId = url.searchParams.get('societyId');
+      const branchId = url.searchParams.get('branchId');
+      
+      console.log(`Role: ${role}, SocietyId: ${societyId}, BranchId: ${branchId}`);
+      
+      let query = supabase.from('emergency_contacts').select(`
+        *,
+        society:society_name(id, name)
+      `);
+      
+      // Apply filters based on role
+      if (role === 'ADMIN' && branchId) {
+        // Admin can see all contacts of all societies in their branch
+        // We don't filter here as that would be done in the frontend based on branchId
+        console.log("Admin access: showing all contacts");
+      } 
+      else if (role === 'MANAGER' && societyId) {
+        // Manager can only see contacts for assigned societies
+        query = query.eq('society_name', societyId);
+        console.log(`Manager access: filtering for society ${societyId}`);
+      }
+      else if (['SCT', 'COMMITTEE', 'MEMBER', 'TENANT'].includes(role || '') && societyId) {
+        // Members can only see contacts for their society
+        query = query.or(`society_name.eq.${societyId},society_name.is.null`);
+        console.log(`Member access: filtering for society ${societyId}`);
+      }
+      
+      const { data, error } = await query;
       
       if (error) {
         console.error("Error fetching contacts:", error);
@@ -47,7 +88,7 @@ serve(async (req) => {
     
     // POST - create a new contact
     else if (req.method === 'POST') {
-      const contactData = await req.json();
+      const contactData = body;
       console.log("Creating contact:", contactData);
       
       // Process society_id for "All Societies" selection
@@ -56,7 +97,7 @@ serve(async (req) => {
       }
       
       const { data, error } = await supabase
-        .from('contacts')
+        .from('emergency_contacts')
         .insert(contactData)
         .select();
       
@@ -72,13 +113,22 @@ serve(async (req) => {
     }
     
     // DELETE - delete a contact by ID
-    else if (req.method === 'DELETE' && contactId) {
-      console.log("Deleting contact with ID:", contactId);
+    else if (req.method === 'DELETE') {
+      // Extract the contact ID from request body if not in URL
+      const idToDelete = contactId || body.id;
+      console.log("Deleting contact with ID:", idToDelete);
+      
+      if (!idToDelete) {
+        return new Response(JSON.stringify({ message: "Contact ID is required" }), {
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          status: 400,
+        });
+      }
       
       const { error } = await supabase
-        .from('contacts')
+        .from('emergency_contacts')
         .delete()
-        .eq('id', contactId);
+        .eq('id', idToDelete);
       
       if (error) {
         console.error("Error deleting contact:", error);
@@ -93,7 +143,7 @@ serve(async (req) => {
     
     // PUT - update a contact by ID
     else if (req.method === 'PUT' && contactId) {
-      const contactData = await req.json();
+      const contactData = body;
       console.log("Updating contact with ID:", contactId, contactData);
       
       // Process society_id for "All Societies" selection
@@ -102,7 +152,7 @@ serve(async (req) => {
       }
       
       const { data, error } = await supabase
-        .from('contacts')
+        .from('emergency_contacts')
         .update(contactData)
         .eq('id', contactId)
         .select();
