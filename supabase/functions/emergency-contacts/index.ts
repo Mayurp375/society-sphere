@@ -96,6 +96,11 @@ serve(async (req) => {
         contactData.society_id = null;
       }
       
+      // Make sure society_name is either a valid value or null
+      if (contactData.society_name === undefined) {
+        contactData.society_name = null;
+      }
+      
       const { data, error } = await supabase
         .from('emergency_contacts')
         .insert(contactData)

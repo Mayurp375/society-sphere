@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from 'react';
 import { PhoneCall, User as UserIcon, Phone, Plus, Trash, Edit, Search } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -146,13 +147,16 @@ const EmergencyPage = () => {
         queryParams.append('branchId', user.branchId.toString());
       }
       
+      // Get the current session token
+      const { data: { session } } = await supabase.auth.getSession();
+      
       const response = await fetch(
         `${SUPABASE_URL}/functions/v1/emergency-contacts?${queryParams.toString()}`,
         {
           method: 'GET',
           headers: {
             'Content-Type': 'application/json',
-            'Authorization': `Bearer ${supabase.auth.session()?.access_token || ''}`,
+            'Authorization': `Bearer ${session?.access_token || ''}`,
           },
         }
       );
@@ -245,11 +249,14 @@ const EmergencyPage = () => {
       
       const SUPABASE_URL = "https://dilmngwacsleokakpxol.supabase.co";
       
+      // Get the current session token
+      const { data: { session } } = await supabase.auth.getSession();
+      
       const response = await fetch(`${SUPABASE_URL}/functions/v1/emergency-contacts`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${supabase.auth.session()?.access_token || ''}`,
+          'Authorization': `Bearer ${session?.access_token || ''}`,
         },
         body: JSON.stringify(contactData),
       });
@@ -310,13 +317,16 @@ const EmergencyPage = () => {
       
       const SUPABASE_URL = "https://dilmngwacsleokakpxol.supabase.co";
       
+      // Get the current session token
+      const { data: { session } } = await supabase.auth.getSession();
+      
       const response = await fetch(
         `${SUPABASE_URL}/functions/v1/emergency-contacts/${selectedContact.id}`, 
         {
           method: 'PUT',
           headers: {
             'Content-Type': 'application/json',
-            'Authorization': `Bearer ${supabase.auth.session()?.access_token || ''}`,
+            'Authorization': `Bearer ${session?.access_token || ''}`,
           },
           body: JSON.stringify(updateData),
         }
@@ -347,13 +357,16 @@ const EmergencyPage = () => {
       
       const SUPABASE_URL = "https://dilmngwacsleokakpxol.supabase.co";
       
+      // Get the current session token
+      const { data: { session } } = await supabase.auth.getSession();
+      
       const response = await fetch(
         `${SUPABASE_URL}/functions/v1/emergency-contacts/${selectedContact.id}`,
         {
           method: 'DELETE',
           headers: {
             'Content-Type': 'application/json',
-            'Authorization': `Bearer ${supabase.auth.session()?.access_token || ''}`,
+            'Authorization': `Bearer ${session?.access_token || ''}`,
           },
         }
       );
