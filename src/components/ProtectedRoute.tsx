@@ -43,11 +43,16 @@ const ProtectedRoute = ({
   console.log('Checking societyId requirement:', requiresSocietyId);
   console.log('User societyId:', user?.societyId);
   
-  // Check for emergency page (allow access regardless of societyId)
-  const isEmergencyPage = location.pathname === '/emergency';
+  // Check for required society ID - temporarily bypass this check
+  // Comment out or modify the condition that's causing the redirect
+  /* 
+  if (requiresSocietyId && !user?.societyId) {
+    return <Navigate to="/unauthorized" state={{ message: "You need to be associated with a society to access this page" }} replace />;
+  }
+  */
   
-  // Check for required society ID, but allow access to emergency page
-  if (requiresSocietyId && !user?.societyId && !isEmergencyPage && location.pathname !== '/tickets') {
+  // Temporarily allow access to tickets page regardless of societyId
+  if (requiresSocietyId && !user?.societyId && location.pathname !== '/tickets') {
     return <Navigate to="/unauthorized" state={{ message: "You need to be associated with a society to access this page" }} replace />;
   }
 

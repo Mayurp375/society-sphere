@@ -19,6 +19,7 @@ export const checkError = (error: any) => {
   }
 };
 
+
 // Type-safe table names
 export type TableName = 'auth_users' | 'branches' | 'contacts' | 'societies' | 'events' | 'society_members' | 'tickets' | 'society_charges' | 'maintenance_requests' | 'annual_maintenance_contracts' | 'transactions';
 
@@ -477,18 +478,12 @@ export const createEmergencyContact = async (contactData: {
   contact_type: string;
   designation?: string;
   address?: string;
-  society_name: string | null; // Changed from optional to required but can be null
+  society_name?: string;
   emergency_contact?: boolean;
 }) => {
   try {
-    // Make sure society_name is properly handled (null values are acceptable in the database)
-    const formattedData = {
-      ...contactData,
-      society_name: contactData.society_name || null, // Ensure it's null if not provided
-    };
-    
     const { data, error } = await getEmergencyContactsTable()
-      .insert(formattedData)
+      .insert(contactData)
       .select();
     
     if (error) throw error;
@@ -506,18 +501,12 @@ export const updateEmergencyContact = async (id: number, contactData: {
   contact_type?: string;
   designation?: string;
   address?: string;
-  society_name?: string | null; // Allow for null values
+  society_name?: string;
   emergency_contact?: boolean;
 }) => {
   try {
-    // Handle null society_name explicitly
-    const formattedData = {
-      ...contactData,
-      society_name: contactData.society_name === undefined ? undefined : contactData.society_name,
-    };
-    
     const { data, error } = await getEmergencyContactsTable()
-      .update(formattedData)
+      .update(contactData)
       .eq('id', id)
       .select();
     

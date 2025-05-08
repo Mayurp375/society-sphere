@@ -339,7 +339,7 @@ export type Database = {
           id: number
           name: string | null
           phone: number | null
-          society_name: string
+          society_name: string | null
         }
         Insert: {
           address?: string | null
@@ -350,7 +350,7 @@ export type Database = {
           id?: number
           name?: string | null
           phone?: number | null
-          society_name: string
+          society_name?: string | null
         }
         Update: {
           address?: string | null
@@ -361,7 +361,7 @@ export type Database = {
           id?: number
           name?: string | null
           phone?: number | null
-          society_name?: string
+          society_name?: string | null
         }
         Relationships: []
       }
@@ -459,53 +459,6 @@ export type Database = {
             columns: ["society_member_id"]
             isOneToOne: false
             referencedRelation: "society_members"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      finance_in_out: {
-        Row: {
-          amount: number
-          category: string
-          created_at: string
-          date: string
-          description: string
-          id: number
-          payment_method: string
-          reference_number: string
-          society_id: string
-          transaction_type: string
-        }
-        Insert: {
-          amount: number
-          category?: string
-          created_at?: string
-          date: string
-          description?: string
-          id?: number
-          payment_method?: string
-          reference_number?: string
-          society_id?: string
-          transaction_type?: string
-        }
-        Update: {
-          amount?: number
-          category?: string
-          created_at?: string
-          date?: string
-          description?: string
-          id?: number
-          payment_method?: string
-          reference_number?: string
-          society_id?: string
-          transaction_type?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "finance_in_out_society_id_fkey"
-            columns: ["society_id"]
-            isOneToOne: true
-            referencedRelation: "societies"
             referencedColumns: ["id"]
           },
         ]
@@ -783,50 +736,6 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "society_charges_society_id_fkey"
-            columns: ["society_id"]
-            isOneToOne: false
-            referencedRelation: "societies"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      society_expense: {
-        Row: {
-          amount: number
-          category: string
-          created_at: string
-          date: string
-          description: string
-          id: number
-          payment_method: string
-          reference_number: string
-          society_id: string
-        }
-        Insert: {
-          amount: number
-          category?: string
-          created_at?: string
-          date: string
-          description?: string
-          id?: number
-          payment_method?: string
-          reference_number?: string
-          society_id?: string
-        }
-        Update: {
-          amount?: number
-          category?: string
-          created_at?: string
-          date?: string
-          description?: string
-          id?: number
-          payment_method?: string
-          reference_number?: string
-          society_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "society_expense_society_id_fkey"
             columns: ["society_id"]
             isOneToOne: false
             referencedRelation: "societies"

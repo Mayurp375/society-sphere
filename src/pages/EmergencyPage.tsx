@@ -27,7 +27,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
-import { supabase, createEmergencyContact, updateEmergencyContact, deleteEmergencyContact } from '@/integrations/supabase/client';
+import { supabase, createEmergencyContact, updateEmergencyContact, deleteEmergencyContact, getEmergencyContactsTable } from '@/integrations/supabase/client';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
   Select,
@@ -98,9 +98,7 @@ const EmergencyPage = () => {
   const [selectedContact, setSelectedContact] = useState<EmergencyContact | null>(null);
 
   const isAdmin = user?.role === UserRole.ADMIN;
-  const isManager = user?.role === UserRole.MANAGER;
-  const isMemberOrCommittee = [UserRole.MEMBER, UserRole.COMMITTEE, UserRole.SCT, UserRole.TENANT].includes(user?.role as UserRole);
-  const canCreateEdit = isAdmin || isManager;
+  const isMemberOrCommittee = [UserRole.MEMBER, UserRole.COMMITTEE].includes(user?.role as UserRole);
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -132,44 +130,21 @@ const EmergencyPage = () => {
     try {
       setIsLoading(true);
       
-      const SUPABASE_URL = "https://dilmngwacsleokakpxol.supabase.co";
+      // Direct query to emergency_contacts table
+      let query = getEmergencyContactsTable().select('*');
       
-      // Construct query parameters based on user role
-      const queryParams = new URLSearchParams({
-        role: user?.role || '',
-      });
-      
-      if (user?.societyId) {
-        queryParams.append('societyId', user.societyId);
+      // If user is a member or committee, only show contacts for their society
+      if (isMemberOrCommittee && user?.societyId) {
+        query = query.eq('society_name', user.societyId);
       }
-      
-      if (user?.branchId) {
-        queryParams.append('branchId', user.branchId.toString());
-      }
-      
-      // Get the current session token
-      const { data: { session } } = await supabase.auth.getSession();
-      
-      const response = await fetch(
-        `${SUPABASE_URL}/functions/v1/emergency-contacts?${queryParams.toString()}`,
-        {
-          method: 'GET',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${session?.access_token || ''}`,
-          },
-        }
-      );
-      
-      if (!response.ok) {
-        throw new Error(`Error fetching contacts: ${response.statusText}`);
-      }
-      
-      const data = await response.json();
-      console.log('Fetched contacts:', data.contacts);
-      
-      setContacts(data.contacts || []);
-      setFilteredContacts(data.contacts || []);
+
+      const { data, error } = await query;
+
+      if (error) throw error;
+
+      console.log('Fetched contacts:', data);
+      setContacts(data || []);
+      setFilteredContacts(data || []);
     } catch (error: any) {
       console.error('Error fetching contacts:', error);
       toast.error('Failed to fetch contacts');
@@ -187,11 +162,6 @@ const EmergencyPage = () => {
         query = query.eq('branch_id', user.branchId);
       }
       
-      // If manager, only show assigned societies
-      if (isManager) {
-        query = query.eq('manager_id', user?.id);
-      }
-      
       query = query.eq('status', 'active');
       
       const { data, error } = await query;
@@ -207,10 +177,10 @@ const EmergencyPage = () => {
 
   useEffect(() => {
     fetchContacts();
-    if (isAdmin || isManager) {
+    if (isAdmin) {
       fetchSocieties();
     }
-  }, [isAdmin, isManager, isMemberOrCommittee, user]);
+  }, [isAdmin, isMemberOrCommittee, user]);
 
   useEffect(() => {
     // Filter contacts based on search query
@@ -247,23 +217,11 @@ const EmergencyPage = () => {
       
       console.log('Contact data to insert:', contactData);
       
-      const SUPABASE_URL = "https://dilmngwacsleokakpxol.supabase.co";
+      const { error } = await createEmergencyContact(contactData);
       
-      // Get the current session token
-      const { data: { session } } = await supabase.auth.getSession();
-      
-      const response = await fetch(`${SUPABASE_URL}/functions/v1/emergency-contacts`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${session?.access_token || ''}`,
-        },
-        body: JSON.stringify(contactData),
-      });
-      
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.message || 'Failed to add contact');
+      if (error) {
+        console.error('Error details:', error);
+        throw error;
       }
       
       toast.success('Contact added successfully');
@@ -315,27 +273,9 @@ const EmergencyPage = () => {
         emergency_contact: values.is_emergency,
       };
       
-      const SUPABASE_URL = "https://dilmngwacsleokakpxol.supabase.co";
+      const { error } = await updateEmergencyContact(selectedContact.id, updateData);
       
-      // Get the current session token
-      const { data: { session } } = await supabase.auth.getSession();
-      
-      const response = await fetch(
-        `${SUPABASE_URL}/functions/v1/emergency-contacts/${selectedContact.id}`, 
-        {
-          method: 'PUT',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${session?.access_token || ''}`,
-          },
-          body: JSON.stringify(updateData),
-        }
-      );
-      
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.message || 'Failed to update contact');
-      }
+      if (error) throw error;
       
       toast.success('Contact updated successfully');
       editForm.reset();
@@ -355,26 +295,9 @@ const EmergencyPage = () => {
     try {
       setIsLoading(true);
       
-      const SUPABASE_URL = "https://dilmngwacsleokakpxol.supabase.co";
+      const { error } = await deleteEmergencyContact(selectedContact.id);
       
-      // Get the current session token
-      const { data: { session } } = await supabase.auth.getSession();
-      
-      const response = await fetch(
-        `${SUPABASE_URL}/functions/v1/emergency-contacts/${selectedContact.id}`,
-        {
-          method: 'DELETE',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${session?.access_token || ''}`,
-          },
-        }
-      );
-      
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.message || 'Failed to delete contact');
-      }
+      if (error) throw error;
       
       toast.success('Contact deleted successfully');
       setIsDeleteDialogOpen(false);
@@ -395,12 +318,10 @@ const EmergencyPage = () => {
             Important emergency and service contacts for your society.
           </p>
           
-          {canCreateEdit && (
-            <Button onClick={() => setIsDialogOpen(true)}>
-              <Plus className="h-4 w-4 mr-2" />
-              Add Contact
-            </Button>
-          )}
+          <Button onClick={() => setIsDialogOpen(true)}>
+            <Plus className="h-4 w-4 mr-2" />
+            Add Contact
+          </Button>
         </div>
         
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -447,7 +368,7 @@ const EmergencyPage = () => {
                   <TableHead>Phone</TableHead>
                   <TableHead>Society</TableHead>
                   <TableHead>Contact Type</TableHead>
-                  {canCreateEdit && <TableHead>Actions</TableHead>}
+                  {isAdmin && <TableHead>Actions</TableHead>}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -490,7 +411,7 @@ const EmergencyPage = () => {
                         </span>
                       )}
                     </TableCell>
-                    {canCreateEdit && (
+                    {isAdmin && (
                       <TableCell>
                         <div className="flex space-x-1">
                           <Button variant="ghost" size="sm" onClick={() => handleEdit(contact)}>
