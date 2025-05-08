@@ -217,8 +217,12 @@ const EventsPage = () => {
     try {
       setIsLoading(true);
 
-      const adjustedStartDate = applyPositiveTimeOffset(values.start_date, values.start_time || '00:00');
-      const adjustedEndDate = applyPositiveTimeOffset(values.end_date, values.end_time || '00:00');
+      // Ensure valid time strings
+      const startTime = values.start_time || '00:00';
+      const endTime = values.end_time || '00:00';
+
+      const adjustedStartDate = applyPositiveTimeOffset(values.start_date, startTime);
+      const adjustedEndDate = applyPositiveTimeOffset(values.end_date, endTime);
 
       if (editingEvent) {
         // Update existing event
@@ -237,6 +241,7 @@ const EventsPage = () => {
         if (error) throw error;
 
         toast.success('Event updated successfully');
+        setIsEditDialogOpen(false);
       } else {
         // Create new event
         const { error } = await getEventsTable()
@@ -254,10 +259,10 @@ const EventsPage = () => {
         if (error) throw error;
 
         toast.success('Event added successfully');
+        setIsAddDialogOpen(false);
       }
 
       form.reset();
-      setIsAddDialogOpen(false);
       setEditingEvent(null);
       fetchEvents();
     } catch (error: any) {
@@ -275,8 +280,10 @@ const EventsPage = () => {
         description: editingEvent.description,
         society_id: editingEvent.society_id,
         location: editingEvent.location,
-        start_date: editingEvent.start_date,
-        end_date: editingEvent.end_date,
+        start_date: editingEvent.start_date.split('T')[0],
+        start_time: editingEvent.start_date.split('T')[1]?.slice(0, 5),
+        end_date: editingEvent.end_date.split('T')[0],
+        end_time: editingEvent.end_date.split('T')[1]?.slice(0, 5),
         recipients: editingEvent.recipients || [],
       });
     }
@@ -325,36 +332,7 @@ const EventsPage = () => {
   }, [isAdminOrManagerOrSCT, user]);
 
   const handleEditEvent = async (values: z.infer<typeof formSchema>) => {
-    try {
-      setIsLoading(true);
-      const adjustedStartDate = applyPositiveTimeOffset(values.start_date, values.start_time);
-      const adjustedEndDate = applyPositiveTimeOffset(values.end_date, values.end_time);
-
-      const { error } = await getEventsTable()
-        .update({
-          title: values.title,
-          description: values.description,
-          society_id: values.society_id,
-          location: values.location,
-          start_date: adjustedStartDate,
-          end_date: adjustedEndDate,
-          recipients: values.recipients,
-        })
-        .eq('id', editingEvent?.id);
-
-      if (error) throw error;
-
-      toast.success('Event updated successfully');
-      form.reset();
-      setIsEditDialogOpen(false);
-      setEditingEvent(null);
-      fetchEvents();
-    } catch (error: any) {
-      console.error('Error editing event:', error);
-      toast.error(error.message || 'Failed to edit event');
-    } finally {
-      setIsLoading(false);
-    }
+    await onSubmit(values);
   };
 
   const openEditDialog = (event: Event) => {
