@@ -324,47 +324,6 @@ const EventsPage = () => {
     }
   }, [isAdminOrManagerOrSCT, user]);
 
-  const handleAddEvent = async (values: z.infer<typeof formSchema>) => {
-    try {
-      setIsLoading(true);
-
-      // Ensure valid time strings
-      const startTime = values.start_time || '00:00';
-      const endTime = values.end_time || '00:00';
-
-      // Apply time offset
-      const adjustedStartDate = applyPositiveTimeOffset(values.start_date, startTime);
-      const adjustedEndDate = applyPositiveTimeOffset(values.end_date, endTime);
-
-      // Insert event into the database
-      const { data, error } = await getEventsTable().insert({
-        title: values.title,
-        description: values.description,
-        society_id: values.society_id || null, // Handle nullable society_id
-        location: values.location,
-        start_date: adjustedStartDate,
-        end_date: adjustedEndDate,
-        created_by: user?.id || '', // Ensure created_by is set
-        recipients: values.recipients,
-      });
-
-      if (error) {
-        console.error('Error adding event:', error);
-        throw error;
-      }
-
-      toast.success('Event added successfully');
-      form.reset();
-      setIsAddDialogOpen(false);
-      fetchEvents();
-    } catch (error: any) {
-      console.error('Error adding event:', error);
-      toast.error(error.message || 'Failed to add event');
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
   const handleEditEvent = async (values: z.infer<typeof formSchema>) => {
     try {
       setIsLoading(true);
@@ -592,7 +551,7 @@ const EventsPage = () => {
           </DialogHeader>
           
           <Form {...form}>
-            <form onSubmit={form.handleSubmit(handleAddEvent)} className="space-y-4 py-4">
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 py-4">
               <FormField
                 control={form.control}
                 name="title"
