@@ -43,29 +43,13 @@ const formSchema = z.object({
   society_id: z.string().nullable(),
   location: z.string().min(3, { message: "Location must be at least 3 characters" }),
   start_date: z.string().min(1, { message: "Start date is required" }),
-  start_time: z.string().min(1, { message: "Start time is required" }),
   end_date: z.string().min(1, { message: "End date is required" }),
-  end_time: z.string().min(1, { message: "End time is required" }),
   recipients: z.array(z.string()).min(1, { message: "Select at least one recipient" }),
 });
 
-const applyPositiveTimeOffset = (dateString: string, timeString: string) => {
-  const [hours, minutes] = timeString.split(':').map(Number);
-  const date = new Date(dateString);
-  date.setHours(hours + 5, minutes + 30); // Apply +5:30 offset
-  return date.toISOString();
-};
-
-const applyNegativeTimeOffset = (dateString: string) => {
-  const date = new Date(dateString);
-  date.setHours(date.getHours() - 5, date.getMinutes() - 30); // Apply -5:30 offset
-  return date.toLocaleDateString() + ' ' + date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-};
-
 const EventsPage = () => {
   const { user } = useAuth();
-  const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
-  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [events, setEvents] = useState<Event[]>([]);
   const [societies, setSocieties] = useState<{ id: string; name: string }[]>([]);
@@ -191,7 +175,7 @@ const EventsPage = () => {
 
   const onEditEvent = (event: Event) => {
     setEditingEvent(event);
-    setIsEditDialogOpen(true);
+    setIsDialogOpen(true);
   };
 
   const onDeleteEvent = async (eventId: string) => {
@@ -217,12 +201,12 @@ const EventsPage = () => {
     try {
       setIsLoading(true);
 
-      // Ensure valid time strings
-      const startTime = values.start_time || '00:00';
-      const endTime = values.end_time || '00:00';
+      // Apply +5:30 offset to start and end dates
+      const adjustedStartDate = new Date(values.start_date);
+      adjustedStartDate.setHours(adjustedStartDate.getHours() + 5, adjustedStartDate.getMinutes() + 30);
 
-      const adjustedStartDate = applyPositiveTimeOffset(values.start_date, startTime);
-      const adjustedEndDate = applyPositiveTimeOffset(values.end_date, endTime);
+      const adjustedEndDate = new Date(values.end_date);
+      adjustedEndDate.setHours(adjustedEndDate.getHours() + 5, adjustedEndDate.getMinutes() + 30);
 
       if (editingEvent) {
         // Update existing event
@@ -230,10 +214,10 @@ const EventsPage = () => {
           .update({
             title: values.title,
             description: values.description,
-            society_id: values.society_id,
+            society_id: values.society_id || null, // Handle nullable society_id
             location: values.location,
-            start_date: adjustedStartDate,
-            end_date: adjustedEndDate,
+            start_date: adjustedStartDate.toISOString(),
+            end_date: adjustedEndDate.toISOString(),
             recipients: values.recipients,
           })
           .eq('id', editingEvent.id);
@@ -241,28 +225,27 @@ const EventsPage = () => {
         if (error) throw error;
 
         toast.success('Event updated successfully');
-        setIsEditDialogOpen(false);
       } else {
         // Create new event
         const { error } = await getEventsTable()
           .insert({
             title: values.title,
             description: values.description,
-            society_id: values.society_id,
+            society_id: values.society_id || null, // Handle nullable society_id
             location: values.location,
-            start_date: adjustedStartDate,
-            end_date: adjustedEndDate,
-            created_by: user?.id || '',
+            start_date: adjustedStartDate.toISOString(),
+            end_date: adjustedEndDate.toISOString(),
+            created_by: user?.id || '', // Ensure created_by is set
             recipients: values.recipients,
           });
 
         if (error) throw error;
 
         toast.success('Event added successfully');
-        setIsAddDialogOpen(false);
       }
 
       form.reset();
+      setIsDialogOpen(false);
       setEditingEvent(null);
       fetchEvents();
     } catch (error: any) {
@@ -280,10 +263,8 @@ const EventsPage = () => {
         description: editingEvent.description,
         society_id: editingEvent.society_id,
         location: editingEvent.location,
-        start_date: editingEvent.start_date.split('T')[0],
-        start_time: editingEvent.start_date.split('T')[1]?.slice(0, 5),
-        end_date: editingEvent.end_date.split('T')[0],
-        end_time: editingEvent.end_date.split('T')[1]?.slice(0, 5),
+        start_date: editingEvent.start_date,
+        end_date: editingEvent.end_date,
         recipients: editingEvent.recipients || [],
       });
     }
@@ -296,7 +277,7 @@ const EventsPage = () => {
 
   const formatDateWithOffset = (dateString: string) => {
     const date = new Date(dateString);
-    date.setHours(date.getHours() - 5, date.getMinutes() - 30); // Apply -5:30 offset
+    date.setHours(date.getHours() - 5, date.getMinutes() - 30); // Adjust for -5:30 offset
     return date.toLocaleDateString() + ' ' + date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   };
 
@@ -331,26 +312,6 @@ const EventsPage = () => {
     }
   }, [isAdminOrManagerOrSCT, user]);
 
-  const handleEditEvent = async (values: z.infer<typeof formSchema>) => {
-    await onSubmit(values);
-  };
-
-  const openEditDialog = (event: Event) => {
-    setEditingEvent(event);
-    form.reset({
-      title: event.title,
-      description: event.description,
-      society_id: event.society_id,
-      location: event.location,
-      start_date: event.start_date.split('T')[0],
-      start_time: event.start_date.split('T')[1]?.slice(0, 5),
-      end_date: event.end_date.split('T')[0],
-      end_time: event.end_date.split('T')[1]?.slice(0, 5),
-      recipients: event.recipients || [],
-    });
-    setIsEditDialogOpen(true);
-  };
-
   return (
     <PageLayout title="Events" icon={<Calendar className="h-6 w-6" />}>
       <div className="space-y-6">
@@ -360,7 +321,7 @@ const EventsPage = () => {
           </p>
           
           {isAdminOrManagerOrSCT && (
-            <Button onClick={() => setIsAddDialogOpen(true)}>
+            <Button onClick={() => setIsDialogOpen(true)}>
               <Plus className="h-4 w-4 mr-2" />
               Add Event
             </Button>
@@ -415,8 +376,8 @@ const EventsPage = () => {
                         <td className="py-3">
                           {!isSCTOrCommitteeOrRegular && ((event as any).society?.name || 'General Event')}
                         </td>
-                        <td className="py-3">{applyNegativeTimeOffset(event.start_date)}</td>
-                        <td className="py-3">{applyNegativeTimeOffset(event.end_date)}</td>
+                        <td className="py-3">{formatDateWithOffset(event.start_date)}</td>
+                        <td className="py-3">{formatDateWithOffset(event.end_date)}</td>
                         <td className="py-3">{event.location}</td>
                         {canEditEvents && (
                           <td className="py-3">
@@ -459,8 +420,7 @@ const EventsPage = () => {
                   <tr className="border-b">
                     <th className="text-left py-2 font-medium">Title</th>
                     <th className="text-left py-2 font-medium">Society</th>
-                    <th className="text-left py-2 font-medium">Start Date</th>
-                    <th className="text-left py-2 font-medium">End Date</th>
+                    <th className="text-left py-2 font-medium">Date</th>
                     <th className="text-left py-2 font-medium">Location</th>
                     <th className="text-left py-2 font-medium">Status</th>
                     {canEditEvents  && (
@@ -478,8 +438,7 @@ const EventsPage = () => {
                         <td className="py-3">
                           {!isSCTOrCommitteeOrRegular && ((event as any).society?.name || 'General Event')}
                         </td>
-                        <td className="py-3">{applyNegativeTimeOffset(event.start_date)}</td>
-                        <td className="py-3">{applyNegativeTimeOffset(event.end_date)}</td>
+                        <td className="py-3">{formatDate(event.start_date)}</td>
                         <td className="py-3">{event.location}</td>
                         <td className="py-3">
                           <span className={`inline-block px-2 py-1 rounded-full text-xs ${
@@ -519,12 +478,12 @@ const EventsPage = () => {
         </div>
       </div>
 
-      <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
+      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Add New Event</DialogTitle>
+            <DialogTitle>{editingEvent ? 'Edit Event' : 'Create New Event'}</DialogTitle>
             <DialogDescription>
-              Schedule a new event for your community.
+              {editingEvent ? 'Update the event details.' : 'Schedule a new event for your community.'}
             </DialogDescription>
           </DialogHeader>
           
@@ -579,6 +538,7 @@ const EventsPage = () => {
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
+                          {/* <SelectItem value="none">General Event</SelectItem> */}
                           {societies.map((society) => (
                             <SelectItem key={society.id} value={society.id}>
                               {society.name}
@@ -592,64 +552,6 @@ const EventsPage = () => {
                 )}
               />
               
-              <div className="grid grid-cols-2 gap-4">
-                <FormField
-                  control={form.control}
-                  name="start_date"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Start Date</FormLabel>
-                      <FormControl>
-                        <Input {...field} type="date" />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="start_time"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Start Time</FormLabel>
-                      <FormControl>
-                        <Input {...field} type="time" />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
-  
-              <div className="grid grid-cols-2 gap-4">
-                <FormField
-                  control={form.control}
-                  name="end_date"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>End Date</FormLabel>
-                      <FormControl>
-                        <Input {...field} type="date" />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="end_time"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>End Time</FormLabel>
-                      <FormControl>
-                        <Input {...field} type="time" />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
-
               <FormField
                 control={form.control}
                 name="recipients"
@@ -660,16 +562,22 @@ const EventsPage = () => {
                       {getRecipientOptions().map((option) => (
                         <div key={option.value} className="flex items-center space-x-2">
                           <Checkbox
+                            id={`recipient-${option.value}`}
                             checked={field.value.includes(option.value)}
                             onCheckedChange={(checked) => {
                               if (checked) {
                                 field.onChange([...field.value, option.value]);
                               } else {
-                                field.onChange(field.value.filter((v) => v !== option.value));
+                                field.onChange(
+                                  field.value.filter((value) => value !== option.value)
+                                );
                               }
                             }}
                           />
-                          <label className="text-sm font-medium text-muted-foreground">
+                          <label
+                            htmlFor={`recipient-${option.value}`}
+                            className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+                          >
                             {option.label}
                           </label>
                         </div>
@@ -679,88 +587,16 @@ const EventsPage = () => {
                   </FormItem>
                 )}
               />
-  
-              <DialogFooter className="pt-4">
-                <Button variant="outline" type="button" onClick={() => setIsAddDialogOpen(false)} disabled={isLoading}>
-                  Cancel
-                </Button>
-                <Button type="submit" disabled={isLoading}>
-                  {isLoading ? 'Saving...' : 'Add Event'}
-                </Button>
-              </DialogFooter>
-            </form>
-          </Form>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Edit Event</DialogTitle>
-            <DialogDescription>
-              Update the event details.
-            </DialogDescription>
-          </DialogHeader>
-          
-          <Form {...form}>
-            <form onSubmit={form.handleSubmit(handleEditEvent)} className="space-y-4 py-4">
-              <FormField
-                control={form.control}
-                name="title"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Event Title</FormLabel>
-                    <FormControl>
-                      <Input {...field} placeholder="Enter event title" />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
               
               <FormField
                 control={form.control}
-                name="description"
+                name="location"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Description</FormLabel>
+                    <FormLabel>Location</FormLabel>
                     <FormControl>
-                      <Textarea {...field} placeholder="Describe the event" rows={3} />
+                      <Input {...field} placeholder="Event location" />
                     </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              
-              <FormField
-                control={form.control}
-                name="society_id"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Society (Optional)</FormLabel>
-                    {user?.role === UserRole.SCT ? (
-                      <div className="text-sm font-medium text-muted-foreground">
-                        {societies.find((society) => society.id === user.societyId)?.name || 'Unknown Society'}
-                      </div>
-                    ) : (
-                      <Select
-                        value={field.value || undefined}
-                        onValueChange={(value) => field.onChange(value === "none" ? null : value)}
-                      >
-                        <FormControl>
-                          <SelectTrigger>
-                            <SelectValue placeholder="Select a society (optional)" />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          {societies.map((society) => (
-                            <SelectItem key={society.id} value={society.id}>
-                              {society.name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    )}
                     <FormMessage />
                   </FormItem>
                 )}
@@ -772,94 +608,46 @@ const EventsPage = () => {
                   name="start_date"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Start Date</FormLabel>
+                      <FormLabel>Start Date & Time</FormLabel>
                       <FormControl>
-                        <Input {...field} type="date" />
+                        <Input
+                          {...field}
+                          type="datetime-local"
+                          value={field.value || ''} // Ensure value is always a string
+                          onChange={(e) => field.onChange(e.target.value)} // Update value on change
+                        />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
                   )}
                 />
-                <FormField
-                  control={form.control}
-                  name="start_time"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Start Time</FormLabel>
-                      <FormControl>
-                        <Input {...field} type="time" />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
-  
-              <div className="grid grid-cols-2 gap-4">
+                
                 <FormField
                   control={form.control}
                   name="end_date"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>End Date</FormLabel>
+                      <FormLabel>End Date & Time</FormLabel>
                       <FormControl>
-                        <Input {...field} type="date" />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="end_time"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>End Time</FormLabel>
-                      <FormControl>
-                        <Input {...field} type="time" />
+                        <Input
+                          {...field}
+                          type="datetime-local"
+                          value={field.value || ''} // Ensure value is always a string
+                          onChange={(e) => field.onChange(e.target.value)} // Update value on change
+                        />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
                   )}
                 />
               </div>
-
-              <FormField
-                control={form.control}
-                name="recipients"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Send To</FormLabel>
-                    <div className="space-y-2">
-                      {getRecipientOptions().map((option) => (
-                        <div key={option.value} className="flex items-center space-x-2">
-                          <Checkbox
-                            checked={field.value.includes(option.value)}
-                            onCheckedChange={(checked) => {
-                              if (checked) {
-                                field.onChange([...field.value, option.value]);
-                              } else {
-                                field.onChange(field.value.filter((v) => v !== option.value));
-                              }
-                            }}
-                          />
-                          <label className="text-sm font-medium text-muted-foreground">
-                            {option.label}
-                          </label>
-                        </div>
-                      ))}
-                    </div>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-  
+              
               <DialogFooter className="pt-4">
-                <Button variant="outline" type="button" onClick={() => setIsEditDialogOpen(false)} disabled={isLoading}>
+                <Button variant="outline" type="button" onClick={() => setIsDialogOpen(false)} disabled={isLoading}>
                   Cancel
                 </Button>
                 <Button type="submit" disabled={isLoading}>
-                  {isLoading ? 'Saving...' : 'Save Changes'}
+                  {isLoading ? 'Saving...' : editingEvent ? 'Save Changes' : 'Create Event'}
                 </Button>
               </DialogFooter>
             </form>

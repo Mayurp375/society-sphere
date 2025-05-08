@@ -1,4 +1,3 @@
-
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useAuth } from '@/contexts/AuthContext';
@@ -96,7 +95,10 @@ export default function MaintenanceBillDialog({
         status: 'pending'
       });
 
-      if (error) throw error;
+      if (error) {
+        console.error('Supabase error:', error);
+        throw new Error(error.message);
+      }
 
       toast({
         title: 'Success',
@@ -108,11 +110,11 @@ export default function MaintenanceBillDialog({
       form.reset();
       setSelectedCategory('');
       setSelectedParticular('');
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error creating bill:', error);
       toast({
         title: 'Error',
-        description: 'Failed to create bill',
+        description: `Failed to create bill: ${error.message}`,
         variant: 'destructive',
       });
     } finally {

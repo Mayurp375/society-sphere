@@ -65,6 +65,37 @@ const FinancePage = () => {
     }
   });
 
+  const incomeCategories = [
+    'Sales',
+    'Services',
+    'Rent Income',
+    'Interest',
+    'Commission',
+    'Investments',
+    'Misc. Income',
+  ];
+  
+  const expenseCategories = [
+    'Salaries',
+    'Maintenance',
+    'Repairs',
+    'Utilities',
+    'Raw Material',
+    'Rent',
+    'Transport',
+    'Marketing',
+    'Office Supplies',
+    'Misc. Expenses',
+  ];
+
+  const paymentMethodOptions = [
+    'Cheque',
+    'UPI',
+    'Cash',
+    'Bank Transfer',
+    'Credit Card',
+  ];
+
   useEffect(() => {
     if (!user) return;
 
@@ -107,35 +138,55 @@ const FinancePage = () => {
 
   useEffect(() => {
     if (!selectedSociety) return;
-    
+
     const fetchTransactions = async () => {
       setIsLoading(true);
       try {
         let query = supabase
-          .from('transactions')
-          .select('*')
+          .from('finance_in_out') // Ensure this matches the table name in Supabase
+          .select('*') // Fetch all columns
           .eq('society_id', selectedSociety)
-          .order('transaction_date', { ascending: false });
-          
+          .order('transaction_date', { ascending: false }); // Ensure 'transaction_date' matches the column name in Supabase
+
         if (filter !== 'all') {
-          query = query.eq('type', filter);
+          if (filter !== 'all') {
+            query = query.eq('type', filter === 'all' ? undefined : (filter as 'income' | 'expense')); // Avoid deep type instantiation
+          }
         }
-        
+
         const { data, error } = await query;
-        
+
         if (error) {
-          console.error('Error fetching transactions:', error);
+          console.error('Error fetching transactions:', error); // Log detailed error information
+          toast.error('Failed to fetch transactions');
           return;
         }
-        
-        setTransactions(data as Transaction[] || []);
+
+        console.log('Fetched transactions:', data); // Log fetched data for debugging
+
+        setTransactions(
+          (data || []).map((item) => ({
+            id: item.id.toString(),
+            amount: item.amount,
+            type: item.transaction_type as 'income' | 'expense', // Updated to match the correct column name
+            description: item.description,
+            category: item.category,
+            transaction_date: item.date, // Ensure 'date' matches the column name
+            reference_number: item.reference_number,
+            payment_method: item.payment_method,
+            society_id: item.society_id,
+            created_at: item.created_at,
+            created_by: user.id || '', // Ensure created_by is included
+          }))
+        );
       } catch (error) {
-        console.error('Error fetching transactions:', error);
+        console.error('Unexpected error fetching transactions:', error); // Log unexpected errors
+        toast.error('An unexpected error occurred while fetching transactions');
       } finally {
         setIsLoading(false);
       }
     };
-    
+
     fetchTransactions();
   }, [selectedSociety, filter]);
 
@@ -144,44 +195,59 @@ const FinancePage = () => {
       toast.error('You must select a society first');
       return;
     }
-    
+
     try {
       const newTransaction = {
         society_id: selectedSociety,
         amount: values.amount,
-        type: values.type,
+        type: values.type, // Updated to match the correct column name
         description: values.description,
         category: values.category,
-        transaction_date: values.transaction_date,
+        date: values.transaction_date, // Ensure 'date' matches the column name in Supabase
         reference_number: values.reference_number || null,
         payment_method: values.payment_method || null,
-        created_by: user.id
       };
-      
+
+      console.log('Submitting transaction:', newTransaction); // Log the transaction data for debugging
+
       const { error } = await supabase
-        .from('transactions')
-        .insert(newTransaction);
-        
+        .from('finance_in_out') // Ensure this matches the table name in Supabase
+        .insert(newTransaction); // Insert the transaction object with correct field names
+
       if (error) {
-        console.error('Error adding transaction:', error);
-        toast.error('Failed to add transaction');
+        console.error('Supabase error:', error); // Log detailed error information
+        toast.error(`Failed to add transaction: ${error.message}`);
         return;
       }
-      
+
       toast.success('Transaction added successfully');
       form.reset();
       setOpenTransactionDialog(false);
-      
+
       const { data } = await supabase
-        .from('transactions')
+        .from('finance_in_out') // Updated table name
         .select('*')
         .eq('society_id', selectedSociety)
         .order('transaction_date', { ascending: false });
-        
-      setTransactions(data as Transaction[] || []);
-    } catch (error) {
-      console.error('Error adding transaction:', error);
-      toast.error('Failed to add transaction');
+
+      setTransactions(
+        (data || []).map((item) => ({
+          id: item.id.toString(),
+          amount: item.amount,
+          type: item.transaction_type as 'income' | 'expense', // Updated to match the correct column name
+          description: item.description,
+          category: item.category,
+          transaction_date: item.date,
+          reference_number: item.reference_number,
+          payment_method: item.payment_method,
+          society_id: item.society_id,
+          created_by: user?.id || '', // Use the current user's ID as a fallback
+          created_at: item.created_at,
+        }))
+      );
+    } catch (error: any) {
+      console.error('Unexpected error adding transaction:', error); // Log unexpected errors
+      toast.error('An unexpected error occurred while adding the transaction');
     }
   };
 
@@ -231,7 +297,7 @@ const FinancePage = () => {
               {canAddTransactions && (
                 <Dialog open={openTransactionDialog} onOpenChange={setOpenTransactionDialog}>
                   <DialogTrigger asChild>
-                    <Button><Plus className="h-4 w-4 mr-2" /> Add Transaction</Button>
+                    <Button><Plus className="h-4 w-4 mr-2" /> Add New Transaction</Button>
                   </DialogTrigger>
                   <DialogContent className="sm:max-w-[500px]">
                     <DialogHeader>
@@ -285,9 +351,23 @@ const FinancePage = () => {
                           render={({ field }) => (
                             <FormItem>
                               <FormLabel>Category</FormLabel>
-                              <FormControl>
-                                <Input {...field} />
-                              </FormControl>
+                              <Select
+                                onValueChange={field.onChange}
+                                defaultValue={field.value}
+                              >
+                                <FormControl>
+                                  <SelectTrigger>
+                                    <SelectValue placeholder="Select category" />
+                                  </SelectTrigger>
+                                </FormControl>
+                                <SelectContent>
+                                  {(form.getValues('type') === 'income' ? incomeCategories : expenseCategories).map((category) => (
+                                    <SelectItem key={category} value={category}>
+                                      {category}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
                               <FormMessage />
                             </FormItem>
                           )}
@@ -327,9 +407,23 @@ const FinancePage = () => {
                           render={({ field }) => (
                             <FormItem>
                               <FormLabel>Payment Method</FormLabel>
-                              <FormControl>
-                                <Input {...field} />
-                              </FormControl>
+                              <Select
+                                onValueChange={field.onChange}
+                                defaultValue={field.value}
+                              >
+                                <FormControl>
+                                  <SelectTrigger>
+                                    <SelectValue placeholder="Select payment method" />
+                                  </SelectTrigger>
+                                </FormControl>
+                                <SelectContent>
+                                  {paymentMethodOptions.map((method) => (
+                                    <SelectItem key={method} value={method}>
+                                      {method}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
                               <FormMessage />
                             </FormItem>
                           )}
