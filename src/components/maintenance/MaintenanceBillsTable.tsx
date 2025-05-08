@@ -90,7 +90,6 @@ export default function MaintenanceBillsTable({
             <TableHead>Bill Number</TableHead>
             <TableHead>Date</TableHead>
             <TableHead>Due Date</TableHead>
-            {!flatNumber && <TableHead>Flat Number</TableHead>}
             <TableHead>Category</TableHead>
             <TableHead>Particulars</TableHead>
             <TableHead>Amount</TableHead>
@@ -105,7 +104,6 @@ export default function MaintenanceBillsTable({
               <TableCell>{bill.bill_number}</TableCell>
               <TableCell>{format(new Date(bill.bill_date), 'dd/MM/yyyy')}</TableCell>
               <TableCell>{format(new Date(bill.due_date), 'dd/MM/yyyy')}</TableCell>
-              {!flatNumber && <TableCell>{bill.flat_number || '-'}</TableCell>}
               <TableCell>{bill.category || '-'}</TableCell>
               <TableCell>{bill.particulars || '-'}</TableCell>
               <TableCell>₹{bill.amount}</TableCell>
@@ -123,7 +121,7 @@ export default function MaintenanceBillsTable({
           ))}
           {bills.length === 0 && (
             <TableRow>
-              <TableCell colSpan={10} className="text-center">
+              <TableCell colSpan={9} className="text-center">
                 No bills found
               </TableCell>
             </TableRow>

@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Wrench, Calendar, Building2, Plus } from 'lucide-react';
@@ -162,7 +161,7 @@ const MaintenancePage = () => {
   };
 
   const handleMaintenanceBillSuccess = () => {
-    // Trigger any necessary refetching or state updates after bill creation
+    // Trigger refetching after bill creation
   };
   
   const isSocietySelectionDisabled = user?.role === UserRole.MEMBER || 
