@@ -1,4 +1,3 @@
-
 import { Settings } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -31,8 +30,9 @@ const AdministrationPage = () => {
         } else if (user?.role === 'MANAGER') {
           // For managers, we need to get their societies first
           const { data: societies } = await getSocietiesTable()
-            .select('id')
-            .eq('manager_id', user.id);
+            .select('id, name')
+            .eq('manager_id', user.id)
+            .eq('status', 'active');
           
           if (societies && societies.length > 0) {
             query = query.in('society_id', societies.map(s => s.id));

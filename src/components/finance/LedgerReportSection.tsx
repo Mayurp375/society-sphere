@@ -1,4 +1,3 @@
-
 import React, { useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { Card } from '@/components/ui/card';
@@ -39,15 +38,18 @@ const LedgerReportSection = () => {
     const fetchSocieties = async () => {
       try {
         let query = supabase.from('societies').select('id, name');
-        
-        if (user?.branchId) {
-          query = query.eq('branch_id', user.branchId);
+
+        // If the user is a Manager, filter societies they manage
+        if (user?.role === 'MANAGER') {
+          query = query.eq('manager_id', user.id);
         }
-        
+
+        query = query.eq('status', 'active');
+
         const { data, error } = await query.order('name');
-        
+
         if (error) throw error;
-        
+
         setSocieties(data || []);
         if (data && data.length > 0) {
           setSelectedSocietyId(data[0].id);
@@ -61,7 +63,7 @@ const LedgerReportSection = () => {
         });
       }
     };
-    
+
     fetchSocieties();
   }, [user]);
 

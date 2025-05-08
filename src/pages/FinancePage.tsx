@@ -71,31 +71,23 @@ const FinancePage = () => {
     const fetchSocieties = async () => {
       try {
         let query = supabase.from('societies').select('id, name');
-        
-        if (user.role === UserRole.ADMIN || user.role === UserRole.MANAGER) {
-          query = query.eq('branch_id', user.branchId);
-        } else if ([UserRole.SCT, UserRole.COMMITTEE, UserRole.MEMBER].includes(user.role) && user.societyId) {
-          query = query.eq('id', user.societyId);
-        } else if (user.role === UserRole.SUPER_ADMIN && user.branchId) {
-          query = query.eq('branch_id', user.branchId);
+
+        // If the user is a Manager, filter societies they manage
+        if (user?.role === UserRole.MANAGER) {
+          query = query.eq('manager_id', user.id);
         }
-        
+
+        query = query.eq('status', 'active');
+
         const { data, error } = await query;
-        
-        if (error) {
-          console.error('Error fetching societies:', error);
-          return;
-        }
-        
+
+        if (error) throw error;
+
+        console.log('Fetched societies:', data);
         setSocieties(data || []);
-        
-        if (user.societyId) {
-          setSelectedSociety(user.societyId);
-        } else if (data && data.length > 0) {
-          setSelectedSociety(data[0].id);
-        }
-      } catch (error) {
+      } catch (error: any) {
         console.error('Error fetching societies:', error);
+        toast.error('Failed to fetch societies');
       }
     };
     
