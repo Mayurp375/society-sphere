@@ -1,4 +1,3 @@
-
 import { useState } from 'react';
 import { Edit, Trash2 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
@@ -24,6 +23,8 @@ interface MaintenanceBill {
   due_date: string;
   status: string;
   description: string | null;
+  category?: string; // Added category property
+  particulars?: string; // Added particulars property
 }
 
 interface MaintenanceBillsTableProps {
@@ -37,14 +38,20 @@ export default function MaintenanceBillsTable({
   flatNumber,
   onRefresh 
 }: MaintenanceBillsTableProps) {
+  const [searchQuery, setSearchQuery] = useState('');
+
   const getBills = async () => {
     let query = supabase
       .from('maintenance_bills')
-      .select('*')
+      .select('*, category, particulars')
       .eq('society_id', societyId);
       
     if (flatNumber) {
       query = query.eq('flat_number', flatNumber);
+    }
+
+    if (searchQuery) {
+      query = query.or(`bill_number.ilike.%${searchQuery}%,description.ilike.%${searchQuery}%`);
     }
     
     const { data, error } = await query.order('bill_date', { ascending: false });
@@ -54,12 +61,21 @@ export default function MaintenanceBillsTable({
   };
 
   const { data: bills = [] } = useQuery({
-    queryKey: ['maintenance-bills', societyId, flatNumber],
+    queryKey: ['maintenance-bills', societyId, flatNumber, searchQuery],
     queryFn: getBills,
   });
 
   return (
     <div>
+      <div className="mb-4 flex justify-between items-center">
+        <input
+          type="text"
+          placeholder="Search bills..."
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          className="border rounded-md px-4 py-2 w-full sm:w-1/3"
+        />
+      </div>
       <Table>
         <TableHeader>
           <TableRow>
@@ -67,6 +83,8 @@ export default function MaintenanceBillsTable({
             <TableHead>Date</TableHead>
             <TableHead>Due Date</TableHead>
             {!flatNumber && <TableHead>Flat Number</TableHead>}
+            <TableHead>Category</TableHead>
+            <TableHead>Particulars</TableHead>
             <TableHead>Amount</TableHead>
             <TableHead>Status</TableHead>
             <TableHead>Description</TableHead>
@@ -80,6 +98,8 @@ export default function MaintenanceBillsTable({
               <TableCell>{format(new Date(bill.bill_date), 'dd/MM/yyyy')}</TableCell>
               <TableCell>{format(new Date(bill.due_date), 'dd/MM/yyyy')}</TableCell>
               {!flatNumber && <TableCell>{bill.flat_number || '-'}</TableCell>}
+              <TableCell>{bill.category || '-'}</TableCell>
+              <TableCell>{bill.particulars || '-'}</TableCell>
               <TableCell>₹{bill.amount}</TableCell>
               <TableCell>{bill.status}</TableCell>
               <TableCell>{bill.description || '-'}</TableCell>
@@ -95,7 +115,7 @@ export default function MaintenanceBillsTable({
           ))}
           {bills.length === 0 && (
             <TableRow>
-              <TableCell colSpan={8} className="text-center">
+              <TableCell colSpan={10} className="text-center">
                 No bills found
               </TableCell>
             </TableRow>

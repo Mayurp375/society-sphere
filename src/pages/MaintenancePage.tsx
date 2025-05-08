@@ -8,6 +8,7 @@ import AMCTable from '@/components/maintenance/AMCTable';
 import MaintenanceRequestTable from '@/components/maintenance/MaintenanceRequestTable';
 import MaintenanceBillsTable from '@/components/maintenance/MaintenanceBillsTable';
 import MaintenanceBillDialog from '@/components/maintenance/MaintenanceBillDialog';
+import FlatMaintenanceBillDialog from '@/components/maintenance/FlatMaintenanceBillDialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { 
@@ -34,6 +35,7 @@ const MaintenancePage = () => {
   const [members, setMembers] = useState<SocietyMember[]>([]);
   const [isAMCDialogOpen, setIsAMCDialogOpen] = useState(false);
   const [isBillDialogOpen, setIsBillDialogOpen] = useState(false);
+  const [isFlatBillDialogOpen, setIsFlatBillDialogOpen] = useState(false);
   
   useEffect(() => {
     const fetchSocieties = async () => {
@@ -239,7 +241,7 @@ const MaintenancePage = () => {
                 Add Bill
               </Button>
             </div>
-            
+
             <MaintenanceBillsTable 
               societyId={selectedSocietyId} 
               onRefresh={() => {
@@ -274,11 +276,11 @@ const MaintenancePage = () => {
                 </Select>
                 
                 <Button 
-                  onClick={() => setIsBillDialogOpen(true)}
+                  onClick={() => setIsFlatBillDialogOpen(true)}
                   disabled={!selectedSocietyId}
                 >
                   <Plus className="mr-2 h-4 w-4" />
-                  Add Bill
+                  Add Flat Bill
                 </Button>
               </div>
             </div>
@@ -325,6 +327,18 @@ const MaintenancePage = () => {
         onOpenChange={setIsBillDialogOpen}
         societyId={selectedSocietyId}
         members={members}
+        onSuccess={() => {
+          // Add refresh logic if needed
+        }}
+      />
+
+      {/* Flat Maintenance Bill Dialog */}
+      <FlatMaintenanceBillDialog
+        open={isFlatBillDialogOpen}
+        onOpenChange={setIsFlatBillDialogOpen}
+        societyId={selectedSocietyId}
+        members={members}
+        flatNumber={selectedFlatNumber}
         onSuccess={() => {
           // Add refresh logic if needed
         }}

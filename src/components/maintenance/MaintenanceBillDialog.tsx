@@ -1,4 +1,3 @@
-
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useAuth } from '@/contexts/AuthContext';
@@ -40,6 +39,21 @@ interface FormData {
   description: string;
 }
 
+const categoryOptions = [
+  { category: "Common Area Maintenance", particulars: ["Cleaning", "Security", "Gardening", "Lighting in lobbies, corridors, and open spaces"] },
+  { category: "Lift Maintenance", particulars: ["Repairs", "Servicing", "Electricity used for elevators"] },
+  { category: "Security Services", particulars: ["Salary of guards", "CCTV monitoring", "Intercom systems"] },
+  { category: "Water Supply (Common)", particulars: ["Borewell/pipeline maintenance", "Common tank cleaning", "Water pump repair"] },
+  { category: "Electricity (Common)", particulars: ["Corridor lights", "Street lighting", "Clubhouse electricity"] },
+  { category: "Clubhouse & Amenities", particulars: ["Gym", "Swimming pool", "Park maintenance", "Event halls"] },
+  { category: "Garbage Disposal", particulars: ["Vendor charges for waste collection and disposal"] },
+  { category: "Society Staff Wages", particulars: ["Salaries for cleaners", "Gardeners", "Admin", "Maintenance staff"] },
+  { category: "Building Insurance", particulars: ["Fire", "Earthquake", "Structural damage coverage"] },
+  { category: "Annual General Body", particulars: ["Admin costs for meetings", "Stationery", "Auditing"] },
+  { category: "Legal/Statutory Charges", particulars: ["Audit fees", "Legal consultation", "License renewals"] },
+  { category: "Reserve/Sinking Fund", particulars: ["Future major repairs like repainting", "Building structural repairs"] },
+];
+
 export default function MaintenanceBillDialog({
   open,
   onOpenChange,
@@ -50,7 +64,9 @@ export default function MaintenanceBillDialog({
   const { user } = useAuth();
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
-  
+  const [selectedCategory, setSelectedCategory] = useState<string>('');
+  const [selectedParticular, setSelectedParticular] = useState<string>('');
+
   const form = useForm<FormData>({
     defaultValues: {
       billNumber: '',
@@ -64,7 +80,7 @@ export default function MaintenanceBillDialog({
 
   const onSubmit = async (data: FormData) => {
     if (!user) return;
-    
+
     setIsSubmitting(true);
     try {
       const { error } = await supabase.from('maintenance_bills').insert({
@@ -74,6 +90,8 @@ export default function MaintenanceBillDialog({
         amount: data.amount,
         bill_date: data.billDate,
         due_date: data.dueDate,
+        category: selectedCategory,
+        particulars: selectedParticular,
         description: data.description || null,
         created_by: user.id,
         status: 'pending'
@@ -89,6 +107,8 @@ export default function MaintenanceBillDialog({
       onSuccess?.();
       onOpenChange(false);
       form.reset();
+      setSelectedCategory('');
+      setSelectedParticular('');
     } catch (error) {
       console.error('Error creating bill:', error);
       toast({
@@ -107,13 +127,12 @@ export default function MaintenanceBillDialog({
         <DialogHeader>
           <DialogTitle>Add Maintenance Bill</DialogTitle>
         </DialogHeader>
-        
+
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
             <FormField
               control={form.control}
               name="billNumber"
-              rules={{ required: 'Bill number is required' }}
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Bill Number</FormLabel>
@@ -124,56 +143,11 @@ export default function MaintenanceBillDialog({
                 </FormItem>
               )}
             />
-            
-            <FormField
-              control={form.control}
-              name="flatNumber"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Flat Number (Optional)</FormLabel>
-                  <Select 
-                    value={field.value} 
-                    onValueChange={field.onChange}
-                  >
-                    <FormControl>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select flat" />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      <SelectItem value="all">All Flats</SelectItem>
-                      {members.map((member) => (
-                        <SelectItem key={member.flat_number} value={member.flat_number}>
-                          {member.flat_number}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            <FormField
-              control={form.control}
-              name="amount"
-              rules={{ required: 'Amount is required', min: { value: 0, message: 'Amount must be positive' } }}
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Amount</FormLabel>
-                  <FormControl>
-                    <Input type="number" {...field} onChange={e => field.onChange(parseFloat(e.target.value))} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
 
             <div className="grid grid-cols-2 gap-4">
               <FormField
                 control={form.control}
                 name="billDate"
-                rules={{ required: 'Bill date is required' }}
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Bill Date</FormLabel>
@@ -188,7 +162,6 @@ export default function MaintenanceBillDialog({
               <FormField
                 control={form.control}
                 name="dueDate"
-                rules={{ required: 'Due date is required' }}
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Due Date</FormLabel>
@@ -200,6 +173,95 @@ export default function MaintenanceBillDialog({
                 )}
               />
             </div>
+
+            <FormField
+              control={form.control}
+              name="flatNumber"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Flat Number (Optional)</FormLabel>
+                  <FormControl>
+                    <Select
+                      value={field.value}
+                      onValueChange={field.onChange}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select flat" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All Flats</SelectItem>
+                        {members.map((member) => (
+                          <SelectItem key={member.flat_number} value={member.flat_number}>
+                            {member.flat_number}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="text-sm font-medium mb-1 block">Category</label>
+                <Select
+                  value={selectedCategory}
+                  onValueChange={(value) => {
+                    setSelectedCategory(value);
+                    setSelectedParticular(''); // Reset particulars when category changes
+                  }}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue placeholder="Select Category" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {categoryOptions.map((option) => (
+                      <SelectItem key={option.category} value={option.category}>
+                        {option.category}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div>
+                <label className="text-sm font-medium mb-1 block">Particulars</label>
+                <Select
+                  value={selectedParticular}
+                  onValueChange={setSelectedParticular}
+                  disabled={!selectedCategory}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue placeholder="Select Particulars" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {categoryOptions
+                      .find((option) => option.category === selectedCategory)
+                      ?.particulars.map((particular) => (
+                        <SelectItem key={particular} value={particular}>
+                          {particular}
+                        </SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <FormField
+              control={form.control}
+              name="amount"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Amount</FormLabel>
+                  <FormControl>
+                    <Input type="number" {...field} onChange={e => field.onChange(parseFloat(e.target.value))} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
 
             <FormField
               control={form.control}
