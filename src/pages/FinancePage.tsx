@@ -67,30 +67,41 @@ const FinancePage = () => {
 
   useEffect(() => {
     if (!user) return;
-    
+
     const fetchSocieties = async () => {
       try {
-        let query = supabase.from('societies').select('id, name');
+        let query = supabase
+          .from('societies')
+          .select('id, name, branch:branch_id(name)'); // Include branch relation
 
-        // If the user is a Manager, filter societies they manage
-        if (user?.role === UserRole.MANAGER) {
-          query = query.eq('manager_id', user.id);
+        // If the user is an Admin, filter societies by branch
+        if (user?.role === UserRole.ADMIN && user.branchId) {
+          query = query.eq('branch_id', user.branchId);
         }
 
         query = query.eq('status', 'active');
 
-        const { data, error } = await query;
+        const { data, error } = await query.order('name');
 
-        if (error) throw error;
+        if (error) {
+          console.error('Error fetching societies:', error);
+          toast.error('Failed to fetch societies');
+          return;
+        }
 
         console.log('Fetched societies:', data);
         setSocieties(data || []);
+
+        // Automatically select the first society if available
+        if (data && data.length > 0) {
+          setSelectedSociety(data[0].id);
+        }
       } catch (error: any) {
-        console.error('Error fetching societies:', error);
-        toast.error('Failed to fetch societies');
+        console.error('Unexpected error fetching societies:', error);
+        toast.error('An unexpected error occurred while fetching societies');
       }
     };
-    
+
     fetchSocieties();
   }, [user]);
 

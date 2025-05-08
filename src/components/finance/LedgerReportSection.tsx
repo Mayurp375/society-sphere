@@ -37,11 +37,13 @@ const LedgerReportSection = () => {
   React.useEffect(() => {
     const fetchSocieties = async () => {
       try {
-        let query = supabase.from('societies').select('id, name');
+        let query = supabase
+          .from('societies')
+          .select('id, name, branch:branch_id(name)'); // Include branch relation
 
-        // If the user is a Manager, filter societies they manage
-        if (user?.role === 'MANAGER') {
-          query = query.eq('manager_id', user.id);
+        // If the user is an Admin, filter societies by branch
+        if (user?.role === 'ADMIN' && user.branchId) {
+          query = query.eq('branch_id', user.branchId);
         }
 
         query = query.eq('status', 'active');
