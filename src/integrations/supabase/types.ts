@@ -515,12 +515,14 @@ export type Database = {
           amount: number
           bill_date: string
           bill_number: string
+          category: string
           created_at: string | null
           created_by: string
           description: string | null
           due_date: string
           flat_number: string | null
           id: string
+          particulars: string
           society_id: string
           status: string
           updated_at: string | null
@@ -529,12 +531,14 @@ export type Database = {
           amount: number
           bill_date: string
           bill_number: string
+          category?: string
           created_at?: string | null
           created_by: string
           description?: string | null
           due_date: string
           flat_number?: string | null
           id?: string
+          particulars?: string
           society_id: string
           status?: string
           updated_at?: string | null
@@ -543,12 +547,14 @@ export type Database = {
           amount?: number
           bill_date?: string
           bill_number?: string
+          category?: string
           created_at?: string | null
           created_by?: string
           description?: string | null
           due_date?: string
           flat_number?: string | null
           id?: string
+          particulars?: string
           society_id?: string
           status?: string
           updated_at?: string | null

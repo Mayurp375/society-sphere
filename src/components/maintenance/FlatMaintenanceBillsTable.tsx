@@ -32,7 +32,7 @@ interface MaintenanceBillsTableProps {
   onRefresh?: () => void;
 }
 
-export default function MaintenanceBillsTable({ 
+export default function FlatMaintenanceBillsTable({ 
   societyId, 
   flatNumber,
   onRefresh 
@@ -53,10 +53,17 @@ export default function MaintenanceBillsTable({
     return data;
   };
 
-  const { data: bills = [] } = useQuery({
+  const { data: bills = [], refetch } = useQuery({
     queryKey: ['maintenance-bills', societyId, flatNumber],
     queryFn: getBills,
+    enabled: !!societyId,
   });
+
+  // Make sure the onRefresh function calls our refetch method
+  const handleRefresh = () => {
+    refetch();
+    if (onRefresh) onRefresh();
+  };
 
   return (
     <div>

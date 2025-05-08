@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Wrench, Calendar, Building2, Plus } from 'lucide-react';
@@ -159,6 +160,10 @@ const MaintenancePage = () => {
     refetchRequests();
     refetchFlatRequests();
   };
+
+  const handleMaintenanceBillSuccess = () => {
+    // Trigger any necessary refetching or state updates after bill creation
+  };
   
   const isSocietySelectionDisabled = user?.role === UserRole.MEMBER || 
                                     user?.role === UserRole.COMMITTEE || 
@@ -244,9 +249,7 @@ const MaintenancePage = () => {
 
             <MaintenanceBillsTable 
               societyId={selectedSocietyId} 
-              onRefresh={() => {
-                // Add refresh logic if needed
-              }}
+              onRefresh={handleMaintenanceBillSuccess}
             />
           </TabsContent>
           
@@ -288,9 +291,7 @@ const MaintenancePage = () => {
             <MaintenanceBillsTable 
               societyId={selectedSocietyId}
               flatNumber={selectedFlatNumber}
-              onRefresh={() => {
-                // Add refresh logic if needed
-              }}
+              onRefresh={handleMaintenanceBillSuccess}
             />
           </TabsContent>
           
@@ -327,21 +328,16 @@ const MaintenancePage = () => {
         onOpenChange={setIsBillDialogOpen}
         societyId={selectedSocietyId}
         members={members}
-        onSuccess={() => {
-          // Add refresh logic if needed
-        }}
+        onSuccess={handleMaintenanceBillSuccess}
       />
 
-      {/* Flat Maintenance Bill Dialog */}
       <FlatMaintenanceBillDialog
         open={isFlatBillDialogOpen}
         onOpenChange={setIsFlatBillDialogOpen}
         societyId={selectedSocietyId}
         members={members}
         flatNumber={selectedFlatNumber}
-        onSuccess={() => {
-          // Add refresh logic if needed
-        }}
+        onSuccess={handleMaintenanceBillSuccess}
       />
     </PageLayout>
   );

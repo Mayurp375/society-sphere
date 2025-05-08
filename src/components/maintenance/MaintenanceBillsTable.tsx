@@ -1,3 +1,4 @@
+
 import { useState } from 'react';
 import { Edit, Trash2 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
@@ -23,8 +24,8 @@ interface MaintenanceBill {
   due_date: string;
   status: string;
   description: string | null;
-  category?: string; // Added category property
-  particulars?: string; // Added particulars property
+  category?: string;
+  particulars?: string;
 }
 
 interface MaintenanceBillsTableProps {
@@ -43,7 +44,7 @@ export default function MaintenanceBillsTable({
   const getBills = async () => {
     let query = supabase
       .from('maintenance_bills')
-      .select('*, category, particulars')
+      .select('*')
       .eq('society_id', societyId);
       
     if (flatNumber) {
@@ -60,10 +61,17 @@ export default function MaintenanceBillsTable({
     return data;
   };
 
-  const { data: bills = [] } = useQuery({
+  const { data: bills = [], refetch } = useQuery({
     queryKey: ['maintenance-bills', societyId, flatNumber, searchQuery],
     queryFn: getBills,
+    enabled: !!societyId,
   });
+
+  // Make sure the onRefresh function calls our refetch method
+  const handleRefresh = () => {
+    refetch();
+    if (onRefresh) onRefresh();
+  };
 
   return (
     <div>
