@@ -517,12 +517,17 @@ export type Database = {
         Row: {
           account_number: string
           bank_name: string
+          serial:number
+          amount:number
+          comment:number
           comments: string | null
           created_at: string
           fd_date: string
           id: number
           interest_rate: number
+          days_left:number
           maturity_date: string
+          receipt_number:number
           reference_number: string
           society_id: string
           source_of_funds: string

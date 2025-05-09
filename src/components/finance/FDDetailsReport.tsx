@@ -97,7 +97,7 @@ const FDDetailsReport = ({ societyId, startDate, endDate, refreshKey = 0 }: FDDe
     return fdDetails.map(fd => ({
       'Sr. No.': fd.serial,
       'BANK NAME': fd.bank_name,
-      'FD / RECEIPT NO.': fd.receipt_number,
+      'FD / RECEIPT NO.': String(fd.receipt_number),
       'AMOUNT': fd.amount,
       'Source of Funds': fd.source_of_funds,
       'FD DATE': fd.fd_date,
@@ -105,7 +105,7 @@ const FDDetailsReport = ({ societyId, startDate, endDate, refreshKey = 0 }: FDDe
       'INTEREST RATE': fd.interest_rate,
       'Todays date': today,
       'No of days left for maturity': fd.days_left,
-      'COMMENT IF ANY': fd.comment || ''
+      'COMMENT IF ANY': String(fd.comment || '')
     }));
   };
 
@@ -156,9 +156,9 @@ const FDDetailsReport = ({ societyId, startDate, endDate, refreshKey = 0 }: FDDe
             <TableBody>
               {fdDetails.map((fd) => (
                 <TableRow key={fd.id}>
-                  <TableCell>{fd.serial}</TableCell>
+                  <TableCell>{fd.id}</TableCell>
                   <TableCell>{fd.bank_name}</TableCell>
-                  <TableCell>{fd.receipt_number}</TableCell>
+                  <TableCell>{fd.reference_number}</TableCell>
                   <TableCell className="text-right">
                     <div className="flex items-center justify-end">
                       <IndianRupee className="h-4 w-4 mr-1" />
@@ -170,7 +170,7 @@ const FDDetailsReport = ({ societyId, startDate, endDate, refreshKey = 0 }: FDDe
                   <TableCell>{fd.interest_rate}%</TableCell>
                   <TableCell>{fd.maturity_date}</TableCell>
                   <TableCell className="text-right">{fd.days_left}</TableCell>
-                  <TableCell>{fd.comment}</TableCell>
+                  <TableCell>{fd.comments}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

@@ -68,6 +68,7 @@ const ReportsSection = ({ societies, selectedSociety, onSocietyChange }: Reports
   const [startDate, setStartDate] = useState(format(new Date(new Date().setDate(1)), 'yyyy-MM-dd')); // First day of current month
   const [endDate, setEndDate] = useState(format(new Date(), 'yyyy-MM-dd')); // Today
   const [month, setMonth] = useState(format(new Date(), 'yyyy-MM'));
+  const [monthOptions, setMonthOptions] = useState<{ value: string, label: string }[]>([]);
   
   const [openCollectionDialog, setOpenCollectionDialog] = useState(false);
   const [openFDDialog, setOpenFDDialog] = useState(false);
@@ -151,6 +152,48 @@ const ReportsSection = ({ societies, selectedSociety, onSocietyChange }: Reports
     fetchSocietyMembers();
   }, [selectedSociety]);
 
+  // Fetch available months from collection data for the selected society
+  useEffect(() => {
+    if (!selectedSociety) {
+      setMonthOptions([]);
+      return;
+    }
+    const fetchMonths = async () => {
+      // Get all collection dates for the selected society
+      const { data, error } = await supabase
+        .from('collection_report')
+        .select('collection_date')
+        .eq('society_id', selectedSociety);
+
+      if (error) {
+        setMonthOptions([]);
+        return;
+      }
+
+      // Extract unique months in YYYY-MM format
+      const monthsSet = new Set<string>();
+      data.forEach((item: { collection_date: string }) => {
+        if (item.collection_date) {
+          const month = item.collection_date.slice(0, 7); // YYYY-MM
+          monthsSet.add(month);
+        }
+      });
+
+      // Sort months descending (latest first)
+      const monthsArr = Array.from(monthsSet).sort((a, b) => b.localeCompare(a));
+      const options = monthsArr.map(monthStr => {
+        const [year, month] = monthStr.split('-').map(Number);
+        const date = new Date(year, month - 1, 1);
+        return {
+          value: monthStr,
+          label: format(date, 'MMMM yyyy')
+        };
+      });
+      setMonthOptions(options);
+    };
+    fetchMonths();
+  }, [selectedSociety, refreshTrigger]);
+
   // Handle monthly selection
   const handleMonthChange = (selectedMonth: string) => {
     setMonth(selectedMonth);
@@ -164,21 +207,6 @@ const ReportsSection = ({ societies, selectedSociety, onSocietyChange }: Reports
     
     setStartDate(format(startDate, 'yyyy-MM-dd'));
     setEndDate(format(endDate, 'yyyy-MM-dd'));
-  };
-
-  // Generate months for dropdown (last 24 months)
-  const getMonthOptions = () => {
-    const options = [];
-    const today = new Date();
-    
-    for (let i = 0; i < 24; i++) {
-      const date = new Date(today.getFullYear(), today.getMonth() - i, 1);
-      const value = format(date, 'yyyy-MM');
-      const label = format(date, 'MMMM yyyy');
-      options.push({ value, label });
-    }
-    
-    return options;
   };
 
   const renderTabIcon = (tabName: string) => {
@@ -367,12 +395,13 @@ const ReportsSection = ({ societies, selectedSociety, onSocietyChange }: Reports
                 <Select
                   value={month}
                   onValueChange={handleMonthChange}
+                  disabled={monthOptions.length === 0}
                 >
                   <SelectTrigger className="w-full sm:w-[200px]">
-                    <SelectValue placeholder="Select Month" />
+                    <SelectValue placeholder={monthOptions.length === 0 ? "No data" : "Select Month"} />
                   </SelectTrigger>
                   <SelectContent>
-                    {getMonthOptions().map((option) => (
+                    {monthOptions.map((option) => (
                       <SelectItem key={option.value} value={option.value}>
                         {option.label}
                       </SelectItem>

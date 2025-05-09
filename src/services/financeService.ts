@@ -1,4 +1,3 @@
-
 import { supabase } from '@/integrations/supabase/client';
 
 /**
@@ -19,9 +18,9 @@ export const financeService = {
     vendorName?: string;
     metadata?: Record<string, unknown>;
   }) => {
-    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+    const { data: sessionData, error: sessionError } = await supabase.from('collection_report').select('*');
 
-    if (sessionError || !sessionData?.session) {
+    if (sessionError || !sessionData) {
       console.error("Authentication error:", sessionError);
       throw new Error('User is not authenticated');
     }
@@ -105,32 +104,29 @@ export const financeService = {
     sourceOfFunds?: string;
     comments?: string;
   }) => {
-    console.log('Attempting to add FD with data:', data);
-    
-    // Check for authenticated session
-    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-
-    if (sessionError || !sessionData?.session) {
-      console.error("Authentication error:", sessionError);
-      throw new Error('User is not authenticated');
-    }
-
-    console.log('User is authenticated, proceeding with fd_details_report function call');
-
-    const { data: result, error } = await supabase.functions.invoke('fd_details_report', {
-      body: {
-        ...data,
-        operation: 'add'
-      }
-    });
+    // Direct insert into fd_details_report table
+    const { error } = await supabase
+      .from('fd_details_report')
+      .insert([{
+        society_id: data.societyId,
+        amount: data.amount,
+        description: data.description,
+        fd_date: data.transactionDate,
+        bank_name: data.bankName,
+        account_number: data.accountNumber,
+        interest_rate: data.interestRate,
+        maturity_date: data.maturityDate,
+        reference_number: data.referenceNumber || '',
+        source_of_funds: data.sourceOfFunds || '',
+        comments: data.comments || '',
+      }]);
 
     if (error) {
       console.error('Error adding FD:', error);
       throw error;
     }
-
-    console.log('FD added successfully:', result);
-    return result;
+    // No need to return result, just indicate success
+    return;
   },
 
   /**
@@ -221,67 +217,61 @@ export const financeService = {
    */
   getFDDetails: async (societyId: string, startDate: string, endDate: string) => {
     console.log('Getting FD details for society:', societyId, 'from', startDate, 'to', endDate);
-    
-    // Check for authenticated session
-    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
 
-    if (sessionError || !sessionData?.session) {
-      console.error("Authentication error:", sessionError);
-      throw new Error('User is not authenticated');
-    }
+    const { data, error } = await supabase
+      .from('fd_details_report')
+      .select('*')
+      .eq('society_id', societyId)
+      .gte('fd_date', startDate)
+      .lte('fd_date', endDate)
+      .order('fd_date', { ascending: true });
 
-    console.log('User is authenticated, proceeding with fd_details_report function call');
-
-    const { data: result, error } = await supabase.functions.invoke('fd_details_report', {
-      body: {
-        societyId,
-        startDate,
-        endDate,
-        operation: 'report'
-      }
-    });
-      
     if (error) {
       console.error('Error fetching FD details:', error);
       throw error;
     }
-    
-    console.log('FD data received:', result);
-    return result?.data || [];
+
+    console.log('FD data received:', data);
+    return data || [];
   },
 
   /**
    * Get collection details for a society
    */
-  getCollectionDetails: async (societyId: string, startDate: string, endDate: string, flatNumber?: string) => {
+  getCollectionDetails: async (
+    societyId: string,
+    startDate: string,
+    endDate: string,
+    flatNumber?: string
+  ) => {
     console.log('Getting collection details for society:', societyId, 'from', startDate, 'to', endDate);
-    
-    // Check for authenticated session
-    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
 
-    if (sessionError || !sessionData?.session) {
-      console.error("Authentication error:", sessionError);
-      throw new Error('User is not authenticated');
+    let query = supabase
+      .from('collection_report')
+      .select('*')
+      .eq('society_id', societyId)
+      .gte('collection_date', startDate)
+      .lte('collection_date', endDate)
+      .order('collection_date', { ascending: true });
+
+    if (flatNumber) {
+      query = query.eq('flat_number', flatNumber);
     }
 
-    console.log('User is authenticated, proceeding with collection_report function call');
-    
-    const { data: result, error } = await supabase.functions.invoke('collection_report', {
-      body: {
-        societyId,
-        startDate,
-        endDate,
-        flatNumber,
-        operation: 'report'
-      }
-    });
-      
+    const { data, error } = await query as unknown as { data: any[]; error: any };
+
     if (error) {
       console.error('Error fetching collection details:', error);
       throw error;
     }
-    
-    console.log('Collection data received:', result);
-    return result || { data: [], totalAmount: 0, count: 0 };
+
+    const totalAmount = data?.reduce((sum, item) => sum + (item.amount || 0), 0) || 0;
+    const count = data?.length || 0;
+
+    return {
+      data: data || [],
+      totalAmount,
+      count,
+    };
   }
 };
