@@ -1,8 +1,7 @@
-
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { FileChartColumn, FileSpreadsheet, FileChartPie, Download, CalendarRange, CalendarDays, Building, Plus } from 'lucide-react';
+import { FileChartColumn, FileSpreadsheet, FileChartPie, CalendarRange, CalendarDays, Building } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import { format } from 'date-fns';
@@ -25,16 +24,6 @@ interface ReportsSectionProps {
   selectedSociety: string | null;
   onSocietyChange: (society: string) => void;
 }
-
-// Schema for Society Expense form
-const expenseFormSchema = z.object({
-  description: z.string().min(3, 'Description is required'),
-  amount: z.coerce.number().positive('Amount must be positive'),
-  category: z.string().min(1, 'Category is required'),
-  transaction_date: z.string(),
-  payment_method: z.string().optional(),
-  reference_number: z.string().optional(),
-});
 
 // Schema for Collection Report form
 const collectionFormSchema = z.object({
@@ -61,7 +50,6 @@ const fdFormSchema = z.object({
   comments: z.string().optional(),
 });
 
-type ExpenseFormValues = z.infer<typeof expenseFormSchema>;
 type CollectionFormValues = z.infer<typeof collectionFormSchema>;
 type FDFormValues = z.infer<typeof fdFormSchema>;
 
@@ -73,7 +61,6 @@ const ReportsSection = ({ societies, selectedSociety, onSocietyChange }: Reports
   const [endDate, setEndDate] = useState(format(new Date(), 'yyyy-MM-dd')); // Today
   const [month, setMonth] = useState(format(new Date(), 'yyyy-MM'));
   
-  const [openExpenseDialog, setOpenExpenseDialog] = useState(false);
   const [openCollectionDialog, setOpenCollectionDialog] = useState(false);
   const [openFDDialog, setOpenFDDialog] = useState(false);
   
@@ -81,18 +68,6 @@ const ReportsSection = ({ societies, selectedSociety, onSocietyChange }: Reports
   const [refreshTrigger, setRefreshTrigger] = useState(0);
 
   // Forms
-  const expenseForm = useForm<ExpenseFormValues>({
-    resolver: zodResolver(expenseFormSchema),
-    defaultValues: {
-      description: '',
-      amount: 0,
-      category: '',
-      transaction_date: format(new Date(), 'yyyy-MM-dd'),
-      payment_method: '',
-      reference_number: '',
-    },
-  });
-
   const collectionForm = useForm<CollectionFormValues>({
     resolver: zodResolver(collectionFormSchema),
     defaultValues: {
@@ -166,34 +141,6 @@ const ReportsSection = ({ societies, selectedSociety, onSocietyChange }: Reports
   };
 
   // Submit handlers
-  const onSubmitExpense = async (values: ExpenseFormValues) => {
-    if (!selectedSociety || !user) {
-      toast.error('You must select a society first');
-      return;
-    }
-
-    try {
-      await financeService.addExpense({
-        societyId: selectedSociety,
-        amount: values.amount,
-        description: values.description,
-        category: values.category,
-        transactionDate: values.transaction_date,
-        paymentMethod: values.payment_method || undefined,
-        referenceNumber: values.reference_number || undefined
-      });
-      
-      toast.success('Expense added successfully');
-      expenseForm.reset();
-      setOpenExpenseDialog(false);
-      // Refresh the report
-      setRefreshTrigger(prev => prev + 1);
-    } catch (error) {
-      console.error('Error adding expense:', error);
-      toast.error('Failed to add expense');
-    }
-  };
-
   const onSubmitCollection = async (values: CollectionFormValues) => {
     if (!selectedSociety || !user) {
       toast.error('You must select a society first');
@@ -260,9 +207,8 @@ const ReportsSection = ({ societies, selectedSociety, onSocietyChange }: Reports
     <Card>
       <CardHeader>
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 gap-4">
-          <CardTitle className="text-xl font-semibold flex items-center">
-            <Download className="h-5 w-5 mr-2" />
-            Reports
+          <CardTitle className="text-xl font-semibold">
+            Society Financial Reports
           </CardTitle>
           
           {/* Society selector */}
@@ -359,8 +305,8 @@ const ReportsSection = ({ societies, selectedSociety, onSocietyChange }: Reports
               <TabsList className="grid w-full max-w-md grid-cols-3">
                 <TabsTrigger value="expense" className="flex items-center gap-2">
                   {renderTabIcon('expense')}
-                  <span className="hidden sm:inline">Society Expense</span>
-                  <span className="sm:hidden">Expense</span>
+                  <span className="hidden sm:inline">Society Transactions</span>
+                  <span className="sm:hidden">Transactions</span>
                 </TabsTrigger>
                 <TabsTrigger value="collection" className="flex items-center gap-2">
                   {renderTabIcon('collection')}
@@ -374,140 +320,7 @@ const ReportsSection = ({ societies, selectedSociety, onSocietyChange }: Reports
                 </TabsTrigger>
               </TabsList>
               
-              {/* Add buttons for each tab */}
-              {activeTab === 'expense' && (
-                <Dialog open={openExpenseDialog} onOpenChange={setOpenExpenseDialog}>
-                  <DialogTrigger asChild>
-                    <Button size="sm" className="ml-2">
-                      <Plus className="h-4 w-4 mr-1" /> Add Expense
-                    </Button>
-                  </DialogTrigger>
-                  <DialogContent>
-                    <DialogHeader>
-                      <DialogTitle>Add Society Expense</DialogTitle>
-                    </DialogHeader>
-                    
-                    <Form {...expenseForm}>
-                      <form onSubmit={expenseForm.handleSubmit(onSubmitExpense)} className="space-y-4">
-                        <FormField
-                          control={expenseForm.control}
-                          name="description"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>Description</FormLabel>
-                              <FormControl>
-                                <Input {...field} />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                        
-                        <FormField
-                          control={expenseForm.control}
-                          name="amount"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>Amount (₹)</FormLabel>
-                              <FormControl>
-                                <Input type="number" step="0.01" min="0" {...field} />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                        
-                        <FormField
-                          control={expenseForm.control}
-                          name="category"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>Category</FormLabel>
-                              <Select
-                                onValueChange={field.onChange}
-                                defaultValue={field.value}
-                              >
-                                <FormControl>
-                                  <SelectTrigger>
-                                    <SelectValue placeholder="Select category" />
-                                  </SelectTrigger>
-                                </FormControl>
-                                <SelectContent>
-                                  <SelectItem value="maintenance">Maintenance</SelectItem>
-                                  <SelectItem value="repairs">Repairs</SelectItem>
-                                  <SelectItem value="utilities">Utilities</SelectItem>
-                                  <SelectItem value="staff">Staff Salary</SelectItem>
-                                  <SelectItem value="services">Services</SelectItem>
-                                  <SelectItem value="other">Other</SelectItem>
-                                </SelectContent>
-                              </Select>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                        
-                        <FormField
-                          control={expenseForm.control}
-                          name="transaction_date"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>Date</FormLabel>
-                              <FormControl>
-                                <Input type="date" {...field} />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                        
-                        <FormField
-                          control={expenseForm.control}
-                          name="payment_method"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>Payment Method</FormLabel>
-                              <Select
-                                onValueChange={field.onChange}
-                                defaultValue={field.value}
-                              >
-                                <FormControl>
-                                  <SelectTrigger>
-                                    <SelectValue placeholder="Select payment method" />
-                                  </SelectTrigger>
-                                </FormControl>
-                                <SelectContent>
-                                  <SelectItem value="cash">Cash</SelectItem>
-                                  <SelectItem value="cheque">Cheque</SelectItem>
-                                  <SelectItem value="bank transfer">Bank Transfer</SelectItem>
-                                  <SelectItem value="upi">UPI</SelectItem>
-                                </SelectContent>
-                              </Select>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                        
-                        <FormField
-                          control={expenseForm.control}
-                          name="reference_number"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>Reference Number</FormLabel>
-                              <FormControl>
-                                <Input {...field} />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                        
-                        <Button type="submit" className="w-full">Add Expense</Button>
-                      </form>
-                    </Form>
-                  </DialogContent>
-                </Dialog>
-              )}
-              
+              {/* Add buttons for remaining tabs */}
               {activeTab === 'collection' && (
                 <Dialog open={openCollectionDialog} onOpenChange={setOpenCollectionDialog}>
                   <DialogTrigger asChild>

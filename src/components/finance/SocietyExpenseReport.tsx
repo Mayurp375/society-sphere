@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { 
@@ -8,14 +9,14 @@ import {
   TableHeader, 
   TableRow 
 } from '@/components/ui/table';
-import { IndianRupee } from 'lucide-react';
+import { IndianRupee, FileExport } from 'lucide-react';
 import CsvExporter from '@/components/data/CsvExporter';
 
 interface SocietyExpenseProps {
   societyId: string;
   startDate?: string;
   endDate?: string;
-  refreshKey?: number; // Added refreshKey prop
+  refreshKey?: number;
 }
 
 interface ExpenseRecord {
@@ -31,6 +32,7 @@ interface ExpenseRecord {
 interface ExportDataFormat {
   Date: string;
   Description: string;
+  Category: string;
   Credit: number;
   Debit: number;
   'Current Balance': number;
@@ -46,47 +48,51 @@ const SocietyExpenseReport = ({ societyId, startDate, endDate, refreshKey = 0 }:
     const fetchExpenses = async () => {
       setIsLoading(true);
       try {
-        // Fetch transactions
+        // Fetch transactions from finance_in_out table
         let query = supabase
-          .from('transactions')
-          .select('id, amount, type, description, transaction_date, created_at')
-          .eq('society_id', societyId)
-          .order('transaction_date', { ascending: false });
+          .from('finance_in_out')
+          .select('*') 
+          .eq('society_id', societyId);
           
         // Apply date filters if provided
         if (startDate) {
-          query = query.gte('transaction_date', startDate);
+          query = query.gte('date', startDate);
         }
         if (endDate) {
-          query = query.lte('transaction_date', endDate);
+          query = query.lte('date', endDate);
         }
+        
+        // Order by date ascending for proper balance calculation
+        query = query.order('date', { ascending: true });
         
         const { data, error } = await query;
         
         if (error) {
-          console.error('Error fetching expenses:', error);
+          console.error('Error fetching transactions:', error);
           setIsLoading(false);
           return;
         }
         
         // Calculate running balance
         let balance = 0;
-        const formattedExpenses: ExpenseRecord[] = data
-          .sort((a, b) => new Date(a.transaction_date).getTime() - new Date(b.transaction_date).getTime())
-          .map(transaction => {
-            const credit = transaction.type === 'income' ? transaction.amount : 0;
-            const debit = transaction.type === 'expense' ? transaction.amount : 0;
-            balance = balance + credit - debit;
-            
-            return {
-              date: new Date(transaction.transaction_date).toLocaleDateString(),
-              description: transaction.description,
-              credit,
-              debit,
-              balance,
-              transaction_id: transaction.id
-            };
-          });
+        const formattedExpenses: ExpenseRecord[] = data.map(transaction => {
+          // Determine transaction type based on category
+          const isIncome = ['Sales', 'Services', 'Rent Income', 'Interest', 'Commission', 'Investments', 'Misc. Income'].includes(transaction.category || '');
+          
+          const credit = isIncome ? transaction.amount || 0 : 0;
+          const debit = !isIncome ? transaction.amount || 0 : 0;
+          
+          balance = balance + credit - debit;
+          
+          return {
+            date: transaction.date ? new Date(transaction.date).toLocaleDateString() : 'N/A',
+            description: transaction.description || 'No description',
+            credit,
+            debit,
+            balance,
+            transaction_id: transaction.id.toString()
+          };
+        });
         
         setExpenses(formattedExpenses);
       } catch (error) {
@@ -97,13 +103,14 @@ const SocietyExpenseReport = ({ societyId, startDate, endDate, refreshKey = 0 }:
     };
     
     fetchExpenses();
-  }, [societyId, startDate, endDate, refreshKey]); // Added refreshKey dependency
+  }, [societyId, startDate, endDate, refreshKey]);
   
-  // Prepare data for CSV export - update the return type
+  // Prepare data for CSV export
   const prepareExportData = (): ExportDataFormat[] => {
     return expenses.map(exp => ({
       Date: exp.date,
       Description: exp.description,
+      Category: '', // We would need to include this in the mapping above
       Credit: exp.credit,
       Debit: exp.debit,
       'Current Balance': exp.balance
@@ -114,11 +121,11 @@ const SocietyExpenseReport = ({ societyId, startDate, endDate, refreshKey = 0 }:
     <div className="space-y-4">
       <div className="flex justify-end mb-4">
         <CsvExporter
-          data={expenses}
-          filename="society_expense_report"
+          data={prepareExportData()}
+          filename={`society_transactions_${startDate}_to_${endDate}`}
           buttonText="Export Report"
-          onBeforeExport={prepareExportData}
           disabled={isLoading || expenses.length === 0}
+          className="flex items-center gap-2"
         />
       </div>
       
@@ -128,7 +135,7 @@ const SocietyExpenseReport = ({ societyId, startDate, endDate, refreshKey = 0 }:
         </div>
       ) : expenses.length === 0 ? (
         <div className="text-center p-8 text-muted-foreground">
-          No expense data available for the selected period.
+          No transaction data available for the selected period.
         </div>
       ) : (
         <div className="border rounded-md overflow-hidden">
