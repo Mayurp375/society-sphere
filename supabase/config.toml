@@ -35,5 +35,5 @@ enabled = false
 [functions.collection_report]
 verify_jwt = true
 
-[functions.FD_report]
+[functions.fd_details_report]
 verify_jwt = true

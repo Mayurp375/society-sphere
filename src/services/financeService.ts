@@ -115,9 +115,9 @@ export const financeService = {
       throw new Error('User is not authenticated');
     }
 
-    console.log('User is authenticated, proceeding with FD_report function call');
+    console.log('User is authenticated, proceeding with fd_details_report function call');
 
-    const { data: result, error } = await supabase.functions.invoke('FD_report', {
+    const { data: result, error } = await supabase.functions.invoke('fd_details_report', {
       body: {
         ...data,
         operation: 'add'
@@ -230,9 +230,9 @@ export const financeService = {
       throw new Error('User is not authenticated');
     }
 
-    console.log('User is authenticated, proceeding with FD_report function call');
+    console.log('User is authenticated, proceeding with fd_details_report function call');
 
-    const { data: result, error } = await supabase.functions.invoke('FD_report', {
+    const { data: result, error } = await supabase.functions.invoke('fd_details_report', {
       body: {
         societyId,
         startDate,

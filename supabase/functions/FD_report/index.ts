@@ -37,7 +37,7 @@ serve(async (req) => {
   }
   
   try {
-    console.log("FD_report function called");
+    console.log("fd_details_report function called");
     
     // Get the authorization header
     const authHeader = req.headers.get('Authorization');
