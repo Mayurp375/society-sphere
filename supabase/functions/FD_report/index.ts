@@ -115,6 +115,7 @@ async function addFD(supabase, data: FDRequest, userId: string) {
     bank_name: data.bankName,
     account_number: data.accountNumber,
     interest_rate: data.interestRate,
+    maturity_date: data.maturityDate,
     source_of_funds: data.sourceOfFunds || 'Society Funds',
     comments: data.comments || ''
   };
