@@ -1,7 +1,8 @@
+
 import React, { useState } from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { FileChartColumn, FileSpreadsheet, FileChartPie, CalendarRange, CalendarDays, Building } from 'lucide-react';
+import { FileChartColumn, FileSpreadsheet, FileChartPie, CalendarRange, CalendarDays, Building, Plus } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import { format } from 'date-fns';

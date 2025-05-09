@@ -9,7 +9,7 @@ import {
   TableHeader, 
   TableRow 
 } from '@/components/ui/table';
-import { IndianRupee, FileExport } from 'lucide-react';
+import { IndianRupee, FileText } from 'lucide-react';
 import CsvExporter from '@/components/data/CsvExporter';
 
 interface SocietyExpenseProps {
