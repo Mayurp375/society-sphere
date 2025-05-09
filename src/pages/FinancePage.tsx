@@ -20,6 +20,7 @@ import { toast } from '@/hooks/use-toast';
 import { Separator } from '@/components/ui/separator';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import ReportsSection from '@/components/finance/ReportsSection';
+import { useQuery } from '@tanstack/react-query';
 
 const transactionSchema = z.object({
   amount: z.coerce.number().positive('Amount must be positive'),
@@ -28,7 +29,8 @@ const transactionSchema = z.object({
   category: z.string().min(1, 'Category is required'),
   transaction_date: z.string(),
   reference_number: z.string().optional(),
-  payment_method: z.string().optional()
+  payment_method: z.string().optional(),
+  member_id: z.string().optional()
 });
 
 type TransactionFormValues = z.infer<typeof transactionSchema>;
@@ -46,6 +48,15 @@ type FinanceInOut = {
   society_id: string;
 };
 
+// Define a type for society member data
+type SocietyMember = {
+  id: string;
+  flat_number: string;
+  wing_building_no?: string;
+  flat_owner_name?: string;
+  tenant_name?: string;
+};
+
 const FinancePage = () => {
   const { user } = useAuth();
   const [transactions, setTransactions] = useState<Transaction[]>([]);
@@ -55,6 +66,7 @@ const FinancePage = () => {
   const [societies, setSocieties] = useState<{ id: string, name: string }[]>([]);
   const [openTransactionDialog, setOpenTransactionDialog] = useState(false);
   const [activeTab, setActiveTab] = useState<'transactions' | 'reports'>('transactions');
+  const [members, setMembers] = useState<SocietyMember[]>([]);
 
   const totalIncome = transactions
     .filter(t => t.type === 'income')
@@ -75,7 +87,8 @@ const FinancePage = () => {
       category: '',
       transaction_date: format(new Date(), 'yyyy-MM-dd'),
       reference_number: '',
-      payment_method: ''
+      payment_method: '',
+      member_id: ''
     }
   });
 
@@ -110,14 +123,14 @@ const FinancePage = () => {
     'Credit Card',
   ];
 
-  useEffect(() => {
-    if (!user) return;
-
-    const fetchSocieties = async () => {
+  // Fetch societies using React Query
+  const { data: societiesData, isLoading: societiesLoading } = useQuery({
+    queryKey: ['societies'],
+    queryFn: async () => {
       try {
         let query = supabase
           .from('societies')
-          .select('id, name, branch:branch_id(name)'); // Include branch relation
+          .select('id, name, branch:branch_id(name)');
 
         // If the user is an Admin, filter societies by branch
         if (user?.role === UserRole.ADMIN && user.branchId) {
@@ -131,30 +144,71 @@ const FinancePage = () => {
         if (error) {
           console.error('Error fetching societies:', error);
           toast({ variant: "destructive", title: "Failed to fetch societies" });
-          return;
+          return [];
         }
 
         console.log('Fetched societies:', data);
-        setSocieties(data || []);
-
-        // Automatically select the first society if available
-        if (data && data.length > 0) {
-          setSelectedSociety(data[0].id);
-        }
+        return data || [];
       } catch (error: any) {
         console.error('Unexpected error fetching societies:', error);
         toast({ variant: "destructive", title: "An unexpected error occurred while fetching societies" });
+        return [];
       }
-    };
+    },
+    enabled: !!user,
+  });
 
-    fetchSocieties();
-  }, [user]);
+  // Set societies when data loads
+  useEffect(() => {
+    if (societiesData) {
+      setSocieties(societiesData);
+      
+      // Automatically select the first society if available
+      if (societiesData.length > 0 && !selectedSociety) {
+        setSelectedSociety(societiesData[0].id);
+      }
+    }
+  }, [societiesData, selectedSociety]);
+
+  // Fetch society members when society is selected
+  const { data: membersData } = useQuery({
+    queryKey: ['members', selectedSociety],
+    queryFn: async () => {
+      if (!selectedSociety) return [];
+      
+      const { data, error } = await supabase
+        .from('society_members')
+        .select('id, flat_number, wing_building_no, flat_owner_name, tenant_name')
+        .eq('society_id', selectedSociety)
+        .order('flat_number');
+        
+      if (error) {
+        console.error('Error fetching members:', error);
+        toast({ variant: "destructive", title: "Failed to fetch members" });
+        return [];
+      }
+      
+      return data || [];
+    },
+    enabled: !!selectedSociety,
+  });
 
   useEffect(() => {
-    if (!selectedSociety) return;
+    if (membersData) {
+      setMembers(membersData);
+    }
+  }, [membersData]);
 
-    const fetchTransactions = async () => {
-      setIsLoading(true);
+  // Fetch transactions using React Query
+  const { 
+    data: transactionData, 
+    isLoading: transactionLoading,
+    refetch: refetchTransactions
+  } = useQuery({
+    queryKey: ['transactions', selectedSociety, filter],
+    queryFn: async () => {
+      if (!selectedSociety) return [];
+      
       try {
         let query = supabase
           .from('finance_in_out') 
@@ -175,7 +229,7 @@ const FinancePage = () => {
         if (error) {
           console.error('Error fetching transactions:', error);
           toast({ variant: "destructive", title: "Failed to fetch transactions" });
-          return;
+          return [];
         }
 
         console.log('Fetched transactions:', data);
@@ -188,7 +242,7 @@ const FinancePage = () => {
           return {
             id: item.id.toString(),
             amount: item.amount || 0,
-            type: transactionType, // Using type assertion to make sure it's properly typed
+            type: transactionType,
             description: item.description || '',
             category: item.category || '',
             transaction_date: item.date || '',
@@ -196,21 +250,28 @@ const FinancePage = () => {
             payment_method: item.payment_method || '',
             society_id: item.society_id,
             created_at: item.created_at,
-            created_by: user?.id || '', // Ensure created_by is included
+            created_by: user?.id || '',
           };
         });
         
-        setTransactions(mappedTransactions);
+        return mappedTransactions;
       } catch (error) {
         console.error('Unexpected error fetching transactions:', error);
         toast({ variant: "destructive", title: "An unexpected error occurred while fetching transactions" });
-      } finally {
-        setIsLoading(false);
+        return [];
       }
-    };
+    },
+    enabled: !!selectedSociety,
+  });
 
-    fetchTransactions();
-  }, [selectedSociety, filter, user?.id, incomeCategories, expenseCategories]);
+  useEffect(() => {
+    if (transactionData) {
+      setTransactions(transactionData);
+      setIsLoading(false);
+    } else {
+      setIsLoading(transactionLoading);
+    }
+  }, [transactionData, transactionLoading]);
 
   const onSubmit = async (values: TransactionFormValues) => {
     if (!selectedSociety || !user) {
@@ -249,33 +310,7 @@ const FinancePage = () => {
       setOpenTransactionDialog(false);
 
       // Refresh transaction data
-      const { data } = await supabase
-        .from('finance_in_out')
-        .select('*')
-        .eq('society_id', selectedSociety)
-        .order('date', { ascending: false });
-
-      // Map the finance_in_out data to the Transaction type
-      const mappedTransactions = (data || []).map((item: FinanceInOut) => {
-        // Determine if it's income or expense based on the category
-        const transactionType = incomeCategories.includes(item.category || '') ? 'income' as const : 'expense' as const;
-        
-        return {
-          id: item.id.toString(),
-          amount: item.amount || 0,
-          type: transactionType, // Using type assertion to make sure it's properly typed
-          description: item.description || '',
-          category: item.category || '',
-          transaction_date: item.date || '',
-          reference_number: item.reference_number || '',
-          payment_method: item.payment_method || '',
-          society_id: item.society_id,
-          created_at: item.created_at,
-          created_by: user?.id || '', // Ensure created_by is included
-        };
-      });
-      
-      setTransactions(mappedTransactions);
+      refetchTransactions();
     } catch (error: any) {
       console.error('Unexpected error adding transaction:', error);
       toast({ variant: "destructive", title: "An unexpected error occurred while adding the transaction" });
@@ -403,6 +438,37 @@ const FinancePage = () => {
                             </FormItem>
                           )}
                         />
+
+                        {form.getValues('type') === 'income' && (
+                          <FormField
+                            control={form.control}
+                            name="member_id"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Member</FormLabel>
+                                <Select
+                                  onValueChange={field.onChange}
+                                  value={field.value}
+                                >
+                                  <FormControl>
+                                    <SelectTrigger>
+                                      <SelectValue placeholder="Select member" />
+                                    </SelectTrigger>
+                                  </FormControl>
+                                  <SelectContent>
+                                    <SelectItem value="">None</SelectItem>
+                                    {members.map((member) => (
+                                      <SelectItem key={member.id} value={member.id}>
+                                        {(member.flat_owner_name || member.tenant_name || "Unknown")} - {member.wing_building_no ? `${member.wing_building_no}-` : ''}{member.flat_number}
+                                      </SelectItem>
+                                    ))}
+                                  </SelectContent>
+                                </Select>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                        )}
 
                         <FormField
                           control={form.control}
