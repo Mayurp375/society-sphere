@@ -22,7 +22,11 @@ serve(async (req) => {
 
     const url = new URL(req.url);
     const contactId = url.pathname.split('/').pop();
+    // Get request body for POST, PUT methods
     const body = req.method !== 'GET' ? await req.json() : {};
+    
+    // For GET requests, get parameters from body instead of query params
+    const params = req.method === 'GET' ? (await req.json() || {}) : {};
     
     // Extract user information for role-based access control
     const authHeader = req.headers.get('Authorization');
@@ -45,9 +49,9 @@ serve(async (req) => {
       console.log("Fetching contacts with role-based access control");
       
       // Extract role and societyId/branchId from the request
-      const role = url.searchParams.get('role');
-      const societyId = url.searchParams.get('societyId');
-      const branchId = url.searchParams.get('branchId');
+      const role = params.role;
+      const societyId = params.societyId;
+      const branchId = params.branchId;
       
       console.log(`Role: ${role}, SocietyId: ${societyId}, BranchId: ${branchId}`);
       

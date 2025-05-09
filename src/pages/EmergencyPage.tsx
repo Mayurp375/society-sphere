@@ -134,7 +134,7 @@ const EmergencyPage = () => {
       // Use our edge function to get the contacts with proper filtering
       const { data, error } = await supabase.functions.invoke('emergency-contacts', {
         method: 'GET',
-        query: {
+        body: { // Using body instead of query for passing parameters
           role: user?.role,
           societyId: user?.societyId,
           branchId: user?.branchId
@@ -144,8 +144,23 @@ const EmergencyPage = () => {
       if (error) throw error;
 
       console.log('Fetched contacts:', data?.contacts);
-      setContacts(data?.contacts || []);
-      setFilteredContacts(data?.contacts || []);
+      
+      // Transform the data to ensure it conforms to EmergencyContact interface
+      const formattedContacts: EmergencyContact[] = (data?.contacts || []).map((contact: any) => ({
+        id: contact.id,
+        created_at: contact.created_at,
+        name: contact.name,
+        phone: contact.phone,
+        emergency_contact: contact.emergency_contact,
+        society_id: contact.society_id,
+        society: contact.society,
+        contact_type: contact.contact_type,
+        designation: contact.designation,
+        address: contact.address
+      }));
+      
+      setContacts(formattedContacts);
+      setFilteredContacts(formattedContacts);
     } catch (error: any) {
       console.error('Error fetching contacts:', error);
       toast.error('Failed to fetch contacts');
