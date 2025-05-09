@@ -389,7 +389,6 @@ export type Database = {
           id: number
           name: string | null
           phone: number | null
-          society_id: string | null
           society_name: string
         }
         Insert: {
@@ -401,7 +400,6 @@ export type Database = {
           id?: number
           name?: string | null
           phone?: number | null
-          society_id?: string | null
           society_name: string
         }
         Update: {
@@ -413,18 +411,9 @@ export type Database = {
           id?: number
           name?: string | null
           phone?: number | null
-          society_id?: string | null
           society_name?: string
         }
-        Relationships: [
-          {
-            foreignKeyName: "fk_emergency_contacts_society"
-            columns: ["society_id"]
-            isOneToOne: false
-            referencedRelation: "societies"
-            referencedColumns: ["id"]
-          },
-        ]
+        Relationships: []
       }
       events: {
         Row: {
