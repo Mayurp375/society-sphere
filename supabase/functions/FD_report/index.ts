@@ -20,7 +20,6 @@ interface FDRequest {
   referenceNumber?: string;
   sourceOfFunds?: string;
   comments?: string;
-  metadata?: Record<string, unknown>;
 }
 
 interface ReportRequest {
@@ -62,9 +61,8 @@ serve(async (req) => {
       );
     }
     
-    // Get the operation type from the request path
+    // Get the operation type from URL parameters
     const url = new URL(req.url);
-    // Parse the search parameters
     const operation = url.searchParams.get('operation');
     
     if (!operation) {
@@ -114,10 +112,12 @@ serve(async (req) => {
 
 // Function to add a fixed deposit
 async function addFD(supabase, data: FDRequest, userId: string) {
-  // Prepare metadata for FD
   const metadata = {
-    sourceOfFunds: data.sourceOfFunds || 'society funds',
-    comments: data.comments || null
+    bank_name: data.bankName,
+    account_number: data.accountNumber,
+    interest_rate: data.interestRate,
+    source_of_funds: data.sourceOfFunds || 'Society Funds',
+    comments: data.comments || ''
   };
   
   const { data: result, error } = await supabase.rpc('add_fixed_deposit', {
@@ -131,7 +131,7 @@ async function addFD(supabase, data: FDRequest, userId: string) {
     p_interest_rate: data.interestRate,
     p_maturity_date: data.maturityDate,
     p_reference_number: data.referenceNumber || null,
-    p_metadata: JSON.stringify(metadata)
+    p_metadata: metadata
   });
   
   if (error) throw new Error(error.message);
@@ -139,11 +139,14 @@ async function addFD(supabase, data: FDRequest, userId: string) {
   return { success: true, id: result };
 }
 
-// Function to get FD details report
+// Function to get FD report
 async function getFDReport(supabase, data: ReportRequest) {
   try {
-    // Get fixed deposit transactions
-    const { data: fdTransactions, error } = await supabase
+    // Get current date to calculate days left until maturity
+    const currentDate = new Date();
+    
+    // Query to get fixed deposits
+    const { data: fds, error } = await supabase
       .from('transactions')
       .select('*')
       .eq('society_id', data.societyId)
@@ -154,39 +157,36 @@ async function getFDReport(supabase, data: ReportRequest) {
       
     if (error) throw new Error(error.message);
     
-    // Format FD details with additional information
-    const today = new Date();
-    const formattedFDs = fdTransactions.map((fd, index) => {
+    // Process and format the FD details
+    const formattedFDs = fds.map((fd, index) => {
       const metadata = fd.metadata || {};
       const maturityDate = new Date(metadata.maturity_date);
-      const daysLeft = Math.max(0, Math.floor((maturityDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24)));
+      
+      // Calculate days left until maturity
+      const diffTime = maturityDate.getTime() - currentDate.getTime();
+      const daysLeft = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
       
       return {
         id: fd.id,
         serial: index + 1,
-        bank_name: metadata.bank_name,
-        receipt_number: metadata.account_number || fd.reference_number || `FD-${index + 1}`,
+        bank_name: metadata.bank_name || 'Unknown Bank',
+        receipt_number: fd.reference_number || '',
         amount: fd.amount,
-        source_of_funds: metadata.sourceOfFunds || 'Society funds',
+        source_of_funds: metadata.source_of_funds || 'Society Funds',
         fd_date: fd.transaction_date,
         maturity_date: metadata.maturity_date,
         interest_rate: metadata.interest_rate || 0,
-        days_left: daysLeft,
+        days_left: daysLeft > 0 ? daysLeft : 0,
         comment: metadata.comments
       };
     });
     
-    // Calculate total FD amount
-    const totalAmount = fdTransactions.reduce((sum, fd) => sum + fd.amount, 0);
-    
     return { 
       success: true, 
-      data: formattedFDs, 
-      totalAmount,
-      count: fdTransactions.length
+      data: formattedFDs
     };
   } catch (error) {
-    console.error('Error getting FD details:', error);
+    console.error('Error getting FD report:', error);
     throw error;
   }
 }

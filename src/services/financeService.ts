@@ -69,7 +69,7 @@ export const financeService = {
 
     const { data: result, error } = await supabase.functions.invoke('collection_report', {
       body: data,
-      query: { operation: 'add' }
+      params: { operation: 'add' }
     });
 
     if (error) {
@@ -104,7 +104,7 @@ export const financeService = {
 
     const { data: result, error } = await supabase.functions.invoke('FD_report', {
       body: data,
-      query: { operation: 'add' }
+      params: { operation: 'add' }
     });
 
     if (error) {
@@ -211,7 +211,7 @@ export const financeService = {
         startDate,
         endDate
       },
-      query: { operation: 'report' }
+      params: { operation: 'report' }
     });
       
     if (error) {
@@ -239,7 +239,7 @@ export const financeService = {
         endDate,
         flatNumber
       },
-      query: { operation: 'report' }
+      params: { operation: 'report' }
     });
       
     if (error) {

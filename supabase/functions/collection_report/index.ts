@@ -61,9 +61,8 @@ serve(async (req) => {
       );
     }
     
-    // Get the operation type from the request path
+    // Get the operation type from URL parameters
     const url = new URL(req.url);
-    // Parse the search parameters
     const operation = url.searchParams.get('operation');
     
     if (!operation) {
