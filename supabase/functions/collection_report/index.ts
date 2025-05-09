@@ -19,6 +19,7 @@ interface CollectionRequest {
   memberName: string;
   category: string;
   metadata?: Record<string, unknown>;
+  operation: string; // Added operation field to the request body
 }
 
 interface ReportRequest {
@@ -26,6 +27,7 @@ interface ReportRequest {
   startDate: string;
   endDate: string;
   flatNumber?: string;
+  operation: string; // Added operation field to the request body
 }
 
 serve(async (req) => {
@@ -61,20 +63,17 @@ serve(async (req) => {
       );
     }
     
-    // Get the operation type from URL parameters
-    const url = new URL(req.url);
-    const operation = url.searchParams.get('operation');
-    
+    // Get request body
+    const body = await req.json();
+    const operation = body.operation; // Get operation from body instead of URL
+    console.log(`Processing ${operation} operation with data:`, body);
+
     if (!operation) {
       return new Response(
         JSON.stringify({ error: 'Operation parameter is required' }),
         { status: 400, headers: { 'Content-Type': 'application/json', ...corsHeaders } }
       );
     }
-
-    // Get request body
-    const body = await req.json();
-    console.log(`Processing ${operation} operation with data:`, body);
 
     let result;
     

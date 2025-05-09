@@ -20,12 +20,14 @@ interface FDRequest {
   referenceNumber?: string;
   sourceOfFunds?: string;
   comments?: string;
+  operation: string; // Added operation field to the request body
 }
 
 interface ReportRequest {
   societyId: string;
   startDate: string;
   endDate: string;
+  operation: string; // Added operation field to the request body
 }
 
 serve(async (req) => {
@@ -61,9 +63,10 @@ serve(async (req) => {
       );
     }
     
-    // Get the operation type from URL parameters
-    const url = new URL(req.url);
-    const operation = url.searchParams.get('operation');
+    // Get the operation type from the request body
+    const body = await req.json();
+    const operation = body.operation; // Get operation from body instead of URL
+    console.log(`Processing ${operation} operation with data:`, body);
     
     if (!operation) {
       return new Response(
@@ -71,10 +74,6 @@ serve(async (req) => {
         { status: 400, headers: { 'Content-Type': 'application/json', ...corsHeaders } }
       );
     }
-
-    // Get request body
-    const body = await req.json();
-    console.log(`Processing ${operation} operation with data:`, body);
 
     let result;
     
