@@ -32,6 +32,19 @@ const transactionSchema = z.object({
 
 type TransactionFormValues = z.infer<typeof transactionSchema>;
 
+// Define a type for the finance_in_out table data structure
+type FinanceInOut = {
+  id: number;
+  amount: number | null;
+  category: string | null;
+  created_at: string;
+  date: string | null;
+  description: string | null;
+  payment_method: string | null;
+  reference_number: string | null;
+  society_id: string;
+};
+
 const FinancePage = () => {
   const { user } = useAuth();
   const [transactions, setTransactions] = useState<Transaction[]>([]);
@@ -146,10 +159,16 @@ const FinancePage = () => {
           .from('finance_in_out') 
           .select('*') 
           .eq('society_id', selectedSociety)
-          .order('date', { ascending: false }); // Using 'date' instead of 'transaction_date'
+          .order('date', { ascending: false });
 
         if (filter === 'income' || filter === 'expense') {
-          query = query.eq('transaction_type', filter); // Using 'transaction_type' instead of 'type'
+          // Use category field to determine transaction type
+          // Assuming income categories have certain patterns, adjust as needed
+          if (filter === 'income') {
+            query = query.in('category', incomeCategories);
+          } else {
+            query = query.in('category', expenseCategories);
+          }
         }
 
         const { data, error } = await query;
@@ -162,16 +181,18 @@ const FinancePage = () => {
 
         console.log('Fetched transactions:', data);
 
+        // Map the finance_in_out data to the Transaction type
         setTransactions(
-          (data || []).map((item) => ({
+          (data || []).map((item: FinanceInOut) => ({
             id: item.id.toString(),
-            amount: item.amount,
-            type: item.transaction_type || 'unknown', // Using 'transaction_type' and providing a fallback
-            description: item.description,
-            category: item.category,
-            transaction_date: item.date, // Use 'date' field from database
-            reference_number: item.reference_number,
-            payment_method: item.payment_method,
+            amount: item.amount || 0,
+            // Determine transaction type based on category
+            type: incomeCategories.includes(item.category || '') ? 'income' : 'expense',
+            description: item.description || '',
+            category: item.category || '',
+            transaction_date: item.date || '',
+            reference_number: item.reference_number || '',
+            payment_method: item.payment_method || '',
             society_id: item.society_id,
             created_at: item.created_at,
             created_by: user?.id || '', // Ensure created_by is included
@@ -186,7 +207,7 @@ const FinancePage = () => {
     };
 
     fetchTransactions();
-  }, [selectedSociety, filter, user?.id]);
+  }, [selectedSociety, filter, user?.id, incomeCategories, expenseCategories]);
 
   const onSubmit = async (values: TransactionFormValues) => {
     if (!selectedSociety || !user) {
@@ -195,13 +216,15 @@ const FinancePage = () => {
     }
 
     try {
+      // Determine if it's income or expense based on the form type
+      const isIncome = values.type === 'income';
+      
       const newTransaction = {
         society_id: selectedSociety,
         amount: values.amount,
-        transaction_type: values.type, // Changed from 'type' to 'transaction_type'
         description: values.description,
         category: values.category,
-        date: values.transaction_date, // Changed from 'transaction_date' to 'date'
+        date: values.transaction_date, // Use date field instead of transaction_date
         reference_number: values.reference_number || null,
         payment_method: values.payment_method || null,
       };
@@ -227,18 +250,19 @@ const FinancePage = () => {
         .from('finance_in_out')
         .select('*')
         .eq('society_id', selectedSociety)
-        .order('date', { ascending: false }); // Using 'date' instead of 'transaction_date'
+        .order('date', { ascending: false });
 
       setTransactions(
-        (data || []).map((item) => ({
+        (data || []).map((item: FinanceInOut) => ({
           id: item.id.toString(),
-          amount: item.amount,
-          type: item.transaction_type || 'unknown', // Using transaction_type with fallback
-          description: item.description,
-          category: item.category,
-          transaction_date: item.date, // Using 'date' instead of 'transaction_date'
-          reference_number: item.reference_number,
-          payment_method: item.payment_method,
+          amount: item.amount || 0,
+          // Determine transaction type based on category
+          type: incomeCategories.includes(item.category || '') ? 'income' : 'expense',
+          description: item.description || '',
+          category: item.category || '',
+          transaction_date: item.date || '',
+          reference_number: item.reference_number || '',
+          payment_method: item.payment_method || '',
           society_id: item.society_id,
           created_by: user?.id || '',
           created_at: item.created_at,
