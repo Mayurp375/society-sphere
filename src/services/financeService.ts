@@ -262,6 +262,6 @@ export const financeService = {
     }
     
     console.log('Collection data received:', result);
-    return result?.data || [];
+    return result || { data: [], totalAmount: 0, count: 0 };
   }
 };

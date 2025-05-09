@@ -169,9 +169,16 @@ async function getCollectionReport(supabase, data: ReportRequest) {
       .select('*')
       .eq('society_id', data.societyId)
       .eq('type', 'income')
-      .eq('category', 'collection')
-      .gte('transaction_date', data.startDate)
-      .lte('transaction_date', data.endDate);
+      .eq('category', 'collection');
+    
+    // Only apply date filters if provided
+    if (data.startDate && data.startDate.trim() !== '') {
+      query = query.gte('transaction_date', data.startDate);
+    }
+    
+    if (data.endDate && data.endDate.trim() !== '') {
+      query = query.lte('transaction_date', data.endDate);
+    }
       
     if (data.flatNumber) {
       query = query.filter('metadata->flat_number', 'eq', data.flatNumber);
@@ -194,13 +201,15 @@ async function getCollectionReport(supabase, data: ReportRequest) {
       const metadata = collection.metadata || {};
       return {
         id: collection.id,
-        date: collection.transaction_date,
+        collection_date: collection.transaction_date,
         amount: collection.amount,
-        flatNumber: metadata.flat_number || 'N/A',
-        memberName: metadata.member_name || 'N/A',
+        flat_number: metadata.flat_number || 'N/A',
+        member_name: metadata.member_name || 'N/A',
+        collection_type: collection.subtype || 'Regular',
         description: collection.description,
-        paymentMethod: collection.payment_method,
-        referenceNumber: collection.reference_number
+        payment_method: collection.payment_method,
+        reference: collection.reference_number,
+        created_at: collection.created_at
       };
     });
     
