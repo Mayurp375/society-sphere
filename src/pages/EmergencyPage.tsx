@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from 'react';
 import { PhoneCall, User as UserIcon, Phone, Plus, Trash, Edit, Search } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -26,7 +27,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
-import { supabase, createEmergencyContact, updateEmergencyContact, deleteEmergencyContact, getEmergencyContactsTable } from '@/integrations/supabase/client';
+import { supabase, createEmergencyContact, updateEmergencyContact, deleteEmergencyContact } from '@/integrations/supabase/client';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
   Select,
@@ -51,7 +52,8 @@ interface EmergencyContact {
   name: string | null;
   phone: number | null;
   emergency_contact: boolean | null;
-  society_name: string | null;
+  society_id: string | null; 
+  society?: { id: string, name: string } | null;
   contact_type: string | null;
   designation: string | null;
   address: string | null;
@@ -129,27 +131,36 @@ const EmergencyPage = () => {
     try {
       setIsLoading(true);
 
-      let query = getEmergencyContactsTable().select('*');
-
-      // Filter contacts based on user role and assigned society
-      if (user?.role === UserRole.MANAGER && user.societyId) {
-        // Manager: Only show contacts for their assigned society
-        query = query.eq('society_name', user.societyId);
-      } else if (
-        [UserRole.SCT, UserRole.COMMITTEE, UserRole.MEMBER, UserRole.TENANT].includes(user?.role as UserRole) &&
-        user.societyId
-      ) {
-        // SCT, Committee, Regular Member, or Tenant: Only show contacts for their society
-        query = query.eq('society_name', user.societyId);
-      }
-
-      const { data, error } = await query;
+      // Use our edge function to get the contacts with proper filtering
+      const { data, error } = await supabase.functions.invoke('emergency-contacts', {
+        method: 'GET',
+        body: { // Using body instead of query for passing parameters
+          role: user?.role,
+          societyId: user?.societyId,
+          branchId: user?.branchId
+        }
+      });
 
       if (error) throw error;
 
-      console.log('Fetched contacts:', data);
-      setContacts(data || []);
-      setFilteredContacts(data || []);
+      console.log('Fetched contacts:', data?.contacts);
+      
+      // Transform the data to ensure it conforms to EmergencyContact interface
+      const formattedContacts: EmergencyContact[] = (data?.contacts || []).map((contact: any) => ({
+        id: contact.id,
+        created_at: contact.created_at,
+        name: contact.name,
+        phone: contact.phone,
+        emergency_contact: contact.emergency_contact,
+        society_id: contact.society_id,
+        society: contact.society,
+        contact_type: contact.contact_type,
+        designation: contact.designation,
+        address: contact.address
+      }));
+      
+      setContacts(formattedContacts);
+      setFilteredContacts(formattedContacts);
     } catch (error: any) {
       console.error('Error fetching contacts:', error);
       toast.error('Failed to fetch contacts');
@@ -199,7 +210,8 @@ const EmergencyPage = () => {
       (contact.name && contact.name.toLowerCase().includes(lowercaseQuery)) || 
       (contact.designation && contact.designation.toLowerCase().includes(lowercaseQuery)) ||
       (contact.contact_type && contact.contact_type.toLowerCase().includes(lowercaseQuery)) ||
-      (contact.phone && contact.phone.toString().includes(lowercaseQuery))
+      (contact.phone && contact.phone.toString().includes(lowercaseQuery)) ||
+      (contact.society?.name && contact.society.name.toLowerCase().includes(lowercaseQuery))
     );
     
     setFilteredContacts(filtered);
@@ -216,7 +228,7 @@ const EmergencyPage = () => {
         contact_type: values.type,
         designation: values.designation || null,
         address: values.address || null,
-        society_name: values.society_id === 'all_societies' ? null : values.society_id || null,
+        society_id: values.society_id === 'all_societies' ? null : values.society_id || null,
         emergency_contact: values.is_emergency,
       };
       
@@ -249,7 +261,7 @@ const EmergencyPage = () => {
       type: contact.contact_type || '',
       designation: contact.designation || '',
       address: contact.address || '',
-      society_id: contact.society_name || '',
+      society_id: contact.society_id || '',
       is_emergency: contact.emergency_contact || false,
     });
     setIsEditDialogOpen(true);
@@ -274,7 +286,7 @@ const EmergencyPage = () => {
         contact_type: values.type,
         designation: values.designation || null,
         address: values.address || null,
-        society_name: values.society_id === 'all_societies' ? null : values.society_id || null,
+        society_id: values.society_id === 'all_societies' ? null : values.society_id || null,
         emergency_contact: values.is_emergency,
       };
       
@@ -399,12 +411,12 @@ const EmergencyPage = () => {
                       </a>
                     </TableCell>
                     <TableCell>
-                      {contact.society_name ? (
+                      {contact.society?.name ? (
                         <a
-                          href={`/societies/${contact.society_name}`}
+                          href={`/societies/${contact.society.id}`}
                           className="text-sm text-primary hover:underline"
                         >
-                          {contact.society_name}
+                          {contact.society.name}
                         </a>
                       ) : (
                         <span className="text-sm text-muted-foreground">All Societies</span>
