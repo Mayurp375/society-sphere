@@ -477,7 +477,7 @@ export const createEmergencyContact = async (contactData: {
   contact_type: string;
   designation?: string;
   address?: string;
-  society_id: string | null; // Changed from society_name to society_id
+  society_id: string | null;
   emergency_contact?: boolean;
 }) => {
   try {
@@ -487,9 +487,10 @@ export const createEmergencyContact = async (contactData: {
       society_id: contactData.society_id || null, // Ensure it's null if not provided
     };
     
-    const { data, error } = await getEmergencyContactsTable()
-      .insert(formattedData)
-      .select();
+    const { data, error } = await supabase.functions.invoke("emergency-contacts", {
+      method: "POST",
+      body: formattedData
+    });
     
     if (error) throw error;
     return { data, error: null };
@@ -506,7 +507,7 @@ export const updateEmergencyContact = async (id: number, contactData: {
   contact_type?: string;
   designation?: string;
   address?: string;
-  society_id?: string | null; // Changed from society_name to society_id
+  society_id?: string | null;
   emergency_contact?: boolean;
 }) => {
   try {
@@ -516,10 +517,10 @@ export const updateEmergencyContact = async (id: number, contactData: {
       society_id: contactData.society_id === undefined ? undefined : contactData.society_id,
     };
     
-    const { data, error } = await getEmergencyContactsTable()
-      .update(formattedData)
-      .eq('id', id)
-      .select();
+    const { data, error } = await supabase.functions.invoke(`emergency-contacts/${id}`, {
+      method: "PUT",
+      body: formattedData
+    });
     
     if (error) throw error;
     return { data, error: null };
@@ -532,9 +533,9 @@ export const updateEmergencyContact = async (id: number, contactData: {
 // Helper function for deleting an emergency contact
 export const deleteEmergencyContact = async (id: number) => {
   try {
-    const { error } = await getEmergencyContactsTable()
-      .delete()
-      .eq('id', id);
+    const { error } = await supabase.functions.invoke(`emergency-contacts/${id}`, {
+      method: "DELETE"
+    });
     
     if (error) throw error;
     return { error: null };

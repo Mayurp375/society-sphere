@@ -27,7 +27,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
-import { supabase, createEmergencyContact, updateEmergencyContact, deleteEmergencyContact, getEmergencyContactsTable } from '@/integrations/supabase/client';
+import { supabase, createEmergencyContact, updateEmergencyContact, deleteEmergencyContact } from '@/integrations/supabase/client';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
   Select,
@@ -52,8 +52,8 @@ interface EmergencyContact {
   name: string | null;
   phone: number | null;
   emergency_contact: boolean | null;
-  society_id: string | null; // Changed from society_name to society_id
-  society: { id: string, name: string } | null; // Added to store society relation data
+  society_id: string | null; 
+  society?: { id: string, name: string } | null;
   contact_type: string | null;
   designation: string | null;
   address: string | null;
@@ -131,27 +131,21 @@ const EmergencyPage = () => {
     try {
       setIsLoading(true);
 
-      let query = getEmergencyContactsTable().select('*, society:societies(id, name)');
-
-      // Filter contacts based on user role and assigned society
-      if (user?.role === UserRole.MANAGER && user.societyId) {
-        // Manager: Only show contacts for their assigned society
-        query = query.eq('society_id', user.societyId);
-      } else if (
-        [UserRole.SCT, UserRole.COMMITTEE, UserRole.MEMBER, UserRole.TENANT].includes(user?.role as UserRole) &&
-        user.societyId
-      ) {
-        // SCT, Committee, Regular Member, or Tenant: Only show contacts for their society
-        query = query.or(`society_id.eq.${user.societyId},society_id.is.null`);
-      }
-
-      const { data, error } = await query;
+      // Use our edge function to get the contacts with proper filtering
+      const { data, error } = await supabase.functions.invoke('emergency-contacts', {
+        method: 'GET',
+        query: {
+          role: user?.role,
+          societyId: user?.societyId,
+          branchId: user?.branchId
+        }
+      });
 
       if (error) throw error;
 
-      console.log('Fetched contacts:', data);
-      setContacts(data || []);
-      setFilteredContacts(data || []);
+      console.log('Fetched contacts:', data?.contacts);
+      setContacts(data?.contacts || []);
+      setFilteredContacts(data?.contacts || []);
     } catch (error: any) {
       console.error('Error fetching contacts:', error);
       toast.error('Failed to fetch contacts');
