@@ -477,14 +477,14 @@ export const createEmergencyContact = async (contactData: {
   contact_type: string;
   designation?: string;
   address?: string;
-  society_name: string | null; // Changed from optional to required but can be null
+  society_id: string | null; // Changed from society_name to society_id
   emergency_contact?: boolean;
 }) => {
   try {
-    // Make sure society_name is properly handled (null values are acceptable in the database)
+    // Make sure society_id is properly handled (null values are acceptable in the database)
     const formattedData = {
       ...contactData,
-      society_name: contactData.society_name || null, // Ensure it's null if not provided
+      society_id: contactData.society_id || null, // Ensure it's null if not provided
     };
     
     const { data, error } = await getEmergencyContactsTable()
@@ -506,14 +506,14 @@ export const updateEmergencyContact = async (id: number, contactData: {
   contact_type?: string;
   designation?: string;
   address?: string;
-  society_name?: string | null; // Allow for null values
+  society_id?: string | null; // Changed from society_name to society_id
   emergency_contact?: boolean;
 }) => {
   try {
-    // Handle null society_name explicitly
+    // Handle null society_id explicitly
     const formattedData = {
       ...contactData,
-      society_name: contactData.society_name === undefined ? undefined : contactData.society_name,
+      society_id: contactData.society_id === undefined ? undefined : contactData.society_id,
     };
     
     const { data, error } = await getEmergencyContactsTable()
