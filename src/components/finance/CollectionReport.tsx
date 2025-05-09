@@ -3,6 +3,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { IndianRupee } from 'lucide-react';
 import CsvExporter from '@/components/data/CsvExporter';
+import { Database } from '@/integrations/supabase/types'; // Ensure this import points to your Supabase type definitions
 
 interface CollectionReportProps {
   societyId: string;
@@ -47,31 +48,40 @@ interface ExportDataFormat {
   'Bank Comment': string;
 }
 
+type CollectionReportRow = {
+  id: number;
+  society_id: string;
+  member_name?: string;
+  building?: string;
+  wing?: string;
+  flat_number: string;
+  payment_method: string;
+  reference_number?: string;
+  transaction_date: string;
+  bank_name?: string;
+  amount: number;
+  society_bank?: string;
+  clearing_date?: string;
+  comment?: string;
+  bank_comment?: string;
+}; // Define the structure explicitly if 'collection_report' is not in the Database type
+
 const CollectionReport = ({ societyId, startDate, endDate, refreshKey = 0 }: CollectionReportProps) => {
   const [isLoading, setIsLoading] = useState(true);
   const [collections, setCollections] = useState<CollectionRecord[]>([]);
 
   useEffect(() => {
     if (!societyId) return;
-    
+
     const fetchCollections = async () => {
       setIsLoading(true);
       try {
-        // Fetch income transactions
+        // Fetch data from the Supabase API "collection_report"
         let query = supabase
-          .from('transactions')
-          .select(`
-            id, 
-            amount, 
-            description, 
-            transaction_date, 
-            reference_number, 
-            payment_method
-          `)
-          .eq('society_id', societyId)
-          .eq('type', 'income')
-          .order('transaction_date', { ascending: false });
-          
+          .from('collection_report') // Use the "collection_report" API
+          .select('*') // Fetch all columns
+          .eq('society_id', societyId);
+
         // Apply date filters if provided
         if (startDate) {
           query = query.gte('transaction_date', startDate);
@@ -79,37 +89,36 @@ const CollectionReport = ({ societyId, startDate, endDate, refreshKey = 0 }: Col
         if (endDate) {
           query = query.lte('transaction_date', endDate);
         }
-        
+
+        query = query.order('transaction_date', { ascending: false });
+
         const { data, error } = await query;
-        
+
         if (error) {
           console.error('Error fetching collections:', error);
           setIsLoading(false);
           return;
         }
-        
+
         // Transform the data for the collection report
-        const formattedCollections: CollectionRecord[] = data.map((transaction, index) => {
-          // Since we're not joining with society_members now, we'll use placeholder values
-          return {
-            serial: index + 1,
-            member_name: 'Unknown', // We don't have member data without the join
-            building: '',
-            wing: '',
-            flat_number: 'N/A',
-            payment_method: transaction.payment_method || 'Cash',
-            reference_number: transaction.reference_number || '',
-            transaction_date: new Date(transaction.transaction_date).toLocaleDateString(),
-            bank_name: '', // These fields might need additional data sources
-            amount: transaction.amount,
-            society_bank: '', 
-            clearing_date: '',
-            comment: transaction.description,
-            bank_comment: '',
-            transaction_id: transaction.id
-          };
-        });
-        
+        const formattedCollections: CollectionRecord[] = (data || []).map((transaction: CollectionReportRow, index) => ({
+          serial: index + 1,
+          member_name: transaction.member_name || 'Unknown', // Use member_name from the API
+          building: transaction.building || '',
+          wing: transaction.wing || '',
+          flat_number: transaction.flat_number || 'N/A',
+          payment_method: transaction.payment_method || 'Cash',
+          reference_number: transaction.reference_number || '',
+          transaction_date: new Date(transaction.transaction_date).toLocaleDateString(),
+          bank_name: transaction.bank_name || '',
+          amount: transaction.amount || 0,
+          society_bank: transaction.society_bank || '',
+          clearing_date: transaction.clearing_date || '',
+          comment: transaction.comment || '',
+          bank_comment: transaction.bank_comment || '',
+          transaction_id: transaction.id.toString(),
+        }));
+
         setCollections(formattedCollections);
       } catch (error) {
         console.error('Error in collections calculation:', error);
@@ -117,10 +126,10 @@ const CollectionReport = ({ societyId, startDate, endDate, refreshKey = 0 }: Col
         setIsLoading(false);
       }
     };
-    
+
     fetchCollections();
   }, [societyId, startDate, endDate, refreshKey]); // Added refreshKey dependency
-  
+
   // Prepare data for CSV export - fix the return type to match CsvExporter expectations
   const prepareExportData = (): ExportDataFormat[] => {
     return collections.map(item => ({

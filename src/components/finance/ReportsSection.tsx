@@ -282,6 +282,14 @@ const ReportsSection = ({ societies, selectedSociety, onSocietyChange }: Reports
     }
   };
 
+  const renderFormattedDate = (date: string) => {
+    try {
+      return format(new Date(date), 'dd-MMM-yy'); // Format date as DD-MMM-YY
+    } catch {
+      return date; // Fallback to raw date if formatting fails
+    }
+  };
+
   return (
     <Card>
       <CardHeader>
@@ -721,8 +729,8 @@ const ReportsSection = ({ societies, selectedSociety, onSocietyChange }: Reports
             <TabsContent value="expense">
               <SocietyExpenseReport
                 societyId={selectedSociety || ''}
-                startDate={startDate}
-                endDate={endDate}
+                startDate={renderFormattedDate(startDate)} // Format start date
+                endDate={renderFormattedDate(endDate)} // Format end date
                 refreshKey={refreshTrigger}
               />
             </TabsContent>
@@ -730,8 +738,8 @@ const ReportsSection = ({ societies, selectedSociety, onSocietyChange }: Reports
             <TabsContent value="collection">
               <CollectionReport
                 societyId={selectedSociety || ''}
-                startDate={startDate}
-                endDate={endDate}
+                startDate={renderFormattedDate(startDate)} // Format start date
+                endDate={renderFormattedDate(endDate)} // Format end date
                 refreshKey={refreshTrigger}
               />
             </TabsContent>
@@ -739,8 +747,8 @@ const ReportsSection = ({ societies, selectedSociety, onSocietyChange }: Reports
             <TabsContent value="fd">
               <FDDetailsReport
                 societyId={selectedSociety || ''}
-                startDate={startDate}
-                endDate={endDate}
+                startDate={renderFormattedDate(startDate)} // Format start date
+                endDate={renderFormattedDate(endDate)} // Format end date
                 refreshKey={refreshTrigger}
               />
             </TabsContent>

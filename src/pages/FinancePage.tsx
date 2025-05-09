@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { BriefcaseBusiness, Plus, IndianRupee, Filter } from 'lucide-react';
 import PageLayout from '@/components/layout/PageLayout';
@@ -324,6 +323,14 @@ const FinancePage = () => {
     UserRole.SCT
   ].includes(user.role);
 
+  const renderFormattedDate = (date: string) => {
+    try {
+      return format(new Date(date), 'dd-MMM-yy'); // Format date as DD-MMM-YY
+    } catch {
+      return date; // Fallback to raw date if formatting fails
+    }
+  };
+
   return (
     <PageLayout title="Finance" icon={<BriefcaseBusiness className="h-6 w-6" />}>
       <div className="space-y-6">
@@ -363,11 +370,19 @@ const FinancePage = () => {
               {canAddTransactions && (
                 <Dialog open={openTransactionDialog} onOpenChange={setOpenTransactionDialog}>
                   <DialogTrigger asChild>
-                    <Button><Plus className="h-4 w-4 mr-2" /> Add New Transaction</Button>
+                    <Button onClick={() => setOpenTransactionDialog(true)}>
+                      <Plus className="h-4 w-4 mr-2" /> Add New Transaction
+                    </Button>
                   </DialogTrigger>
-                  <DialogContent className="sm:max-w-[500px]">
+                  <DialogContent
+                    className="sm:max-w-[500px]"
+                    aria-describedby="add-transaction-description" // Added aria-describedby
+                  >
                     <DialogHeader>
                       <DialogTitle>Add Transaction</DialogTitle>
+                      <p id="add-transaction-description" className="text-sm text-muted-foreground">
+                        Fill in the details below to add a new transaction.
+                      </p>
                     </DialogHeader>
 
                     <Form {...form}>
@@ -439,7 +454,7 @@ const FinancePage = () => {
                           )}
                         />
 
-                        {form.getValues('type') === 'income' && (
+                        {/* {form.getValues('type') === 'income' && (
                           <FormField
                             control={form.control}
                             name="member_id"
@@ -456,19 +471,22 @@ const FinancePage = () => {
                                     </SelectTrigger>
                                   </FormControl>
                                   <SelectContent>
-                                    <SelectItem value="">None</SelectItem>
-                                    {members.map((member) => (
-                                      <SelectItem key={member.id} value={member.id}>
-                                        {(member.flat_owner_name || member.tenant_name || "Unknown")} - {member.wing_building_no ? `${member.wing_building_no}-` : ''}{member.flat_number}
-                                      </SelectItem>
-                                    ))}
+                                    {members.length === 0 ? (
+                                      <SelectItem value="no-members" disabled>No members found</SelectItem>
+                                    ) : (
+                                      members.map((member) => (
+                                        <SelectItem key={member.id} value={member.id}>
+                                          {(member.flat_owner_name || member.tenant_name || "Unknown")} - {member.wing_building_no ? `${member.wing_building_no}-` : ''}{member.flat_number}
+                                        </SelectItem>
+                                      ))
+                                    )}
                                   </SelectContent>
                                 </Select>
                                 <FormMessage />
                               </FormItem>
                             )}
                           />
-                        )}
+                        )} */}
 
                         <FormField
                           control={form.control}
@@ -632,7 +650,7 @@ const FinancePage = () => {
                           {transaction.payment_method && `${transaction.payment_method}${transaction.reference_number ? ` • ${transaction.reference_number}` : ''}`}
                         </div>
                         <div className="text-muted-foreground">
-                          {new Date(transaction.transaction_date).toLocaleDateString()}
+                          {renderFormattedDate(transaction.transaction_date)} {/* Format date for display */}
                         </div>
                       </div>
                     </div>

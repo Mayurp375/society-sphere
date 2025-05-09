@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { 
@@ -11,6 +10,7 @@ import {
 } from '@/components/ui/table';
 import { IndianRupee, FileText } from 'lucide-react';
 import CsvExporter from '@/components/data/CsvExporter';
+import { format } from 'date-fns';
 
 interface SocietyExpenseProps {
   societyId: string;
@@ -22,6 +22,7 @@ interface SocietyExpenseProps {
 interface ExpenseRecord {
   date: string;
   description: string;
+  category: string; // Replaced type with category
   credit: number;
   debit: number;
   balance: number;
@@ -41,6 +42,14 @@ interface ExportDataFormat {
 const SocietyExpenseReport = ({ societyId, startDate, endDate, refreshKey = 0 }: SocietyExpenseProps) => {
   const [isLoading, setIsLoading] = useState(true);
   const [expenses, setExpenses] = useState<ExpenseRecord[]>([]);
+
+  const renderFormattedDate = (date: string) => {
+    try {
+      return format(new Date(date), 'dd-MMM-yy'); // Format date as DD-MMM-YY
+    } catch {
+      return date; // Fallback to raw date if formatting fails
+    }
+  };
 
   useEffect(() => {
     if (!societyId) return;
@@ -85,8 +94,9 @@ const SocietyExpenseReport = ({ societyId, startDate, endDate, refreshKey = 0 }:
           balance = balance + credit - debit;
           
           return {
-            date: transaction.date ? new Date(transaction.date).toLocaleDateString() : 'N/A',
+            date: transaction.date ? renderFormattedDate(transaction.date) : 'N/A',
             description: transaction.description || 'No description',
+            category: transaction.category || 'Uncategorized', // Use category instead of type
             credit,
             debit,
             balance,
@@ -110,7 +120,7 @@ const SocietyExpenseReport = ({ societyId, startDate, endDate, refreshKey = 0 }:
     return expenses.map(exp => ({
       Date: exp.date,
       Description: exp.description,
-      Category: '', // We would need to include this in the mapping above
+      Category: exp.category, // Include category in export data
       Credit: exp.credit,
       Debit: exp.debit,
       'Current Balance': exp.balance
@@ -144,6 +154,7 @@ const SocietyExpenseReport = ({ societyId, startDate, endDate, refreshKey = 0 }:
               <TableRow>
                 <TableHead>Date</TableHead>
                 <TableHead>Description</TableHead>
+                <TableHead>Category</TableHead> {/* Replaced Type with Category */}
                 <TableHead className="text-right">Credit</TableHead>
                 <TableHead className="text-right">Debit</TableHead>
                 <TableHead className="text-right">Current Balance</TableHead>
@@ -154,6 +165,7 @@ const SocietyExpenseReport = ({ societyId, startDate, endDate, refreshKey = 0 }:
                 <TableRow key={expense.transaction_id}>
                   <TableCell>{expense.date}</TableCell>
                   <TableCell>{expense.description}</TableCell>
+                  <TableCell>{expense.category}</TableCell> {/* Display transaction category */}
                   <TableCell className="text-right text-green-500">
                     {expense.credit > 0 && (
                       <div className="flex items-center justify-end">

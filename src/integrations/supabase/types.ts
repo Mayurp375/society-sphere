@@ -190,6 +190,58 @@ export type Database = {
         }
         Relationships: []
       }
+      collection_report: {
+        Row: {
+          id: number;
+          society_id: string;
+          member_name: string;
+          building?: string;
+          wing?: string;
+          flat_number: string;
+          payment_method: string;
+          reference_number?: string;
+          transaction_date: string;
+          bank_name?: string;
+          amount: number;
+          society_bank?: string;
+          clearing_date?: string;
+          comment?: string;
+          bank_comment?: string;
+        };
+        Insert: {
+          society_id: string;
+          member_name: string;
+          building?: string;
+          wing?: string;
+          flat_number: string;
+          payment_method: string;
+          reference_number?: string;
+          transaction_date: string;
+          bank_name?: string;
+          amount: number;
+          society_bank?: string;
+          clearing_date?: string;
+          comment?: string;
+          bank_comment?: string;
+        };
+        Update: {
+          id?: number;
+          society_id?: string;
+          member_name?: string;
+          building?: string;
+          wing?: string;
+          flat_number?: string;
+          payment_method?: string;
+          reference_number?: string;
+          transaction_date?: string;
+          bank_name?: string;
+          amount?: number;
+          society_bank?: string;
+          clearing_date?: string;
+          comment?: string;
+          bank_comment?: string;
+        };
+      };
       contacts: {
         Row: {
           address: string | null
