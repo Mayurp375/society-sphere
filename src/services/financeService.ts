@@ -67,6 +67,7 @@ export const financeService = {
       throw new Error('User is not authenticated');
     }
 
+    // Using URL with operation as path parameter instead of query parameter
     const { data: result, error } = await supabase.functions.invoke('collection_report', {
       body: {
         ...data,
@@ -104,6 +105,7 @@ export const financeService = {
       throw new Error('User is not authenticated');
     }
 
+    // Using URL with operation as path parameter instead of query parameter
     const { data: result, error } = await supabase.functions.invoke('FD_report', {
       body: {
         ...data,
@@ -209,6 +211,7 @@ export const financeService = {
       throw new Error('User is not authenticated');
     }
 
+    // Using URL with operation as body parameter instead of query parameter
     const { data, error } = await supabase.functions.invoke('FD_report', {
       body: {
         societyId,
@@ -236,6 +239,7 @@ export const financeService = {
       throw new Error('User is not authenticated');
     }
 
+    // Using URL with operation as body parameter instead of query parameter
     const { data, error } = await supabase.functions.invoke('collection_report', {
       body: {
         societyId,

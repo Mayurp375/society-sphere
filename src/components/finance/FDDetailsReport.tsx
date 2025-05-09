@@ -1,5 +1,5 @@
 
-import React, { useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { IndianRupee } from 'lucide-react';
 import CsvExporter from '@/components/data/CsvExporter';
@@ -54,14 +54,12 @@ const FDDetailsReport = ({ societyId, startDate, endDate, refreshKey = 0 }: FDDe
     queryFn: async () => {
       if (!societyId || !startDate || !endDate) return [];
       try {
-        console.log("Fetching FD details with params:", { societyId, startDate, endDate });
         const data = await financeService.getFDDetails(
           societyId,
           startDate,
           endDate
         );
         
-        console.log("Received FD data:", data);
         return data;
       } catch (error) {
         console.error('Error fetching FD details:', error);
@@ -79,7 +77,6 @@ const FDDetailsReport = ({ societyId, startDate, endDate, refreshKey = 0 }: FDDe
   // Show error if any
   useEffect(() => {
     if (error) {
-      console.error("FD details error:", error);
       toast({
         variant: "destructive",
         title: "Error",

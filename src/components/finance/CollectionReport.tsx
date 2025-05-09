@@ -1,28 +1,32 @@
-
-import React from 'react';
+import React, { useState, useEffect } from 'react';
+import { supabase } from '@/integrations/supabase/client';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { IndianRupee } from 'lucide-react';
 import CsvExporter from '@/components/data/CsvExporter';
-import { financeService } from '@/services/financeService';
-import { toast } from '@/hooks/use-toast';
-import { useQuery } from '@tanstack/react-query';
 
 interface CollectionReportProps {
   societyId: string;
   startDate?: string;
   endDate?: string;
-  refreshKey?: number;
+  refreshKey?: number; // Added refreshKey prop
 }
 
 interface CollectionRecord {
-  id: string;
-  date: string;
+  serial: number;
+  member_name: string;
+  building?: string;
+  wing?: string;
+  flat_number: string;
+  payment_method: string;
+  reference_number?: string;
+  transaction_date: string;
+  bank_name?: string;
   amount: number;
-  flatNumber: string;
-  memberName: string;
-  description: string;
-  paymentMethod: string;
-  referenceNumber?: string;
+  society_bank?: string;
+  clearing_date?: string;
+  comment?: string;
+  bank_comment?: string;
+  transaction_id: string;
 }
 
 // Define the export data format that matches what we're actually returning
@@ -44,64 +48,96 @@ interface ExportDataFormat {
 }
 
 const CollectionReport = ({ societyId, startDate, endDate, refreshKey = 0 }: CollectionReportProps) => {
-  // Use React Query for fetching collection details
-  const { 
-    data: collections = [],
-    isLoading,
-    error
-  } = useQuery({
-    queryKey: ['collections', societyId, startDate, endDate, refreshKey],
-    queryFn: async () => {
-      if (!societyId || !startDate || !endDate) return [];
-      try {
-        const data = await financeService.getCollectionDetails(
-          societyId,
-          startDate,
-          endDate
-        );
-        
-        return data;
-      } catch (error) {
-        console.error('Error fetching collections:', error);
-        toast({
-          variant: "destructive",
-          title: "Error",
-          description: "Failed to load collection details",
-        });
-        throw error;
-      }
-    },
-    enabled: !!(societyId && startDate && endDate)
-  });
+  const [isLoading, setIsLoading] = useState(true);
+  const [collections, setCollections] = useState<CollectionRecord[]>([]);
 
-  // Show error if any
-  React.useEffect(() => {
-    if (error) {
-      toast({
-        variant: "destructive",
-        title: "Error",
-        description: "Failed to load collection details",
-      });
-    }
-  }, [error]);
+  useEffect(() => {
+    if (!societyId) return;
+    
+    const fetchCollections = async () => {
+      setIsLoading(true);
+      try {
+        // Fetch income transactions
+        let query = supabase
+          .from('transactions')
+          .select(`
+            id, 
+            amount, 
+            description, 
+            transaction_date, 
+            reference_number, 
+            payment_method
+          `)
+          .eq('society_id', societyId)
+          .eq('type', 'income')
+          .order('transaction_date', { ascending: false });
+          
+        // Apply date filters if provided
+        if (startDate) {
+          query = query.gte('transaction_date', startDate);
+        }
+        if (endDate) {
+          query = query.lte('transaction_date', endDate);
+        }
+        
+        const { data, error } = await query;
+        
+        if (error) {
+          console.error('Error fetching collections:', error);
+          setIsLoading(false);
+          return;
+        }
+        
+        // Transform the data for the collection report
+        const formattedCollections: CollectionRecord[] = data.map((transaction, index) => {
+          // Since we're not joining with society_members now, we'll use placeholder values
+          return {
+            serial: index + 1,
+            member_name: 'Unknown', // We don't have member data without the join
+            building: '',
+            wing: '',
+            flat_number: 'N/A',
+            payment_method: transaction.payment_method || 'Cash',
+            reference_number: transaction.reference_number || '',
+            transaction_date: new Date(transaction.transaction_date).toLocaleDateString(),
+            bank_name: '', // These fields might need additional data sources
+            amount: transaction.amount,
+            society_bank: '', 
+            clearing_date: '',
+            comment: transaction.description,
+            bank_comment: '',
+            transaction_id: transaction.id
+          };
+        });
+        
+        setCollections(formattedCollections);
+      } catch (error) {
+        console.error('Error in collections calculation:', error);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    
+    fetchCollections();
+  }, [societyId, startDate, endDate, refreshKey]); // Added refreshKey dependency
   
-  // Prepare data for CSV export
+  // Prepare data for CSV export - fix the return type to match CsvExporter expectations
   const prepareExportData = (): ExportDataFormat[] => {
-    return collections.map((item, index) => ({
-      'S.NO.': index + 1,
-      'NAME OF THE MEMBER': item.memberName || 'N/A',
-      'Bldg': '',
-      'Wing': '',
-      'Flat no. / Shop no.': item.flatNumber || 'N/A',
-      'Transaction Type': item.paymentMethod || 'Cash',
-      'Cheque No. / Reference No.': item.referenceNumber || '',
-      'Cheque / Transaction Date': item.date,
-      'Members Bank Name': '',
+    return collections.map(item => ({
+      'S.NO.': item.serial,
+      'NAME OF THE MEMBER': item.member_name,
+      'Bldg': item.building || '',
+      'Wing': item.wing || '',
+      'Flat no. / Shop no.': item.flat_number,
+      'Transaction Type': item.payment_method,
+      'Cheque No. / Reference No.': item.reference_number || '',
+      'Cheque / Transaction Date': item.transaction_date,
+      'Members Bank Name': item.bank_name || '',
       'Amount Received': item.amount,
-      'Deposited in Society Bank Name': '',
-      'Clearing / reconcile Date': '',
-      'Comment': item.description || '',
-      'Bank Comment': ''
+      'Deposited in Society Bank Name': item.society_bank || '',
+      'Clearing / reconcile Date': item.clearing_date || '',
+      'Comment': item.comment || '',
+      'Bank Comment': item.bank_comment || ''
     }));
   };
 
@@ -132,30 +168,34 @@ const CollectionReport = ({ societyId, startDate, endDate, refreshKey = 0 }: Col
               <TableRow>
                 <TableHead>S.No</TableHead>
                 <TableHead>Member Name</TableHead>
+                <TableHead>Bldg</TableHead>
+                <TableHead>Wing</TableHead>
                 <TableHead>Flat No</TableHead>
                 <TableHead>Transaction Type</TableHead>
                 <TableHead>Reference No</TableHead>
                 <TableHead>Transaction Date</TableHead>
                 <TableHead className="text-right">Amount</TableHead>
-                <TableHead>Description</TableHead>
+                <TableHead>Comment</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {collections.map((item, index) => (
-                <TableRow key={item.id}>
-                  <TableCell>{index + 1}</TableCell>
-                  <TableCell>{item.memberName || 'N/A'}</TableCell>
-                  <TableCell>{item.flatNumber || 'N/A'}</TableCell>
-                  <TableCell>{item.paymentMethod}</TableCell>
-                  <TableCell>{item.referenceNumber}</TableCell>
-                  <TableCell>{item.date}</TableCell>
+              {collections.map((item) => (
+                <TableRow key={item.transaction_id}>
+                  <TableCell>{item.serial}</TableCell>
+                  <TableCell>{item.member_name}</TableCell>
+                  <TableCell>{item.building}</TableCell>
+                  <TableCell>{item.wing}</TableCell>
+                  <TableCell>{item.flat_number}</TableCell>
+                  <TableCell>{item.payment_method}</TableCell>
+                  <TableCell>{item.reference_number}</TableCell>
+                  <TableCell>{item.transaction_date}</TableCell>
                   <TableCell className="text-right">
                     <div className="flex items-center justify-end">
                       <IndianRupee className="h-4 w-4 mr-1" />
                       {item.amount.toFixed(2)}
                     </div>
                   </TableCell>
-                  <TableCell>{item.description}</TableCell>
+                  <TableCell>{item.comment}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
