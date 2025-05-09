@@ -19,9 +19,10 @@ export const financeService = {
     vendorName?: string;
     metadata?: Record<string, unknown>;
   }) => {
-    const { data: sessionData } = await supabase.auth.getSession();
+    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
 
-    if (!sessionData.session) {
+    if (sessionError || !sessionData?.session) {
+      console.error("Authentication error:", sessionError);
       throw new Error('User is not authenticated');
     }
 
@@ -61,11 +62,15 @@ export const financeService = {
     memberName: string;
     metadata?: Record<string, unknown>;
   }) => {
-    const { data: sessionData } = await supabase.auth.getSession();
+    console.log('Attempting to add collection with data:', data);
+    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
 
-    if (!sessionData.session) {
+    if (sessionError || !sessionData?.session) {
+      console.error("Authentication error:", sessionError);
       throw new Error('User is not authenticated');
     }
+
+    console.log('User is authenticated, proceeding with collection_report function call');
 
     const { data: result, error } = await supabase.functions.invoke('collection_report', {
       body: {
@@ -78,7 +83,8 @@ export const financeService = {
       console.error('Error adding collection:', error);
       throw error;
     }
-
+    
+    console.log('Collection added successfully:', result);
     return result;
   },
 
@@ -98,9 +104,10 @@ export const financeService = {
     sourceOfFunds?: string;
     comments?: string;
   }) => {
-    const { data: sessionData } = await supabase.auth.getSession();
+    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
 
-    if (!sessionData.session) {
+    if (sessionError || !sessionData?.session) {
+      console.error("Authentication error:", sessionError);
       throw new Error('User is not authenticated');
     }
 
@@ -204,14 +211,15 @@ export const financeService = {
    * Get FD details for a society
    */
   getFDDetails: async (societyId: string, startDate: string, endDate: string) => {
-    const { data: sessionData } = await supabase.auth.getSession();
+    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
 
-    if (!sessionData.session) {
+    if (sessionError || !sessionData?.session) {
+      console.error("Authentication error:", sessionError);
       throw new Error('User is not authenticated');
     }
 
     // Using URL with operation as body parameter instead of query parameter
-    const { data, error } = await supabase.functions.invoke('FD_report', {
+    const { data: result, error } = await supabase.functions.invoke('FD_report', {
       body: {
         societyId,
         startDate,
@@ -225,22 +233,24 @@ export const financeService = {
       throw error;
     }
     
-    return data?.data || [];
+    return result?.data || [];
   },
 
   /**
    * Get collection details for a society
    */
   getCollectionDetails: async (societyId: string, startDate: string, endDate: string, flatNumber?: string) => {
-    const { data: sessionData } = await supabase.auth.getSession();
+    console.log('Getting collection details for society:', societyId, 'from', startDate, 'to', endDate);
+    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
 
-    if (!sessionData.session) {
+    if (sessionError || !sessionData?.session) {
+      console.error("Authentication error:", sessionError);
       throw new Error('User is not authenticated');
     }
 
-    console.log('Calling collection_report function with:', { societyId, startDate, endDate, flatNumber });
+    console.log('User is authenticated, proceeding with collection_report function call');
     
-    const { data, error } = await supabase.functions.invoke('collection_report', {
+    const { data: result, error } = await supabase.functions.invoke('collection_report', {
       body: {
         societyId,
         startDate,
@@ -255,8 +265,7 @@ export const financeService = {
       throw error;
     }
     
-    console.log('Collection data received:', data);
-    return data?.data || [];
+    console.log('Collection data received:', result);
+    return result?.data || [];
   }
 };
-

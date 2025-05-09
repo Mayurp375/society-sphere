@@ -52,6 +52,8 @@ serve(async (req) => {
     // Create a Supabase client
     const supabaseUrl = Deno.env.get('SUPABASE_URL') || '';
     const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
+    
+    console.log('Creating Supabase client with URL:', supabaseUrl);
     const supabaseClient = createClient(supabaseUrl, supabaseKey);
     
     // Get the user ID from the JWT token
@@ -67,10 +69,12 @@ serve(async (req) => {
       );
     }
     
+    console.log('Authenticated user ID:', user.id);
+    
     // Get request body
     const body = await req.json();
     const operation = body.operation; // Get operation from body instead of URL
-    console.log(`Processing ${operation} operation with data:`, body);
+    console.log(`Processing ${operation} operation with data:`, JSON.stringify(body));
 
     if (!operation) {
       return new Response(
@@ -84,11 +88,13 @@ serve(async (req) => {
     switch (operation) {
       case 'add':
         const collectionData = body as CollectionRequest;
+        console.log('Adding collection with data:', JSON.stringify(collectionData));
         result = await addCollection(supabaseClient, collectionData, user.id);
         break;
         
       case 'report':
         const reportData = body as ReportRequest;
+        console.log('Getting collection report with data:', JSON.stringify(reportData));
         result = await getCollectionReport(supabaseClient, reportData);
         break;
         
@@ -99,12 +105,13 @@ serve(async (req) => {
         );
     }
     
+    console.log('Operation completed successfully with result:', JSON.stringify(result));
     return new Response(
       JSON.stringify(result),
       { status: 200, headers: { 'Content-Type': 'application/json', ...corsHeaders } }
     );
   } catch (error) {
-    console.error('Error:', error.message);
+    console.error('Error in collection_report function:', error.message, error.stack);
     
     return new Response(
       JSON.stringify({ error: error.message }),
@@ -115,22 +122,40 @@ serve(async (req) => {
 
 // Function to add a collection
 async function addCollection(supabase, data: CollectionRequest, userId: string) {
-  const { data: result, error } = await supabase.rpc('add_collection', {
-    p_society_id: data.societyId,
-    p_amount: data.amount,
-    p_description: data.description,
-    p_transaction_date: data.transactionDate,
-    p_payment_method: data.paymentMethod,
-    p_reference_number: data.referenceNumber || null,
-    p_created_by: userId,
-    p_flat_number: data.flatNumber,
-    p_member_name: data.memberName,
-    p_metadata: data.metadata ? JSON.stringify(data.metadata) : '{}'
-  });
+  console.log('Adding collection with user ID:', userId);
   
-  if (error) throw new Error(error.message);
-  
-  return { success: true, id: result };
+  try {
+    // Ensure all required parameters are present
+    if (!data.societyId || !data.amount || !data.description || 
+        !data.transactionDate || !data.paymentMethod || 
+        !data.flatNumber || !data.memberName) {
+      throw new Error('Missing required collection parameters');
+    }
+
+    const { data: result, error } = await supabase.rpc('add_collection', {
+      p_society_id: data.societyId,
+      p_amount: data.amount,
+      p_description: data.description,
+      p_transaction_date: data.transactionDate,
+      p_payment_method: data.paymentMethod,
+      p_reference_number: data.referenceNumber || null,
+      p_created_by: userId,
+      p_flat_number: data.flatNumber,
+      p_member_name: data.memberName,
+      p_metadata: data.metadata ? JSON.stringify(data.metadata) : '{}'
+    });
+    
+    if (error) {
+      console.error('Error in add_collection RPC call:', error);
+      throw new Error(error.message);
+    }
+    
+    console.log('Collection added successfully with ID:', result);
+    return { success: true, id: result };
+  } catch (error) {
+    console.error('Error in addCollection function:', error);
+    throw error;
+  }
 }
 
 // Function to get collection report
