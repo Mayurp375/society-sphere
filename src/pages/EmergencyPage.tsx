@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from 'react';
 import { PhoneCall, User as UserIcon, Phone, Plus, Trash, Edit, Search } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -51,12 +52,11 @@ interface EmergencyContact {
   name: string | null;
   phone: number | null;
   emergency_contact: boolean | null;
-  society_id: string | null;
-  society_name?: string | null;
+  society_id: string | null; // Changed from society_name to society_id
+  society: { id: string, name: string } | null; // Added to store society relation data
   contact_type: string | null;
   designation: string | null;
   address: string | null;
-  society?: { id: string; name: string } | null;
 }
 
 // Form schema for contact creation
@@ -131,25 +131,27 @@ const EmergencyPage = () => {
     try {
       setIsLoading(true);
 
-      // Call the emergency-contacts edge function using REST API
-      const functionEndpoint = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/emergency-contacts`;
-      
-      const response = await fetch(`${functionEndpoint}?role=${user?.role}&societyId=${user?.societyId}&branchId=${user?.branchId}`, {
-        method: 'GET',
-        headers: {
-          'Authorization': `Bearer ${supabase.auth.getSession().then(res => res.data.session?.access_token)}`,
-          'Content-Type': 'application/json',
-        },
-      });
+      let query = getEmergencyContactsTable().select('*, society:societies(id, name)');
 
-      if (!response.ok) {
-        throw new Error(`Failed to fetch contacts: ${response.statusText}`);
+      // Filter contacts based on user role and assigned society
+      if (user?.role === UserRole.MANAGER && user.societyId) {
+        // Manager: Only show contacts for their assigned society
+        query = query.eq('society_id', user.societyId);
+      } else if (
+        [UserRole.SCT, UserRole.COMMITTEE, UserRole.MEMBER, UserRole.TENANT].includes(user?.role as UserRole) &&
+        user.societyId
+      ) {
+        // SCT, Committee, Regular Member, or Tenant: Only show contacts for their society
+        query = query.or(`society_id.eq.${user.societyId},society_id.is.null`);
       }
 
-      const data = await response.json();
-      console.log('Fetched contacts:', data.contacts);
-      setContacts(data.contacts || []);
-      setFilteredContacts(data.contacts || []);
+      const { data, error } = await query;
+
+      if (error) throw error;
+
+      console.log('Fetched contacts:', data);
+      setContacts(data || []);
+      setFilteredContacts(data || []);
     } catch (error: any) {
       console.error('Error fetching contacts:', error);
       toast.error('Failed to fetch contacts');
@@ -199,7 +201,8 @@ const EmergencyPage = () => {
       (contact.name && contact.name.toLowerCase().includes(lowercaseQuery)) || 
       (contact.designation && contact.designation.toLowerCase().includes(lowercaseQuery)) ||
       (contact.contact_type && contact.contact_type.toLowerCase().includes(lowercaseQuery)) ||
-      (contact.phone && contact.phone.toString().includes(lowercaseQuery))
+      (contact.phone && contact.phone.toString().includes(lowercaseQuery)) ||
+      (contact.society?.name && contact.society.name.toLowerCase().includes(lowercaseQuery))
     );
     
     setFilteredContacts(filtered);
@@ -218,7 +221,6 @@ const EmergencyPage = () => {
         address: values.address || null,
         society_id: values.society_id === 'all_societies' ? null : values.society_id || null,
         emergency_contact: values.is_emergency,
-        society_name: getSocietyName(values.society_id === 'all_societies' ? null : values.society_id || null),
       };
       
       console.log('Contact data to insert:', contactData);
@@ -277,7 +279,6 @@ const EmergencyPage = () => {
         address: values.address || null,
         society_id: values.society_id === 'all_societies' ? null : values.society_id || null,
         emergency_contact: values.is_emergency,
-        society_name: getSocietyName(values.society_id === 'all_societies' ? null : values.society_id || null),
       };
       
       const { error } = await updateEmergencyContact(selectedContact.id, updateData);
@@ -315,14 +316,6 @@ const EmergencyPage = () => {
     } finally {
       setIsLoading(false);
     }
-  };
-
-  // Find society name from society ID
-  const getSocietyName = (societyId: string | null) => {
-    if (!societyId) return "All Societies";
-    
-    const society = societies.find(s => s.id === societyId);
-    return society ? society.name : societyId;
   };
 
   return (
@@ -409,11 +402,13 @@ const EmergencyPage = () => {
                       </a>
                     </TableCell>
                     <TableCell>
-                      {/* Display society name from joined data or lookup function */}
-                      {contact.society ? (
-                        <span className="text-sm">{contact.society.name}</span>
-                      ) : contact.society_id ? (
-                        <span className="text-sm">{getSocietyName(contact.society_id)}</span>
+                      {contact.society?.name ? (
+                        <a
+                          href={`/societies/${contact.society.id}`}
+                          className="text-sm text-primary hover:underline"
+                        >
+                          {contact.society.name}
+                        </a>
                       ) : (
                         <span className="text-sm text-muted-foreground">All Societies</span>
                       )}

@@ -477,21 +477,14 @@ export const createEmergencyContact = async (contactData: {
   contact_type: string;
   designation?: string;
   address?: string;
-  society_id?: string | null; 
-  society_name?: string | null;
+  society_id: string | null; // Changed from society_name to society_id
   emergency_contact?: boolean;
 }) => {
   try {
-    // Create a new data object that can handle either society_id or society_name
+    // Make sure society_id is properly handled (null values are acceptable in the database)
     const formattedData = {
-      name: contactData.name,
-      phone: contactData.phone,
-      contact_type: contactData.contact_type,
-      designation: contactData.designation || null,
-      address: contactData.address || null,
-      society_id: contactData.society_id || null,
-      society_name: contactData.society_name || null,
-      emergency_contact: contactData.emergency_contact || true
+      ...contactData,
+      society_id: contactData.society_id || null, // Ensure it's null if not provided
     };
     
     const { data, error } = await getEmergencyContactsTable()
@@ -513,13 +506,15 @@ export const updateEmergencyContact = async (id: number, contactData: {
   contact_type?: string;
   designation?: string;
   address?: string;
-  society_id?: string | null;
-  society_name?: string | null;
+  society_id?: string | null; // Changed from society_name to society_id
   emergency_contact?: boolean;
 }) => {
   try {
-    // Format data to handle either society_id or society_name
-    const formattedData = { ...contactData };
+    // Handle null society_id explicitly
+    const formattedData = {
+      ...contactData,
+      society_id: contactData.society_id === undefined ? undefined : contactData.society_id,
+    };
     
     const { data, error } = await getEmergencyContactsTable()
       .update(formattedData)

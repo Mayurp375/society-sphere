@@ -51,12 +51,10 @@ serve(async (req) => {
       
       console.log(`Role: ${role}, SocietyId: ${societyId}, BranchId: ${branchId}`);
       
-      // Join with societies table to get society name
-      let query = supabase.from('emergency_contacts')
-        .select(`
-          *,
-          society:societies(id, name)
-        `);
+      let query = supabase.from('emergency_contacts').select(`
+        *,
+        society:societies(id, name)
+      `);
       
       // Apply filters based on role
       if (role === 'ADMIN' && branchId) {
