@@ -102,12 +102,15 @@ export const financeService = {
     sourceOfFunds?: string;
     comments?: string;
   }) => {
+    console.log('Attempting to add FD with data:', data);
     const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
 
     if (sessionError || !sessionData?.session) {
       console.error("Authentication error:", sessionError);
       throw new Error('User is not authenticated');
     }
+
+    console.log('User is authenticated, proceeding with FD_report function call');
 
     const { data: result, error } = await supabase.functions.invoke('FD_report', {
       body: {
@@ -121,6 +124,7 @@ export const financeService = {
       throw error;
     }
 
+    console.log('FD added successfully:', result);
     return result;
   },
 
@@ -208,12 +212,15 @@ export const financeService = {
    * Get FD details for a society
    */
   getFDDetails: async (societyId: string, startDate: string, endDate: string) => {
+    console.log('Getting FD details for society:', societyId, 'from', startDate, 'to', endDate);
     const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
 
     if (sessionError || !sessionData?.session) {
       console.error("Authentication error:", sessionError);
       throw new Error('User is not authenticated');
     }
+
+    console.log('User is authenticated, proceeding with FD_report function call');
 
     const { data: result, error } = await supabase.functions.invoke('FD_report', {
       body: {
@@ -229,6 +236,7 @@ export const financeService = {
       throw error;
     }
     
+    console.log('FD data received:', result);
     return result?.data || [];
   },
 

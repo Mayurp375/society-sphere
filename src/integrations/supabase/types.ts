@@ -513,7 +513,7 @@ export type Database = {
           },
         ]
       }
-      fd_deatils_report: {
+      fd_details_report: {
         Row: {
           account_number: string
           bank_name: string

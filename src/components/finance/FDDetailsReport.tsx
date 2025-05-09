@@ -54,12 +54,14 @@ const FDDetailsReport = ({ societyId, startDate, endDate, refreshKey = 0 }: FDDe
     queryFn: async () => {
       if (!societyId || !startDate || !endDate) return [];
       try {
+        console.log(`Fetching FD details for society: ${societyId}, from ${startDate} to ${endDate}`);
         const data = await financeService.getFDDetails(
           societyId,
           startDate,
           endDate
         );
         
+        console.log('FD details received:', data);
         return data;
       } catch (error) {
         console.error('Error fetching FD details:', error);
@@ -104,9 +106,16 @@ const FDDetailsReport = ({ societyId, startDate, endDate, refreshKey = 0 }: FDDe
     }));
   };
 
+  const totalFDAmount = fdDetails.reduce((sum, fd) => sum + fd.amount, 0);
+
   return (
     <div className="space-y-4">
-      <div className="flex justify-end mb-4">
+      <div className="flex justify-between items-center mb-4">
+        <div>
+          <h3 className="text-lg font-medium">Total Fixed Deposits: <span className="text-blue-500 font-bold flex items-center">
+            <IndianRupee className="h-4 w-4 mr-1" />{totalFDAmount.toFixed(2)}
+          </span></h3>
+        </div>
         <CsvExporter
           data={fdDetails}
           filename="fd_details_report"

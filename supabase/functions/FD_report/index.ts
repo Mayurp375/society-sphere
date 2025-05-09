@@ -20,14 +20,14 @@ interface FDRequest {
   referenceNumber?: string;
   sourceOfFunds?: string;
   comments?: string;
-  operation: string; // Added operation field to the request body
+  operation: string; // Operation field to determine action
 }
 
 interface ReportRequest {
   societyId: string;
   startDate: string;
   endDate: string;
-  operation: string; // Added operation field to the request body
+  operation: string; // Operation field to determine action
 }
 
 serve(async (req) => {
@@ -37,9 +37,12 @@ serve(async (req) => {
   }
   
   try {
+    console.log("FD_report function called");
+    
     // Get the authorization header
     const authHeader = req.headers.get('Authorization');
     if (!authHeader) {
+      console.error("No authorization header provided");
       return new Response(
         JSON.stringify({ error: 'No authorization header provided' }),
         { status: 401, headers: { 'Content-Type': 'application/json', ...corsHeaders } }
@@ -57,18 +60,20 @@ serve(async (req) => {
     );
 
     if (userError || !user) {
+      console.error("Invalid authorization token:", userError);
       return new Response(
         JSON.stringify({ error: 'Invalid authorization token' }),
         { status: 401, headers: { 'Content-Type': 'application/json', ...corsHeaders } }
       );
     }
     
-    // Get the operation type from the request body
+    // Parse request body
     const body = await req.json();
-    const operation = body.operation; // Get operation from body instead of URL
+    const operation = body.operation; // Get operation from body
     console.log(`Processing ${operation} operation with data:`, body);
     
     if (!operation) {
+      console.error("Operation parameter is required");
       return new Response(
         JSON.stringify({ error: 'Operation parameter is required' }),
         { status: 400, headers: { 'Content-Type': 'application/json', ...corsHeaders } }
@@ -89,12 +94,14 @@ serve(async (req) => {
         break;
         
       default:
+        console.error("Invalid operation:", operation);
         return new Response(
           JSON.stringify({ error: 'Invalid operation' }),
           { status: 400, headers: { 'Content-Type': 'application/json', ...corsHeaders } }
         );
     }
     
+    console.log("Operation completed successfully, returning result");
     return new Response(
       JSON.stringify(result),
       { status: 200, headers: { 'Content-Type': 'application/json', ...corsHeaders } }
@@ -111,10 +118,13 @@ serve(async (req) => {
 
 // Function to add a fixed deposit
 async function addFD(supabase, data: FDRequest, userId: string) {
+  console.log("Adding fixed deposit with data:", data);
+  
   const metadata = {
     bank_name: data.bankName,
     account_number: data.accountNumber,
     interest_rate: data.interestRate,
+    maturity_date: data.maturityDate,
     source_of_funds: data.sourceOfFunds || 'Society Funds',
     comments: data.comments || ''
   };
@@ -133,14 +143,20 @@ async function addFD(supabase, data: FDRequest, userId: string) {
     p_metadata: metadata
   });
   
-  if (error) throw new Error(error.message);
+  if (error) {
+    console.error("Error adding fixed deposit:", error);
+    throw new Error(error.message);
+  }
   
+  console.log("Fixed deposit added successfully:", result);
   return { success: true, id: result };
 }
 
 // Function to get FD report
 async function getFDReport(supabase, data: ReportRequest) {
   try {
+    console.log("Getting FD report for society:", data.societyId, "from", data.startDate, "to", data.endDate);
+    
     // Get current date to calculate days left until maturity
     const currentDate = new Date();
     
@@ -154,7 +170,12 @@ async function getFDReport(supabase, data: ReportRequest) {
       .lte('transaction_date', data.endDate)
       .order('transaction_date', { ascending: false });
       
-    if (error) throw new Error(error.message);
+    if (error) {
+      console.error("Error querying transactions table:", error);
+      throw new Error(error.message);
+    }
+    
+    console.log("Raw FD data retrieved:", fds.length, "records");
     
     // Process and format the FD details
     const formattedFDs = fds.map((fd, index) => {
@@ -180,6 +201,7 @@ async function getFDReport(supabase, data: ReportRequest) {
       };
     });
     
+    console.log("Formatted FD data:", formattedFDs.length, "records");
     return { 
       success: true, 
       data: formattedFDs
