@@ -5,6 +5,8 @@ import { IndianRupee } from 'lucide-react';
 import CsvExporter from '@/components/data/CsvExporter';
 import { financeService } from '@/services/financeService';
 import { useQuery } from '@tanstack/react-query';
+import { useAuth } from '@/contexts/AuthContext';
+import { toast } from '@/hooks/use-toast';
 
 interface CollectionReportProps {
   societyId: string;
@@ -42,15 +44,16 @@ interface ExportDataFormat {
 }
 
 const CollectionReport = ({ societyId, startDate, endDate, refreshKey = 0 }: CollectionReportProps) => {
+  const { isAuthenticated } = useAuth();
   const [isLoading, setIsLoading] = useState(true);
   const [collections, setCollections] = useState<CollectionRecord[]>([]);
   const [totalAmount, setTotalAmount] = useState(0);
 
   // Use React Query to fetch the collection data
   const { data: collectionData, isLoading: queryLoading, error } = useQuery({
-    queryKey: ['collections', societyId, startDate, endDate, refreshKey],
+    queryKey: ['collections', societyId, startDate, endDate, refreshKey, isAuthenticated],
     queryFn: async () => {
-      if (!societyId) return { data: [], totalAmount: 0, count: 0 };
+      if (!societyId || !startDate || !endDate || !isAuthenticated) return { data: [], totalAmount: 0, count: 0 };
       
       try {
         console.log(`Fetching collections for society: ${societyId}, from ${startDate} to ${endDate}`);
@@ -67,7 +70,7 @@ const CollectionReport = ({ societyId, startDate, endDate, refreshKey = 0 }: Col
         throw err;
       }
     },
-    enabled: !!societyId
+    enabled: !!(societyId && startDate && endDate && isAuthenticated)
   });
 
   // Update collections state when query data is available
@@ -95,10 +98,15 @@ const CollectionReport = ({ societyId, startDate, endDate, refreshKey = 0 }: Col
     }
   }, [collectionData, queryLoading]);
 
-  // If there's an error, log it
+  // If there's an error, log it and show toast
   useEffect(() => {
     if (error) {
       console.error('Error in collection report query:', error);
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: "Failed to load collection details",
+      });
     }
   }, [error]);
 
@@ -141,7 +149,11 @@ const CollectionReport = ({ societyId, startDate, endDate, refreshKey = 0 }: Col
         </div>
       ) : (
         <div className="border rounded-md overflow-x-auto">
-          {collections.length === 0 ? (
+          {!isAuthenticated ? (
+            <div className="text-center p-8 text-muted-foreground">
+              Please log in to view collection data.
+            </div>
+          ) : collections.length === 0 ? (
             <div className="text-center p-8 text-muted-foreground">
               No collection data available for the selected period.
             </div>

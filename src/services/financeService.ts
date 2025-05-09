@@ -1,3 +1,4 @@
+
 import { supabase } from '@/integrations/supabase/client';
 
 /**
@@ -61,6 +62,8 @@ export const financeService = {
     collectionDate: string;
   }) => {
     console.log('Attempting to add collection with data:', data);
+    
+    // Check for authenticated session
     const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
 
     if (sessionError || !sessionData?.session) {
@@ -103,6 +106,8 @@ export const financeService = {
     comments?: string;
   }) => {
     console.log('Attempting to add FD with data:', data);
+    
+    // Check for authenticated session
     const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
 
     if (sessionError || !sessionData?.session) {
@@ -132,9 +137,10 @@ export const financeService = {
    * Get ledger data for a society
    */
   getSocietyLedger: async (societyId: string, startDate: string, endDate: string) => {
-    const { data: sessionData } = await supabase.auth.getSession();
+    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
 
-    if (!sessionData.session) {
+    if (sessionError || !sessionData?.session) {
+      console.error("Authentication error:", sessionError);
       throw new Error('User is not authenticated');
     }
 
@@ -158,9 +164,10 @@ export const financeService = {
    * Get ledger data for a flat owner
    */
   getFlatOwnerLedger: async (societyId: string, flatNumber: string, startDate: string, endDate: string) => {
-    const { data: sessionData } = await supabase.auth.getSession();
+    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
 
-    if (!sessionData.session) {
+    if (sessionError || !sessionData?.session) {
+      console.error("Authentication error:", sessionError);
       throw new Error('User is not authenticated');
     }
 
@@ -185,9 +192,10 @@ export const financeService = {
    * Get ledger data for a vendor
    */
   getVendorLedger: async (societyId: string, vendorName: string, startDate: string, endDate: string) => {
-    const { data: sessionData } = await supabase.auth.getSession();
+    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
 
-    if (!sessionData.session) {
+    if (sessionError || !sessionData?.session) {
+      console.error("Authentication error:", sessionError);
       throw new Error('User is not authenticated');
     }
 
@@ -213,6 +221,8 @@ export const financeService = {
    */
   getFDDetails: async (societyId: string, startDate: string, endDate: string) => {
     console.log('Getting FD details for society:', societyId, 'from', startDate, 'to', endDate);
+    
+    // Check for authenticated session
     const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
 
     if (sessionError || !sessionData?.session) {
@@ -245,6 +255,8 @@ export const financeService = {
    */
   getCollectionDetails: async (societyId: string, startDate: string, endDate: string, flatNumber?: string) => {
     console.log('Getting collection details for society:', societyId, 'from', startDate, 'to', endDate);
+    
+    // Check for authenticated session
     const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
 
     if (sessionError || !sessionData?.session) {

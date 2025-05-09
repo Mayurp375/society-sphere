@@ -61,10 +61,18 @@ serve(async (req) => {
       authHeader.replace('Bearer ', '')
     );
 
-    if (userError || !user) {
-      console.log('Invalid authorization token:', userError);
+    if (userError) {
+      console.log('Error validating token:', userError);
       return new Response(
         JSON.stringify({ error: 'Invalid authorization token' }),
+        { status: 401, headers: { 'Content-Type': 'application/json', ...corsHeaders } }
+      );
+    }
+
+    if (!user) {
+      console.log('No user found in token');
+      return new Response(
+        JSON.stringify({ error: 'No user found in authorization token' }),
         { status: 401, headers: { 'Content-Type': 'application/json', ...corsHeaders } }
       );
     }
@@ -73,7 +81,7 @@ serve(async (req) => {
     
     // Get request body
     const body = await req.json();
-    const operation = body.operation; // Get operation from body instead of URL
+    const operation = body.operation; // Get operation from body
     console.log(`Processing ${operation} operation with data:`, JSON.stringify(body));
 
     if (!operation) {

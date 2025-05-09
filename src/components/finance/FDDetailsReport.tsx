@@ -6,6 +6,7 @@ import CsvExporter from '@/components/data/CsvExporter';
 import { financeService } from '@/services/financeService';
 import { toast } from '@/hooks/use-toast';
 import { useQuery } from '@tanstack/react-query';
+import { useAuth } from '@/contexts/AuthContext';
 
 interface FDDetailsReportProps {
   societyId: string;
@@ -44,15 +45,17 @@ interface ExportDataFormat {
 }
 
 const FDDetailsReport = ({ societyId, startDate, endDate, refreshKey = 0 }: FDDetailsReportProps) => {
+  const { isAuthenticated } = useAuth();
+  
   // Use React Query for fetching FD details
   const { 
     data: fdDetails = [],
     isLoading,
     error
   } = useQuery({
-    queryKey: ['fdDetails', societyId, startDate, endDate, refreshKey],
+    queryKey: ['fdDetails', societyId, startDate, endDate, refreshKey, isAuthenticated],
     queryFn: async () => {
-      if (!societyId || !startDate || !endDate) return [];
+      if (!societyId || !startDate || !endDate || !isAuthenticated) return [];
       try {
         console.log(`Fetching FD details for society: ${societyId}, from ${startDate} to ${endDate}`);
         const data = await financeService.getFDDetails(
@@ -73,7 +76,7 @@ const FDDetailsReport = ({ societyId, startDate, endDate, refreshKey = 0 }: FDDe
         throw error;
       }
     },
-    enabled: !!(societyId && startDate && endDate)
+    enabled: !!(societyId && startDate && endDate && isAuthenticated)
   });
 
   // Show error if any
@@ -131,7 +134,7 @@ const FDDetailsReport = ({ societyId, startDate, endDate, refreshKey = 0 }: FDDe
         </div>
       ) : fdDetails.length === 0 ? (
         <div className="text-center p-8 text-muted-foreground">
-          No FD details available for the selected period.
+          {!isAuthenticated ? "Please log in to view FD details." : "No FD details available for the selected period."}
         </div>
       ) : (
         <div className="border rounded-md overflow-x-auto">
