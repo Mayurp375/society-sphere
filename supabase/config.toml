@@ -1,8 +1,39 @@
 
 project_id = "dilmngwacsleokakpxol"
 
-[functions.finance-operations]
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "storage", "graphql_public"]
+
+[db]
+port = 54322
+shadow_port = 54320
+major_version = 15
+
+[realtime]
+enabled = false
+
+[storage]
+enabled = false
+
+[studio]
+enabled = true
+port = 54323
+api_url = "http://localhost"
+
+[inbucket]
+enabled = false
+
+[auth]
+enabled = false
+site_url = "http://localhost:3000"
+
+[auth.email]
+enabled = false
+
+[functions.collection_report]
 verify_jwt = true
 
-[functions.emergency-contacts]
+[functions.FD_report]
 verify_jwt = true

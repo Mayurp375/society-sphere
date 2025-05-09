@@ -1,0 +1,183 @@
+
+import { serve } from 'https://deno.land/std@0.177.0/http/server.ts';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.12.0';
+
+// Set up CORS headers
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+};
+
+interface CollectionRequest {
+  societyId: string;
+  amount: number;
+  description: string;
+  transactionDate: string;
+  paymentMethod: string;
+  referenceNumber?: string;
+  flatNumber: string;
+  memberName: string;
+  category: string;
+  metadata?: Record<string, unknown>;
+}
+
+interface ReportRequest {
+  societyId: string;
+  startDate: string;
+  endDate: string;
+  flatNumber?: string;
+}
+
+serve(async (req) => {
+  // Handle CORS preflight requests
+  if (req.method === 'OPTIONS') {
+    return new Response(null, { headers: corsHeaders });
+  }
+  
+  try {
+    // Get the authorization header
+    const authHeader = req.headers.get('Authorization');
+    if (!authHeader) {
+      return new Response(
+        JSON.stringify({ error: 'No authorization header provided' }),
+        { status: 401, headers: { 'Content-Type': 'application/json', ...corsHeaders } }
+      );
+    }
+    
+    // Create a Supabase client
+    const supabaseUrl = Deno.env.get('SUPABASE_URL') || '';
+    const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
+    const supabaseClient = createClient(supabaseUrl, supabaseKey);
+    
+    // Get the user ID from the JWT token
+    const { data: { user }, error: userError } = await supabaseClient.auth.getUser(
+      authHeader.replace('Bearer ', '')
+    );
+
+    if (userError || !user) {
+      return new Response(
+        JSON.stringify({ error: 'Invalid authorization token' }),
+        { status: 401, headers: { 'Content-Type': 'application/json', ...corsHeaders } }
+      );
+    }
+    
+    // Get the operation type from the request path
+    const url = new URL(req.url);
+    // Parse the search parameters
+    const operation = url.searchParams.get('operation');
+    
+    if (!operation) {
+      return new Response(
+        JSON.stringify({ error: 'Operation parameter is required' }),
+        { status: 400, headers: { 'Content-Type': 'application/json', ...corsHeaders } }
+      );
+    }
+
+    // Get request body
+    const body = await req.json();
+    console.log(`Processing ${operation} operation with data:`, body);
+
+    let result;
+    
+    switch (operation) {
+      case 'add':
+        const collectionData = body as CollectionRequest;
+        result = await addCollection(supabaseClient, collectionData, user.id);
+        break;
+        
+      case 'report':
+        const reportData = body as ReportRequest;
+        result = await getCollectionReport(supabaseClient, reportData);
+        break;
+        
+      default:
+        return new Response(
+          JSON.stringify({ error: 'Invalid operation' }),
+          { status: 400, headers: { 'Content-Type': 'application/json', ...corsHeaders } }
+        );
+    }
+    
+    return new Response(
+      JSON.stringify(result),
+      { status: 200, headers: { 'Content-Type': 'application/json', ...corsHeaders } }
+    );
+  } catch (error) {
+    console.error('Error:', error.message);
+    
+    return new Response(
+      JSON.stringify({ error: error.message }),
+      { status: 500, headers: { 'Content-Type': 'application/json', ...corsHeaders } }
+    );
+  }
+});
+
+// Function to add a collection
+async function addCollection(supabase, data: CollectionRequest, userId: string) {
+  const { data: result, error } = await supabase.rpc('add_collection', {
+    p_society_id: data.societyId,
+    p_amount: data.amount,
+    p_description: data.description,
+    p_transaction_date: data.transactionDate,
+    p_payment_method: data.paymentMethod,
+    p_reference_number: data.referenceNumber || null,
+    p_created_by: userId,
+    p_flat_number: data.flatNumber,
+    p_member_name: data.memberName,
+    p_metadata: data.metadata ? JSON.stringify(data.metadata) : '{}'
+  });
+  
+  if (error) throw new Error(error.message);
+  
+  return { success: true, id: result };
+}
+
+// Function to get collection report
+async function getCollectionReport(supabase, data: ReportRequest) {
+  try {
+    // Query to get collections based on filters
+    let query = supabase
+      .from('transactions')
+      .select('*')
+      .eq('society_id', data.societyId)
+      .eq('type', 'income')
+      .eq('category', 'collection')
+      .gte('transaction_date', data.startDate)
+      .lte('transaction_date', data.endDate);
+      
+    if (data.flatNumber) {
+      query = query.filter('metadata->flat_number', 'eq', data.flatNumber);
+    }
+      
+    const { data: collections, error } = await query.order('transaction_date', { ascending: false });
+      
+    if (error) throw new Error(error.message);
+    
+    // Calculate total amount
+    const totalAmount = collections.reduce((sum, transaction) => sum + transaction.amount, 0);
+    
+    // Format collections for the report
+    const formattedCollections = collections.map(collection => {
+      const metadata = collection.metadata || {};
+      return {
+        id: collection.id,
+        date: collection.transaction_date,
+        amount: collection.amount,
+        flatNumber: metadata.flat_number || 'N/A',
+        memberName: metadata.member_name || 'N/A',
+        description: collection.description,
+        paymentMethod: collection.payment_method,
+        referenceNumber: collection.reference_number
+      };
+    });
+    
+    return { 
+      success: true, 
+      data: formattedCollections,
+      totalAmount,
+      count: collections.length
+    };
+  } catch (error) {
+    console.error('Error getting collection report:', error);
+    throw error;
+  }
+}

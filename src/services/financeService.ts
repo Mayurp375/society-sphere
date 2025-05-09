@@ -67,8 +67,9 @@ export const financeService = {
       throw new Error('User is not authenticated');
     }
 
-    const { data: result, error } = await supabase.functions.invoke('finance-operations/add-collection', {
-      body: data
+    const { data: result, error } = await supabase.functions.invoke('collection_report', {
+      body: data,
+      query: { operation: 'add' }
     });
 
     if (error) {
@@ -101,17 +102,9 @@ export const financeService = {
       throw new Error('User is not authenticated');
     }
 
-    // Prepare metadata
-    const metadata = {
-      sourceOfFunds: data.sourceOfFunds,
-      comments: data.comments
-    };
-
-    const { data: result, error } = await supabase.functions.invoke('finance-operations/add-fd', {
-      body: {
-        ...data,
-        metadata
-      }
+    const { data: result, error } = await supabase.functions.invoke('FD_report', {
+      body: data,
+      query: { operation: 'add' }
     });
 
     if (error) {
@@ -212,16 +205,45 @@ export const financeService = {
       throw new Error('User is not authenticated');
     }
 
-    const { data, error } = await supabase.functions.invoke('finance-operations/get-fd-details', {
+    const { data, error } = await supabase.functions.invoke('FD_report', {
       body: {
         societyId,
         startDate,
         endDate
-      }
+      },
+      query: { operation: 'report' }
     });
       
     if (error) {
       console.error('Error fetching FD details:', error);
+      throw error;
+    }
+    
+    return data?.data || [];
+  },
+
+  /**
+   * Get collection details for a society
+   */
+  getCollectionDetails: async (societyId: string, startDate: string, endDate: string, flatNumber?: string) => {
+    const { data: sessionData } = await supabase.auth.getSession();
+
+    if (!sessionData.session) {
+      throw new Error('User is not authenticated');
+    }
+
+    const { data, error } = await supabase.functions.invoke('collection_report', {
+      body: {
+        societyId,
+        startDate,
+        endDate,
+        flatNumber
+      },
+      query: { operation: 'report' }
+    });
+      
+    if (error) {
+      console.error('Error fetching collection details:', error);
       throw error;
     }
     

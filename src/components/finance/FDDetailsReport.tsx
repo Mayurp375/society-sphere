@@ -5,6 +5,7 @@ import { IndianRupee } from 'lucide-react';
 import CsvExporter from '@/components/data/CsvExporter';
 import { financeService } from '@/services/financeService';
 import { toast } from '@/hooks/use-toast';
+import { useQuery } from '@tanstack/react-query';
 
 interface FDDetailsReportProps {
   societyId: string;
@@ -43,14 +44,15 @@ interface ExportDataFormat {
 }
 
 const FDDetailsReport = ({ societyId, startDate, endDate, refreshKey = 0 }: FDDetailsReportProps) => {
-  const [isLoading, setIsLoading] = useState(true);
-  const [fdDetails, setFdDetails] = useState<FDRecord[]>([]);
-
-  useEffect(() => {
-    if (!societyId || !startDate || !endDate) return;
-    
-    const fetchFDDetails = async () => {
-      setIsLoading(true);
+  // Use React Query for fetching FD details
+  const { 
+    data: fdDetails = [],
+    isLoading,
+    error
+  } = useQuery({
+    queryKey: ['fdDetails', societyId, startDate, endDate, refreshKey],
+    queryFn: async () => {
+      if (!societyId || !startDate || !endDate) return [];
       try {
         const data = await financeService.getFDDetails(
           societyId,
@@ -58,7 +60,7 @@ const FDDetailsReport = ({ societyId, startDate, endDate, refreshKey = 0 }: FDDe
           endDate
         );
         
-        setFdDetails(data);
+        return data;
       } catch (error) {
         console.error('Error fetching FD details:', error);
         toast({
@@ -66,13 +68,22 @@ const FDDetailsReport = ({ societyId, startDate, endDate, refreshKey = 0 }: FDDe
           title: "Error",
           description: "Failed to load FD details",
         });
-      } finally {
-        setIsLoading(false);
+        throw error;
       }
-    };
-    
-    fetchFDDetails();
-  }, [societyId, startDate, endDate, refreshKey]);
+    },
+    enabled: !!(societyId && startDate && endDate)
+  });
+
+  // Show error if any
+  useEffect(() => {
+    if (error) {
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: "Failed to load FD details",
+      });
+    }
+  }, [error]);
   
   // Prepare data for CSV export
   const prepareExportData = (): ExportDataFormat[] => {
