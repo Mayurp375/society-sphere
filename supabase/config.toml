@@ -37,3 +37,6 @@ verify_jwt = true
 
 [functions.fd_details_report]
 verify_jwt = true
+
+[functions.emergency-contacts]
+verify_jwt = true
