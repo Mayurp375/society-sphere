@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { BriefcaseBusiness, Plus, IndianRupee, Filter } from 'lucide-react';
 import PageLayout from '@/components/layout/PageLayout';
@@ -151,10 +150,7 @@ const FinancePage = () => {
   }, [user]);
 
   useEffect(() => {
-    if (!selectedSociety) {
-      setIsLoading(false);
-      return;
-    }
+    if (!selectedSociety) return;
 
     const fetchTransactions = async () => {
       setIsLoading(true);
@@ -165,10 +161,14 @@ const FinancePage = () => {
           .eq('society_id', selectedSociety)
           .order('date', { ascending: false });
 
-        if (filter === 'income') {
-          query = query.in('category', incomeCategories);
-        } else if (filter === 'expense') {
-          query = query.in('category', expenseCategories);
+        if (filter === 'income' || filter === 'expense') {
+          // Use category field to determine transaction type
+          // Assuming income categories have certain patterns, adjust as needed
+          if (filter === 'income') {
+            query = query.in('category', incomeCategories);
+          } else {
+            query = query.in('category', expenseCategories);
+          }
         }
 
         const { data, error } = await query;
@@ -176,37 +176,28 @@ const FinancePage = () => {
         if (error) {
           console.error('Error fetching transactions:', error);
           toast({ variant: "destructive", title: "Failed to fetch transactions" });
-          setIsLoading(false);
           return;
         }
 
         console.log('Fetched transactions:', data);
 
         // Map the finance_in_out data to the Transaction type
-        if (data) {
-          const mappedTransactions: Transaction[] = data.map((item: FinanceInOut) => {
+        setTransactions(
+          (data || []).map((item: FinanceInOut) => ({
+            id: item.id.toString(),
+            amount: item.amount || 0,
             // Determine transaction type based on category
-            const type = incomeCategories.includes(item.category || '') ? 'income' : 'expense';
-            
-            return {
-              id: item.id.toString(),
-              amount: item.amount || 0,
-              type: type,
-              description: item.description || '',
-              category: item.category || '',
-              transaction_date: item.date || '',
-              reference_number: item.reference_number || '',
-              payment_method: item.payment_method || '',
-              society_id: item.society_id,
-              created_by: user?.id || '',
-              created_at: item.created_at,
-            };
-          });
-          
-          setTransactions(mappedTransactions);
-        } else {
-          setTransactions([]);
-        }
+            type: incomeCategories.includes(item.category || '') ? 'income' : 'expense',
+            description: item.description || '',
+            category: item.category || '',
+            transaction_date: item.date || '',
+            reference_number: item.reference_number || '',
+            payment_method: item.payment_method || '',
+            society_id: item.society_id,
+            created_at: item.created_at,
+            created_by: user?.id || '', // Ensure created_by is included
+          }))
+        );
       } catch (error) {
         console.error('Unexpected error fetching transactions:', error);
         toast({ variant: "destructive", title: "An unexpected error occurred while fetching transactions" });
@@ -261,28 +252,22 @@ const FinancePage = () => {
         .eq('society_id', selectedSociety)
         .order('date', { ascending: false });
 
-      if (data) {
-        const mappedTransactions: Transaction[] = data.map((item: FinanceInOut) => {
+      setTransactions(
+        (data || []).map((item: FinanceInOut) => ({
+          id: item.id.toString(),
+          amount: item.amount || 0,
           // Determine transaction type based on category
-          const type = incomeCategories.includes(item.category || '') ? 'income' : 'expense';
-          
-          return {
-            id: item.id.toString(),
-            amount: item.amount || 0,
-            type: type,
-            description: item.description || '',
-            category: item.category || '',
-            transaction_date: item.date || '',
-            reference_number: item.reference_number || '',
-            payment_method: item.payment_method || '',
-            society_id: item.society_id,
-            created_by: user?.id || '',
-            created_at: item.created_at,
-          };
-        });
-        
-        setTransactions(mappedTransactions);
-      }
+          type: incomeCategories.includes(item.category || '') ? 'income' : 'expense',
+          description: item.description || '',
+          category: item.category || '',
+          transaction_date: item.date || '',
+          reference_number: item.reference_number || '',
+          payment_method: item.payment_method || '',
+          society_id: item.society_id,
+          created_by: user?.id || '',
+          created_at: item.created_at,
+        }))
+      );
     } catch (error: any) {
       console.error('Unexpected error adding transaction:', error);
       toast({ variant: "destructive", title: "An unexpected error occurred while adding the transaction" });
