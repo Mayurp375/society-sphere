@@ -116,7 +116,7 @@ const FinancePage = () => {
 
         if (error) {
           console.error('Error fetching societies:', error);
-          toast.error('Failed to fetch societies');
+          toast({ variant: "destructive", title: "Failed to fetch societies" });
           return;
         }
 
@@ -129,7 +129,7 @@ const FinancePage = () => {
         }
       } catch (error: any) {
         console.error('Unexpected error fetching societies:', error);
-        toast.error('An unexpected error occurred while fetching societies');
+        toast({ variant: "destructive", title: "An unexpected error occurred while fetching societies" });
       }
     };
 
@@ -143,55 +143,54 @@ const FinancePage = () => {
       setIsLoading(true);
       try {
         let query = supabase
-          .from('finance_in_out') // Ensure this matches the table name in Supabase
-          .select('*') // Fetch all columns
+          .from('finance_in_out') 
+          .select('*') 
           .eq('society_id', selectedSociety)
-          .order('transaction_date', { ascending: false }); // Ensure 'transaction_date' matches the column name in Supabase
+          .order('date', { ascending: false }); // Using 'date' instead of 'transaction_date'
 
         if (filter === 'income' || filter === 'expense') {
-          query = query.eq('type', filter as 'income' | 'expense');
+          query = query.eq('transaction_type', filter); // Using 'transaction_type' instead of 'type'
         }
-
 
         const { data, error } = await query;
 
         if (error) {
-          console.error('Error fetching transactions:', error); // Log detailed error information
-          toast.error('Failed to fetch transactions');
+          console.error('Error fetching transactions:', error);
+          toast({ variant: "destructive", title: "Failed to fetch transactions" });
           return;
         }
 
-        console.log('Fetched transactions:', data); // Log fetched data for debugging
+        console.log('Fetched transactions:', data);
 
         setTransactions(
           (data || []).map((item) => ({
             id: item.id.toString(),
             amount: item.amount,
-            type: item.transaction_type as 'income' | 'expense', // Updated to match the correct column name
+            type: item.transaction_type || 'unknown', // Using 'transaction_type' and providing a fallback
             description: item.description,
             category: item.category,
-            transaction_date: item.date, // Ensure 'date' matches the column name
+            transaction_date: item.date, // Use 'date' field from database
             reference_number: item.reference_number,
             payment_method: item.payment_method,
             society_id: item.society_id,
             created_at: item.created_at,
-            created_by: user.id || '', // Ensure created_by is included
+            created_by: user?.id || '', // Ensure created_by is included
           }))
         );
       } catch (error) {
-        console.error('Unexpected error fetching transactions:', error); // Log unexpected errors
-        toast.error('An unexpected error occurred while fetching transactions');
+        console.error('Unexpected error fetching transactions:', error);
+        toast({ variant: "destructive", title: "An unexpected error occurred while fetching transactions" });
       } finally {
         setIsLoading(false);
       }
     };
 
     fetchTransactions();
-  }, [selectedSociety, filter]);
+  }, [selectedSociety, filter, user?.id]);
 
   const onSubmit = async (values: TransactionFormValues) => {
     if (!selectedSociety || !user) {
-      toast.error('You must select a society first');
+      toast({ variant: "destructive", title: "You must select a society first" });
       return;
     }
 
@@ -199,54 +198,55 @@ const FinancePage = () => {
       const newTransaction = {
         society_id: selectedSociety,
         amount: values.amount,
-        type: values.type, // Updated to match the correct column name
+        transaction_type: values.type, // Changed from 'type' to 'transaction_type'
         description: values.description,
         category: values.category,
-        date: values.transaction_date, // Ensure 'date' matches the column name in Supabase
+        date: values.transaction_date, // Changed from 'transaction_date' to 'date'
         reference_number: values.reference_number || null,
         payment_method: values.payment_method || null,
       };
 
-      console.log('Submitting transaction:', newTransaction); // Log the transaction data for debugging
+      console.log('Submitting transaction:', newTransaction);
 
       const { error } = await supabase
-        .from('finance_in_out') // Ensure this matches the table name in Supabase
-        .insert(newTransaction); // Insert the transaction object with correct field names
+        .from('finance_in_out')
+        .insert(newTransaction);
 
       if (error) {
-        console.error('Supabase error:', error); // Log detailed error information
-        toast.error(`Failed to add transaction: ${error.message}`);
+        console.error('Supabase error:', error);
+        toast({ variant: "destructive", title: `Failed to add transaction: ${error.message}` });
         return;
       }
 
-      toast.success('Transaction added successfully');
+      toast({ title: "Transaction added successfully" });
       form.reset();
       setOpenTransactionDialog(false);
 
+      // Refresh transaction data
       const { data } = await supabase
-        .from('finance_in_out') // Updated table name
+        .from('finance_in_out')
         .select('*')
         .eq('society_id', selectedSociety)
-        .order('transaction_date', { ascending: false });
+        .order('date', { ascending: false }); // Using 'date' instead of 'transaction_date'
 
       setTransactions(
         (data || []).map((item) => ({
           id: item.id.toString(),
           amount: item.amount,
-          type: item.transaction_type as 'income' | 'expense', // Updated to match the correct column name
+          type: item.transaction_type || 'unknown', // Using transaction_type with fallback
           description: item.description,
           category: item.category,
-          transaction_date: item.date,
+          transaction_date: item.date, // Using 'date' instead of 'transaction_date'
           reference_number: item.reference_number,
           payment_method: item.payment_method,
           society_id: item.society_id,
-          created_by: user?.id || '', // Use the current user's ID as a fallback
+          created_by: user?.id || '',
           created_at: item.created_at,
         }))
       );
     } catch (error: any) {
-      console.error('Unexpected error adding transaction:', error); // Log unexpected errors
-      toast.error('An unexpected error occurred while adding the transaction');
+      console.error('Unexpected error adding transaction:', error);
+      toast({ variant: "destructive", title: "An unexpected error occurred while adding the transaction" });
     }
   };
 

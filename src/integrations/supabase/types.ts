@@ -465,46 +465,43 @@ export type Database = {
       }
       finance_in_out: {
         Row: {
-          amount: number
-          category: string
+          amount: number | null
+          category: string | null
           created_at: string
-          date: string
-          description: string
+          date: string | null
+          description: string | null
           id: number
-          payment_method: string
-          reference_number: string
+          payment_method: string | null
+          reference_number: string | null
           society_id: string
-          transaction_type: string
         }
         Insert: {
-          amount: number
-          category?: string
+          amount?: number | null
+          category?: string | null
           created_at?: string
-          date: string
-          description?: string
+          date?: string | null
+          description?: string | null
           id?: number
-          payment_method?: string
-          reference_number?: string
-          society_id?: string
-          transaction_type?: string
+          payment_method?: string | null
+          reference_number?: string | null
+          society_id: string
         }
         Update: {
-          amount?: number
-          category?: string
+          amount?: number | null
+          category?: string | null
           created_at?: string
-          date?: string
-          description?: string
+          date?: string | null
+          description?: string | null
           id?: number
-          payment_method?: string
-          reference_number?: string
+          payment_method?: string | null
+          reference_number?: string | null
           society_id?: string
-          transaction_type?: string
         }
         Relationships: [
           {
             foreignKeyName: "finance_in_out_society_id_fkey"
             columns: ["society_id"]
-            isOneToOne: true
+            isOneToOne: false
             referencedRelation: "societies"
             referencedColumns: ["id"]
           },
