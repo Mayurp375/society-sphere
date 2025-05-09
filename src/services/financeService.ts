@@ -1,4 +1,3 @@
-
 import { supabase } from '@/integrations/supabase/client';
 
 /**
@@ -52,15 +51,14 @@ export const financeService = {
    */
   addCollection: async (data: {
     societyId: string;
-    amount: number;
-    description: string;
-    category: string;
-    transactionDate: string;
-    paymentMethod: string;
-    referenceNumber?: string;
     flatNumber: string;
     memberName: string;
-    metadata?: Record<string, unknown>;
+    collectionType: string;
+    description: string;
+    amount: number;
+    paymentMethod: string;
+    reference: string;
+    collectionDate: string;
   }) => {
     console.log('Attempting to add collection with data:', data);
     const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
@@ -111,7 +109,6 @@ export const financeService = {
       throw new Error('User is not authenticated');
     }
 
-    // Using URL with operation as path parameter instead of query parameter
     const { data: result, error } = await supabase.functions.invoke('FD_report', {
       body: {
         ...data,
@@ -218,7 +215,6 @@ export const financeService = {
       throw new Error('User is not authenticated');
     }
 
-    // Using URL with operation as body parameter instead of query parameter
     const { data: result, error } = await supabase.functions.invoke('FD_report', {
       body: {
         societyId,

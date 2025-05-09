@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -17,38 +16,30 @@ interface CollectionReportProps {
 
 interface CollectionRecord {
   serial: number;
-  member_name: string;
-  building?: string;
-  wing?: string;
   flat_number: string;
-  payment_method: string;
-  reference_number?: string;
-  transaction_date: string;
-  bank_name?: string;
+  member_name: string;
+  collection_type: string;
+  description: string;
   amount: number;
-  society_bank?: string;
-  clearing_date?: string;
-  comment?: string;
-  bank_comment?: string;
-  transaction_id: string;
+  payment_method: string;
+  reference: string;
+  collection_date: string;
+  society_id: string;
+  created_at: string;
 }
 
 // Define the export data format that matches what we're actually returning
 interface ExportDataFormat {
   'S.NO.': number;
-  'NAME OF THE MEMBER': string;
-  'Bldg': string;
-  'Wing': string;
-  'Flat no. / Shop no.': string;
-  'Transaction Type': string;
-  'Cheque No. / Reference No.': string;
-  'Cheque / Transaction Date': string;
-  'Members Bank Name': string;
-  'Amount Received': number;
-  'Deposited in Society Bank Name': string;
-  'Clearing / reconcile Date': string;
-  'Comment': string;
-  'Bank Comment': string;
+  'Flat Number': string;
+  'Member Name': string;
+  'Collection Type': string;
+  'Description': string;
+  'Amount (₹)': number;
+  'Payment Method': string;
+  'Reference': string;
+  'Collection Date': string;
+  'Created At': string;
 }
 
 const CollectionReport = ({ societyId, startDate, endDate, refreshKey = 0 }: CollectionReportProps) => {
@@ -84,20 +75,16 @@ const CollectionReport = ({ societyId, startDate, endDate, refreshKey = 0 }: Col
     if (collectionData) {
       const formattedCollections: CollectionRecord[] = collectionData.map((item: any, index: number) => ({
         serial: index + 1,
-        member_name: item.memberName || 'Unknown',
-        flat_number: item.flatNumber || 'N/A',
-        payment_method: item.paymentMethod || 'Cash',
-        reference_number: item.referenceNumber || '',
-        transaction_date: item.date ? new Date(item.date).toLocaleDateString() : 'N/A',
+        flat_number: item.flat_number || '',
+        member_name: item.member_name || '',
+        collection_type: item.collection_type || '',
+        description: item.description || '',
         amount: item.amount || 0,
-        building: '',
-        wing: '',
-        bank_name: '',
-        society_bank: '',
-        clearing_date: '',
-        comment: item.description || '',
-        bank_comment: '',
-        transaction_id: item.id ? item.id.toString() : `collection-${index}`,
+        payment_method: item.payment_method || '',
+        reference: item.reference || '',
+        collection_date: item.collection_date || '',
+        society_id: item.society_id || '',
+        created_at: item.created_at || '',
       }));
 
       setCollections(formattedCollections);
@@ -118,19 +105,15 @@ const CollectionReport = ({ societyId, startDate, endDate, refreshKey = 0 }: Col
   const prepareExportData = (): ExportDataFormat[] => {
     return collections.map(item => ({
       'S.NO.': item.serial,
-      'NAME OF THE MEMBER': item.member_name,
-      'Bldg': item.building || '',
-      'Wing': item.wing || '',
-      'Flat no. / Shop no.': item.flat_number,
-      'Transaction Type': item.payment_method,
-      'Cheque No. / Reference No.': item.reference_number || '',
-      'Cheque / Transaction Date': item.transaction_date,
-      'Members Bank Name': item.bank_name || '',
-      'Amount Received': item.amount,
-      'Deposited in Society Bank Name': item.society_bank || '',
-      'Clearing / reconcile Date': item.clearing_date || '',
-      'Comment': item.comment || '',
-      'Bank Comment': item.bank_comment || ''
+      'Flat Number': item.flat_number,
+      'Member Name': item.member_name,
+      'Collection Type': item.collection_type,
+      'Description': item.description,
+      'Amount (₹)': item.amount,
+      'Payment Method': item.payment_method,
+      'Reference': item.reference,
+      'Collection Date': item.collection_date,
+      'Created At': item.created_at,
     }));
   };
 
@@ -160,35 +143,35 @@ const CollectionReport = ({ societyId, startDate, endDate, refreshKey = 0 }: Col
             <TableHeader>
               <TableRow>
                 <TableHead>S.No</TableHead>
+                <TableHead>Flat Number</TableHead>
                 <TableHead>Member Name</TableHead>
-                <TableHead>Bldg</TableHead>
-                <TableHead>Wing</TableHead>
-                <TableHead>Flat No</TableHead>
-                <TableHead>Transaction Type</TableHead>
-                <TableHead>Reference No</TableHead>
-                <TableHead>Transaction Date</TableHead>
-                <TableHead className="text-right">Amount</TableHead>
-                <TableHead>Comment</TableHead>
+                <TableHead>Collection Type</TableHead>
+                <TableHead>Description</TableHead>
+                <TableHead className="text-right">Amount (₹)</TableHead>
+                <TableHead>Payment Method</TableHead>
+                <TableHead>Reference</TableHead>
+                <TableHead>Collection Date</TableHead>
+                <TableHead>Created At</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {collections.map((item) => (
-                <TableRow key={item.transaction_id}>
+                <TableRow key={item.serial}>
                   <TableCell>{item.serial}</TableCell>
-                  <TableCell>{item.member_name}</TableCell>
-                  <TableCell>{item.building}</TableCell>
-                  <TableCell>{item.wing}</TableCell>
                   <TableCell>{item.flat_number}</TableCell>
-                  <TableCell>{item.payment_method}</TableCell>
-                  <TableCell>{item.reference_number}</TableCell>
-                  <TableCell>{item.transaction_date}</TableCell>
+                  <TableCell>{item.member_name}</TableCell>
+                  <TableCell>{item.collection_type}</TableCell>
+                  <TableCell>{item.description}</TableCell>
                   <TableCell className="text-right">
                     <div className="flex items-center justify-end">
                       <IndianRupee className="h-4 w-4 mr-1" />
                       {item.amount.toFixed(2)}
                     </div>
                   </TableCell>
-                  <TableCell>{item.comment}</TableCell>
+                  <TableCell>{item.payment_method}</TableCell>
+                  <TableCell>{item.reference}</TableCell>
+                  <TableCell>{item.collection_date}</TableCell>
+                  <TableCell>{item.created_at}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

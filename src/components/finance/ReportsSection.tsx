@@ -35,6 +35,7 @@ const collectionFormSchema = z.object({
   transaction_date: z.string(),
   description: z.string().min(3, 'Description is required'),
   category: z.string().min(1, 'Category is required'),
+  comment: z.string().optional(), // Added comment field
 });
 
 // Schema for FD Details form
@@ -87,6 +88,7 @@ const ReportsSection = ({ societies, selectedSociety, onSocietyChange }: Reports
       transaction_date: format(new Date(), 'yyyy-MM-dd'),
       description: '',
       category: 'maintenance',
+      comment: '', // Default value for comment
     },
   });
 
@@ -222,18 +224,34 @@ const ReportsSection = ({ societies, selectedSociety, onSocietyChange }: Reports
         return;
       }
       
-      await financeService.addCollection({
-        societyId: selectedSociety,
-        amount: values.amount,
-        description: values.description,
-        category: values.category,
-        transactionDate: values.transaction_date,
-        paymentMethod: values.payment_method,
-        referenceNumber: values.reference_number,
-        flatNumber: selectedMember.flat_number,
-        memberName: selectedMember.member_name
-      });
-      
+      const newCollection = {
+        flat_number: selectedMember.flat_number || '', // Flat number is required
+        member_name: selectedMember.member_name || '', // Member name is required
+        collection_type: values.category, // Use category as collection_type
+        description: values.description || '', // Description is required
+        amount: values.amount, // Amount is required
+        payment_method: values.payment_method || '', // Payment method is required
+        reference: values.reference_number || '', // Reference is required
+        collection_date: values.transaction_date, // Collection date is required
+        society_id: selectedSociety, // Society ID is required
+      };
+
+      console.log('Submitting collection:', newCollection);
+
+      const { error } = await supabase
+        .from('collection_report') // Use the "collection_report" API
+        .insert(newCollection);
+
+      if (error) {
+        console.error('Error uploading collection:', error);
+        toast({
+          variant: "destructive",
+          title: "Failed to upload collection",
+          description: error.message
+        });
+        return;
+      }
+
       toast({
         title: "Collection added successfully"
       });
@@ -242,10 +260,10 @@ const ReportsSection = ({ societies, selectedSociety, onSocietyChange }: Reports
       // Refresh the report
       setRefreshTrigger(prev => prev + 1);
     } catch (error) {
-      console.error('Error adding collection:', error);
+      console.error('Unexpected error adding collection:', error);
       toast({
         variant: "destructive",
-        title: "Failed to add collection"
+        title: "An unexpected error occurred while adding the collection"
       });
     }
   };
@@ -412,12 +430,12 @@ const ReportsSection = ({ societies, selectedSociety, onSocietyChange }: Reports
                 <Dialog open={openCollectionDialog} onOpenChange={setOpenCollectionDialog}>
                   <DialogTrigger asChild>
                     <Button size="sm" className="ml-2">
-                      <Plus className="h-4 w-4 mr-1" /> Add Collection
+                      <Plus className="h-4 w-4 mr-1" /> Add New Collection
                     </Button>
                   </DialogTrigger>
                   <DialogContent>
                     <DialogHeader>
-                      <DialogTitle>Add Collection</DialogTitle>
+                      <DialogTitle>Add New Collection</DialogTitle>
                     </DialogHeader>
                     
                     <Form {...collectionForm}>
@@ -569,6 +587,20 @@ const ReportsSection = ({ societies, selectedSociety, onSocietyChange }: Reports
                           )}
                         />
                         
+                        <FormField
+                          control={collectionForm.control}
+                          name="comment"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Comment</FormLabel>
+                              <FormControl>
+                                <Textarea {...field} placeholder="Add any additional comments (optional)" />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+
                         <Button type="submit" className="w-full">Add Collection</Button>
                       </form>
                     </Form>
