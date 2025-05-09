@@ -192,56 +192,54 @@ export type Database = {
       }
       collection_report: {
         Row: {
-          id: number;
-          society_id: string;
-          member_name: string;
-          building?: string;
-          wing?: string;
-          flat_number: string;
-          payment_method: string;
-          reference_number?: string;
-          transaction_date: string;
-          bank_name?: string;
-          amount: number;
-          society_bank?: string;
-          clearing_date?: string;
-          comment?: string;
-          bank_comment?: string;
-        };
+          amount: number
+          collection_date: string
+          collection_type: string
+          created_at: string
+          description: string
+          flat_number: string
+          id: number
+          member_name: string
+          payment_method: string
+          reference: string
+          society_id: string
+        }
         Insert: {
-          society_id: string;
-          member_name: string;
-          building?: string;
-          wing?: string;
-          flat_number: string;
-          payment_method: string;
-          reference_number?: string;
-          transaction_date: string;
-          bank_name?: string;
-          amount: number;
-          society_bank?: string;
-          clearing_date?: string;
-          comment?: string;
-          bank_comment?: string;
-        };
+          amount: number
+          collection_date: string
+          collection_type?: string
+          created_at?: string
+          description?: string
+          flat_number?: string
+          id?: number
+          member_name?: string
+          payment_method?: string
+          reference?: string
+          society_id: string
+        }
         Update: {
-          id?: number;
-          society_id?: string;
-          member_name?: string;
-          building?: string;
-          wing?: string;
-          flat_number?: string;
-          payment_method?: string;
-          reference_number?: string;
-          transaction_date?: string;
-          bank_name?: string;
-          amount?: number;
-          society_bank?: string;
-          clearing_date?: string;
-          comment?: string;
-          bank_comment?: string;
-        };
-      };
+          amount?: number
+          collection_date?: string
+          collection_type?: string
+          created_at?: string
+          description?: string
+          flat_number?: string
+          id?: number
+          member_name?: string
+          payment_method?: string
+          reference?: string
+          society_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "collection_report_society_id_fkey"
+            columns: ["society_id"]
+            isOneToOne: false
+            referencedRelation: "societies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       contacts: {
         Row: {
           address: string | null
@@ -511,6 +509,56 @@ export type Database = {
             columns: ["society_member_id"]
             isOneToOne: false
             referencedRelation: "society_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      fd_deatils_report: {
+        Row: {
+          account_number: string
+          bank_name: string
+          comments: string | null
+          created_at: string
+          fd_date: string
+          id: number
+          interest_rate: number
+          maturity_date: string
+          reference_number: string
+          society_id: string
+          source_of_funds: string
+        }
+        Insert: {
+          account_number?: string
+          bank_name?: string
+          comments?: string | null
+          created_at?: string
+          fd_date: string
+          id?: number
+          interest_rate: number
+          maturity_date: string
+          reference_number?: string
+          society_id?: string
+          source_of_funds?: string
+        }
+        Update: {
+          account_number?: string
+          bank_name?: string
+          comments?: string | null
+          created_at?: string
+          fd_date?: string
+          id?: number
+          interest_rate?: number
+          maturity_date?: string
+          reference_number?: string
+          society_id?: string
+          source_of_funds?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fd_deatils_report_society_id_fkey"
+            columns: ["society_id"]
+            isOneToOne: false
+            referencedRelation: "societies"
             referencedColumns: ["id"]
           },
         ]

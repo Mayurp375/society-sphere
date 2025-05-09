@@ -31,6 +31,8 @@ interface ReportRequest {
 }
 
 serve(async (req) => {
+  console.log('Collection report function called:', req.method);
+  
   // Handle CORS preflight requests
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
@@ -40,6 +42,7 @@ serve(async (req) => {
     // Get the authorization header
     const authHeader = req.headers.get('Authorization');
     if (!authHeader) {
+      console.log('No authorization header provided');
       return new Response(
         JSON.stringify({ error: 'No authorization header provided' }),
         { status: 401, headers: { 'Content-Type': 'application/json', ...corsHeaders } }
@@ -57,6 +60,7 @@ serve(async (req) => {
     );
 
     if (userError || !user) {
+      console.log('Invalid authorization token:', userError);
       return new Response(
         JSON.stringify({ error: 'Invalid authorization token' }),
         { status: 401, headers: { 'Content-Type': 'application/json', ...corsHeaders } }
@@ -132,6 +136,8 @@ async function addCollection(supabase, data: CollectionRequest, userId: string) 
 // Function to get collection report
 async function getCollectionReport(supabase, data: ReportRequest) {
   try {
+    console.log('Getting collection report with params:', data);
+    
     // Query to get collections based on filters
     let query = supabase
       .from('transactions')
@@ -148,7 +154,12 @@ async function getCollectionReport(supabase, data: ReportRequest) {
       
     const { data: collections, error } = await query.order('transaction_date', { ascending: false });
       
-    if (error) throw new Error(error.message);
+    if (error) {
+      console.error('Error fetching collections:', error);
+      throw new Error(error.message);
+    }
+    
+    console.log(`Found ${collections?.length || 0} collection records`);
     
     // Calculate total amount
     const totalAmount = collections.reduce((sum, transaction) => sum + transaction.amount, 0);
