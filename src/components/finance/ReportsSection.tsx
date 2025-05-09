@@ -1,5 +1,4 @@
-
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { FileChartColumn, FileSpreadsheet, FileChartPie, CalendarRange, CalendarDays, Building, Plus } from 'lucide-react';
@@ -19,6 +18,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { toast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { financeService } from '@/services/financeService';
+import { supabase } from '@/integrations/supabase/client';
 
 interface ReportsSectionProps {
   societies: { id: string, name: string }[];
@@ -28,8 +28,7 @@ interface ReportsSectionProps {
 
 // Schema for Collection Report form
 const collectionFormSchema = z.object({
-  member_name: z.string().min(3, 'Member name is required'),
-  flat_number: z.string().min(1, 'Flat number is required'),
+  member_id: z.string().min(1, 'Member selection is required'),
   amount: z.coerce.number().positive('Amount must be positive'),
   payment_method: z.string().min(1, 'Payment method is required'),
   reference_number: z.string().optional(),
@@ -54,6 +53,13 @@ const fdFormSchema = z.object({
 type CollectionFormValues = z.infer<typeof collectionFormSchema>;
 type FDFormValues = z.infer<typeof fdFormSchema>;
 
+interface SocietyMember {
+  id: string;
+  flat_number: string;
+  member_name: string;
+  display_name: string;
+}
+
 const ReportsSection = ({ societies, selectedSociety, onSocietyChange }: ReportsSectionProps) => {
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState('expense');
@@ -64,6 +70,8 @@ const ReportsSection = ({ societies, selectedSociety, onSocietyChange }: Reports
   
   const [openCollectionDialog, setOpenCollectionDialog] = useState(false);
   const [openFDDialog, setOpenFDDialog] = useState(false);
+  const [societyMembers, setSocietyMembers] = useState<SocietyMember[]>([]);
+  const [isLoadingMembers, setIsLoadingMembers] = useState(false);
   
   // Force refresh the reports after adding new data
   const [refreshTrigger, setRefreshTrigger] = useState(0);
@@ -72,8 +80,7 @@ const ReportsSection = ({ societies, selectedSociety, onSocietyChange }: Reports
   const collectionForm = useForm<CollectionFormValues>({
     resolver: zodResolver(collectionFormSchema),
     defaultValues: {
-      member_name: '',
-      flat_number: '',
+      member_id: '',
       amount: 0,
       payment_method: '',
       reference_number: '',
@@ -97,6 +104,50 @@ const ReportsSection = ({ societies, selectedSociety, onSocietyChange }: Reports
       comments: '',
     },
   });
+
+  // Fetch society members when society changes
+  useEffect(() => {
+    if (!selectedSociety) return;
+    
+    const fetchSocietyMembers = async () => {
+      setIsLoadingMembers(true);
+      try {
+        const { data, error } = await supabase
+          .from('society_members')
+          .select('id, flat_number, flat_owner_name, tenant_name, member_type')
+          .eq('society_id', selectedSociety)
+          .eq('status', 'active');
+          
+        if (error) {
+          throw error;
+        }
+        
+        const formattedMembers: SocietyMember[] = data.map(member => {
+          // Determine the appropriate name based on member type
+          const name = member.member_type === 'tenant' ? member.tenant_name : member.flat_owner_name;
+          return {
+            id: member.id,
+            flat_number: member.flat_number || '',
+            member_name: name || '',
+            display_name: `${name || 'Unknown'} - ${member.flat_number || 'No flat'}`
+          };
+        });
+        
+        setSocietyMembers(formattedMembers);
+      } catch (error) {
+        console.error('Error fetching society members:', error);
+        toast({
+          variant: "destructive",
+          title: "Failed to fetch society members",
+          description: "Please try again later."
+        });
+      } finally {
+        setIsLoadingMembers(false);
+      }
+    };
+    
+    fetchSocietyMembers();
+  }, [selectedSociety]);
 
   // Handle monthly selection
   const handleMonthChange = (selectedMonth: string) => {
@@ -141,14 +192,36 @@ const ReportsSection = ({ societies, selectedSociety, onSocietyChange }: Reports
     }
   };
 
+  // Handle member selection
+  const handleMemberSelection = (memberId: string) => {
+    const selectedMember = societyMembers.find(member => member.id === memberId);
+    if (selectedMember) {
+      // Pre-fill description field with member information
+      collectionForm.setValue('description', `Collection from ${selectedMember.member_name} (${selectedMember.flat_number})`);
+    }
+  };
+
   // Submit handlers
   const onSubmitCollection = async (values: CollectionFormValues) => {
     if (!selectedSociety || !user) {
-      toast.error('You must select a society first');
+      toast({
+        variant: "destructive",
+        title: "You must select a society first"
+      });
       return;
     }
 
     try {
+      const selectedMember = societyMembers.find(member => member.id === values.member_id);
+      
+      if (!selectedMember) {
+        toast({
+          variant: "destructive",
+          title: "Invalid member selection"
+        });
+        return;
+      }
+      
       await financeService.addCollection({
         societyId: selectedSociety,
         amount: values.amount,
@@ -157,18 +230,23 @@ const ReportsSection = ({ societies, selectedSociety, onSocietyChange }: Reports
         transactionDate: values.transaction_date,
         paymentMethod: values.payment_method,
         referenceNumber: values.reference_number,
-        flatNumber: values.flat_number,
-        memberName: values.member_name
+        flatNumber: selectedMember.flat_number,
+        memberName: selectedMember.member_name
       });
       
-      toast.success('Collection added successfully');
+      toast({
+        title: "Collection added successfully"
+      });
       collectionForm.reset();
       setOpenCollectionDialog(false);
       // Refresh the report
       setRefreshTrigger(prev => prev + 1);
     } catch (error) {
       console.error('Error adding collection:', error);
-      toast.error('Failed to add collection');
+      toast({
+        variant: "destructive",
+        title: "Failed to add collection"
+      });
     }
   };
 
@@ -338,27 +416,35 @@ const ReportsSection = ({ societies, selectedSociety, onSocietyChange }: Reports
                       <form onSubmit={collectionForm.handleSubmit(onSubmitCollection)} className="space-y-4">
                         <FormField
                           control={collectionForm.control}
-                          name="member_name"
+                          name="member_id"
                           render={({ field }) => (
                             <FormItem>
-                              <FormLabel>Member Name</FormLabel>
-                              <FormControl>
-                                <Input {...field} />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                        
-                        <FormField
-                          control={collectionForm.control}
-                          name="flat_number"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>Flat Number</FormLabel>
-                              <FormControl>
-                                <Input {...field} />
-                              </FormControl>
+                              <FormLabel>Member</FormLabel>
+                              <Select
+                                onValueChange={(value) => {
+                                  field.onChange(value);
+                                  handleMemberSelection(value);
+                                }}
+                                value={field.value}
+                                disabled={isLoadingMembers || societyMembers.length === 0}
+                              >
+                                <FormControl>
+                                  <SelectTrigger>
+                                    <SelectValue placeholder={isLoadingMembers ? "Loading members..." : "Select member"} />
+                                  </SelectTrigger>
+                                </FormControl>
+                                <SelectContent>
+                                  {societyMembers.length === 0 ? (
+                                    <SelectItem value="no-members" disabled>No members found</SelectItem>
+                                  ) : (
+                                    societyMembers.map((member) => (
+                                      <SelectItem key={member.id} value={member.id}>
+                                        {member.display_name}
+                                      </SelectItem>
+                                    ))
+                                  )}
+                                </SelectContent>
+                              </Select>
                               <FormMessage />
                             </FormItem>
                           )}
