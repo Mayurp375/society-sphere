@@ -52,6 +52,7 @@ interface EmergencyContact {
   phone: number | null;
   emergency_contact: boolean | null;
   society_id: string | null;
+  society_name?: string | null;
   contact_type: string | null;
   designation: string | null;
   address: string | null;
@@ -130,11 +131,13 @@ const EmergencyPage = () => {
     try {
       setIsLoading(true);
 
-      // Call the emergency-contacts edge function
-      const response = await fetch(`${supabase.functions.url}/emergency-contacts?role=${user?.role}&societyId=${user?.societyId}&branchId=${user?.branchId}`, {
+      // Call the emergency-contacts edge function using REST API
+      const functionEndpoint = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/emergency-contacts`;
+      
+      const response = await fetch(`${functionEndpoint}?role=${user?.role}&societyId=${user?.societyId}&branchId=${user?.branchId}`, {
         method: 'GET',
         headers: {
-          'Authorization': `Bearer ${supabase.auth.session()?.access_token}`,
+          'Authorization': `Bearer ${supabase.auth.getSession().then(res => res.data.session?.access_token)}`,
           'Content-Type': 'application/json',
         },
       });
@@ -215,6 +218,7 @@ const EmergencyPage = () => {
         address: values.address || null,
         society_id: values.society_id === 'all_societies' ? null : values.society_id || null,
         emergency_contact: values.is_emergency,
+        society_name: getSocietyName(values.society_id === 'all_societies' ? null : values.society_id || null),
       };
       
       console.log('Contact data to insert:', contactData);
@@ -273,6 +277,7 @@ const EmergencyPage = () => {
         address: values.address || null,
         society_id: values.society_id === 'all_societies' ? null : values.society_id || null,
         emergency_contact: values.is_emergency,
+        society_name: getSocietyName(values.society_id === 'all_societies' ? null : values.society_id || null),
       };
       
       const { error } = await updateEmergencyContact(selectedContact.id, updateData);
