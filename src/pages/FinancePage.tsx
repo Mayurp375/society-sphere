@@ -183,12 +183,12 @@ const FinancePage = () => {
         // Map the finance_in_out data to the Transaction type
         const mappedTransactions = (data || []).map((item: FinanceInOut) => {
           // Determine if it's income or expense based on the category
-          const type = incomeCategories.includes(item.category || '') ? 'income' : 'expense';
+          const transactionType = incomeCategories.includes(item.category || '') ? 'income' as const : 'expense' as const;
           
           return {
             id: item.id.toString(),
             amount: item.amount || 0,
-            type: type, // Determined based on the category
+            type: transactionType, // Using type assertion to make sure it's properly typed
             description: item.description || '',
             category: item.category || '',
             transaction_date: item.date || '',
@@ -258,12 +258,12 @@ const FinancePage = () => {
       // Map the finance_in_out data to the Transaction type
       const mappedTransactions = (data || []).map((item: FinanceInOut) => {
         // Determine if it's income or expense based on the category
-        const type = incomeCategories.includes(item.category || '') ? 'income' : 'expense';
+        const transactionType = incomeCategories.includes(item.category || '') ? 'income' as const : 'expense' as const;
         
         return {
           id: item.id.toString(),
           amount: item.amount || 0,
-          type: type, // Determined based on the category
+          type: transactionType, // Using type assertion to make sure it's properly typed
           description: item.description || '',
           category: item.category || '',
           transaction_date: item.date || '',
