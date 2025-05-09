@@ -1,3 +1,4 @@
+
 import { Settings } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -21,6 +22,7 @@ import * as z from 'zod';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { createClient } from '@supabase/supabase-js';
+import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from '@/components/ui/table';
 
 const SUPABASE_URL = "https://dilmngwacsleokakpxol.supabase.co";
 const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRpbG1uZ3dhY3NsZW9rYWtweG9sIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDMzNTM5OTgsImV4cCI6MjA1ODkyOTk5OH0.5j3TtGwUYprmorlLxqCQRGerAFdEtjIoe03EwesI8W0";
@@ -968,13 +970,244 @@ const AdministrationPage = () => {
     if (activeTab === "expenses") {
       return (
         <div className="border rounded-md overflow-x-auto">
-          <table className="min-w-full divide-y divide-gray-200">
-            <thead className="bg-gray-50">
-              <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Description</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Category</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Amount</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Payment Method</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Reference</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-5
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Date</TableHead>
+                <TableHead>Description</TableHead>
+                <TableHead>Category</TableHead>
+                <TableHead>Amount</TableHead>
+                <TableHead>Payment Method</TableHead>
+                <TableHead>Reference</TableHead>
+                <TableHead>Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {reports.map((report) => (
+                <TableRow key={report.id}>
+                  <TableCell>{format(new Date(report.date), "dd/MM/yyyy")}</TableCell>
+                  <TableCell>{report.description}</TableCell>
+                  <TableCell>{report.category}</TableCell>
+                  <TableCell>{report.amount}</TableCell>
+                  <TableCell>{report.payment_method}</TableCell>
+                  <TableCell>{report.reference_number || "-"}</TableCell>
+                  <TableCell>
+                    <div className="flex space-x-2">
+                      <Button variant="outline" size="sm" onClick={() => openEditReportDialog(report)}>
+                        <Edit className="h-4 w-4" />
+                      </Button>
+                      <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                          <Button variant="outline" size="sm">
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent>
+                          <AlertDialogHeader>
+                            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                            <AlertDialogDescription>
+                              This action cannot be undone. This will permanently delete the report.
+                            </AlertDialogDescription>
+                          </AlertDialogHeader>
+                          <AlertDialogFooter>
+                            <AlertDialogCancel>Cancel</AlertDialogCancel>
+                            <AlertDialogAction onClick={() => handleDeleteReport(report.id)}>
+                              {isLoading ? "Deleting..." : "Delete"}
+                            </AlertDialogAction>
+                          </AlertDialogFooter>
+                        </AlertDialogContent>
+                      </AlertDialog>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      );
+    } else if (activeTab === "collections") {
+      return (
+        <div className="border rounded-md overflow-x-auto">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Date</TableHead>
+                <TableHead>Member</TableHead>
+                <TableHead>Flat</TableHead>
+                <TableHead>Type</TableHead>
+                <TableHead>Amount</TableHead>
+                <TableHead>Payment Method</TableHead>
+                <TableHead>Reference</TableHead>
+                <TableHead>Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {reports.map((report) => (
+                <TableRow key={report.id}>
+                  <TableCell>{format(new Date(report.collection_date), "dd/MM/yyyy")}</TableCell>
+                  <TableCell>{report.member_name}</TableCell>
+                  <TableCell>{report.flat_number}</TableCell>
+                  <TableCell>{report.collection_type}</TableCell>
+                  <TableCell>{report.amount}</TableCell>
+                  <TableCell>{report.payment_method}</TableCell>
+                  <TableCell>{report.reference || "-"}</TableCell>
+                  <TableCell>
+                    <div className="flex space-x-2">
+                      <Button variant="outline" size="sm" onClick={() => openEditReportDialog(report)}>
+                        <Edit className="h-4 w-4" />
+                      </Button>
+                      <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                          <Button variant="outline" size="sm">
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent>
+                          <AlertDialogHeader>
+                            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                            <AlertDialogDescription>
+                              This action cannot be undone. This will permanently delete the report.
+                            </AlertDialogDescription>
+                          </AlertDialogHeader>
+                          <AlertDialogFooter>
+                            <AlertDialogCancel>Cancel</AlertDialogCancel>
+                            <AlertDialogAction onClick={() => handleDeleteReport(report.id)}>
+                              {isLoading ? "Deleting..." : "Delete"}
+                            </AlertDialogAction>
+                          </AlertDialogFooter>
+                        </AlertDialogContent>
+                      </AlertDialog>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      );
+    } else if (activeTab === "fd_details") {
+      return (
+        <div className="border rounded-md overflow-x-auto">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Bank Name</TableHead>
+                <TableHead>Account Number</TableHead>
+                <TableHead>FD Date</TableHead>
+                <TableHead>Maturity Date</TableHead>
+                <TableHead>Interest Rate</TableHead>
+                <TableHead>Source</TableHead>
+                <TableHead>Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {reports.map((report) => (
+                <TableRow key={report.id}>
+                  <TableCell>{report.bank_name}</TableCell>
+                  <TableCell>{report.account_number}</TableCell>
+                  <TableCell>{format(new Date(report.fd_date), "dd/MM/yyyy")}</TableCell>
+                  <TableCell>{format(new Date(report.maturity_date), "dd/MM/yyyy")}</TableCell>
+                  <TableCell>{report.interest_rate}%</TableCell>
+                  <TableCell>{report.source_of_funds}</TableCell>
+                  <TableCell>
+                    <div className="flex space-x-2">
+                      <Button variant="outline" size="sm" onClick={() => openEditReportDialog(report)}>
+                        <Edit className="h-4 w-4" />
+                      </Button>
+                      <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                          <Button variant="outline" size="sm">
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent>
+                          <AlertDialogHeader>
+                            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                            <AlertDialogDescription>
+                              This action cannot be undone. This will permanently delete the report.
+                            </AlertDialogDescription>
+                          </AlertDialogHeader>
+                          <AlertDialogFooter>
+                            <AlertDialogCancel>Cancel</AlertDialogCancel>
+                            <AlertDialogAction onClick={() => handleDeleteReport(report.id)}>
+                              {isLoading ? "Deleting..." : "Delete"}
+                            </AlertDialogAction>
+                          </AlertDialogFooter>
+                        </AlertDialogContent>
+                      </AlertDialog>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      );
+    }
+    
+    return null;
+  };
+  
+  return (
+    <PageLayout title="Administration" subtitle="Manage various aspects of your society" icon={<Settings className="h-6 w-6" />}>
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+        <TabsList className="grid w-full grid-cols-3">
+          <TabsTrigger value="expenses">Expenses</TabsTrigger>
+          <TabsTrigger value="collections">Collections</TabsTrigger>
+          <TabsTrigger value="fd_details">FD Details</TabsTrigger>
+        </TabsList>
+        <div className="mt-4 flex justify-end">
+          <Button onClick={() => setOpenAddDialog(true)}>
+            <Plus className="mr-2 h-4 w-4" />
+            Add New
+          </Button>
+        </div>
+        <TabsContent value="expenses" className="py-4">
+          {renderReportTable()}
+        </TabsContent>
+        <TabsContent value="collections" className="py-4">
+          {renderReportTable()}
+        </TabsContent>
+        <TabsContent value="fd_details" className="py-4">
+          {renderReportTable()}
+        </TabsContent>
+      </Tabs>
+      
+      <Dialog open={openAddDialog} onOpenChange={setOpenAddDialog}>
+        <DialogContent className="sm:max-w-xl">
+          <DialogHeader>
+            <DialogTitle>
+              {activeTab === "expenses" && "Add New Expense"}
+              {activeTab === "collections" && "Add New Collection"}
+              {activeTab === "fd_details" && "Add New FD Detail"}
+            </DialogTitle>
+            <DialogDescription>
+              Fill in the details below to create a new record.
+            </DialogDescription>
+          </DialogHeader>
+          {getFormForActiveTab()}
+        </DialogContent>
+      </Dialog>
+      
+      <Dialog open={openEditDialog} onOpenChange={setOpenEditDialog}>
+        <DialogContent className="sm:max-w-xl">
+          <DialogHeader>
+            <DialogTitle>
+              {activeTab === "expenses" && "Edit Expense"}
+              {activeTab === "collections" && "Edit Collection"}
+              {activeTab === "fd_details" && "Edit FD Detail"}
+            </DialogTitle>
+            <DialogDescription>
+              Update the details below.
+            </DialogDescription>
+          </DialogHeader>
+          {getFormForActiveTab()}
+        </DialogContent>
+      </Dialog>
+      
+      <LedgerReportSection />
+    </PageLayout>
+  );
+};
+
+export default AdministrationPage;
