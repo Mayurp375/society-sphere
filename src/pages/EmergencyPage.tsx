@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { PhoneCall, User as UserIcon, Phone, Plus, Trash, Edit, Search } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -52,8 +51,7 @@ interface EmergencyContact {
   name: string | null;
   phone: number | null;
   emergency_contact: boolean | null;
-  society_id: string | null; // Changed from society_name to society_id
-  society: { id: string, name: string } | null; // Added to store society relation data
+  society_name: string | null;
   contact_type: string | null;
   designation: string | null;
   address: string | null;
@@ -131,18 +129,18 @@ const EmergencyPage = () => {
     try {
       setIsLoading(true);
 
-      let query = getEmergencyContactsTable().select('*, society:societies(id, name)');
+      let query = getEmergencyContactsTable().select('*');
 
       // Filter contacts based on user role and assigned society
       if (user?.role === UserRole.MANAGER && user.societyId) {
         // Manager: Only show contacts for their assigned society
-        query = query.eq('society_id', user.societyId);
+        query = query.eq('society_name', user.societyId);
       } else if (
         [UserRole.SCT, UserRole.COMMITTEE, UserRole.MEMBER, UserRole.TENANT].includes(user?.role as UserRole) &&
         user.societyId
       ) {
         // SCT, Committee, Regular Member, or Tenant: Only show contacts for their society
-        query = query.or(`society_id.eq.${user.societyId},society_id.is.null`);
+        query = query.eq('society_name', user.societyId);
       }
 
       const { data, error } = await query;
@@ -201,8 +199,7 @@ const EmergencyPage = () => {
       (contact.name && contact.name.toLowerCase().includes(lowercaseQuery)) || 
       (contact.designation && contact.designation.toLowerCase().includes(lowercaseQuery)) ||
       (contact.contact_type && contact.contact_type.toLowerCase().includes(lowercaseQuery)) ||
-      (contact.phone && contact.phone.toString().includes(lowercaseQuery)) ||
-      (contact.society?.name && contact.society.name.toLowerCase().includes(lowercaseQuery))
+      (contact.phone && contact.phone.toString().includes(lowercaseQuery))
     );
     
     setFilteredContacts(filtered);
@@ -219,7 +216,7 @@ const EmergencyPage = () => {
         contact_type: values.type,
         designation: values.designation || null,
         address: values.address || null,
-        society_id: values.society_id === 'all_societies' ? null : values.society_id || null,
+        society_name: values.society_id === 'all_societies' ? null : values.society_id || null,
         emergency_contact: values.is_emergency,
       };
       
@@ -252,7 +249,7 @@ const EmergencyPage = () => {
       type: contact.contact_type || '',
       designation: contact.designation || '',
       address: contact.address || '',
-      society_id: contact.society_id || '',
+      society_id: contact.society_name || '',
       is_emergency: contact.emergency_contact || false,
     });
     setIsEditDialogOpen(true);
@@ -277,7 +274,7 @@ const EmergencyPage = () => {
         contact_type: values.type,
         designation: values.designation || null,
         address: values.address || null,
-        society_id: values.society_id === 'all_societies' ? null : values.society_id || null,
+        society_name: values.society_id === 'all_societies' ? null : values.society_id || null,
         emergency_contact: values.is_emergency,
       };
       
@@ -402,12 +399,12 @@ const EmergencyPage = () => {
                       </a>
                     </TableCell>
                     <TableCell>
-                      {contact.society?.name ? (
+                      {contact.society_name ? (
                         <a
-                          href={`/societies/${contact.society.id}`}
+                          href={`/societies/${contact.society_name}`}
                           className="text-sm text-primary hover:underline"
                         >
-                          {contact.society.name}
+                          {contact.society_name}
                         </a>
                       ) : (
                         <span className="text-sm text-muted-foreground">All Societies</span>
