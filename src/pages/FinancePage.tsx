@@ -45,11 +45,11 @@ const FinancePage = () => {
   const totalIncome = transactions
     .filter(t => t.type === 'income')
     .reduce((sum, transaction) => sum + transaction.amount, 0);
-    
+
   const totalExpenses = transactions
     .filter(t => t.type === 'expense')
     .reduce((sum, transaction) => sum + transaction.amount, 0);
-    
+
   const balance = totalIncome - totalExpenses;
 
   const form = useForm<TransactionFormValues>({
@@ -74,7 +74,7 @@ const FinancePage = () => {
     'Investments',
     'Misc. Income',
   ];
-  
+
   const expenseCategories = [
     'Salaries',
     'Maintenance',
@@ -148,11 +148,10 @@ const FinancePage = () => {
           .eq('society_id', selectedSociety)
           .order('transaction_date', { ascending: false }); // Ensure 'transaction_date' matches the column name in Supabase
 
-        if (filter !== 'all') {
-          if (filter !== 'all') {
-            query = query.eq('type', filter === 'all' ? undefined : (filter as 'income' | 'expense')); // Avoid deep type instantiation
-          }
+        if (filter === 'income' || filter === 'expense') {
+          query = query.eq('type', filter as 'income' | 'expense');
         }
+
 
         const { data, error } = await query;
 
@@ -252,9 +251,9 @@ const FinancePage = () => {
   };
 
   const canAddTransactions = user && [
-    UserRole.SUPER_ADMIN, 
-    UserRole.ADMIN, 
-    UserRole.MANAGER, 
+    UserRole.SUPER_ADMIN,
+    UserRole.ADMIN,
+    UserRole.MANAGER,
     UserRole.SCT
   ].includes(user.role);
 
@@ -275,7 +274,7 @@ const FinancePage = () => {
               </Tabs>
             </div>
           </div>
-          
+
           {societies.length > 0 && activeTab === 'transactions' && (
             <div className="flex flex-wrap gap-2 w-full sm:w-auto">
               <Select
@@ -293,7 +292,7 @@ const FinancePage = () => {
                   ))}
                 </SelectContent>
               </Select>
-              
+
               {canAddTransactions && (
                 <Dialog open={openTransactionDialog} onOpenChange={setOpenTransactionDialog}>
                   <DialogTrigger asChild>
@@ -303,7 +302,7 @@ const FinancePage = () => {
                     <DialogHeader>
                       <DialogTitle>Add Transaction</DialogTitle>
                     </DialogHeader>
-                    
+
                     <Form {...form}>
                       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
                         <FormField
@@ -330,7 +329,7 @@ const FinancePage = () => {
                             </FormItem>
                           )}
                         />
-                        
+
                         <FormField
                           control={form.control}
                           name="amount"
@@ -344,7 +343,7 @@ const FinancePage = () => {
                             </FormItem>
                           )}
                         />
-                        
+
                         <FormField
                           control={form.control}
                           name="category"
@@ -372,7 +371,7 @@ const FinancePage = () => {
                             </FormItem>
                           )}
                         />
-                        
+
                         <FormField
                           control={form.control}
                           name="description"
@@ -386,7 +385,7 @@ const FinancePage = () => {
                             </FormItem>
                           )}
                         />
-                        
+
                         <FormField
                           control={form.control}
                           name="transaction_date"
@@ -400,7 +399,7 @@ const FinancePage = () => {
                             </FormItem>
                           )}
                         />
-                        
+
                         <FormField
                           control={form.control}
                           name="payment_method"
@@ -428,7 +427,7 @@ const FinancePage = () => {
                             </FormItem>
                           )}
                         />
-                        
+
                         <FormField
                           control={form.control}
                           name="reference_number"
@@ -442,7 +441,7 @@ const FinancePage = () => {
                             </FormItem>
                           )}
                         />
-                        
+
                         <Button type="submit" className="w-full">Add Transaction</Button>
                       </form>
                     </Form>
@@ -452,7 +451,7 @@ const FinancePage = () => {
             </div>
           )}
         </div>
-        
+
         <Tabs value={activeTab} className="w-full">
           <TabsContent value="transactions">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -490,11 +489,11 @@ const FinancePage = () => {
                 </div>
               </div>
             </div>
-            
+
             <div className="bg-card rounded-lg border p-6 mt-4">
               <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4">
                 <h3 className="font-medium">Recent Transactions</h3>
-                
+
                 <div className="flex items-center mt-2 sm:mt-0">
                   <Filter className="h-4 w-4 mr-2" />
                   <Tabs value={filter} onValueChange={(value) => setFilter(value as 'all' | 'income' | 'expense')}>
@@ -506,7 +505,7 @@ const FinancePage = () => {
                   </Tabs>
                 </div>
               </div>
-              
+
               {isLoading ? (
                 <div className="flex justify-center items-center h-40">
                   <div className="h-10 w-10 rounded-full border-2 border-primary border-t-transparent animate-spin" />
@@ -544,11 +543,11 @@ const FinancePage = () => {
               )}
             </div>
           </TabsContent>
-          
+
           <TabsContent value="reports">
-            <ReportsSection 
-              societies={societies} 
-              selectedSociety={selectedSociety} 
+            <ReportsSection
+              societies={societies}
+              selectedSociety={selectedSociety}
               onSocietyChange={setSelectedSociety}
             />
           </TabsContent>
