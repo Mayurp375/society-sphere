@@ -51,10 +51,11 @@ interface EmergencyContact {
   name: string | null;
   phone: number | null;
   emergency_contact: boolean | null;
-  society_name: string | null;
+  society_id: string | null;
   contact_type: string | null;
   designation: string | null;
   address: string | null;
+  society?: { id: string; name: string } | null;
 }
 
 // Form schema for contact creation
@@ -129,27 +130,23 @@ const EmergencyPage = () => {
     try {
       setIsLoading(true);
 
-      let query = getEmergencyContactsTable().select('*');
+      // Call the emergency-contacts edge function
+      const response = await fetch(`${supabase.functions.url}/emergency-contacts?role=${user?.role}&societyId=${user?.societyId}&branchId=${user?.branchId}`, {
+        method: 'GET',
+        headers: {
+          'Authorization': `Bearer ${supabase.auth.session()?.access_token}`,
+          'Content-Type': 'application/json',
+        },
+      });
 
-      // Filter contacts based on user role and assigned society
-      if (user?.role === UserRole.MANAGER && user.societyId) {
-        // Manager: Only show contacts for their assigned society
-        query = query.eq('society_name', user.societyId);
-      } else if (
-        [UserRole.SCT, UserRole.COMMITTEE, UserRole.MEMBER, UserRole.TENANT].includes(user?.role as UserRole) &&
-        user.societyId
-      ) {
-        // SCT, Committee, Regular Member, or Tenant: Only show contacts for their society
-        query = query.eq('society_name', user.societyId);
+      if (!response.ok) {
+        throw new Error(`Failed to fetch contacts: ${response.statusText}`);
       }
 
-      const { data, error } = await query;
-
-      if (error) throw error;
-
-      console.log('Fetched contacts:', data);
-      setContacts(data || []);
-      setFilteredContacts(data || []);
+      const data = await response.json();
+      console.log('Fetched contacts:', data.contacts);
+      setContacts(data.contacts || []);
+      setFilteredContacts(data.contacts || []);
     } catch (error: any) {
       console.error('Error fetching contacts:', error);
       toast.error('Failed to fetch contacts');
@@ -216,7 +213,7 @@ const EmergencyPage = () => {
         contact_type: values.type,
         designation: values.designation || null,
         address: values.address || null,
-        society_name: values.society_id === 'all_societies' ? null : values.society_id || null,
+        society_id: values.society_id === 'all_societies' ? null : values.society_id || null,
         emergency_contact: values.is_emergency,
       };
       
@@ -249,7 +246,7 @@ const EmergencyPage = () => {
       type: contact.contact_type || '',
       designation: contact.designation || '',
       address: contact.address || '',
-      society_id: contact.society_name || '',
+      society_id: contact.society_id || '',
       is_emergency: contact.emergency_contact || false,
     });
     setIsEditDialogOpen(true);
@@ -274,7 +271,7 @@ const EmergencyPage = () => {
         contact_type: values.type,
         designation: values.designation || null,
         address: values.address || null,
-        society_name: values.society_id === 'all_societies' ? null : values.society_id || null,
+        society_id: values.society_id === 'all_societies' ? null : values.society_id || null,
         emergency_contact: values.is_emergency,
       };
       
@@ -313,6 +310,14 @@ const EmergencyPage = () => {
     } finally {
       setIsLoading(false);
     }
+  };
+
+  // Find society name from society ID
+  const getSocietyName = (societyId: string | null) => {
+    if (!societyId) return "All Societies";
+    
+    const society = societies.find(s => s.id === societyId);
+    return society ? society.name : societyId;
   };
 
   return (
@@ -399,13 +404,11 @@ const EmergencyPage = () => {
                       </a>
                     </TableCell>
                     <TableCell>
-                      {contact.society_name ? (
-                        <a
-                          href={`/societies/${contact.society_name}`}
-                          className="text-sm text-primary hover:underline"
-                        >
-                          {contact.society_name}
-                        </a>
+                      {/* Display society name from joined data or lookup function */}
+                      {contact.society ? (
+                        <span className="text-sm">{contact.society.name}</span>
+                      ) : contact.society_id ? (
+                        <span className="text-sm">{getSocietyName(contact.society_id)}</span>
                       ) : (
                         <span className="text-sm text-muted-foreground">All Societies</span>
                       )}

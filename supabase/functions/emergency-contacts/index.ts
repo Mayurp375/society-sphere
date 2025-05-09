@@ -51,10 +51,12 @@ serve(async (req) => {
       
       console.log(`Role: ${role}, SocietyId: ${societyId}, BranchId: ${branchId}`);
       
-      let query = supabase.from('emergency_contacts').select(`
-        *,
-        society:society_name(id, name)
-      `);
+      // Join with societies table to get society name
+      let query = supabase.from('emergency_contacts')
+        .select(`
+          *,
+          society:societies(id, name)
+        `);
       
       // Apply filters based on role
       if (role === 'ADMIN' && branchId) {
@@ -64,12 +66,12 @@ serve(async (req) => {
       } 
       else if (role === 'MANAGER' && societyId) {
         // Manager can only see contacts for assigned societies
-        query = query.eq('society_name', societyId);
+        query = query.eq('society_id', societyId);
         console.log(`Manager access: filtering for society ${societyId}`);
       }
       else if (['SCT', 'COMMITTEE', 'MEMBER', 'TENANT'].includes(role || '') && societyId) {
         // Members can only see contacts for their society
-        query = query.or(`society_name.eq.${societyId},society_name.is.null`);
+        query = query.or(`society_id.eq.${societyId},society_id.is.null`);
         console.log(`Member access: filtering for society ${societyId}`);
       }
       
@@ -94,11 +96,6 @@ serve(async (req) => {
       // Process society_id for "All Societies" selection
       if (contactData.society_id === 'all_societies') {
         contactData.society_id = null;
-      }
-      
-      // Make sure society_name is either a valid value or null
-      if (contactData.society_name === undefined) {
-        contactData.society_name = null;
       }
       
       const { data, error } = await supabase
