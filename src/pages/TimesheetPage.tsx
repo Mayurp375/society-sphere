@@ -14,6 +14,8 @@ import { supabase } from '@/integrations/supabase/client';
 import { format } from 'date-fns';
 import { differenceInHours, parseISO } from 'date-fns';
 import { toast } from 'sonner';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Calendar as DayPickerCalendar } from '@/components/ui/calendar'; // Use your calendar component
 
 interface Notification {
   id: string;
@@ -32,6 +34,13 @@ const TimesheetPage = () => {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [hasNewNotifications, setHasNewNotifications] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
+  const [showCalendarModal, setShowCalendarModal] = useState(false);
+  const [selectedDate, setSelectedDate] = useState<Date | null>(null);
+  const [selectedAttendance, setSelectedAttendance] = useState<any>(null);
+  const [regularizationReason, setRegularizationReason] = useState('');
+  const [isSubmittingRegularization, setIsSubmittingRegularization] = useState(false);
+  const [regularizationCheckIn, setRegularizationCheckIn] = useState('');
+  const [regularizationCheckOut, setRegularizationCheckOut] = useState('');
   
   const isAdmin = user?.role === UserRole.ADMIN || user?.role === UserRole.SUPER_ADMIN;
   
@@ -149,6 +158,52 @@ const TimesheetPage = () => {
     // In a real app, you'd update the database as well
     toast.success('Notification marked as read');
   };
+
+  // Fetch attendance for selected date
+  useEffect(() => {
+    const fetchAttendanceForDate = async () => {
+      if (!user?.id || !selectedDate) return;
+      const dateStr = format(selectedDate, 'yyyy-MM-dd');
+      const { data, error } = await supabase
+        .from('attendance')
+        .select('*')
+        .eq('user_id', user.id)
+        .eq('date', dateStr)
+        .maybeSingle();
+      if (!error) setSelectedAttendance(data);
+      else setSelectedAttendance(null);
+    };
+    if (selectedDate) fetchAttendanceForDate();
+  }, [selectedDate, user?.id]);
+
+  // Regularization submit handler (updated for check-in/out)
+  const handleRegularize = async () => {
+    if (!user?.id || !selectedDate || !regularizationReason || !regularizationCheckIn || !regularizationCheckOut) return;
+    setIsSubmittingRegularization(true);
+    const dateStr = format(selectedDate, 'yyyy-MM-dd');
+    // Insert or update a regularization request (adjust table/fields as per your schema)
+    const { error } = await supabase
+      .from('attendance_regularization')
+      .insert({
+        user_id: user.id,
+        date: dateStr,
+        reason: regularizationReason,
+        status: 'pending',
+        requested_at: new Date().toISOString(),
+        check_in: regularizationCheckIn,
+        check_out: regularizationCheckOut,
+      });
+    setIsSubmittingRegularization(false);
+    if (!error) {
+      toast.success('Regularization request submitted');
+      setRegularizationReason('');
+      setRegularizationCheckIn('');
+      setRegularizationCheckOut('');
+      setShowCalendarModal(false);
+    } else {
+      toast.error('Failed to submit regularization');
+    }
+  };
   
   return (
     <PageLayout title="Timesheet" icon={<Clock className="h-6 w-6" />}>
@@ -158,51 +213,57 @@ const TimesheetPage = () => {
             Track and manage work hours, attendance, and timesheets.
           </p>
           
-          <div className="relative">
-            <Button 
-              onClick={handleToggleNotifications}
-              variant="ghost" 
-              size="icon"
-              className="relative"
-            >
-              <BellRing className="h-5 w-5" />
-              {hasNewNotifications && (
-                <span className="absolute -top-1 -right-1 h-3 w-3 bg-destructive rounded-full" />
-              )}
-            </Button>
-            
-            {showNotifications && (
-              <div className="absolute right-0 mt-2 w-80 bg-card border rounded-md shadow-lg z-10">
-                <div className="p-3 border-b">
-                  <h3 className="font-medium">Notifications</h3>
-                </div>
-                <div className="max-h-80 overflow-y-auto">
-                  {notifications.length > 0 ? (
-                    notifications.map(notification => (
-                      <div 
-                        key={notification.id} 
-                        className={`p-3 border-b hover:bg-accent cursor-pointer ${!notification.read ? 'bg-accent/10' : ''}`}
-                        onClick={() => handleMarkAsRead(notification.id)}
-                      >
-                        <div className="flex justify-between">
-                          <span className={`text-xs ${notification.status === 'approved' ? 'text-green-500' : 'text-red-500'}`}>
-                            {notification.status === 'approved' ? 'Approved' : 'Rejected'}
-                          </span>
-                          <span className="text-xs text-muted-foreground">
-                            {notification.timestamp ? format(new Date(notification.timestamp), 'MMM d, h:mm a') : ''}
-                          </span>
+          <div className="flex gap-2">
+            <div className="relative">
+              <Button 
+                onClick={handleToggleNotifications}
+                variant="ghost" 
+                size="icon"
+                className="relative"
+              >
+                <BellRing className="h-5 w-5" />
+                {hasNewNotifications && (
+                  <span className="absolute -top-1 -right-1 h-3 w-3 bg-destructive rounded-full" />
+                )}
+              </Button>
+              
+              {showNotifications && (
+                <div className="absolute right-0 mt-2 w-80 bg-card border rounded-md shadow-lg z-10">
+                  <div className="p-3 border-b">
+                    <h3 className="font-medium">Notifications</h3>
+                  </div>
+                  <div className="max-h-80 overflow-y-auto">
+                    {notifications.length > 0 ? (
+                      notifications.map(notification => (
+                        <div 
+                          key={notification.id} 
+                          className={`p-3 border-b hover:bg-accent cursor-pointer ${!notification.read ? 'bg-accent/10' : ''}`}
+                          onClick={() => handleMarkAsRead(notification.id)}
+                        >
+                          <div className="flex justify-between">
+                            <span className={`text-xs ${notification.status === 'approved' ? 'text-green-500' : 'text-red-500'}`}>
+                              {notification.status === 'approved' ? 'Approved' : 'Rejected'}
+                            </span>
+                            <span className="text-xs text-muted-foreground">
+                              {notification.timestamp ? format(new Date(notification.timestamp), 'MMM d, h:mm a') : ''}
+                            </span>
+                          </div>
+                          <p className="text-sm mt-1">{notification.message}</p>
                         </div>
-                        <p className="text-sm mt-1">{notification.message}</p>
+                      ))
+                    ) : (
+                      <div className="p-4 text-center text-muted-foreground">
+                        No notifications
                       </div>
-                    ))
-                  ) : (
-                    <div className="p-4 text-center text-muted-foreground">
-                      No notifications
-                    </div>
-                  )}
+                    )}
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
+            </div>
+            <Button variant="outline" onClick={() => setShowCalendarModal(true)}>
+              <Calendar className="h-4 w-4 mr-2" />
+              Attendance Calendar
+            </Button>
           </div>
         </div>
         
@@ -311,6 +372,90 @@ const TimesheetPage = () => {
           </Card>
         )}
       </div>
+
+      {/* Calendar Modal for Attendance View & Regularization */}
+      <Dialog open={showCalendarModal} onOpenChange={setShowCalendarModal}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Attendance Calendar & Regularization</DialogTitle>
+          </DialogHeader>
+          <div>
+            <DayPickerCalendar
+              mode="single"
+              selected={selectedDate}
+              onSelect={setSelectedDate}
+              // Optionally: disable future dates
+              disabled={date => date > new Date()}
+            />
+            {selectedDate && (
+              <div className="mt-4">
+                <div>
+                  <strong>Date:</strong> {format(selectedDate, 'yyyy-MM-dd')}
+                </div>
+                {selectedAttendance ? (
+                  <div>
+                    <div>Status: <span className="font-medium">{selectedAttendance.status}</span></div>
+                    <div>
+                      {selectedAttendance.clock_in && (
+                        <span>Check in: {format(parseISO(selectedAttendance.clock_in), 'h:mm a')}</span>
+                      )}
+                      {selectedAttendance.clock_out && (
+                        <span> | Check out: {format(parseISO(selectedAttendance.clock_out), 'h:mm a')}</span>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="text-destructive mt-2">No attendance found for this date.</div>
+                )}
+                {/* Regularization form if absent */}
+                {!selectedAttendance && (
+                  <div className="mt-4 space-y-2">
+                    <textarea
+                      className="w-full border rounded p-2"
+                      placeholder="Reason for regularization"
+                      value={regularizationReason}
+                      onChange={e => setRegularizationReason(e.target.value)}
+                      rows={3}
+                    />
+                    <div className="flex gap-2">
+                      <div className="flex flex-col flex-1">
+                        <label className="text-xs mb-1">Check-in Time</label>
+                        <input
+                          type="time"
+                          className="border rounded px-2 py-1"
+                          value={regularizationCheckIn}
+                          onChange={e => setRegularizationCheckIn(e.target.value)}
+                        />
+                      </div>
+                      <div className="flex flex-col flex-1">
+                        <label className="text-xs mb-1">Check-out Time</label>
+                        <input
+                          type="time"
+                          className="border rounded px-2 py-1"
+                          value={regularizationCheckOut}
+                          onChange={e => setRegularizationCheckOut(e.target.value)}
+                        />
+                      </div>
+                    </div>
+                    <Button
+                      className="mt-2"
+                      onClick={handleRegularize}
+                      disabled={
+                        isSubmittingRegularization ||
+                        !regularizationReason ||
+                        !regularizationCheckIn ||
+                        !regularizationCheckOut
+                      }
+                    >
+                      {isSubmittingRegularization ? 'Submitting...' : 'Apply Regularization'}
+                    </Button>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </PageLayout>
   );
 };

@@ -296,9 +296,11 @@ const Dashboard = () => {
             // Fetch timesheets for downline managers
             if (managers && managers.length > 0) {
               const managerIds = managers.map((manager) => manager.id);
+              // Ensure the join with auth_users works: use the correct foreign key
+              // and select the manager's name for each timesheet
               const { data: timesheets, error: timesheetsError } = await supabase
                 .from('timesheets')
-                .select('*, auth_users(id, name)')
+                .select('*, auth_users:auth_users!timesheets_user_id_fkey(id, name)')
                 .in('user_id', managerIds)
                 .order('date', { ascending: false });
 

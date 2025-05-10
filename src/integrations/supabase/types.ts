@@ -107,6 +107,47 @@ export type Database = {
         }
         Relationships: []
       }
+      attendance_regularization: {
+        Row: {
+          id: number
+          user_id: string
+          date: string
+          reason: string
+          check_in: string
+          check_out: string
+          status: string
+          requested_at: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+        }
+        Insert: {
+          id?: number
+          user_id: string
+          date: string
+          reason: string
+          check_in: string
+          check_out: string
+          status?: string
+          requested_at?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+        }
+        Update: {
+          id?: number
+          user_id?: string
+          date?: string
+          reason?: string
+          check_in?: string
+          check_out?: string
+          status?: string
+          requested_at?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+        }
+        Relationships: [
+          // No foreign keys defined, add if you have any
+        ]
+      }
       auth_users: {
         Row: {
           active: boolean | null

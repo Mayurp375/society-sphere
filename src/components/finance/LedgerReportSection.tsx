@@ -37,13 +37,26 @@ const LedgerReportSection = () => {
   React.useEffect(() => {
     const fetchSocieties = async () => {
       try {
-        let query = supabase
-          .from('societies')
-          .select('id, name, branch:branch_id(name)'); // Include branch relation
+        let query = supabase.from('societies').select('*');
 
-        // If the user is an Admin, filter societies by branch
-        if (user?.role === 'ADMIN' && user.branchId) {
-          query = query.eq('branch_id', user.branchId);
+        if (user) {
+          if (
+            user.role === 'MEMBER' ||
+            user.role === 'COMMITTEE' ||
+            user.role === 'SCT'
+          ) {
+            if (user.societyId) {
+              query = query.eq('id', user.societyId);
+            } else {
+              console.warn('User has member-type role but no societyId');
+              setSocieties([]);
+              return;
+            }
+          } else if (user.role === 'MANAGER') {
+            query = query.eq('manager_id', user.id);
+          } else if (user.role === 'ADMIN' && user.branchId) {
+            query = query.eq('branch_id', user.branchId);
+          }
         }
 
         query = query.eq('status', 'active');

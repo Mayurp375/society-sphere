@@ -124,16 +124,29 @@ const FinancePage = () => {
 
   // Fetch societies using React Query
   const { data: societiesData, isLoading: societiesLoading } = useQuery({
-    queryKey: ['societies'],
+    queryKey: ['societies', user],
     queryFn: async () => {
       try {
-        let query = supabase
-          .from('societies')
-          .select('id, name, branch:branch_id(name)');
+        let query = supabase.from('societies').select('*');
 
-        // If the user is an Admin, filter societies by branch
-        if (user?.role === UserRole.ADMIN && user.branchId) {
-          query = query.eq('branch_id', user.branchId);
+        if (user) {
+          if (
+            user.role === UserRole.MEMBER ||
+            user.role === UserRole.COMMITTEE ||
+            user.role === UserRole.SCT
+          ) {
+            if (user.societyId) {
+              query = query.eq('id', user.societyId);
+            } else {
+              console.warn('User has member-type role but no societyId');
+              setSocieties([]);
+              return [];
+            }
+          } else if (user.role === UserRole.MANAGER) {
+            query = query.eq('manager_id', user.id);
+          } else if (user.role === UserRole.ADMIN && user.branchId) {
+            query = query.eq('branch_id', user.branchId);
+          }
         }
 
         query = query.eq('status', 'active');

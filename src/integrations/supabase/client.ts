@@ -470,6 +470,105 @@ export const getTransactionsTable = () => {
 // Utility function to handle emergency contacts
 export const getEmergencyContactsTable = () => supabase.from('emergency_contacts');
 
+// --- Attendance Regularization Helpers ---
+
+export const getAttendanceRegularizationTable = () => {
+  return supabase.from('attendance_regularization');
+};
+
+/**
+ * Create a new attendance regularization request.
+ */
+export const createAttendanceRegularization = async (data: {
+  user_id: string;
+  date: string;
+  reason: string;
+  check_in: string;
+  check_out: string;
+  status?: string;
+}) => {
+  try {
+    const { data: result, error } = await getAttendanceRegularizationTable()
+      .insert({
+        ...data,
+        status: data.status || 'pending',
+        requested_at: new Date().toISOString(),
+      })
+      .select()
+      .single();
+    if (error) throw error;
+    return { data: result, error: null };
+  } catch (error) {
+    console.error('Error creating attendance regularization:', error);
+    return { data: null, error };
+  }
+};
+
+/**
+ * Update an attendance regularization request by id.
+ */
+export const updateAttendanceRegularization = async (
+  id: number,
+  updates: Partial<{
+    reason: string;
+    check_in: string;
+    check_out: string;
+    status: string;
+    reviewed_at: string;
+    reviewed_by: string;
+  }>
+) => {
+  try {
+    const { data, error } = await getAttendanceRegularizationTable()
+      .update({
+        ...updates,
+        reviewed_at: updates.reviewed_at || new Date().toISOString(),
+      })
+      .eq('id', id)
+      .select()
+      .single();
+    if (error) throw error;
+    return { data, error: null };
+  } catch (error) {
+    console.error('Error updating attendance regularization:', error);
+    return { data: null, error };
+  }
+};
+
+/**
+ * Fetch attendance regularization requests for a user.
+ */
+export const fetchAttendanceRegularizationsByUser = async (user_id: string) => {
+  try {
+    const { data, error } = await getAttendanceRegularizationTable()
+      .select('*')
+      .eq('user_id', user_id)
+      .order('date', { ascending: false });
+    if (error) throw error;
+    return { data, error: null };
+  } catch (error) {
+    console.error('Error fetching attendance regularizations:', error);
+    return { data: null, error };
+  }
+};
+
+/**
+ * Fetch all pending attendance regularization requests (for admin/manager).
+ */
+export const fetchPendingAttendanceRegularizations = async () => {
+  try {
+    const { data, error } = await getAttendanceRegularizationTable()
+      .select('*')
+      .eq('status', 'pending')
+      .order('requested_at', { ascending: false });
+    if (error) throw error;
+    return { data, error: null };
+  } catch (error) {
+    console.error('Error fetching pending attendance regularizations:', error);
+    return { data: null, error };
+  }
+};
+
 // Helper function for creating an emergency contact
 export const createEmergencyContact = async (contactData: {
   name: string;

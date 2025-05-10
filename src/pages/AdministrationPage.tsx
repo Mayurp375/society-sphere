@@ -4,9 +4,10 @@ import { useNavigate } from 'react-router-dom';
 import PageLayout from '@/components/layout/PageLayout';
 import LedgerReportSection from '@/components/finance/LedgerReportSection';
 import { useAuth } from '@/contexts/AuthContext';
-import { getEventsTable, getSocietiesTable } from '@/integrations/supabase/client';
+import { getEventsTable, getSocietiesTable, supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Calendar, Clock, MapPin } from 'lucide-react';
+import { UserRole } from '@/lib/types';
 
 const AdministrationPage = () => {
   const { user } = useAuth();
@@ -50,6 +51,38 @@ const AdministrationPage = () => {
     
     fetchUpcomingEvents();
   }, [user]);
+
+  // Add this function for role-based society selection
+  const fetchSocietiesByRole = async (user) => {
+    let query = supabase.from('societies').select('*');
+
+    if (user) {
+      if (
+        user.role === UserRole.MEMBER ||
+        user.role === UserRole.COMMITTEE ||
+        user.role === UserRole.SCT
+      ) {
+        if (user.societyId) {
+          query = query.eq('id', user.societyId);
+        } else {
+          console.warn('User has member-type role but no societyId');
+          return [];
+        }
+      } else if (user.role === UserRole.MANAGER) {
+        query = query.eq('manager_id', user.id);
+      } else if (user.role === UserRole.ADMIN && user.branchId) {
+        query = query.eq('branch_id', user.branchId);
+      }
+    }
+
+    query = query.eq('status', 'active');
+    const { data, error } = await query.order('name');
+    if (error) {
+      console.error('Error fetching societies:', error);
+      return [];
+    }
+    return data || [];
+  };
 
   // Format date to be more readable
   const formatEventDate = (dateString) => {
