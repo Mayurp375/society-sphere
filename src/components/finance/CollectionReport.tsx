@@ -1,12 +1,13 @@
-
 import React, { useState, useEffect } from 'react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { IndianRupee } from 'lucide-react';
+import { IndianRupee, Pencil, Trash2 } from 'lucide-react';
 import CsvExporter from '@/components/data/CsvExporter';
 import { financeService } from '@/services/financeService';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from '@/hooks/use-toast';
+import { supabase } from '@/integrations/supabase/client';
+import { formatDate } from '@/lib/utils';
 
 interface CollectionReportProps {
   societyId: string;
@@ -36,11 +37,10 @@ interface ExportDataFormat {
   'Member Name': string;
   'Collection Type': string;
   'Description': string;
-  'Amount (₹)': number;
+  'Amount': number;
   'Payment Method': string;
   'Reference': string;
   'Collection Date': string;
-  'Created At': string;
 }
 
 const CollectionReport = ({ societyId, startDate, endDate, refreshKey = 0 }: CollectionReportProps) => {
@@ -48,10 +48,21 @@ const CollectionReport = ({ societyId, startDate, endDate, refreshKey = 0 }: Col
   const [isLoading, setIsLoading] = useState(true);
   const [collections, setCollections] = useState<CollectionRecord[]>([]);
   const [totalAmount, setTotalAmount] = useState(0);
+  const [editModalOpen, setEditModalOpen] = useState(false);
+  const [editRecord, setEditRecord] = useState<CollectionRecord | null>(null);
+  const [editFields, setEditFields] = useState<{ description: string; amount: number; payment_method: string; reference: string }>({
+    description: '',
+    amount: 0,
+    payment_method: '',
+    reference: '',
+  });
+  const [editLoading, setEditLoading] = useState(false);
+  const [refreshCollection, setRefreshCollection] = useState(0);
+  const [societyInfo, setSocietyInfo] = useState<{ name: string; address: string } | null>(null);
 
   // Use React Query to fetch the collection data
   const { data: collectionData, isLoading: queryLoading, error } = useQuery({
-    queryKey: ['collections', societyId, startDate, endDate, refreshKey, isAuthenticated],
+    queryKey: ['collections', societyId, startDate, endDate, refreshKey, isAuthenticated, refreshCollection],
     queryFn: async () => {
       if (!societyId || !startDate || !endDate || !isAuthenticated) return { data: [], totalAmount: 0, count: 0 };
       
@@ -110,20 +121,158 @@ const CollectionReport = ({ societyId, startDate, endDate, refreshKey = 0 }: Col
     }
   }, [error]);
 
-  // Prepare data for CSV export
-  const prepareExportData = (): ExportDataFormat[] => {
-    return collections.map(item => ({
-      'S.NO.': item.serial,
-      'Flat Number': item.flat_number,
-      'Member Name': item.member_name,
-      'Collection Type': item.collection_type,
-      'Description': item.description,
-      'Amount (₹)': item.amount,
-      'Payment Method': item.payment_method,
-      'Reference': item.reference,
-      'Collection Date': item.collection_date,
-      'Created At': item.created_at,
+  // Fetch society info for CSV header
+  useEffect(() => {
+    const fetchSocietyInfo = async () => {
+      if (!societyId) {
+        setSocietyInfo(null);
+        return;
+      }
+      const { data, error } = await supabase
+        .from('societies')
+        .select('name, address')
+        .eq('id', societyId)
+        .single();
+      if (!error && data) {
+        setSocietyInfo({ name: data.name || '', address: data.address || '' });
+      } else {
+        setSocietyInfo(null);
+      }
+    };
+    fetchSocietyInfo();
+  }, [societyId]);
+
+  // Prepare data for CSV export with custom header
+  const prepareExportData = () => {
+    // Header rows
+    const rows: any[] = [];
+    // Title row (A1)
+    rows.push([
+      'Collection Report', '', '', '', '', '', '', '', ''
+    ]);
+    // Society name (A2)
+    rows.push([
+      societyInfo?.name || '', '', '', '', '', '', 'Month:', getMonthName(startDate), ''
+    ]);
+    // Address (A3)
+    rows.push([
+      societyInfo?.address || '', '', '', '', '', '', 'Exported Date:', formatDate(new Date().toLocaleDateString()) , ''
+    ]);
+    // Empty row
+    rows.push(['', '', '', '', '', '', '', '', '']);
+    // Column headers
+    rows.push([
+      'S.NO.',
+      'Flat Number',
+      'Member Name',
+      'Collection Type',
+      'Description',
+      'Amount',
+      'Payment Method',
+      'Reference',
+      'Collection Date'
+    ]);
+    // Data rows
+    collections.forEach(item => {
+      rows.push([
+        item.serial,
+        item.flat_number,
+        item.member_name,
+        item.collection_type,
+        item.description,
+        item.amount,
+        item.payment_method,
+        item.reference,
+        item.collection_date
+      ]);
+    });
+    return rows;
+  };
+
+  // Helper to get month name from startDate
+  function getMonthName(dateStr?: string) {
+    if (!dateStr) return '';
+    const date = new Date(dateStr);
+    return date.toLocaleString('default', { month: 'long', year: 'numeric' });
+  }
+
+  const handleEdit = (record: CollectionRecord) => {
+    setEditRecord(record);
+    setEditFields({
+      description: record.description,
+      amount: record.amount,
+      payment_method: record.payment_method,
+      reference: record.reference,
+    });
+    setEditModalOpen(true);
+  };
+
+  const handleEditFieldChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+    const { name, value } = e.target;
+    setEditFields((prev) => ({
+      ...prev,
+      [name]: name === 'amount' ? Number(value) : value,
     }));
+  };
+
+  const handleEditSave = async () => {
+    if (!editRecord) return;
+    setEditLoading(true);
+    try {
+      // Update collection_report row
+      await financeService.updateCollection(editRecord, editFields);
+      // Update local state
+      setCollections((prev) =>
+        prev.map((item) =>
+          item.serial === editRecord.serial
+            ? {
+                ...item,
+                description: editFields.description,
+                amount: editFields.amount,
+                payment_method: editFields.payment_method,
+                reference: editFields.reference,
+              }
+            : item
+        )
+      );
+      setEditModalOpen(false);
+      setEditRecord(null);
+      setRefreshCollection((prev) => prev + 1); // Trigger refetch to refresh total
+    } catch (error) {
+      toast({
+        variant: "destructive",
+        title: "Failed to update collection",
+      });
+      console.error(error);
+    } finally {
+      setEditLoading(false);
+    }
+  };
+
+  const handleEditCancel = () => {
+    setEditModalOpen(false);
+    setEditRecord(null);
+  };
+
+  const handleDelete = async () => {
+    if (!editRecord) return;
+    const confirmed = window.confirm('Are you sure you want to delete this collection?');
+    if (!confirmed) return;
+    try {
+      await financeService.deleteCollection({
+        societyId: editRecord.society_id,
+        reference: editRecord.reference,
+      });
+      setCollections((prev) => prev.filter(item => item.serial !== editRecord.serial));
+      setEditModalOpen(false);
+      setEditRecord(null);
+    } catch (error) {
+      toast({
+        variant: "destructive",
+        title: "Failed to delete collection",
+      });
+      console.error(error);
+    }
   };
 
   return (
@@ -135,13 +284,96 @@ const CollectionReport = ({ societyId, startDate, endDate, refreshKey = 0 }: Col
           </span></h3>
         </div>
         <CsvExporter
-          data={collections}
+          data={prepareExportData()}
           filename="collection_report"
           buttonText="Export Report"
           onBeforeExport={prepareExportData}
           disabled={isLoading || collections.length === 0}
+          // isRaw prop removed as it is not defined in CsvExporterProps
+          // Removed unsupported merges property
         />
       </div>
+      
+      {editModalOpen && editRecord && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-40">
+          <div className="bg-white rounded-lg shadow-lg p-6 w-full max-w-md relative">
+            <h2 className="text-lg font-semibold mb-4 flex items-center justify-between">
+              Edit Collection
+              <button
+                className="ml-2 text-red-600 hover:text-red-800"
+                onClick={handleDelete}
+                title="Delete Collection"
+              >
+                <Trash2 className="w-5 h-5" />
+              </button>
+            </h2>
+            <div className="mb-3">
+              <label className="block text-sm font-medium mb-1">Description</label>
+              <input
+                type="text"
+                name="description"
+                value={editFields.description}
+                onChange={handleEditFieldChange}
+                className="w-full border rounded px-2 py-1"
+              />
+            </div>
+            <div className="mb-3">
+              <label className="block text-sm font-medium mb-1">Amount</label>
+              <input
+                type="number"
+                name="amount"
+                value={editFields.amount}
+                onChange={handleEditFieldChange}
+                className="w-full border rounded px-2 py-1"
+                min={0}
+              />
+            </div>
+            <div className="mb-3">
+              <label className="block text-sm font-medium mb-1">Payment Method</label>
+              <input
+                type="text"
+                name="payment_method"
+                value={editFields.payment_method}
+                onChange={handleEditFieldChange}
+                className="w-full border rounded px-2 py-1"
+              />
+            </div>
+            <div className="mb-4">
+              <label className="block text-sm font-medium mb-1">Reference</label>
+              <input
+                type="text"
+                name="reference"
+                value={editFields.reference}
+                onChange={handleEditFieldChange}
+                className="w-full border rounded px-2 py-1"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                className="px-4 py-1 rounded bg-gray-200 hover:bg-gray-300"
+                onClick={handleEditCancel}
+                disabled={editLoading}
+              >
+                Cancel
+              </button>
+              <button
+                className="px-4 py-1 rounded bg-blue-600 text-white hover:bg-blue-700"
+                onClick={handleEditSave}
+                disabled={editLoading}
+              >
+                {editLoading ? 'Saving...' : 'Save'}
+              </button>
+            </div>
+            <button
+              className="absolute top-2 right-2 text-gray-400 hover:text-gray-600"
+              onClick={handleEditCancel}
+              aria-label="Close"
+            >
+              ×
+            </button>
+          </div>
+        </div>
+      )}
       
       {isLoading ? (
         <div className="flex justify-center items-center h-40">
@@ -170,6 +402,7 @@ const CollectionReport = ({ societyId, startDate, endDate, refreshKey = 0 }: Col
                   <TableHead>Payment Method</TableHead>
                   <TableHead>Reference</TableHead>
                   <TableHead>Collection Date</TableHead>
+                  <TableHead className="text-center">Action</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -189,6 +422,15 @@ const CollectionReport = ({ societyId, startDate, endDate, refreshKey = 0 }: Col
                     <TableCell>{item.payment_method}</TableCell>
                     <TableCell>{item.reference}</TableCell>
                     <TableCell>{item.collection_date}</TableCell>
+                    <TableCell className="text-center">
+                      <button
+                        className="inline-flex items-center justify-center p-2 rounded hover:bg-blue-100"
+                        onClick={() => handleEdit(item)}
+                        title="Edit"
+                      >
+                        <Pencil className="w-4 h-4 text-blue-600" />
+                      </button>
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>

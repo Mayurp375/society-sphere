@@ -8,7 +8,7 @@ import {
   TableHeader, 
   TableRow 
 } from '@/components/ui/table';
-import { IndianRupee, FileText } from 'lucide-react';
+import { IndianRupee, FileText, Pencil, Trash2 } from 'lucide-react';
 import CsvExporter from '@/components/data/CsvExporter';
 import { format } from 'date-fns';
 
@@ -42,6 +42,16 @@ interface ExportDataFormat {
 const SocietyExpenseReport = ({ societyId, startDate, endDate, refreshKey = 0 }: SocietyExpenseProps) => {
   const [isLoading, setIsLoading] = useState(true);
   const [expenses, setExpenses] = useState<ExpenseRecord[]>([]);
+  const [editModalOpen, setEditModalOpen] = useState(false);
+  const [editExpense, setEditExpense] = useState<ExpenseRecord | null>(null);
+  const [editFields, setEditFields] = useState<{ description: string; category: string; amount: number }>({
+    description: '',
+    category: '',
+    amount: 0,
+  });
+  const [editLoading, setEditLoading] = useState(false);
+  const [refreshExpenses, setRefreshExpenses] = useState(0);
+  const [societyInfo, setSocietyInfo] = useState<{ name: string; address: string } | null>(null);
 
   const renderFormattedDate = (date: string) => {
     try {
@@ -113,18 +123,119 @@ const SocietyExpenseReport = ({ societyId, startDate, endDate, refreshKey = 0 }:
     };
     
     fetchExpenses();
-  }, [societyId, startDate, endDate, refreshKey]);
+  }, [societyId, startDate, endDate, refreshKey, refreshExpenses]);
+
+  // Fetch society info for CSV header
+  useEffect(() => {
+    const fetchSocietyInfo = async () => {
+      if (!societyId) {
+        setSocietyInfo(null);
+        return;
+      }
+      const { data, error } = await supabase
+        .from('societies')
+        .select('name, address')
+        .eq('id', societyId)
+        .single();
+      if (!error && data) {
+        setSocietyInfo({ name: data.name || '', address: data.address || '' });
+      } else {
+        setSocietyInfo(null);
+      }
+    };
+    fetchSocietyInfo();
+  }, [societyId]);
   
-  // Prepare data for CSV export
-  const prepareExportData = (): ExportDataFormat[] => {
-    return expenses.map(exp => ({
-      Date: exp.date,
-      Description: exp.description,
-      Category: exp.category, // Include category in export data
-      Credit: exp.credit,
-      Debit: exp.debit,
-      'Current Balance': exp.balance
+  const handleEdit = (expense: ExpenseRecord) => {
+    setEditExpense(expense);
+    setEditFields({
+      description: expense.description,
+      category: expense.category,
+      amount: expense.credit > 0 ? expense.credit : expense.debit,
+    });
+    setEditModalOpen(true);
+  };
+
+  const handleEditFieldChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+    const { name, value } = e.target;
+    setEditFields((prev) => ({
+      ...prev,
+      [name]: name === 'amount' ? Number(value) : value,
     }));
+  };
+
+  const handleEditSave = async () => {
+    if (!editExpense) return;
+    setEditLoading(true);
+    try {
+      const { error } = await supabase
+        .from('finance_in_out')
+        .update({
+          description: editFields.description,
+          category: editFields.category,
+          amount: editFields.amount,
+        })
+        .eq('id', Number(editExpense.transaction_id));
+      if (error) throw error;
+      setEditModalOpen(false);
+      setEditExpense(null);
+      setRefreshExpenses((prev) => prev + 1); // Trigger refetch to refresh balances
+    } catch (error) {
+      alert('Failed to update transaction.');
+      console.error(error);
+    } finally {
+      setEditLoading(false);
+    }
+  };
+
+  const handleEditCancel = () => {
+    setEditModalOpen(false);
+    setEditExpense(null);
+  };
+
+  const handleDelete = async (expense?: ExpenseRecord) => {
+    const exp = expense || editExpense;
+    if (!exp) return;
+    const confirmed = window.confirm('Are you sure you want to delete this transaction?');
+    if (!confirmed) return;
+    try {
+      const { error } = await supabase
+        .from('finance_in_out')
+        .delete()
+        .eq('id', Number(exp.transaction_id));
+      if (error) throw error;
+      setExpenses((prev) => prev.filter(e => e.transaction_id !== exp.transaction_id));
+      setEditModalOpen(false);
+      setEditExpense(null);
+    } catch (error) {
+      alert('Failed to delete transaction.');
+      console.error(error);
+    }
+  };
+
+  // Prepare data for CSV export with custom header
+  const prepareExportData = (): (string[] | ExportDataFormat)[] => {
+    // Header rows
+    const rows: (string[] | ExportDataFormat)[] = [];
+    rows.push(['Society Expense Report']);
+    if (societyInfo) {
+      rows.push([societyInfo.name]);
+      rows.push([societyInfo.address]);
+    }
+    rows.push([]); // Empty row
+    rows.push(['Date', 'Description', 'Category', 'Credit', 'Debit', 'Current Balance']);
+    // Data rows
+    expenses.forEach(exp => {
+      rows.push([
+        exp.date,
+        exp.description,
+        exp.category,
+        exp.credit.toString(),
+        exp.debit.toString(),
+        exp.balance.toString()
+      ]);
+    });
+    return rows;
   };
 
   return (
@@ -136,8 +247,80 @@ const SocietyExpenseReport = ({ societyId, startDate, endDate, refreshKey = 0 }:
           buttonText="Export Report"
           disabled={isLoading || expenses.length === 0}
           className="flex items-center gap-2"
+          // Pass this prop to indicate data is already formatted as rows
         />
       </div>
+      
+      {editModalOpen && editExpense && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-40">
+          <div className="bg-white rounded-lg shadow-lg p-6 w-full max-w-md relative">
+            <h2 className="text-lg font-semibold mb-4 flex items-center justify-between">
+              Edit Transaction
+              <button
+                className="ml-2 text-red-600 hover:text-red-800"
+                onClick={() => handleDelete()}
+                title="Delete Transaction"
+              >
+                <Trash2 className="w-5 h-5" />
+              </button>
+            </h2>
+            <div className="mb-3">
+              <label className="block text-sm font-medium mb-1">Description</label>
+              <input
+                type="text"
+                name="description"
+                value={editFields.description}
+                onChange={handleEditFieldChange}
+                className="w-full border rounded px-2 py-1"
+              />
+            </div>
+            <div className="mb-3">
+              <label className="block text-sm font-medium mb-1">Category</label>
+              <input
+                type="text"
+                name="category"
+                value={editFields.category}
+                onChange={handleEditFieldChange}
+                className="w-full border rounded px-2 py-1"
+              />
+            </div>
+            <div className="mb-4">
+              <label className="block text-sm font-medium mb-1">Amount</label>
+              <input
+                type="number"
+                name="amount"
+                value={editFields.amount}
+                onChange={handleEditFieldChange}
+                className="w-full border rounded px-2 py-1"
+                min={0}
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                className="px-4 py-1 rounded bg-gray-200 hover:bg-gray-300"
+                onClick={handleEditCancel}
+                disabled={editLoading}
+              >
+                Cancel
+              </button>
+              <button
+                className="px-4 py-1 rounded bg-blue-600 text-white hover:bg-blue-700"
+                onClick={handleEditSave}
+                disabled={editLoading}
+              >
+                {editLoading ? 'Saving...' : 'Save'}
+              </button>
+            </div>
+            <button
+              className="absolute top-2 right-2 text-gray-400 hover:text-gray-600"
+              onClick={handleEditCancel}
+              aria-label="Close"
+            >
+              ×
+            </button>
+          </div>
+        </div>
+      )}
       
       {isLoading ? (
         <div className="flex justify-center items-center h-40">
@@ -158,6 +341,7 @@ const SocietyExpenseReport = ({ societyId, startDate, endDate, refreshKey = 0 }:
                 <TableHead className="text-right">Credit</TableHead>
                 <TableHead className="text-right">Debit</TableHead>
                 <TableHead className="text-right">Current Balance</TableHead>
+                <TableHead className="text-center">Action</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -187,6 +371,15 @@ const SocietyExpenseReport = ({ societyId, startDate, endDate, refreshKey = 0 }:
                       <IndianRupee className="h-4 w-4 mr-1" />
                       {expense.balance.toFixed(2)}
                     </div>
+                  </TableCell>
+                  <TableCell className="text-center">
+                    <button
+                      className="inline-flex items-center justify-center p-2 rounded hover:bg-blue-100 mr-2"
+                      onClick={() => handleEdit(expense)}
+                      title="Edit"
+                    >
+                      <Pencil className="w-4 h-4 text-blue-600" />
+                    </button>
                   </TableCell>
                 </TableRow>
               ))}

@@ -89,6 +89,59 @@ export const financeService = {
   },
 
   /**
+   * Delete a collection record
+   */
+  deleteCollection: async (record: { societyId: string; reference: string }) => {
+    // Delete from collection_report table using society_id and reference
+    const { error } = await supabase
+      .from('collection_report')
+      .delete()
+      .eq('society_id', record.societyId)
+      .eq('reference', record.reference);
+
+    if (error) {
+      console.error('Error deleting collection:', error);
+      throw error;
+    }
+    return;
+  },
+
+  /**
+   * Update a collection record
+   */
+  updateCollection: async (
+    record: {
+      society_id: string;
+      reference: string;
+      // You can add more identifying fields if needed
+    },
+    fields: {
+      description: string;
+      amount: number;
+      payment_method: string;
+      reference: string;
+    }
+  ) => {
+    // Update the collection_report row using society_id and reference
+    const { error } = await supabase
+      .from('collection_report')
+      .update({
+        description: fields.description,
+        amount: fields.amount,
+        payment_method: fields.payment_method,
+        reference: fields.reference,
+      })
+      .eq('society_id', record.society_id)
+      .eq('reference', record.reference);
+
+    if (error) {
+      console.error('Error updating collection:', error);
+      throw error;
+    }
+    return;
+  },
+
+  /**
    * Add a fixed deposit record
    */
   addFD: async (data: {
@@ -126,6 +179,59 @@ export const financeService = {
       throw error;
     }
     // No need to return result, just indicate success
+    return;
+  },
+
+  /**
+   * Update a fixed deposit record
+   */
+  updateFD: async (
+    fd: { id: string },
+    fields: {
+      bank_name: string;
+      reference_number: string;
+      amount: number;
+      source_of_funds: string;
+      fd_date: string;
+      interest_rate: number;
+      maturity_date: string;
+      comments: string;
+    }
+  ) => {
+    const { error } = await supabase
+      .from('fd_details_report')
+      .update({
+        bank_name: fields.bank_name,
+        reference_number: fields.reference_number,
+        amount: fields.amount,
+        source_of_funds: fields.source_of_funds,
+        fd_date: fields.fd_date,
+        interest_rate: fields.interest_rate,
+        maturity_date: fields.maturity_date,
+        comments: fields.comments,
+      })
+      .eq('id', Number(fd.id));
+
+    if (error) {
+      console.error('Error updating FD:', error);
+      throw error;
+    }
+    return;
+  },
+
+  /**
+   * Delete a fixed deposit record
+   */
+  deleteFD: async (fd: { id: string }) => {
+    const { error } = await supabase
+      .from('fd_details_report')
+      .delete()
+      .eq('id', Number(fd.id));
+
+    if (error) {
+      console.error('Error deleting FD:', error);
+      throw error;
+    }
     return;
   },
 

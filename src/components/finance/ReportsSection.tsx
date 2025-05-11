@@ -165,19 +165,24 @@ const ReportsSection = ({ societies, selectedSociety, onSocietyChange }: Reports
         .select('collection_date')
         .eq('society_id', selectedSociety);
 
-      if (error) {
-        setMonthOptions([]);
-        return;
+      // Extract unique months in YYYY-MM format from data
+      const monthsSet = new Set<string>();
+      if (!error && data) {
+        data.forEach((item: { collection_date: string }) => {
+          if (item.collection_date) {
+            const month = item.collection_date.slice(0, 7); // YYYY-MM
+            monthsSet.add(month);
+          }
+        });
       }
 
-      // Extract unique months in YYYY-MM format
-      const monthsSet = new Set<string>();
-      data.forEach((item: { collection_date: string }) => {
-        if (item.collection_date) {
-          const month = item.collection_date.slice(0, 7); // YYYY-MM
-          monthsSet.add(month);
-        }
-      });
+      // Always include at least last 5 months (including current)
+      const today = new Date();
+      for (let i = 0; i < 5; i++) {
+        const d = new Date(today.getFullYear(), today.getMonth() - i, 1);
+        const monthStr = format(d, 'yyyy-MM');
+        monthsSet.add(monthStr);
+      }
 
       // Sort months descending (latest first)
       const monthsArr = Array.from(monthsSet).sort((a, b) => b.localeCompare(a));

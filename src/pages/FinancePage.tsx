@@ -522,7 +522,11 @@ const FinancePage = () => {
                             <FormItem>
                               <FormLabel>Date</FormLabel>
                               <FormControl>
-                                <Input type="date" {...field} />
+                                <Input
+                                  type="date"
+                                  {...field}
+                                  max={format(new Date(), 'yyyy-MM-dd')}
+                                />
                               </FormControl>
                               <FormMessage />
                             </FormItem>
@@ -645,7 +649,7 @@ const FinancePage = () => {
                 </div>
               ) : (
                 <div className="space-y-4 mt-4">
-                  {transactions.map((transaction) => (
+                  {transactions.slice(0, 15).map((transaction) => (
                     <div key={transaction.id} className="border rounded-md p-4">
                       <div className="flex justify-between items-start mb-2">
                         <div>
