@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect } from 'react';
+import { useEffect } from 'react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { IndianRupee } from 'lucide-react';
 import CsvExporter from '@/components/data/CsvExporter';
@@ -7,6 +7,7 @@ import { financeService } from '@/services/financeService';
 import { toast } from '@/hooks/use-toast';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/contexts/AuthContext';
+import { calculateDaysLeft } from "@/lib/utils";
 
 interface FDDetailsReportProps {
   societyId: string;
@@ -46,9 +47,9 @@ interface ExportDataFormat {
 
 const FDDetailsReport = ({ societyId, startDate, endDate, refreshKey = 0 }: FDDetailsReportProps) => {
   const { isAuthenticated } = useAuth();
-  
+
   // Use React Query for fetching FD details
-  const { 
+  const {
     data: fdDetails = [],
     isLoading,
     error
@@ -63,7 +64,7 @@ const FDDetailsReport = ({ societyId, startDate, endDate, refreshKey = 0 }: FDDe
           startDate,
           endDate
         );
-        
+
         console.log('FD details received:', data);
         return data;
       } catch (error) {
@@ -89,23 +90,23 @@ const FDDetailsReport = ({ societyId, startDate, endDate, refreshKey = 0 }: FDDe
       });
     }
   }, [error]);
-  
+
   // Prepare data for CSV export
   const prepareExportData = (): ExportDataFormat[] => {
     const today = new Date().toLocaleDateString();
-    
+
     return fdDetails.map(fd => ({
-      'Sr. No.': fd.serial,
+      'Sr. No.': fd.id,
       'BANK NAME': fd.bank_name,
-      'FD / RECEIPT NO.': String(fd.receipt_number),
+      'FD / RECEIPT NO.': String(fd.reference_number),
       'AMOUNT': fd.amount,
       'Source of Funds': fd.source_of_funds,
       'FD DATE': fd.fd_date,
       'FD MATURITY DATE': fd.maturity_date,
       'INTEREST RATE': fd.interest_rate,
       'Todays date': today,
-      'No of days left for maturity': fd.days_left,
-      'COMMENT IF ANY': String(fd.comment || '')
+      'No of days left for maturity': calculateDaysLeft(fd.maturity_date),
+      'COMMENT IF ANY': String(fd.comments || '')
     }));
   };
 
@@ -127,7 +128,7 @@ const FDDetailsReport = ({ societyId, startDate, endDate, refreshKey = 0 }: FDDe
           disabled={isLoading || fdDetails.length === 0}
         />
       </div>
-      
+
       {isLoading ? (
         <div className="flex justify-center items-center h-40">
           <div className="h-10 w-10 rounded-full border-2 border-primary border-t-transparent animate-spin" />
@@ -169,7 +170,7 @@ const FDDetailsReport = ({ societyId, startDate, endDate, refreshKey = 0 }: FDDe
                   <TableCell>{fd.fd_date}</TableCell>
                   <TableCell>{fd.interest_rate}%</TableCell>
                   <TableCell>{fd.maturity_date}</TableCell>
-                  <TableCell className="text-right">{fd.days_left}</TableCell>
+                  <TableCell className="text-right">{calculateDaysLeft(fd.maturity_date)}</TableCell>
                   <TableCell>{fd.comments}</TableCell>
                 </TableRow>
               ))}

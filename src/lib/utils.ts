@@ -16,3 +16,17 @@ export function formatDate(dateString: string | null | undefined): string {
     return dateString;
   }
 }
+
+export function calculateDaysLeft(maturityDate: string | null | undefined): number {
+  if (!maturityDate) return 0;
+  try {
+    const today = new Date();
+    const maturity = new Date(maturityDate);
+    const diffTime = maturity.getTime() - today.getTime();
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    return diffDays;
+  } catch (error) {
+    console.error("Error calculating days left:", error);
+    return 0;
+  }
+}
