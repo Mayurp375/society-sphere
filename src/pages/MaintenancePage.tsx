@@ -44,7 +44,12 @@ const MaintenancePage = () => {
         let query = supabase.from('societies').select('*');
         
         if (user) {
-          if (user.role === UserRole.MEMBER || user.role === UserRole.COMMITTEE || user.role === UserRole.SCT) {
+          if (
+            user.role === UserRole.MEMBER ||
+            user.role === UserRole.COMMITTEE ||
+            user.role === UserRole.SCT ||
+            user.role === UserRole.TENANT // <-- Allow TENANT same as MEMBER
+          ) {
             if (user.societyId) {
               query = query.eq('id', user.societyId);
             } else {
@@ -180,6 +185,7 @@ const MaintenancePage = () => {
   const isSocietySelectionDisabled = user?.role === UserRole.MEMBER || 
                                     user?.role === UserRole.COMMITTEE || 
                                     user?.role === UserRole.SCT ||
+                                    user?.role === UserRole.TENANT || // <-- Disable for TENANT as well
                                     societies.length === 0;
   
   return (

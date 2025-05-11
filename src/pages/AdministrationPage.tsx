@@ -5,8 +5,6 @@ import PageLayout from '@/components/layout/PageLayout';
 import LedgerReportSection from '@/components/finance/LedgerReportSection';
 import { useAuth } from '@/contexts/AuthContext';
 import { getEventsTable, getSocietiesTable, supabase } from '@/integrations/supabase/client';
-import { Button } from '@/components/ui/button';
-import { Calendar, Clock, MapPin } from 'lucide-react';
 import { UserRole } from '@/lib/types';
 
 const AdministrationPage = () => {
@@ -60,7 +58,8 @@ const AdministrationPage = () => {
       if (
         user.role === UserRole.MEMBER ||
         user.role === UserRole.COMMITTEE ||
-        user.role === UserRole.SCT
+        user.role === UserRole.SCT ||
+        user.role === UserRole.TENANT // <-- Allow TENANT same as MEMBER
       ) {
         if (user.societyId) {
           query = query.eq('id', user.societyId);

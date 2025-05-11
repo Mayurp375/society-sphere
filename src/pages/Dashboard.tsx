@@ -55,7 +55,10 @@ const Dashboard = () => {
           if (user.role === UserRole.ADMIN || user.role === UserRole.MANAGER) {
             query = query.eq('branch_id', user.branchId);
           }
-          if ([UserRole.SCT, UserRole.COMMITTEE, UserRole.MEMBER].includes(user.role) && user.societyId) {
+          if (
+            [UserRole.SCT, UserRole.COMMITTEE, UserRole.MEMBER, UserRole.TENANT].includes(user.role) // <-- Allow TENANT same as MEMBER
+            && user.societyId
+          ) {
             query = query.eq('id', user.societyId);
           }
         } else if (user.branchId) {

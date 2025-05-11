@@ -133,7 +133,8 @@ const FinancePage = () => {
           if (
             user.role === UserRole.MEMBER ||
             user.role === UserRole.COMMITTEE ||
-            user.role === UserRole.SCT
+            user.role === UserRole.SCT ||
+            user.role === UserRole.TENANT // <-- Allow TENANT same as MEMBER
           ) {
             if (user.societyId) {
               query = query.eq('id', user.societyId);
@@ -333,7 +334,8 @@ const FinancePage = () => {
     UserRole.SUPER_ADMIN,
     UserRole.ADMIN,
     UserRole.MANAGER,
-    UserRole.SCT
+    UserRole.SCT,
+    UserRole.TENANT // <-- Allow TENANT same as MEMBER
   ].includes(user.role);
 
   const renderFormattedDate = (date: string) => {

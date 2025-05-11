@@ -56,8 +56,8 @@ const EventsPage = () => {
   const [editingEvent, setEditingEvent] = useState<Event | null>(null);
 
   const isAdmin = user?.role === UserRole.ADMIN;
-  const isAdminOrManagerOrSCT = [UserRole.ADMIN, UserRole.MANAGER, UserRole.SCT].includes(user?.role as UserRole);
-  const isSCTOrCommitteeOrRegular = [UserRole.SCT, UserRole.COMMITTEE, UserRole.MEMBER].includes(user?.role as UserRole);
+  const isAdminOrManagerOrSCT = [UserRole.ADMIN, UserRole.MANAGER, UserRole.SCT, UserRole.TENANT].includes(user?.role as UserRole);
+  const isSCTOrCommitteeOrRegular = [UserRole.SCT, UserRole.COMMITTEE, UserRole.MEMBER, UserRole.TENANT].includes(user?.role as UserRole);
 
   const canEditEvents = user?.role === UserRole.ADMIN || user?.role === UserRole.SCT;
 
@@ -109,7 +109,7 @@ const EventsPage = () => {
           return;
         }
       } else if (user?.societyId) {
-        // Member/SCT/Committee: Only show events from their society
+        // Member/SCT/Committee/TENANT: Only show events from their society
         query = query.eq('society_id', user.societyId);
       } else if (user?.role !== UserRole.SUPER_ADMIN) {
         // If not admin/manager/super admin and no society ID, only show events created by the user
@@ -157,6 +157,14 @@ const EventsPage = () => {
           .eq('branch_id', user.branchId)
           .eq('status', 'active');
         
+        if (error) throw error;
+        setSocieties(data || []);
+      } else if (user?.role === UserRole.TENANT && user.societyId) {
+        // For TENANT, just fetch their specific society (same as MEMBER)
+        const { data, error } = await getSocietiesTable()
+          .select('id, name')
+          .eq('id', user.societyId)
+          .eq('status', 'active');
         if (error) throw error;
         setSocieties(data || []);
       } else {

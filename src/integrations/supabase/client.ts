@@ -396,7 +396,7 @@ export const importSocietyMembers = async (societyId: string, membersData: any[]
 export const exportSocietyMembersTemplate = () => {
   return [
     {
-      flat_number: 'A-101', // Required
+      flat_number: '101', // Required
       wing_building_no: 'A',
       phone: '9876543210', // Required
       email: 'member@example.com',
@@ -405,9 +405,8 @@ export const exportSocietyMembersTemplate = () => {
       member_type: 'owner', // or 'tenant'
       flat_type: '2BHK',
       flat_area_sqft: '1000',
-      maintenance_charge: '2000',
-      parking_charges: '500',
-      outstanding: '0',
+      maintenance_charge: 'true',
+      parking_charges: 'true',
       four_wheelers: '1',
       two_wheelers: '2',
       has_share_certificate: 'true',

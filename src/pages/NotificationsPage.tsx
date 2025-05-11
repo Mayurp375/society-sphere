@@ -1,4 +1,3 @@
-
 import React, { useState } from 'react';
 import { Bell } from 'lucide-react';
 import PageLayout from '@/components/layout/PageLayout';
@@ -21,6 +20,10 @@ const NotificationsPage = () => {
     if (activeTab === 'system') return ['amc', 'maintenance', 'timesheet', 'attendance', 'password', 'other'].includes(notification.type);
     return true;
   });
+
+  // If you have any role checks for MEMBER, add TENANT as well
+  // Example:
+  // const isMemberOrTenant = [UserRole.MEMBER, UserRole.TENANT].includes(user?.role);
 
   const handleNotificationClick = (id: string, type: string) => {
     markAsRead(id);

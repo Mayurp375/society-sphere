@@ -54,6 +54,7 @@ const ManagersPage = () => {
   const [selectedManager, setSelectedManager] = useState<any | null>(null);
   const [managerSocieties, setManagerSocieties] = useState<any[]>([]);
   const [adminBranchId, setAdminBranchId] = useState<number | null>(null);
+  const [refreshManagers, setRefreshManagers] = useState(0);
 
   const isAdmin = user?.role === UserRole.ADMIN;
   const isSuperAdmin = user?.role === UserRole.SUPER_ADMIN;
@@ -163,7 +164,7 @@ const ManagersPage = () => {
     if (adminBranchId !== undefined) {
       fetchManagers();
     }
-  }, [adminBranchId]);
+  }, [adminBranchId, refreshManagers]);
 
   const onSubmit = async (values: z.infer<typeof formSchema>) => {
     try {
@@ -279,6 +280,11 @@ const ManagersPage = () => {
     } finally {
       setIsLoading(false);
     }
+  };
+
+  // Handler to trigger refresh from child dialog
+  const handleManagerStatusChange = () => {
+    setRefreshManagers((prev) => prev + 1);
   };
 
   return (
@@ -406,6 +412,7 @@ const ManagersPage = () => {
         isOpen={isDetailDialogOpen}
         onClose={() => setIsDetailDialogOpen(false)}
         manager={selectedManager}
+        onStatusChange={handleManagerStatusChange}
       />
 
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>

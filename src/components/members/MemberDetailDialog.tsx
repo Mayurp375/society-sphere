@@ -41,9 +41,9 @@ import { z } from 'zod';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import RoleChangeForm from './RoleChangeForm';
 import FamilyMemberFormDialog from './FamilyMemberFormDialog';
 import OwnershipChangeForm from './OwnershipChangeForm';
+import { Switch } from '@/components/ui/switch';
 
 const memberFormSchema = z.object({
   name: z.string().min(2, { message: "Name must be at least 2 characters" }),
@@ -67,9 +67,10 @@ const MemberDetailDialog = ({ isOpen, onClose, member, onMemberUpdated }: Member
   const [ownershipHistory, setOwnershipHistory] = useState<any[]>([]);
   const [memberName, setMemberName] = useState('');
   const [memberEmail, setMemberEmail] = useState('');
-  const [showRoleChangeForm, setShowRoleChangeForm] = useState(false);
   const [showFamilyMemberForm, setShowFamilyMemberForm] = useState(false);
   const [showOwnershipForm, setShowOwnershipForm] = useState(false);
+  const [activeStatus, setActiveStatus] = useState<boolean | null>(null);
+  const [toggleLoading, setToggleLoading] = useState(false);
 
   const form = useForm<z.infer<typeof memberFormSchema>>({
     resolver: zodResolver(memberFormSchema),
@@ -83,38 +84,40 @@ const MemberDetailDialog = ({ isOpen, onClose, member, onMemberUpdated }: Member
   });
 
   useEffect(() => {
-    const fetchMemberDetails = async () => {
-      if (member && member.auth_user_id) {
-        try {
-          const { data, error } = await supabase
-            .from('auth_users')
-            .select('name, email')
-            .eq('id', member.auth_user_id)
-            .single();
+    if (!member) return;
 
-          if (error) throw error;
+    // Always set form values directly from member, not from state
+    form.setValue('name', member.flat_owner_name || '');
+    form.setValue('email', member.email || '');
+    form.setValue('phone', member.phone || '');
+    form.setValue('member_type', member.member_type || 'regular');
+    form.setValue('remarks', member.remarks || '');
 
-          setMemberName(data?.name || '');
-          setMemberEmail(data?.email || '');
-        } catch (error) {
-          console.error('Error fetching member details:', error);
-        }
-      }
-    };
+    fetchFamilyMembers(member.id);
+    fetchOwnershipHistory(member.id);
 
-    if (member) {
-      fetchMemberDetails();
-      
-      form.setValue('name', memberName || member.flat_owner_name || '');
-      form.setValue('email', memberEmail || member.email || '');
-      form.setValue('phone', member.phone || '');
-      form.setValue('member_type', member.member_type || 'regular');
-      form.setValue('remarks', member.remarks || '');
-      
-      fetchFamilyMembers(member.id);
-      fetchOwnershipHistory(member.id);
+    // Fetch latest name/email from auth_users and update form if available
+    if (member.auth_user_id) {
+      supabase
+        .from('auth_users')
+        .select('name, email')
+        .eq('id', member.auth_user_id)
+        .single()
+        .then(({ data, error }) => {
+          if (!error && data) {
+            form.setValue('name', data.name || member.flat_owner_name || '');
+            form.setValue('email', data.email || member.email || '');
+          }
+        });
     }
-  }, [member, form, memberName, memberEmail]);
+  // Only run when member changes
+  }, [member]);
+
+  useEffect(() => {
+    if (member) {
+      setActiveStatus(member.status === 'active');
+    }
+  }, [member]);
 
   const fetchFamilyMembers = async (memberId: string) => {
     try {
@@ -154,12 +157,20 @@ const MemberDetailDialog = ({ isOpen, onClose, member, onMemberUpdated }: Member
     try {
       // First update the auth_user if it exists
       if (member.auth_user_id) {
+        // Map member_type to correct auth_users role
+        let authRole = 'MEMBER';
+        if (values.member_type === 'committee') authRole = 'COMMITTEE';
+        else if (values.member_type === 'sct') authRole = 'SCT';
+        else if (values.member_type === 'tenant') authRole = 'TENANT';
+        else if (values.member_type === 'regular') authRole = 'MEMBER';
+
         const { error: authError } = await supabase
           .from('auth_users')
           .update({
             name: values.name,
             email: values.email,
-            phone: values.phone
+            phone: values.phone,
+            role: authRole
           })
           .eq('id', member.auth_user_id);
           
@@ -197,8 +208,9 @@ const MemberDetailDialog = ({ isOpen, onClose, member, onMemberUpdated }: Member
     }
   };
 
-  const handleRoleChange = () => {
-    setShowRoleChangeForm(true);
+  const handleRoleChange = (newRole: string) => {
+    // Only update the form value, do not call API here
+    form.setValue('member_type', newRole);
   };
 
   const handleDeleteFamilyMember = async (familyMemberId: string) => {
@@ -218,12 +230,44 @@ const MemberDetailDialog = ({ isOpen, onClose, member, onMemberUpdated }: Member
     }
   };
 
+  const handleToggleActive = async () => {
+    if (!member) return;
+    setToggleLoading(true);
+    try {
+      const { error } = await supabase
+        .from('society_members')
+        .update({ status: !activeStatus ? 'active' : 'inactive' })
+        .eq('id', member.id);
+      if (error) throw error;
+      setActiveStatus((prev) => !prev);
+      if (onMemberUpdated) onMemberUpdated();
+      toast.success(`Member ${!activeStatus ? 'activated' : 'deactivated'}`);
+    } catch (error) {
+      toast.error('Failed to update member status');
+      console.error(error);
+    } finally {
+      setToggleLoading(false);
+    }
+  };
+
   return (
     <>
       <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
         <DialogContent className="sm:max-w-3xl">
           <DialogHeader>
-            <DialogTitle>Member Details</DialogTitle>
+            <div className="flex items-center justify-between">
+              <DialogTitle>Member Details</DialogTitle>
+              <div className="flex items-center gap-2">
+                <Switch
+                  checked={!!activeStatus}
+                  onCheckedChange={handleToggleActive}
+                  disabled={toggleLoading}
+                />
+                <span className="text-xs text-muted-foreground">
+                  {toggleLoading ? 'Updating...' : activeStatus ? 'Active' : 'Inactive'}
+                </span>
+              </div>
+            </div>
             <DialogDescription>
               View and edit member information
             </DialogDescription>
@@ -295,7 +339,7 @@ const MemberDetailDialog = ({ isOpen, onClose, member, onMemberUpdated }: Member
                           <div className="flex items-center gap-2">
                             <Select 
                               value={field.value} 
-                              onValueChange={field.onChange}
+                              onValueChange={handleRoleChange}
                             >
                               <FormControl>
                                 <SelectTrigger>
@@ -309,13 +353,6 @@ const MemberDetailDialog = ({ isOpen, onClose, member, onMemberUpdated }: Member
                                 <SelectItem value="tenant">Tenant</SelectItem>
                               </SelectContent>
                             </Select>
-                            <Button 
-                              type="button" 
-                              variant="outline"
-                              onClick={handleRoleChange}
-                            >
-                              Change Role
-                            </Button>
                           </div>
                           <FormMessage />
                         </FormItem>
@@ -447,18 +484,6 @@ const MemberDetailDialog = ({ isOpen, onClose, member, onMemberUpdated }: Member
           </Tabs>
         </DialogContent>
       </Dialog>
-
-      {showRoleChangeForm && member && (
-        <RoleChangeForm
-          isOpen={showRoleChangeForm}
-          onClose={() => setShowRoleChangeForm(false)}
-          societyMemberId={member.id}
-          currentRole={member.member_type || ''}
-          onRoleUpdated={() => {
-            if (onMemberUpdated) onMemberUpdated();
-          }}
-        />
-      )}
 
       {showFamilyMemberForm && member && (
         <FamilyMemberFormDialog

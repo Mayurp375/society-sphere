@@ -37,6 +37,7 @@ const FlatInfoDialog = ({ isOpen, onClose, member }: FlatInfoDialogProps) => {
   const [regNumber, setRegNumber] = useState('');
   const [isCommitteeMember, setIsCommitteeMember] = useState(false);
   const [showRangeDialog, setShowRangeDialog] = useState(false);
+  const [authEmail, setAuthEmail] = useState<string>('');
 
   if (!member) return null;
 
@@ -66,23 +67,55 @@ const FlatInfoDialog = ({ isOpen, onClose, member }: FlatInfoDialogProps) => {
     }
   }, [member]);
 
+  // Fetch email from auth_users when member changes
+  useEffect(() => {
+    const fetchAuthEmail = async () => {
+      if (member?.auth_user_id) {
+        const { data, error } = await supabase
+          .from('auth_users')
+          .select('email')
+          .eq('id', member.auth_user_id)
+          .single();
+        if (!error && data?.email) {
+          setAuthEmail(data.email);
+        } else {
+          setAuthEmail(member.email || '');
+        }
+      } else {
+        setAuthEmail(member?.email || '');
+      }
+    };
+    fetchAuthEmail();
+  }, [member]);
+
   const handleSave = async () => {
     if (!member) return;
     setIsLoading(true);
 
     try {
+      // Convert boolean fields to numbers for maintenance_charge and parking_charges
+      const updateData: any = {
+        ...editedData,
+        registration_number: regNumber,
+      };
+      if (typeof updateData.maintenance_charge === 'boolean') {
+        updateData.maintenance_charge = updateData.maintenance_charge ? 1 : 0;
+      }
+      if (typeof updateData.parking_charges === 'boolean') {
+        updateData.parking_charges = updateData.parking_charges ? 1 : 0;
+      }
+
       const { error } = await supabase
         .from('society_members')
-        .update({
-          ...editedData,
-          registration_number: regNumber
-        })
+        .update(updateData)
         .eq('id', member.id);
 
       if (error) throw error;
 
       toast.success('Information updated successfully');
       setIsEditing(false);
+      // Refresh the table by closing the dialog (parent should refetch)
+      if (onClose) onClose();
     } catch (error: any) {
       console.error('Error updating member:', error);
       toast.error(error.message || 'Failed to update information');
@@ -99,12 +132,36 @@ const FlatInfoDialog = ({ isOpen, onClose, member }: FlatInfoDialogProps) => {
   };
 
   const renderEditableCell = (field: keyof SocietyMember, value: any, type: string = 'text') => {
+    // Add maxLength and pattern for phone/owner_contact fields
+    const isPhoneField = field === 'phone' || field === 'owner_contact';
+    // For email field, always use authEmail as value
+    if (isEditing && field === 'email') {
+      return (
+        <Input
+          type="email"
+          value={authEmail}
+          disabled
+        />
+      );
+    }
+    if (!isEditing && field === 'email') {
+      return authEmail || 'N/A';
+    }
     if (isEditing) {
       return (
         <Input
           type={type}
           value={editedData[field] ?? value ?? ''}
-          onChange={(e) => handleEdit(field, e.target.value)}
+          onChange={(e) => {
+            let val = e.target.value;
+            // Only allow digits and max 10 for phone/owner_contact
+            if (isPhoneField) {
+              val = val.replace(/\D/g, '').slice(0, 10);
+            }
+            handleEdit(field, val);
+          }}
+          maxLength={isPhoneField ? 10 : undefined}
+          pattern={isPhoneField ? '[0-9]{10}' : undefined}
         />
       );
     }
@@ -246,9 +303,6 @@ const FlatInfoDialog = ({ isOpen, onClose, member }: FlatInfoDialogProps) => {
             <h3 className="text-lg font-medium">
               {member.wing_building_no} {member.flat_number}
             </h3>
-            <Badge variant={member.status === 'active' ? 'default' : 'outline'}>
-              {member.status}
-            </Badge>
           </div>
 
           <Table>
@@ -351,13 +405,45 @@ const FlatInfoDialog = ({ isOpen, onClose, member }: FlatInfoDialogProps) => {
               </TableRow>
               <TableRow>
                 <TableCell className="font-medium">Maintenance Charge</TableCell>
-                <TableCell>{renderEditableCell('maintenance_charge', member.maintenance_charge ? `₹${member.maintenance_charge}` : 'No')}</TableCell>
+                <TableCell>
+                  {isEditing ? (
+                    <select
+                      value={
+                        editedData['maintenance_charge'] !== undefined
+                          ? (editedData['maintenance_charge'] ? 'Yes' : 'No')
+                          : (member.maintenance_charge ? 'Yes' : 'No')
+                      }
+                      onChange={(e) => handleEdit('maintenance_charge', e.target.value === 'Yes')}
+                      className="border rounded px-2 py-1"
+                    >
+                      <option value="Yes">Yes</option>
+                      <option value="No">No</option>
+                    </select>
+                  ) : (
+                    renderYesNo(member.maintenance_charge)
+                  )}
+                </TableCell>
                 <TableCell className="font-medium">Parking Charges</TableCell>
-                <TableCell>{renderEditableCell('parking_charges', member.parking_charges ? `₹${member.parking_charges}` : 'No')}</TableCell>
+                <TableCell>
+                  {isEditing ? (
+                    <select
+                      value={
+                        editedData['parking_charges'] !== undefined
+                          ? (editedData['parking_charges'] ? 'Yes' : 'No')
+                          : (member.parking_charges ? 'Yes' : 'No')
+                      }
+                      onChange={(e) => handleEdit('parking_charges', e.target.value === 'Yes')}
+                      className="border rounded px-2 py-1"
+                    >
+                      <option value="Yes">Yes</option>
+                      <option value="No">No</option>
+                    </select>
+                  ) : (
+                    renderYesNo(member.parking_charges)
+                  )}
+                </TableCell>
               </TableRow>
               <TableRow>
-                <TableCell className="font-medium">Outstanding</TableCell>
-                <TableCell>{renderEditableCell('outstanding', member.outstanding ? `₹${member.outstanding}` : 'No')}</TableCell>
                 <TableCell className="font-medium">Stilt Parking</TableCell>
                 <TableCell>
                   {isEditing ? (

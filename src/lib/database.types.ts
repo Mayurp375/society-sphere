@@ -39,9 +39,8 @@ export interface SocietyMember {
   has_electricity_bill?: boolean | null;
   has_property_tax?: boolean | null;
   has_maintenance_receipt?: boolean | null;
-  maintenance_charge?: number | null;
-  parking_charges?: number | null;
-  outstanding?: number | null;
+  maintenance_charge?: boolean| null;
+  parking_charges?: boolean | null;
   name?: string;
   auth_user_id?: string | null;
   registration_number?: string | null;

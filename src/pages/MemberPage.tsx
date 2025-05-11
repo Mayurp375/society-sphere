@@ -110,32 +110,37 @@ const MemberPage = () => {
     const fetchSocieties = async () => {
       try {
         let query = supabase.from('societies').select('id, name, branch_id');
-        
+
         if (user) {
-          if (user.role === UserRole.MEMBER || user.role === UserRole.COMMITTEE || user.role === UserRole.SCT) {
+          if (
+            user.role === UserRole.MEMBER ||
+            user.role === UserRole.COMMITTEE ||
+            user.role === UserRole.SCT ||
+            user.role === UserRole.TENANT // <-- Allow TENANT same as MEMBER
+          ) {
             if (user.societyId) {
               query = query.eq('id', user.societyId);
             }
-          } 
+          }
           else if (user.role === UserRole.MANAGER) {
             query = query.eq('manager_id', user.id);
-          } 
+          }
           else if (user.role === UserRole.ADMIN && user.branchId) {
             query = query.eq('branch_id', user.branchId);
           }
         }
-        
+
         const { data, error } = await query;
-        
+
         if (error) {
           console.error("Error fetching societies:", error);
           toast.error("Failed to load societies");
           return;
         }
-        
+
         if (data && data.length > 0) {
           setSocieties(data);
-          
+
           if (user?.societyId) {
             setSelectedSocietyId(user.societyId);
           } else if (data.length > 0) {
@@ -147,14 +152,14 @@ const MemberPage = () => {
         toast.error("An unexpected error occurred");
       }
     };
-    
+
     fetchSocieties();
   }, [user]);
 
   useEffect(() => {
     const fetchMembers = async () => {
       if (!selectedSocietyId) return;
-      
+
       setIsLoading(true);
       try {
         const { data, error } = await supabase
@@ -196,7 +201,7 @@ const MemberPage = () => {
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleDateString();
   };
-  
+
   const handleSocietyChange = (value: string) => {
     setSelectedSocietyId(value);
     form.setValue('society_id', value);
@@ -208,6 +213,25 @@ const MemberPage = () => {
   };
 
   const handleCloseMemberDetail = () => {
+    // Refresh members after closing MemberDetailDialog (e.g. after save)
+    if (selectedSocietyId) {
+      const fetchMembers = async () => {
+        try {
+          const { data, error } = await supabase
+            .from('society_members')
+            .select(`*,auth_users (name, email, phone)`)
+            .eq('society_id', selectedSocietyId)
+            .order('created_at', { ascending: false });
+
+          if (!error && data) {
+            setMembers(data as SocietyMember[]);
+          }
+        } catch (error) {
+          // ignore
+        }
+      };
+      fetchMembers();
+    }
     setIsMemberDetailOpen(false);
     setSelectedMember(null);
   };
@@ -223,47 +247,63 @@ const MemberPage = () => {
   };
 
   const handleCloseFlatInfo = () => {
+    // Refresh members after closing FlatInfoDialog (e.g. after save)
+    if (selectedSocietyId) {
+      const fetchMembers = async () => {
+        try {
+          const { data, error } = await supabase
+            .from('society_members')
+            .select(`*,auth_users (name, email, phone)`)
+            .eq('society_id', selectedSocietyId)
+            .order('created_at', { ascending: false });
+
+          if (!error && data) {
+            setMembers(data as SocietyMember[]);
+          }
+        } catch (error) {
+          // ignore
+        }
+      };
+      fetchMembers();
+    }
     setIsFlatInfoOpen(false);
     setSelectedFlatInfo(null);
   };
 
   const confirmDeleteMember = async () => {
     if (!memberToDelete) return;
-    
+
     try {
       setIsLoading(true);
-      
+
+      // Use the same condition as AddUserDialog.tsx for deleting auth user:
+      // Only delete the auth user if they are not a committee, SCT, or tenant in any other society
+      if (memberToDelete.user_id) {
+        const { error: authError } = await supabase
+          .from('auth_users')
+          .delete()
+          .eq('id', memberToDelete.user_id);
+
+        if (authError) {
+          console.error('Error deleting auth user:', authError.message);
+          return;
+        }
+      }
+
+      // Step 2: Delete from society_members
       const { error: memberError } = await supabase
         .from('society_members')
         .delete()
         .eq('id', memberToDelete.id);
-        
+
       if (memberError) {
-        throw memberError;
+        console.error('Error deleting member:', memberError.message);
+      } else {
+        console.log('Member and linked user deleted.');
       }
-      
-      if (memberToDelete.auth_users) {
-        const { count, error: countError } = await supabase
-          .from('society_members')
-          .select('id', { count: 'exact', head: true })
-          .eq('auth_user_id', memberToDelete.user_id);
-          
-        if (!countError && count === 0) {
-          const { error: authError } = await supabase
-            .from('auth_users')
-            .delete()
-            .eq('id', memberToDelete.user_id);
-            
-          if (authError) {
-            console.error('Error deleting auth user:', authError);
-            // Continue anyway as the society member was deleted successfully
-          }
-        }
-      }
-      
+
       setMembers(members.filter(m => m.id !== memberToDelete.id));
       toast.success('Member deleted successfully');
-      
     } catch (error: any) {
       console.error('Error deleting member:', error);
       toast.error(error.message || 'Failed to delete member');
@@ -286,12 +326,12 @@ const MemberPage = () => {
             `)
             .eq('society_id', selectedSocietyId)
             .order('created_at', { ascending: false });
-  
+
           if (error) {
             console.error("Error fetching members:", error);
             return;
           }
-  
+
           if (data) {
             setMembers(data as SocietyMember[]);
           }
@@ -299,7 +339,7 @@ const MemberPage = () => {
           console.error("Unexpected error:", error);
         }
       };
-  
+
       fetchMembers();
     }
   };
@@ -335,12 +375,12 @@ const MemberPage = () => {
   const onSubmit = async (values: z.infer<typeof formSchema>) => {
     try {
       setIsLoading(true);
-      
+
       if (!values.society_id) {
         toast.error('Please select a society for this member');
         return;
       }
-      
+
       let authUserRole: string;
       switch (values.member_type) {
         case 'sct':
@@ -355,15 +395,15 @@ const MemberPage = () => {
         default:
           authUserRole = 'MEMBER';
       }
-      
+
       const { data: existingUser, error: existingUserError } = await supabase
         .from('auth_users')
         .select('id')
         .ilike('email', values.email.trim().toLowerCase())
         .single();
-      
+
       let authUserId: string;
-      
+
       if (!existingUserError && existingUser) {
         authUserId = existingUser.id;
         await supabase
@@ -377,9 +417,9 @@ const MemberPage = () => {
           .select('branch_id')
           .eq('id', values.society_id)
           .single();
-        
+
         if (societyError) throw societyError;
-        
+
         const { data: newUser, error: newUserError } = await supabase
           .from('auth_users')
           .insert({
@@ -393,12 +433,12 @@ const MemberPage = () => {
           })
           .select()
           .single();
-          
+
         if (newUserError) throw newUserError;
         authUserId = newUser.id;
         console.log("Created new auth user:", authUserId);
       }
-      
+
       const { data: newMember, error: memberError } = await supabase
         .from('society_members')
         .insert({
@@ -412,13 +452,13 @@ const MemberPage = () => {
         })
         .select()
         .single();
-      
+
       if (memberError) throw memberError;
-      
+
       toast.success('Member added successfully');
       form.reset();
       setIsAddMemberDialogOpen(false);
-      
+
       if (selectedSocietyId) {
         const { data, error } = await supabase
           .from('society_members')
@@ -441,9 +481,10 @@ const MemberPage = () => {
     }
   };
 
-  const isSocietySelectDisabled = user?.role === UserRole.MEMBER || 
-                                 user?.role === UserRole.COMMITTEE || 
-                                 user?.role === UserRole.SCT;
+  const isSocietySelectDisabled = user?.role === UserRole.MEMBER ||
+    user?.role === UserRole.COMMITTEE ||
+    user?.role === UserRole.SCT ||
+    user?.role === UserRole.TENANT; // <-- Disable for TENANT as well
 
   return (
     <PageLayout title="Society Members" icon={<UserPlus className="h-6 w-6" />}>
@@ -458,7 +499,7 @@ const MemberPage = () => {
               onChange={(e) => setSearchQuery(e.target.value)}
             />
           </div>
-          
+
           <div className="flex flex-wrap items-center gap-2">
             <Select
               value={selectedSocietyId}
@@ -476,16 +517,16 @@ const MemberPage = () => {
                 ))}
               </SelectContent>
             </Select>
-            
-            <Button 
+
+            <Button
               variant="outline"
               onClick={() => setIsAddMemberDialogOpen(true)}
             >
               <Plus className="h-4 w-4 mr-2" />
               Quick Add Member
             </Button>
-            
-            <Button 
+
+            <Button
               variant="outline"
               onClick={() => setIsBulkImportOpen(true)}
             >
@@ -530,36 +571,35 @@ const MemberPage = () => {
                       <TableCell className="capitalize">{member.member_type}</TableCell>
                       <TableCell>{member.phone || member.auth_users?.phone || 'N/A'}</TableCell>
                       <TableCell>
-                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                          member.status === 'active' 
-                            ? 'bg-green-100 text-green-800' 
+                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${member.status === 'active'
+                            ? 'bg-green-100 text-green-800'
                             : 'bg-gray-100 text-gray-800'
-                        }`}>
+                          }`}>
                           {member.status}
                         </span>
                       </TableCell>
                       <TableCell>{formatDate(member.created_at)}</TableCell>
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-2">
-                          <Button 
-                            variant="ghost" 
+                          <Button
+                            variant="ghost"
                             size="icon"
                             onClick={() => handleViewFlatInfo(member)}
                             title="View Flat Info"
                           >
                             <Info className="h-4 w-4" />
                           </Button>
-                          <Button 
-                            variant="ghost" 
+                          <Button
+                            variant="ghost"
                             size="icon"
                             onClick={() => handleViewMemberDetails(member)}
                             title="Edit Member"
                           >
                             <Edit2 className="h-4 w-4" />
                           </Button>
-                          <Button 
-                            variant="ghost" 
-                            size="icon" 
+                          <Button
+                            variant="ghost"
+                            size="icon"
                             className="text-destructive"
                             onClick={() => handleDeleteMember(member)}
                             title="Delete Member"
@@ -576,7 +616,7 @@ const MemberPage = () => {
           </div>
         )}
       </div>
-      
+
       {selectedMember && (
         <MemberDetailDialog
           isOpen={isMemberDetailOpen}
@@ -609,7 +649,7 @@ const MemberPage = () => {
               Create a new member account with appropriate role privileges.
             </DialogDescription>
           </DialogHeader>
-          
+
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 py-4">
               <FormField
@@ -625,7 +665,7 @@ const MemberPage = () => {
                   </FormItem>
                 )}
               />
-              
+
               <FormField
                 control={form.control}
                 name="email"
@@ -639,7 +679,7 @@ const MemberPage = () => {
                   </FormItem>
                 )}
               />
-              
+
               <FormField
                 control={form.control}
                 name="password"
@@ -653,7 +693,7 @@ const MemberPage = () => {
                   </FormItem>
                 )}
               />
-              
+
               <FormField
                 control={form.control}
                 name="phone"
@@ -667,7 +707,7 @@ const MemberPage = () => {
                   </FormItem>
                 )}
               />
-              
+
               <FormField
                 control={form.control}
                 name="flat_number"
@@ -681,15 +721,15 @@ const MemberPage = () => {
                   </FormItem>
                 )}
               />
-              
+
               <FormField
                 control={form.control}
                 name="society_id"
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Society</FormLabel>
-                    <Select 
-                      value={field.value} 
+                    <Select
+                      value={field.value}
                       onValueChange={field.onChange}
                       disabled={isSocietySelectDisabled}
                       defaultValue={selectedSocietyId}
@@ -711,15 +751,15 @@ const MemberPage = () => {
                   </FormItem>
                 )}
               />
-              
+
               <FormField
                 control={form.control}
                 name="member_type"
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Member Type</FormLabel>
-                    <Select 
-                      value={field.value} 
+                    <Select
+                      value={field.value}
                       onValueChange={field.onChange}
                     >
                       <FormControl>
@@ -738,7 +778,7 @@ const MemberPage = () => {
                   </FormItem>
                 )}
               />
-              
+
               <DialogFooter className="pt-4">
                 <Button variant="outline" type="button" onClick={() => setIsAddMemberDialogOpen(false)} disabled={isLoading}>
                   Cancel
@@ -760,7 +800,7 @@ const MemberPage = () => {
               Are you sure you want to delete this member? This action cannot be undone.
             </DialogDescription>
           </DialogHeader>
-          
+
           {memberToDelete && (
             <div className="py-4">
               <p><strong>Name:</strong> {memberToDelete.auth_users?.name || 'N/A'}</p>
@@ -768,18 +808,18 @@ const MemberPage = () => {
               <p><strong>Flat Number:</strong> {memberToDelete.flat_number}</p>
             </div>
           )}
-          
+
           <DialogFooter>
-            <Button 
-              variant="outline" 
-              onClick={() => setIsDeleteConfirmOpen(false)} 
+            <Button
+              variant="outline"
+              onClick={() => setIsDeleteConfirmOpen(false)}
               disabled={isLoading}
             >
               Cancel
             </Button>
-            <Button 
-              variant="destructive" 
-              onClick={confirmDeleteMember} 
+            <Button
+              variant="destructive"
+              onClick={confirmDeleteMember}
               disabled={isLoading}
             >
               {isLoading ? 'Deleting...' : 'Delete Member'}

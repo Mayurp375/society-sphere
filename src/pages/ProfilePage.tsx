@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { UserCircle, Lock } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -68,6 +67,9 @@ const ProfilePage = () => {
       loadProfileData();
     }
   }, [user]);
+
+  // Allow TENANT to have same permissions as MEMBER for profile display
+  // (If you have any role checks elsewhere, add TENANT as you do for MEMBER)
 
   const loadProfileData = async () => {
     setIsLoading(true);

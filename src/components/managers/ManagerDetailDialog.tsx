@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
@@ -16,7 +15,6 @@ import {
   User, 
   Calendar, 
   Clock, 
-  FileText, 
   Home,
   Check,
   X
@@ -29,20 +27,25 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { Switch } from '@/components/ui/switch';
 
 interface ManagerDetailDialogProps {
   isOpen: boolean;
   onClose: () => void;
   manager: any | null;
+  onStatusChange?: () => void; // Added the missing prop
 }
 
-export function ManagerDetailDialog({ isOpen, onClose, manager }: ManagerDetailDialogProps) {
+export function ManagerDetailDialog({ isOpen, onClose, manager, onStatusChange }: ManagerDetailDialogProps) {
   const [activeSection, setActiveSection] = useState('details');
   const [managerSocieties, setManagerSocieties] = useState<any[]>([]);
   const [attendance, setAttendance] = useState<any[]>([]);
   const [timesheet, setTimesheet] = useState<any[]>([]);
   const [adminName, setAdminName] = useState<string>('');
   const [isLoading, setIsLoading] = useState(false);
+  const [activeStatus, setActiveStatus] = useState<boolean | null>(null);
+  const [toggleLoading, setToggleLoading] = useState(false);
+  const [refreshTable, setRefreshTable] = useState(0);
 
   useEffect(() => {
     if (isOpen && manager) {
@@ -52,6 +55,22 @@ export function ManagerDetailDialog({ isOpen, onClose, manager }: ManagerDetailD
       fetchAdminName();
     }
   }, [isOpen, manager]);
+
+  useEffect(() => {
+    if (manager) {
+      setActiveStatus(manager.active);
+    }
+  }, [manager]);
+
+  useEffect(() => {
+    // Whenever refreshTable changes, refetch manager societies, attendance, timesheet, admin name
+    if (isOpen && manager) {
+      fetchManagerSocieties();
+      fetchAttendance();
+      fetchTimesheet();
+      fetchAdminName();
+    }
+  }, [isOpen, manager, refreshTable]);
 
   const fetchManagerSocieties = async () => {
     if (!manager) return;
@@ -165,6 +184,26 @@ export function ManagerDetailDialog({ isOpen, onClose, manager }: ManagerDetailD
     toast.error('Timesheet entry rejected');
   };
 
+  const handleToggleActive = async () => {
+    if (!manager) return;
+    setToggleLoading(true);
+    try {
+      const { error } = await supabase
+        .from('auth_users')
+        .update({ active: !activeStatus })
+        .eq('id', manager.id);
+      if (error) throw error;
+      setActiveStatus((prev) => !prev);
+      setRefreshTable((prev) => prev + 1); // trigger refresh
+      toast.success(`Manager ${!activeStatus ? 'activated' : 'deactivated'}`);
+    } catch (error) {
+      toast.error('Failed to update manager status');
+      console.error(error);
+    } finally {
+      setToggleLoading(false);
+    }
+  };
+
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleDateString();
   };
@@ -211,13 +250,17 @@ export function ManagerDetailDialog({ isOpen, onClose, manager }: ManagerDetailD
 
           {activeSection === 'details' && manager && (
             <div className="space-y-4">
-              <div className="mb-2">
-                <Badge 
-                  variant={manager.active ? 'default' : 'outline'}
-                  className={manager.active ? 'bg-green-500 text-white hover:bg-green-600' : ''}
-                >
-                  {manager.active ? 'Active' : 'Inactive'}
-                </Badge>
+              <div className="mb-2 flex items-center gap-4">
+                <div className="flex items-center gap-2">
+                  <Switch
+                    checked={!!activeStatus}
+                    onCheckedChange={handleToggleActive}
+                    disabled={toggleLoading}
+                  />
+                  <span className="text-xs text-muted-foreground">
+                    {toggleLoading ? 'Updating...' : activeStatus ? 'Active' : 'Deactived'}
+                  </span>
+                </div>
               </div>
               
               <Table>

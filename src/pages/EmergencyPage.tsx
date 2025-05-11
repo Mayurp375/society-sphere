@@ -97,7 +97,7 @@ const EmergencyPage = () => {
   const [selectedContact, setSelectedContact] = useState<EmergencyContact | null>(null);
 
   const isAdmin = user?.role === UserRole.ADMIN;
-  const isMemberOrCommittee = [UserRole.MEMBER, UserRole.COMMITTEE].includes(user?.role as UserRole);
+  const isMemberOrCommittee = [UserRole.MEMBER, UserRole.COMMITTEE, UserRole.TENANT].includes(user?.role as UserRole);
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
