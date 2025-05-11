@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Wrench, Calendar, Building2, Plus } from 'lucide-react';
+import { Wrench, Calendar, Building2, Plus, Trash2 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import PageLayout from '@/components/layout/PageLayout';
 import AMCDialog from '@/components/maintenance/AMCDialog';
@@ -36,6 +36,7 @@ const MaintenancePage = () => {
   const [isAMCDialogOpen, setIsAMCDialogOpen] = useState(false);
   const [isBillDialogOpen, setIsBillDialogOpen] = useState(false);
   const [isFlatBillDialogOpen, setIsFlatBillDialogOpen] = useState(false);
+  const [refreshBills, setRefreshBills] = useState(0);
   
   useEffect(() => {
     const fetchSocieties = async () => {
@@ -161,7 +162,19 @@ const MaintenancePage = () => {
   };
 
   const handleMaintenanceBillSuccess = () => {
-    // Trigger refetching after bill creation
+    setRefreshBills((prev) => prev + 1);
+  };
+
+  const handleDeleteBill = async (billId: string) => {
+    if (!billId) return;
+    const confirmed = window.confirm('Are you sure you want to delete this bill?');
+    if (!confirmed) return;
+    try {
+      await supabase.from('maintenance_bills').delete().eq('id', billId);
+    } catch (error) {
+      alert('Failed to delete bill.');
+      console.error(error);
+    }
   };
   
   const isSocietySelectionDisabled = user?.role === UserRole.MEMBER || 
@@ -249,6 +262,8 @@ const MaintenancePage = () => {
             <MaintenanceBillsTable 
               societyId={selectedSocietyId} 
               onRefresh={handleMaintenanceBillSuccess}
+              onDelete={handleDeleteBill}
+              key={refreshBills} // force remount/refetch on refresh
             />
           </TabsContent>
           
@@ -291,6 +306,8 @@ const MaintenancePage = () => {
               societyId={selectedSocietyId}
               flatNumber={selectedFlatNumber}
               onRefresh={handleMaintenanceBillSuccess}
+              onDelete={handleDeleteBill}
+              key={selectedFlatNumber + refreshBills} // force remount/refetch on refresh
             />
           </TabsContent>
           

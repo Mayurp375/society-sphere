@@ -105,7 +105,7 @@ export default function MaintenanceBillDialog({
         description: 'Bill has been created successfully',
       });
 
-      onSuccess?.();
+      onSuccess?.(); // <-- This triggers parent refresh
       onOpenChange(false);
       form.reset();
       setSelectedCategory('');

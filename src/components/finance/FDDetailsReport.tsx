@@ -7,6 +7,7 @@ import { toast } from '@/hooks/use-toast';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/contexts/AuthContext';
 import { calculateDaysLeft } from "@/lib/utils";
+import { supabase } from '@/integrations/supabase/client';
 
 interface FDDetailsReportProps {
   societyId: string;
@@ -62,6 +63,7 @@ const FDDetailsReport = ({ societyId, startDate, endDate, refreshKey = 0 }: FDDe
   });
   const [editLoading, setEditLoading] = useState(false);
   const [refreshFd, setRefreshFd] = useState(0);
+  const [societyInfo, setSocietyInfo] = useState<{ name: string; address: string } | null>(null);
 
   // Use React Query for fetching FD details
   const {
@@ -106,23 +108,93 @@ const FDDetailsReport = ({ societyId, startDate, endDate, refreshKey = 0 }: FDDe
     }
   }, [error]);
 
-  // Prepare data for CSV export
-  const prepareExportData = (): ExportDataFormat[] => {
-    const today = new Date().toLocaleDateString();
+  // Fetch society info for CSV header
+  useEffect(() => {
+    const fetchSocietyInfo = async () => {
+      if (!societyId) {
+        setSocietyInfo(null);
+        return;
+      }
+      const { data, error } = await supabase
+        .from('societies')
+        .select('name, address')
+        .eq('id', societyId)
+        .single();
+      if (!error && data) {
+        setSocietyInfo({ name: data.name || '', address: data.address || '' });
+      } else {
+        setSocietyInfo(null);
+      }
+    };
+    fetchSocietyInfo();
+  }, [societyId]);
 
-    return fdDetails.map(fd => ({
-      'Sr. No.': fd.id,
-      'BANK NAME': fd.bank_name,
-      'FD / RECEIPT NO.': String(fd.reference_number),
-      'AMOUNT': fd.amount,
-      'Source of Funds': fd.source_of_funds,
-      'FD DATE': fd.fd_date,
-      'FD MATURITY DATE': fd.maturity_date,
-      'INTEREST RATE': fd.interest_rate,
-      'Todays date': today,
-      'No of days left for maturity': calculateDaysLeft(fd.maturity_date),
-      'COMMENT IF ANY': String(fd.comments || '')
-    }));
+  // Helper to get month name from startDate
+  function getMonthName(dateStr?: string) {
+    if (!dateStr) return '';
+    const date = new Date(dateStr);
+    return date.toLocaleString('default', { month: 'long', year: 'numeric' });
+  }
+
+  // Helper to format date as DD-MMM-YYYY
+  function formatDate(dateStr: string) {
+    try {
+      const date = new Date(dateStr);
+      return date.toLocaleDateString();
+    } catch {
+      return dateStr;
+    }
+  }
+
+  // Prepare data for CSV export with custom header
+  const prepareExportData = () => {
+    // Header rows
+    const rows: any[] = [];
+    // Title row (A1)
+    rows.push([
+      'FD Details Report', '', '', '', '', '', '', '', '', ''
+    ]);
+    // Society name (A2)
+    rows.push([
+      societyInfo?.name || '', '', '', '', '', '', 'Month:', getMonthName(startDate), '', ''
+    ]);
+    // Address (A3)
+    rows.push([
+      societyInfo?.address || '', '', '', '', '', '', 'Exported Date:', formatDate(new Date().toLocaleDateString()), '', ''
+    ]);
+    // Empty row
+    rows.push(['', '', '', '', '', '', '', '', '', '']);
+    // Column headers
+    rows.push([
+      'Sr. No.',
+      'BANK NAME',
+      'FD / RECEIPT NO.',
+      'AMOUNT',
+      'Source of Funds',
+      'FD DATE',
+      'FD MATURITY DATE',
+      'INTEREST RATE',
+      'Todays date',
+      'No of days left for maturity',
+      'COMMENT IF ANY'
+    ]);
+    // Data rows
+    fdDetails.forEach((fd, idx) => {
+      rows.push([
+        idx + 1,
+        fd.bank_name,
+        fd.reference_number,
+        fd.amount,
+        fd.source_of_funds,
+        fd.fd_date,
+        fd.maturity_date,
+        fd.interest_rate,
+        formatDate(new Date().toLocaleDateString()),
+        calculateDaysLeft(fd.maturity_date),
+        fd.comments || ''
+      ]);
+    });
+    return rows;
   };
 
   const totalFDAmount = fdDetails.reduce((sum, fd) => sum + fd.amount, 0);
@@ -171,11 +243,6 @@ const FDDetailsReport = ({ societyId, startDate, endDate, refreshKey = 0 }: FDDe
     }
   };
 
-  const handleEditCancel = () => {
-    setEditModalOpen(false);
-    setEditFD(null);
-  };
-
   const handleDelete = async () => {
     if (!editFD) return;
     const confirmed = window.confirm('Are you sure you want to delete this FD?');
@@ -184,6 +251,7 @@ const FDDetailsReport = ({ societyId, startDate, endDate, refreshKey = 0 }: FDDe
       await financeService.deleteFD(editFD);
       setEditModalOpen(false);
       setEditFD(null);
+      setRefreshFd((prev) => prev + 1); // Trigger refetch to refresh total
       toast({ title: "FD deleted successfully" });
     } catch (error) {
       toast({
@@ -192,6 +260,11 @@ const FDDetailsReport = ({ societyId, startDate, endDate, refreshKey = 0 }: FDDe
       });
       console.error(error);
     }
+  };
+
+  const handleEditCancel = () => {
+    setEditModalOpen(false);
+    setEditFD(null);
   };
 
   return (
@@ -203,7 +276,7 @@ const FDDetailsReport = ({ societyId, startDate, endDate, refreshKey = 0 }: FDDe
           </span></h3>
         </div>
         <CsvExporter
-          data={fdDetails}
+          data={prepareExportData()}
           filename="fd_details_report"
           buttonText="Export Report"
           onBeforeExport={prepareExportData}

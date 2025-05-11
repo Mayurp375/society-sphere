@@ -11,6 +11,7 @@ import {
 import { IndianRupee, FileText, Pencil, Trash2 } from 'lucide-react';
 import CsvExporter from '@/components/data/CsvExporter';
 import { format } from 'date-fns';
+import { formatDate } from '@/lib/utils';
 
 interface SocietyExpenseProps {
   societyId: string;
@@ -214,14 +215,21 @@ const SocietyExpenseReport = ({ societyId, startDate, endDate, refreshKey = 0 }:
   };
 
   // Prepare data for CSV export with custom header
-  const prepareExportData = (): (string[] | ExportDataFormat)[] => {
-    // Header rows
-    const rows: (string[] | ExportDataFormat)[] = [];
-    rows.push(['Society Expense Report']);
-    if (societyInfo) {
-      rows.push([societyInfo.name]);
-      rows.push([societyInfo.address]);
-    }
+    const prepareExportData = () => {
+      // Header rows
+      const rows: any[] = [];
+      // Title row (A1)
+      rows.push([
+        'Society Expense Report', '', '', '', '', '', '', '', ''
+      ]);
+      // Society name (A2)
+      rows.push([
+        societyInfo?.name || '', '', '', '', 'Month:', getMonthName(startDate), ''
+      ]);
+      // Address (A3)
+      rows.push([
+        societyInfo?.address || '', '', '', '', 'Exported Date:', formatDate(new Date().toLocaleDateString()) , ''
+      ]);
     rows.push([]); // Empty row
     rows.push(['Date', 'Description', 'Category', 'Credit', 'Debit', 'Current Balance']);
     // Data rows
@@ -391,4 +399,14 @@ const SocietyExpenseReport = ({ societyId, startDate, endDate, refreshKey = 0 }:
   );
 };
 
+function getMonthName(startDate: string): string {
+  try {
+    const date = new Date(startDate);
+    return date.toLocaleString('default', { month: 'long' });
+  } catch {
+    return 'Invalid Date';
+  }
+}
+
 export default SocietyExpenseReport;
+

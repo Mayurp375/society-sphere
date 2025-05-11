@@ -1,4 +1,3 @@
-
 import { useState } from 'react';
 import { Edit, Trash2 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
@@ -13,6 +12,8 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { supabase } from '@/integrations/supabase/client';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
 
 interface MaintenanceBill {
   id: string;
@@ -32,14 +33,31 @@ interface MaintenanceBillsTableProps {
   societyId: string;
   flatNumber?: string;
   onRefresh?: () => void;
+  onDelete?: (billId: string) => Promise<void>;
 }
 
 export default function MaintenanceBillsTable({ 
   societyId, 
   flatNumber,
-  onRefresh 
+  onRefresh,
+  onDelete
 }: MaintenanceBillsTableProps) {
   const [searchQuery, setSearchQuery] = useState('');
+  const [localRefresh, setLocalRefresh] = useState(0);
+  const [editBillId, setEditBillId] = useState<string | null>(null);
+  const [editBill, setEditBill] = useState<MaintenanceBill | null>(null);
+  const [editFields, setEditFields] = useState<Omit<MaintenanceBill, 'id' | 'society_id'>>({
+    flat_number: '',
+    bill_number: '',
+    amount: 0,
+    bill_date: '',
+    due_date: '',
+    status: '',
+    description: '',
+    category: '',
+    particulars: '',
+  });
+  const [editLoading, setEditLoading] = useState(false);
 
   const getBills = async () => {
     let query = supabase
@@ -62,7 +80,7 @@ export default function MaintenanceBillsTable({
   };
 
   const { data: bills = [], refetch } = useQuery({
-    queryKey: ['maintenance-bills', societyId, flatNumber, searchQuery],
+    queryKey: ['maintenance-bills', societyId, flatNumber, searchQuery, localRefresh],
     queryFn: getBills,
     enabled: !!societyId,
   });
@@ -71,6 +89,66 @@ export default function MaintenanceBillsTable({
   const handleRefresh = () => {
     refetch();
     if (onRefresh) onRefresh();
+  };
+
+  // Handler for delete that refreshes after delete
+  const handleDelete = async (billId: string) => {
+    if (onDelete) {
+      await onDelete(billId);
+      setLocalRefresh((prev) => prev + 1); // trigger refetch
+    }
+  };
+
+  // Handler for edit save
+  const handleEditSave = async () => {
+    if (!editBill) return;
+    setEditLoading(true);
+    try {
+      const { error } = await supabase
+        .from('maintenance_bills')
+        .update({
+          flat_number: editFields.flat_number,
+          bill_number: editFields.bill_number,
+          amount: editFields.amount,
+          bill_date: editFields.bill_date,
+          due_date: editFields.due_date,
+          status: editFields.status,
+          description: editFields.description,
+          category: editFields.category,
+          particulars: editFields.particulars,
+        })
+        .eq('id', editBill.id);
+      if (error) throw error;
+      setEditBill(null);
+      setLocalRefresh((prev) => prev + 1);
+      if (onRefresh) onRefresh();
+    } catch (error) {
+      alert('Failed to update bill.');
+      console.error(error);
+    } finally {
+      setEditLoading(false);
+    }
+  };
+
+  // Handler for edit open
+  const handleEditOpen = (bill: MaintenanceBill) => {
+    setEditBill(bill);
+    setEditFields({
+      flat_number: bill.flat_number,
+      bill_number: bill.bill_number,
+      amount: bill.amount,
+      bill_date: bill.bill_date,
+      due_date: bill.due_date,
+      status: bill.status,
+      description: bill.description || '',
+      category: bill.category || '',
+      particulars: bill.particulars || '',
+    });
+  };
+
+  // Handler for edit cancel
+  const handleEditCancel = () => {
+    setEditBill(null);
   };
 
   return (
@@ -110,10 +188,14 @@ export default function MaintenanceBillsTable({
               <TableCell>{bill.status}</TableCell>
               <TableCell>{bill.description || '-'}</TableCell>
               <TableCell className="flex gap-2">
-                <Button variant="outline" size="icon">
+                <Button variant="outline" size="icon" onClick={() => handleEditOpen(bill)}>
                   <Edit className="h-4 w-4" />
                 </Button>
-                <Button variant="outline" size="icon">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  onClick={() => handleDelete(bill.id)}
+                >
                   <Trash2 className="h-4 w-4" />
                 </Button>
               </TableCell>
@@ -128,6 +210,101 @@ export default function MaintenanceBillsTable({
           )}
         </TableBody>
       </Table>
+
+      {/* Edit Bill Dialog */}
+      {editBill && (
+        <Dialog open={!!editBill} onOpenChange={val => !val && handleEditCancel()}>
+          <DialogContent className="sm:max-w-[500px]">
+            <DialogHeader>
+              <DialogTitle>Edit Maintenance Bill</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-3">
+              <div>
+                <label className="block text-sm font-medium mb-1">Bill Number</label>
+                <Input
+                  type="text"
+                  value={editFields.bill_number}
+                  onChange={e => setEditFields(f => ({ ...f, bill_number: e.target.value }))}
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium mb-1">Amount</label>
+                <Input
+                  type="number"
+                  value={editFields.amount}
+                  onChange={e => setEditFields(f => ({ ...f, amount: Number(e.target.value) }))}
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium mb-1">Bill Date</label>
+                <Input
+                  type="date"
+                  value={editFields.bill_date?.slice(0, 10)}
+                  onChange={e => setEditFields(f => ({ ...f, bill_date: e.target.value }))}
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium mb-1">Due Date</label>
+                <Input
+                  type="date"
+                  value={editFields.due_date?.slice(0, 10)}
+                  onChange={e => setEditFields(f => ({ ...f, due_date: e.target.value }))}
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium mb-1">Category</label>
+                <Input
+                  type="text"
+                  value={editFields.category}
+                  onChange={e => setEditFields(f => ({ ...f, category: e.target.value }))}
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium mb-1">Particulars</label>
+                <Input
+                  type="text"
+                  value={editFields.particulars}
+                  onChange={e => setEditFields(f => ({ ...f, particulars: e.target.value }))}
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium mb-1">Status</label>
+                <Input
+                  type="text"
+                  value={editFields.status}
+                  onChange={e => setEditFields(f => ({ ...f, status: e.target.value }))}
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium mb-1">Description</label>
+                <Input
+                  type="text"
+                  value={editFields.description}
+                  onChange={e => setEditFields(f => ({ ...f, description: e.target.value }))}
+                />
+              </div>
+              <div className="flex justify-end gap-2 mt-4">
+                <Button
+                  className="px-4 py-1 rounded bg-gray-200 hover:bg-gray-300"
+                  onClick={handleEditCancel}
+                  disabled={editLoading}
+                  type="button"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  className="px-4 py-1 rounded bg-blue-600 text-white hover:bg-blue-700"
+                  onClick={handleEditSave}
+                  disabled={editLoading}
+                  type="button"
+                >
+                  {editLoading ? 'Saving...' : 'Save'}
+                </Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
   );
 }
