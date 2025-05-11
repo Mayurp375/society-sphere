@@ -389,10 +389,6 @@ const ManagersPage = () => {
                                 <Trash className="mr-2 h-4 w-4" />
                                 Delete
                               </DropdownMenuItem>
-                              <DropdownMenuItem onClick={() => handleInfo(manager)}>
-                                <Info className="mr-2 h-4 w-4" />
-                                Info
-                              </DropdownMenuItem>
                             </DropdownMenuContent>
                           </DropdownMenu>
                         </td>
@@ -610,45 +606,6 @@ const ManagersPage = () => {
               </Button>
             </DialogFooter>
           </div>
-        </DialogContent>
-      </Dialog>
-
-      {/* Info Dialog for Manager Societies */}
-      <Dialog open={isInfoDialogOpen} onOpenChange={setIsInfoDialogOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Manager Societies</DialogTitle>
-            <DialogDescription>
-              Societies assigned to this manager.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="py-4">
-            {selectedManager && (
-              <div className="mb-4">
-                <p><strong>Name:</strong> {selectedManager.name}</p>
-                <p><strong>Email:</strong> {selectedManager.email}</p>
-              </div>
-            )}
-            {managerSocieties.length === 0 ? (
-              <div className="text-muted-foreground">No societies assigned.</div>
-            ) : (
-              <ul className="list-disc pl-5">
-                {managerSocieties.map((soc) => (
-                  <li key={soc.id}>
-                    <span className="font-medium">{soc.name}</span>
-                    {soc.address && (
-                      <span className="text-xs text-muted-foreground ml-2">{soc.address}</span>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setIsInfoDialogOpen(false)}>
-              Close
-            </Button>
-          </DialogFooter>
         </DialogContent>
       </Dialog>
     </PageLayout>
