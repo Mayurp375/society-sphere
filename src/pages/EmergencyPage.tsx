@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { PhoneCall, User as UserIcon, Phone, Plus, Trash, Edit, Search } from 'lucide-react';
+import { PhoneCall, Phone, Plus, Trash, Edit, Search } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/lib/types';
 import PageLayout from '@/components/layout/PageLayout';
@@ -55,6 +55,9 @@ interface EmergencyContact {
   contact_type: string | null;
   designation: string | null;
   address: string | null;
+  society?: {
+    name: string;
+  };
 }
 
 // Form schema for contact creation
@@ -64,7 +67,7 @@ const formSchema = z.object({
   type: z.string().min(1, { message: "Contact type is required" }),
   designation: z.string().optional(),
   address: z.string().optional(),
-  society_id: z.string().optional(),
+  society_id: z.string().min(1, { message: "Society is required" }), // Make society required
   is_emergency: z.boolean().default(true),
 });
 
@@ -129,7 +132,12 @@ const EmergencyPage = () => {
     try {
       setIsLoading(true);
 
-      let query = getEmergencyContactsTable().select('*');
+      let query = getEmergencyContactsTable().select(`
+        *,
+        society:society_name (
+          name
+        )
+      `);
 
       // Filter contacts based on user role and assigned society
       if (user?.role === UserRole.MANAGER && user.societyId) {
@@ -147,9 +155,16 @@ const EmergencyPage = () => {
 
       if (error) throw error;
 
-      console.log('Fetched contacts:', data);
-      setContacts(data || []);
-      setFilteredContacts(data || []);
+      // Fix: filter out invalid society results and map to correct type
+      const formattedContacts = (data || []).map((item: any) => ({
+        ...item,
+        society: item.society && typeof item.society === 'object' && 'name' in item.society
+          ? { name: item.society.name }
+          : undefined
+      }));
+
+      setContacts(formattedContacts);
+      setFilteredContacts(formattedContacts);
     } catch (error: any) {
       console.error('Error fetching contacts:', error);
       toast.error('Failed to fetch contacts');
@@ -165,6 +180,12 @@ const EmergencyPage = () => {
       // If admin has branchId, filter societies by branch
       if (isAdmin && user?.branchId) {
         query = query.eq('branch_id', user.branchId);
+      }
+
+      console.log('Fetching societies for user?.role:', user?.role);
+
+      if (user?.role === UserRole.MANAGER) {
+        query = query.eq('manager_id', user.id);
       }
       
       query = query.eq('status', 'active');
@@ -182,9 +203,9 @@ const EmergencyPage = () => {
 
   useEffect(() => {
     fetchContacts();
-    if (isAdmin) {
+    // if (isAdmin) {
       fetchSocieties();
-    }
+    // }
   }, [isAdmin, isMemberOrCommittee, user]);
 
   useEffect(() => {
@@ -216,7 +237,7 @@ const EmergencyPage = () => {
         contact_type: values.type,
         designation: values.designation || null,
         address: values.address || null,
-        society_name: values.society_id === 'all_societies' ? null : values.society_id || null,
+        society_name: values.society_id, // Use society_id directly
         emergency_contact: values.is_emergency,
       };
       
@@ -399,12 +420,12 @@ const EmergencyPage = () => {
                       </a>
                     </TableCell>
                     <TableCell>
-                      {contact.society_name ? (
+                      {contact.society?.name ? (
                         <a
                           href={`/societies/${contact.society_name}`}
                           className="text-sm text-primary hover:underline"
                         >
-                          {contact.society_name}
+                          {contact.society.name}
                         </a>
                       ) : (
                         <span className="text-sm text-muted-foreground">All Societies</span>
@@ -536,36 +557,33 @@ const EmergencyPage = () => {
                 )}
               />
               
-              {isAdmin && (
-                <FormField
-                  control={form.control}
-                  name="society_id"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Society (Optional)</FormLabel>
-                      <Select 
-                        value={field.value || ""}
-                        onValueChange={field.onChange}
-                      >
-                        <FormControl>
-                          <SelectTrigger>
-                            <SelectValue placeholder="Select a society (optional)" />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          <SelectItem value="all_societies">All Societies</SelectItem>
-                          {societies.map((society) => (
-                            <SelectItem key={society.id} value={society.id}>
-                              {society.name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              )}
+              <FormField
+                control={form.control}
+                name="society_id"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Society</FormLabel>
+                    <Select 
+                      onValueChange={field.onChange}
+                      value={field.value}
+                    >
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select a society" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {societies.map((society) => (
+                          <SelectItem key={society.id} value={society.id}>
+                            {society.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
               
               <FormField
                 control={form.control}

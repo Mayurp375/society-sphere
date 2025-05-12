@@ -26,6 +26,7 @@ import { toast } from 'sonner';
 import { z } from 'zod';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { UserRole } from '@/lib/types';
 
 const passwordSchema = z.object({
   currentPassword: z.string().min(1, "Current password is required"),
@@ -48,6 +49,7 @@ const ProfilePage = () => {
     flatNo: 'Loading...',
     flatOwnerName: 'Loading...',
     memberType: 'Loading...',
+    role: 'Loading...',
   });
   const [isLoading, setIsLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -67,9 +69,6 @@ const ProfilePage = () => {
       loadProfileData();
     }
   }, [user]);
-
-  // Allow TENANT to have same permissions as MEMBER for profile display
-  // (If you have any role checks elsewhere, add TENANT as you do for MEMBER)
 
   const loadProfileData = async () => {
     setIsLoading(true);
@@ -150,7 +149,13 @@ const ProfilePage = () => {
         flatNo: memberData?.flat_number || user.flatNumber || 'Not available',
         flatOwnerName: memberData?.flat_owner_name || 'Not available',
         memberType: memberData?.member_type || user.memberType || 'Not available',
+        role: userData?.role || user?.role || 'Not available',
       });
+
+      // Ensure the user role is always taken from userData if present
+      if (userData?.role && userData.role !== user.role) {
+        user.role = userData.role as UserRole;
+      }
     } catch (error) {
       console.error('Error loading profile data:', error);
       toast.error('Failed to load profile data');
@@ -207,7 +212,7 @@ const ProfilePage = () => {
                 <UserCircle className="h-16 w-16" />
               </div>
               <h3 className="font-medium text-lg">{profileData.name}</h3>
-              <p className="text-sm text-muted-foreground">{user?.role}</p>
+              <p className="text-sm text-muted-foreground">{profileData.role || user?.role}</p>
 
               {/* {(user?.societyId || user?.branchId) && (
                 <div className="mt-2 px-3 py-1 bg-primary/10 text-primary text-xs rounded-full">
@@ -311,7 +316,7 @@ const ProfilePage = () => {
                   </div>
                   <div>
                     <p className="text-sm text-muted-foreground">Role</p>
-                    <p>{user?.role || 'Not available'}</p>
+                    <p>{profileData.role || user?.role}</p>
                   </div>
                   {user?.branchId && (
                     <div>
