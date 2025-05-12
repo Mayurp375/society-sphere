@@ -276,8 +276,7 @@ const MemberPage = () => {
     try {
       setIsLoading(true);
 
-      // Use the same condition as AddUserDialog.tsx for deleting auth user:
-      // Only delete the auth user if they are not a committee, SCT, or tenant in any other society
+      // Delete from auth_users first if user_id exists
       if (memberToDelete.user_id) {
         const { error: authError } = await supabase
           .from('auth_users')
@@ -286,11 +285,11 @@ const MemberPage = () => {
 
         if (authError) {
           console.error('Error deleting auth user:', authError.message);
-          return;
+          // Optionally, you can return here if you want to stop on error
         }
       }
 
-      // Step 2: Delete from society_members
+      // Then delete from society_members
       const { error: memberError } = await supabase
         .from('society_members')
         .delete()

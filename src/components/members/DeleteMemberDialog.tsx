@@ -1,4 +1,3 @@
-
 import React, { useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -35,44 +34,29 @@ const DeleteMemberDialog: React.FC<DeleteMemberDialogProps> = ({
     
     try {
       setIsLoading(true);
-      
-      // Step 1: Delete the member from society_members table
+
+      // Step 1: Delete from auth_users if auth_user_id exists
+      if (member.auth_user_id) {
+        const { error: authError } = await supabase
+          .from('auth_users')
+          .delete()
+          .eq('id', member.auth_user_id);
+
+        if (authError) {
+          console.error('Error deleting user account:', authError);
+          toast.warning('Could not delete associated login account');
+        }
+      }
+
+      // Step 2: Delete the member from society_members table
       const { error: memberError } = await supabase
         .from('society_members')
         .delete()
         .eq('id', member.id);
-      
+
       if (memberError) throw memberError;
-      
-      // Step 2: If member has email, delete their user account as well
-      if (member.email) {
-        // Find the associated user account
-        const { data: userData, error: findError } = await supabase
-          .from('auth_users')
-          .select('id')
-          .eq('email', member.email)
-          .maybeSingle();
-        
-        if (findError) {
-          console.error('Error finding user account:', findError);
-        } else if (userData) {
-          // Delete the user account if found
-          const { error: deleteError } = await supabase
-            .from('auth_users')
-            .delete()
-            .eq('id', userData.id);
-          
-          if (deleteError) {
-            console.error('Error deleting user account:', deleteError);
-            toast.warning('Member deleted but could not delete associated login account');
-          } else {
-            toast.success('Member and associated login account deleted successfully');
-          }
-        }
-      } else {
-        toast.success('Member deleted successfully');
-      }
-      
+
+      toast.success('Member and associated login account deleted successfully');
       setIsOpen(false);
       onSuccess();
     } catch (error) {
