@@ -16,12 +16,15 @@ import SocietyLedgerReport from './SocietyLedgerReport';
 import FlatOwnerLedgerReport from './FlatOwnerLedgerReport';
 import VendorLedgerReport from './VendorLedgerReport';
 import { supabase } from '@/integrations/supabase/client';
+import { addDays, isAfter, getYear, getMonth } from 'date-fns';
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
 
 const LedgerReportSection = () => {
   const { user } = useAuth();
   const [reportType, setReportType] = useState<'society' | 'flatowner' | 'vendor'>('society');
-  const [date, setDate] = useState<DateRange | undefined>({
-    from: new Date(new Date().getFullYear(), 0, 1), // January 1st of current year
+  const [customRange, setCustomRange] = useState<{ from: Date | null; to: Date | null }>({
+    from: new Date(new Date().getFullYear(), 0, 1),
     to: new Date(),
   });
   const [selectedSocietyId, setSelectedSocietyId] = useState<string>('');
@@ -33,6 +36,11 @@ const LedgerReportSection = () => {
   const [refreshKey, setRefreshKey] = useState<number>(0);
   const [loading, setLoading] = useState<boolean>(false);
 
+  // Refs to child report components
+  const societyReportRef = React.useRef<any>(null);
+  const flatOwnerReportRef = React.useRef<any>(null);
+  const vendorReportRef = React.useRef<any>(null);
+
   // Fetch societies when component mounts
   React.useEffect(() => {
     const fetchSocieties = async () => {
@@ -43,7 +51,8 @@ const LedgerReportSection = () => {
           if (
             user.role === 'MEMBER' ||
             user.role === 'COMMITTEE' ||
-            user.role === 'SCT'
+            user.role === 'SCT' ||
+            user.role === 'TENANT'
           ) {
             if (user.societyId) {
               query = query.eq('id', user.societyId);
@@ -146,11 +155,20 @@ const LedgerReportSection = () => {
   }, [selectedSocietyId]);
 
   const handleGenerateReport = () => {
-    if (!selectedSocietyId || !date?.from || !date?.to) {
+    if (!selectedSocietyId || !customRange.from || !customRange.to) {
       toast({
         variant: "destructive",
         title: "Missing information",
         description: "Please select all required fields",
+      });
+      return;
+    }
+
+    if (isAfter(customRange.from, customRange.to)) {
+      toast({
+        variant: "destructive",
+        title: "Invalid date range",
+        description: "Start date cannot be after end date",
       });
       return;
     }
@@ -174,9 +192,86 @@ const LedgerReportSection = () => {
     }
 
     setLoading(true);
-    // Trigger refresh of reports by incrementing the key
     setRefreshKey(prev => prev + 1);
     setTimeout(() => setLoading(false), 500);
+  };
+
+  // Helper to get current report data and meta
+  const getReportDataAndMeta = async () => {
+    if (reportType === 'society' && societyReportRef.current?.getReportData) {
+      return societyReportRef.current.getReportData();
+    }
+    if (reportType === 'flatowner' && flatOwnerReportRef.current?.getReportData) {
+      return flatOwnerReportRef.current.getReportData();
+    }
+    if (reportType === 'vendor' && vendorReportRef.current?.getReportData) {
+      return vendorReportRef.current.getReportData();
+    }
+    return { data: [], meta: {} };
+  };
+
+  // Export PDF handler
+  const handleExportReport = async () => {
+    // Fetch meta info
+    let society = societies.find(s => s.id === selectedSocietyId);
+    let societyName = society?.name || '';
+    let societyAddress = society?.address || '';
+    let fromDate = customRange.from ? format(customRange.from, 'yyyy-MM-dd') : '';
+    let toDate = customRange.to ? format(customRange.to, 'yyyy-MM-dd') : '';
+    let reportDate = format(new Date(), 'yyyy-MM-dd HH:mm');
+    let reportTitle = '';
+    let extraInfo = '';
+
+    if (reportType === 'society') {
+      reportTitle = 'Society Ledger Report';
+      extraInfo = '';
+    } else if (reportType === 'flatowner') {
+      reportTitle = 'Flat Owner Ledger Report';
+      extraInfo = `Flat Number: ${selectedFlatNumber}`;
+    } else if (reportType === 'vendor') {
+      reportTitle = 'Vendor Ledger Report';
+      extraInfo = `Vendor: ${selectedVendorName}`;
+    }
+
+    // Get ledger data and columns from child
+    const { data, columns } = await getReportDataAndMeta();
+
+    // PDF generation
+    const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
+
+    let y = 40;
+    doc.setFontSize(16);
+    doc.text(reportTitle, 40, y);
+    y += 24;
+
+    doc.setFontSize(11);
+    doc.text(`Society Name: ${societyName}`, 40, y);
+    doc.text(`From: ${fromDate}`, 300, y);
+    doc.text(`To: ${toDate}`, 420, y);
+    y += 18;
+
+    if (extraInfo) {
+      doc.text(extraInfo, 40, y);
+      y += 18;
+    }
+
+    doc.text(`Society Address: ${societyAddress}`, 40, y);
+    y += 18;
+    doc.text(`Report Generated: ${reportDate}`, 40, y);
+    y += 18;
+
+    // Ledger Table
+    autoTable(doc, {
+      startY: y + 10,
+      head: [columns.map(col => col.header)],
+      body: data.map(row => columns.map(col => row[col.accessor])),
+      styles: { fontSize: 9 },
+      theme: 'grid',
+      margin: { left: 40, right: 40 },
+      headStyles: { fillColor: [41, 128, 185] },
+    });
+
+    doc.save(`${reportTitle.replace(/\s/g, '_')}_${fromDate}_to_${toDate}.pdf`);
   };
 
   return (
@@ -184,62 +279,84 @@ const LedgerReportSection = () => {
       <h3 className="font-medium mb-4">Ledger Reports</h3>
       
       <div className="space-y-4">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
+        {/* Row 1: Report Type, From, To */}
+        <div className="flex flex-col md:flex-row md:items-end md:space-x-4 space-y-4 md:space-y-0">
+          {/* Report Type */}
+          <div className="w-full md:w-1/2">
             <label className="text-sm font-medium mb-1 block">Report Type</label>
             <Tabs value={reportType} onValueChange={(value) => setReportType(value as any)}>
-              <TabsList className="grid grid-cols-3 mb-2">
+              <TabsList className="grid grid-cols-3">
                 <TabsTrigger value="society">Society</TabsTrigger>
                 <TabsTrigger value="flatowner">Flat Owner</TabsTrigger>
                 <TabsTrigger value="vendor">Vendor</TabsTrigger>
               </TabsList>
             </Tabs>
           </div>
-          
-          <div>
-            <label className="text-sm font-medium mb-1 block">Date Range</label>
-            <div className="flex flex-col space-y-2">
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button
-                    id="date"
-                    variant={"outline"}
-                    className={cn(
-                      "w-full justify-start text-left font-normal",
-                      !date && "text-muted-foreground"
-                    )}
-                  >
-                    <CalendarIcon className="mr-2 h-4 w-4" />
-                    {date?.from ? (
-                      date.to ? (
-                        <>
-                          {format(date.from, "LLL dd, y")} - {format(date.to, "LLL dd, y")}
-                        </>
-                      ) : (
-                        format(date.from, "LLL dd, y")
-                      )
-                    ) : (
-                      <span>Pick a date range</span>
-                    )}
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-0" align="start">
-                  <Calendar
-                    initialFocus
-                    mode="range"
-                    defaultMonth={date?.from}
-                    selected={date}
-                    onSelect={setDate}
-                    numberOfMonths={2}
-                  />
-                </PopoverContent>
-              </Popover>
-            </div>
+          {/* From */}
+          <div className="w-full md:w-1/4">
+            <label className="text-xs block mb-1">From</label>
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="outline"
+                  className={cn(
+                    "w-full justify-start text-left font-normal",
+                    !customRange.from && "text-muted-foreground"
+                  )}
+                >
+                  <CalendarIcon className="mr-2 h-4 w-4" />
+                  {customRange.from ? format(customRange.from, "LLL dd, y") : <span>Pick start date</span>}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-0" align="start">
+                <Calendar
+                  mode="single"
+                  selected={customRange.from ?? undefined}
+                  onSelect={(date) => {
+                    if (date && !isAfter(date, new Date())) setCustomRange(r => ({ ...r, from: date }));
+                  }}
+                  disabled={(date) => isAfter(date, new Date())}
+                  initialFocus
+                />
+              </PopoverContent>
+            </Popover>
           </div>
+          {/* To */}
+          <div className="w-full md:w-1/4">
+            <label className="text-xs block mb-1">To</label>
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="outline"
+                  className={cn(
+                    "w-full justify-start text-left font-normal",
+                    !customRange.to && "text-muted-foreground"
+                  )}
+                >
+                  <CalendarIcon className="mr-2 h-4 w-4" />
+                  {customRange.to ? format(customRange.to, "LLL dd, y") : <span>Pick end date</span>}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-0" align="start">
+                <Calendar
+                  mode="single"
+                  selected={customRange.to ?? undefined}
+                  onSelect={(date) => {
+                    if (date && !isAfter(date, new Date())) setCustomRange(r => ({ ...r, to: date }));
+                  }}
+                  disabled={(date) => isAfter(date, new Date())}
+                  initialFocus
+                />
+              </PopoverContent>
+            </Popover>
+          </div>
+          {/* Spacer for alignment */}
+          <div className="flex-1 hidden md:block" />
         </div>
-        
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
+        {/* Row 2: Society, Flat Number/Vendor, Export Report */}
+        <div className="flex flex-col md:flex-row md:items-end md:space-x-4 space-y-4 md:space-y-0">
+          {/* Society */}
+          <div className="w-full md:w-1/3">
             <label className="text-sm font-medium mb-1 block">Society</label>
             <Select value={selectedSocietyId} onValueChange={setSelectedSocietyId}>
               <SelectTrigger className="w-full">
@@ -252,9 +369,9 @@ const LedgerReportSection = () => {
               </SelectContent>
             </Select>
           </div>
-          
+          {/* Flat Number or Vendor */}
           {reportType === 'flatowner' && (
-            <div>
+            <div className="w-full md:w-1/3">
               <label className="text-sm font-medium mb-1 block">Flat Number</label>
               <Select value={selectedFlatNumber} onValueChange={setSelectedFlatNumber}>
                 <SelectTrigger className="w-full">
@@ -268,9 +385,8 @@ const LedgerReportSection = () => {
               </Select>
             </div>
           )}
-          
           {reportType === 'vendor' && (
-            <div>
+            <div className="w-full md:w-1/3">
               <label className="text-sm font-medium mb-1 block">Vendor</label>
               <Select value={selectedVendorName} onValueChange={setSelectedVendorName}>
                 <SelectTrigger className="w-full">
@@ -284,51 +400,52 @@ const LedgerReportSection = () => {
               </Select>
             </div>
           )}
-        </div>
-        
-        <div className="flex justify-end">
-          <Button 
-            onClick={handleGenerateReport} 
-            disabled={loading}
-            className="min-w-32"
-          >
-            {loading ? "Generating..." : "Generate Report"}
-          </Button>
+          {/* Export Report Button */}
+          <div className="w-full md:w-auto flex items-end">
+            <Button
+              onClick={handleExportReport}
+              disabled={loading || !selectedSocietyId || !customRange.from || !customRange.to || (reportType === 'flatowner' && !selectedFlatNumber) || (reportType === 'vendor' && !selectedVendorName)}
+              className="min-w-32"
+              variant="secondary"
+            >
+              Export Report
+            </Button>
+          </div>
         </div>
       </div>
-      
       <div className="mt-8">
         <Tabs value={reportType} onValueChange={(value) => setReportType(value as any)}>
           <TabsContent value="society" className="mt-0">
-            {selectedSocietyId && date?.from && date?.to && (
+            {selectedSocietyId && customRange.from && customRange.to && (
               <SocietyLedgerReport 
+                ref={societyReportRef}
                 societyId={selectedSocietyId} 
-                startDate={format(date.from, 'yyyy-MM-dd')} 
-                endDate={format(date.to, 'yyyy-MM-dd')}
+                startDate={format(customRange.from, 'yyyy-MMM-dd')} 
+                endDate={format(customRange.to, 'yyyy-MMM-dd')}
                 refreshKey={refreshKey}
               />
             )}
           </TabsContent>
-          
           <TabsContent value="flatowner" className="mt-0">
-            {selectedSocietyId && selectedFlatNumber && date?.from && date?.to && (
+            {selectedSocietyId && selectedFlatNumber && customRange.from && customRange.to && (
               <FlatOwnerLedgerReport 
+                ref={flatOwnerReportRef}
                 societyId={selectedSocietyId}
                 flatNumber={selectedFlatNumber}
-                startDate={format(date.from, 'yyyy-MM-dd')}
-                endDate={format(date.to, 'yyyy-MM-dd')}
+                startDate={format(customRange.from, 'yyyy-MMM-dd')}
+                endDate={format(customRange.to, 'yyyy-MMM-dd')}
                 refreshKey={refreshKey}
               />
             )}
           </TabsContent>
-          
           <TabsContent value="vendor" className="mt-0">
-            {selectedSocietyId && selectedVendorName && date?.from && date?.to && (
+            {selectedSocietyId && selectedVendorName && customRange.from && customRange.to && (
               <VendorLedgerReport
+                ref={vendorReportRef}
                 societyId={selectedSocietyId}
                 vendorName={selectedVendorName}
-                startDate={format(date.from, 'yyyy-MM-dd')}
-                endDate={format(date.to, 'yyyy-MM-dd')}
+                startDate={format(customRange.from, 'yyyy-MMM-dd')}
+                endDate={format(customRange.to, 'yyyy-MMM-dd')}
                 refreshKey={refreshKey}
               />
             )}
