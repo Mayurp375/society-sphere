@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react';
-import { Calendar, Plus, Clock, MapPin } from 'lucide-react';
+import { useState, useEffect, useRef } from 'react';
+import { Calendar, Plus, MapPin, Pencil, Trash2, Check, ChevronDown } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/lib/types';
 import PageLayout from '@/components/layout/PageLayout';
@@ -36,6 +36,9 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Calendar as CalendarIcon, Clock } from 'lucide-react';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Calendar as DatePicker } from '@/components/ui/calendar';
 
 const formSchema = z.object({
   title: z.string().min(2, { message: "Title must be at least 2 characters" }),
@@ -320,6 +323,21 @@ const EventsPage = () => {
     }
   }, [isAdminOrManagerOrSCT, user]);
 
+  // Helper for resetting form to blank values
+  const openCreateEventDialog = () => {
+    setEditingEvent(null);
+    form.reset({
+      title: '',
+      description: '',
+      society_id: user?.role === UserRole.SCT ? user.societyId : null,
+      location: '',
+      start_date: '',
+      end_date: '',
+      recipients: [],
+    });
+    setIsDialogOpen(true);
+  };
+
   return (
     <PageLayout title="Events" icon={<Calendar className="h-6 w-6" />}>
       <div className="space-y-6">
@@ -327,15 +345,13 @@ const EventsPage = () => {
           <p className="text-muted-foreground">
             View and manage events across all societies.
           </p>
-          
           {isAdminOrManagerOrSCT && (
-            <Button onClick={() => setIsDialogOpen(true)}>
+            <Button onClick={openCreateEventDialog}>
               <Plus className="h-4 w-4 mr-2" />
               Add Event
             </Button>
           )}
         </div>
-        
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="bg-card rounded-lg border p-6">
             <h3 className="font-medium mb-2">Total Events</h3>
@@ -392,17 +408,19 @@ const EventsPage = () => {
                             <div className="flex space-x-2">
                               <Button
                                 variant="outline"
-                                size="sm"
+                                size="icon"
                                 onClick={() => onEditEvent(event)}
+                                title="Edit"
                               >
-                                Edit
+                                <Pencil className="h-4 w-4" />
                               </Button>
                               <Button
                                 variant="destructive"
-                                size="sm"
+                                size="icon"
                                 onClick={() => onDeleteEvent(event.id)}
+                                title="Delete"
                               >
-                                Delete
+                                <Trash2 className="h-4 w-4" />
                               </Button>
                             </div>
                           </td>
@@ -462,17 +480,19 @@ const EventsPage = () => {
                             <div className="flex space-x-2">
                               <Button
                                 variant="outline"
-                                size="sm"
+                                size="icon"
                                 onClick={() => onEditEvent(event)}
+                                title="Edit"
                               >
-                                Edit
+                                <Pencil className="h-4 w-4" />
                               </Button>
                               <Button
                                 variant="destructive"
-                                size="sm"
+                                size="icon"
                                 onClick={() => onDeleteEvent(event.id)}
+                                title="Delete"
                               >
-                                Delete
+                                <Trash2 className="h-4 w-4" />
                               </Button>
                             </div>
                           </td>
@@ -566,31 +586,12 @@ const EventsPage = () => {
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Send To</FormLabel>
-                    <div className="space-y-2">
-                      {getRecipientOptions().map((option) => (
-                        <div key={option.value} className="flex items-center space-x-2">
-                          <Checkbox
-                            id={`recipient-${option.value}`}
-                            checked={field.value.includes(option.value)}
-                            onCheckedChange={(checked) => {
-                              if (checked) {
-                                field.onChange([...field.value, option.value]);
-                              } else {
-                                field.onChange(
-                                  field.value.filter((value) => value !== option.value)
-                                );
-                              }
-                            }}
-                          />
-                          <label
-                            htmlFor={`recipient-${option.value}`}
-                            className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-                          >
-                            {option.label}
-                          </label>
-                        </div>
-                      ))}
-                    </div>
+                    <MultiSelect
+                      options={getRecipientOptions()}
+                      value={field.value}
+                      onChange={field.onChange}
+                      placeholder="Select recipients"
+                    />
                     <FormMessage />
                   </FormItem>
                 )}
@@ -618,11 +619,10 @@ const EventsPage = () => {
                     <FormItem>
                       <FormLabel>Start Date & Time</FormLabel>
                       <FormControl>
-                        <Input
-                          {...field}
-                          type="datetime-local"
-                          value={field.value || ''} // Ensure value is always a string
-                          onChange={(e) => field.onChange(e.target.value)} // Update value on change
+                        <DateTimePicker
+                          value={field.value}
+                          onChange={field.onChange}
+                          placeholder="Select start date & time"
                         />
                       </FormControl>
                       <FormMessage />
@@ -637,11 +637,10 @@ const EventsPage = () => {
                     <FormItem>
                       <FormLabel>End Date & Time</FormLabel>
                       <FormControl>
-                        <Input
-                          {...field}
-                          type="datetime-local"
-                          value={field.value || ''} // Ensure value is always a string
-                          onChange={(e) => field.onChange(e.target.value)} // Update value on change
+                        <DateTimePicker
+                          value={field.value}
+                          onChange={field.onChange}
+                          placeholder="Select end date & time"
                         />
                       </FormControl>
                       <FormMessage />
@@ -665,5 +664,277 @@ const EventsPage = () => {
     </PageLayout>
   );
 };
+
+// DateTimePicker component: Date picker, then time picker
+function DateTimePicker({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder?: string }) {
+  const [open, setOpen] = useState(false);
+  const [step, setStep] = useState<'date' | 'time'>('date');
+  const [tempDate, setTempDate] = useState<Date | null>(value ? new Date(value) : null);
+
+  // Show formatted value or placeholder
+  const displayValue = value
+    ? new Date(value).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
+    : '';
+
+  // Disable past dates
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button
+          variant="outline"
+          className="w-full justify-start text-left font-normal"
+          type="button"
+        >
+          {displayValue || <span className="text-muted-foreground">{placeholder}</span>}
+          <CalendarIcon className="ml-2 h-4 w-4 opacity-50" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="w-auto p-0">
+        {step === 'date' ? (
+          <DatePicker
+            mode="single"
+            selected={tempDate}
+            onSelect={(date) => {
+              setTempDate(date);
+              if (date) setStep('time');
+            }}
+            initialFocus
+            disabled={(date) => date < today}
+          />
+        ) : (
+          <div className="p-4 flex flex-col items-center">
+            <div className="mb-2 flex items-center gap-2">
+              <Clock className="h-5 w-5" />
+              <span className="font-medium">Select Time</span>
+            </div>
+            <TimeSelector
+              date={tempDate}
+              onChange={(date) => {
+                setTempDate(date);
+                if (date) {
+                  onChange(date.toISOString());
+                  setOpen(false);
+                  setStep('date');
+                }
+              }}
+              onBack={() => setStep('date')}
+            />
+          </div>
+        )}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+// TimeSelector component for picking time with Hr, Min, AM/PM
+function TimeSelector({
+  date,
+  onChange,
+  onBack,
+}: {
+  date: Date | null;
+  onChange: (date: Date) => void;
+  onBack: () => void;
+}) {
+  // Default to 12:00 PM if no date
+  const initial = date
+    ? {
+        hour: date.getHours() % 12 === 0 ? 12 : date.getHours() % 12,
+        minute: date.getMinutes(),
+        ampm: date.getHours() < 12 ? 'AM' : 'PM',
+      }
+    : { hour: 12, minute: 0, ampm: 'PM' };
+
+  const [hour, setHour] = useState(initial.hour);
+  const [minute, setMinute] = useState(initial.minute);
+  const [ampm, setAmpm] = useState<'AM' | 'PM'>(initial.ampm as 'AM' | 'PM');
+
+  useEffect(() => {
+    if (date) {
+      setHour(date.getHours() % 12 === 0 ? 12 : date.getHours() % 12);
+      setMinute(date.getMinutes());
+      setAmpm(date.getHours() < 12 ? 'AM' : 'PM');
+    }
+  }, [date]);
+
+  const handleSet = () => {
+    if (!date) return;
+    let h = hour % 12;
+    if (ampm === 'PM') h += 12;
+    if (ampm === 'AM' && h === 12) h = 0;
+    const d = new Date(date);
+    d.setHours(h, minute, 0, 0);
+    onChange(d);
+  };
+
+  return (
+    <div className="flex flex-col items-center gap-2">
+      <div className="flex gap-2 items-center">
+        <select
+          value={hour}
+          onChange={e => setHour(Number(e.target.value))}
+          className="border rounded px-2 py-1"
+        >
+          {Array.from({ length: 12 }).map((_, i) => {
+            const val = i + 1;
+            return (
+              <option key={val} value={val}>
+                {val.toString().padStart(2, '0')}
+              </option>
+            );
+          })}
+        </select>
+        <span>:</span>
+        <select
+          value={minute}
+          onChange={e => setMinute(Number(e.target.value))}
+          className="border rounded px-2 py-1"
+        >
+          {Array.from({ length: 60 }).map((_, i) => (
+            <option key={i} value={i}>
+              {i.toString().padStart(2, '0')}
+            </option>
+          ))}
+        </select>
+        <select
+          value={ampm}
+          onChange={e => setAmpm(e.target.value as 'AM' | 'PM')}
+          className="border rounded px-2 py-1"
+        >
+          <option value="AM">AM</option>
+          <option value="PM">PM</option>
+        </select>
+      </div>
+      <div className="flex gap-2 mt-2">
+        <Button size="sm" variant="outline" type="button" onClick={onBack}>
+          Back
+        </Button>
+        <Button size="sm" type="button" onClick={handleSet}>
+          Set Time
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+// MultiSelect component for "Send To"
+function MultiSelect({
+  options,
+  value,
+  onChange,
+  placeholder,
+}: {
+  options: { value: string; label: string }[];
+  value: string[];
+  onChange: (v: string[]) => void;
+  placeholder?: string;
+}) {
+  const [open, setOpen] = useState(false);
+
+  // Track focus for dropdown closing
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+        setOpen(false);
+      }
+    }
+    if (open) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [open]);
+
+  const handleToggle = (val: string) => {
+    if (val === 'all') {
+      if (value.includes('all')) {
+        onChange([]);
+      } else {
+        onChange(['all']);
+      }
+    } else {
+      if (value.includes('all')) {
+        onChange([val]);
+      } else if (value.includes(val)) {
+        onChange(value.filter(v => v !== val));
+      } else {
+        onChange([...value, val]);
+      }
+    }
+  };
+
+  // If "all" is selected, only show it as selected
+  const selectedOptions = value.includes('all')
+    ? options.filter(opt => opt.value === 'all')
+    : options.filter(opt => value.includes(opt.value));
+
+  return (
+    <div className="relative" ref={containerRef}>
+      <div
+        className="flex flex-wrap items-center gap-1 border rounded px-2 py-1 min-h-[38px] cursor-pointer bg-background"
+        onClick={() => setOpen((o) => !o)}
+        tabIndex={0}
+        role="button"
+      >
+        {selectedOptions.length === 0 && (
+          <span className="text-muted-foreground">{placeholder}</span>
+        )}
+        {selectedOptions.length > 0 &&
+          selectedOptions.map(opt => (
+            <span
+              key={opt.value}
+              className="inline-flex items-center bg-primary/10 text-primary rounded px-2 py-0.5 text-xs mr-1"
+            >
+              {opt.label}
+              <button
+                type="button"
+                className="ml-1 text-primary hover:text-red-500"
+                onClick={e => {
+                  e.stopPropagation();
+                  handleToggle(opt.value);
+                }}
+                tabIndex={-1}
+              >
+                <span className="sr-only">Remove</span>
+                <Trash2 className="h-3 w-3" />
+              </button>
+            </span>
+          ))}
+        <ChevronDown className="ml-auto h-4 w-4 opacity-50" />
+      </div>
+      {open && (
+        <div className="absolute z-50 mt-1 bg-white border rounded shadow min-w-[200px]">
+          {options.map(opt => {
+            const checked = value.includes(opt.value);
+            const disabled = value.includes('all') && opt.value !== 'all';
+            return (
+              <label
+                key={opt.value}
+                className={`flex items-center px-3 py-2 cursor-pointer hover:bg-muted ${
+                  checked ? 'bg-primary/10' : ''
+                } ${disabled ? 'opacity-60 cursor-not-allowed' : ''}`}
+                style={{ userSelect: 'none' }}
+              >
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  disabled={disabled}
+                  onChange={() => handleToggle(opt.value)}
+                  className="mr-2"
+                  tabIndex={-1}
+                />
+                <span>{opt.label}</span>
+              </label>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default EventsPage;

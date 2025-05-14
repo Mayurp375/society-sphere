@@ -1,16 +1,13 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/lib/types';
-import { Home, User, Clock, Bell, CheckCircle, HelpCircle, AlertTriangle, CheckSquare, Calendar } from 'lucide-react';
+import { Home, CheckCircle } from 'lucide-react';
 import ExpiringAMCWidget from '@/components/dashboard/ExpiringAMCWidget';
 import PageLayout from '@/components/layout/PageLayout';
 import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar } from 'recharts';
-import { getTicketsByStatus, getTicketVolumeByDate, getTopTicketSolvers, getQAScores } from '@/lib/database-operations';
+import { getTicketVolumeByDate } from '@/lib/database-operations';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
 import { format } from 'date-fns';
 import { Button } from '@/components/ui/button';
@@ -155,7 +152,7 @@ const Dashboard = () => {
                 
                 if (managers && managers.length > 0) {
                   const solversPromises = managers.map(async (manager) => {
-                    const { data: resolvedTickets, error } = await supabase
+                    const { data: resolvedTickets } = await supabase
                       .from('tickets')
                       .select('id')
                       .eq('assigned_to', manager.id)

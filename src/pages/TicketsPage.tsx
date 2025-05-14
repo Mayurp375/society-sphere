@@ -54,6 +54,15 @@ import {
   DrawerFooter,
   DrawerClose,
 } from "@/components/ui/drawer";
+import {
+  Dialog as TicketDialog,
+  DialogContent as TicketDialogContent,
+  DialogHeader as TicketDialogHeader,
+  DialogTitle as TicketDialogTitle,
+  DialogDescription as TicketDialogDescription,
+  DialogFooter as TicketDialogFooter,
+  DialogClose as TicketDialogClose,
+} from "@/components/ui/dialog";
 
 // Define the base schema with fields common to all roles
 const baseFormSchema = {
@@ -90,6 +99,7 @@ const TicketsPage = () => {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [selectedTicket, setSelectedTicket] = useState<TicketType | null>(null);
   const [editingTicket, setEditingTicket] = useState<TicketType | null>(null);
+  const [isTicketDialogOpen, setIsTicketDialogOpen] = useState(false);
 
   const isAdmin = user?.role === UserRole.ADMIN || user?.role === UserRole.MANAGER;
   const isMember = user?.role === UserRole.SCT || user?.role === UserRole.COMMITTEE || user?.role === UserRole.MEMBER;
@@ -350,7 +360,7 @@ const TicketsPage = () => {
 
   const handleTicketClick = (ticket: TicketType) => {
     setSelectedTicket(ticket);
-    setIsDrawerOpen(true);
+    setIsTicketDialogOpen(true);
   };
 
   const formatDate = (dateString: string | null) => {
@@ -461,7 +471,8 @@ const TicketsPage = () => {
                     <th className="text-left py-2 font-medium">Priority</th>
                     <th className="text-left py-2 font-medium">Status</th>
                     {isAdmin && <th className="text-left py-2 font-medium">Society</th>}
-                    {canEditTickets && <th className="text-left py-2 font-medium"></th>}
+                    {/* Remove action column */}
+                    {/* {canEditTickets && <th className="text-left py-2 font-medium"></th>} */}
                   </tr>
                 </thead>
                 <tbody>
@@ -469,17 +480,30 @@ const TicketsPage = () => {
                     .filter(ticket => isOpenTicket(ticket.status))
                     .sort((a, b) => new Date(a.created_at || '').getTime() - new Date(b.created_at || '').getTime())
                     .map(ticket => (
-                      <tr key={ticket.id} className="border-b last:border-0 hover:bg-muted/50">
+                      <tr
+                        key={ticket.id}
+                        className="border-b last:border-0 hover:bg-muted/50 cursor-pointer"
+                        onClick={e => {
+                          // Prevent opening dialog if click is on a dropdown (Status or Priority)
+                          const tag = (e.target as HTMLElement).tagName;
+                          if (
+                            tag === 'SELECT' ||
+                            tag === 'OPTION' ||
+                            (e.target as HTMLElement).closest('[role="listbox"]') ||
+                            (e.target as HTMLElement).closest('[data-dropdown]') ||
+                            (e.target as HTMLElement).closest('.select-trigger') ||
+                            (e.target as HTMLElement).closest('.select-content')
+                          ) {
+                            return;
+                          }
+                          setSelectedTicket(ticket);
+                          setIsTicketDialogOpen(true);
+                        }}
+                      >
                         <td className="py-3">{ticket.id.substring(0, 8)}</td>
                         <td className="py-3">{formatDate(ticket.created_at)}</td>
                         <td className="py-3">
-                          <a
-                            href="#"
-                            onClick={(e) => { e.preventDefault(); handleTicketClick(ticket); }}
-                            className="hover:underline text-primary"
-                          >
-                            {ticket.title}
-                          </a>
+                          <span className="hover:underline text-primary">{ticket.title}</span>
                         </td>
                         <td className="py-3">{ticket.flat_no + ',' + ticket.wing_no + ',' + ticket.location_of_issue || 'Not specified'}</td>
                         <td className="py-3">
@@ -489,7 +513,7 @@ const TicketsPage = () => {
                             <div className="text-xs text-muted-foreground">{(ticket as any).creator?.phone || '-'}</div>
                           </div>
                         </td>
-                        <td className="py-3">
+                        <td className="py-3" onClick={e => e.stopPropagation()}>
                           {canEditTickets ? (
                             <Select
                               value={ticket.priority}
@@ -519,7 +543,7 @@ const TicketsPage = () => {
                             </span>
                           )}
                         </td>
-                        <td className="py-3">
+                        <td className="py-3" onClick={e => e.stopPropagation()}>
                           {canEditTickets ? (
                             <Select
                               value={ticket.status}
@@ -555,47 +579,7 @@ const TicketsPage = () => {
                             {(ticket as any).society?.name || 'General Ticket'}
                           </td>
                         )}
-                        {canEditTickets && (
-                          <td className="py-3">
-                            {/* Replace with 3-dot menu for actions */}
-                            <div className="relative">
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-8 w-8"
-                                onClick={(e) => {
-                                  e.preventDefault();
-                                  // Show a dropdown or menu here as per your UI library
-                                  // For now, just show Edit/Delete inline for demo
-                                  // You can replace this with a real dropdown menu
-                                  const menu = e.currentTarget.nextSibling as HTMLElement;
-                                  if (menu) menu.classList.toggle('hidden');
-                                }}
-                              >
-                                <span className="sr-only">Actions</span>
-                                <svg width="20" height="20" fill="currentColor" viewBox="0 0 20 20">
-                                  <circle cx="4" cy="10" r="2" />
-                                  <circle cx="10" cy="10" r="2" />
-                                  <circle cx="16" cy="10" r="2" />
-                                </svg>
-                              </Button>
-                              <div className="absolute right-0 mt-2 w-28 bg-white border rounded shadow-lg z-10 hidden">
-                                <button
-                                  className="block w-full text-left px-4 py-2 hover:bg-muted"
-                                  onClick={() => onEditTicket(ticket)}
-                                >
-                                  Edit
-                                </button>
-                                <button
-                                  className="block w-full text-left px-4 py-2 text-red-600 hover:bg-muted"
-                                  onClick={() => onDeleteTicket(ticket.id)}
-                                >
-                                  Delete
-                                </button>
-                              </div>
-                            </div>
-                          </td>
-                        )}
+                        {/* Remove action cell */}
                       </tr>
                     ))}
                 </tbody>
@@ -623,9 +607,9 @@ const TicketsPage = () => {
                     <th className="text-left py-2 font-medium">Location</th>
                     <th className="text-left py-2 font-medium">Priority</th>
                     <th className="text-left py-2 font-medium">Status</th>
-                    {/* Add new column for Creator Info */}
                     <th className="text-left py-2 font-medium">Creator</th>
-                    {canEditTickets && <th className="text-left py-2 font-medium">Actions</th>}
+                    {/* Remove action column */}
+                    {/* {canEditTickets && <th className="text-left py-2 font-medium">Actions</th>} */}
                   </tr>
                 </thead>
                 <tbody>
@@ -633,16 +617,28 @@ const TicketsPage = () => {
                     .filter(ticket => !isOpenTicket(ticket.status))
                     .sort((a, b) => new Date(b.created_at || '').getTime() - new Date(a.created_at || '').getTime())
                     .map(ticket => (
-                      <tr key={ticket.id} className="border-b last:border-0 hover:bg-muted/50">
+                      <tr
+                        key={ticket.id}
+                        className="border-b last:border-0 hover:bg-muted/50 cursor-pointer"
+                        onClick={e => {
+                          const tag = (e.target as HTMLElement).tagName;
+                          if (
+                            tag === 'SELECT' ||
+                            tag === 'OPTION' ||
+                            (e.target as HTMLElement).closest('[role="listbox"]') ||
+                            (e.target as HTMLElement).closest('[data-dropdown]') ||
+                            (e.target as HTMLElement).closest('.select-trigger') ||
+                            (e.target as HTMLElement).closest('.select-content')
+                          ) {
+                            return;
+                          }
+                          setSelectedTicket(ticket);
+                          setIsTicketDialogOpen(true);
+                        }}
+                      >
                         <td className="py-3">{ticket.id.substring(0, 8)}</td>
                         <td className="py-3">
-                          <a
-                            href="#"
-                            onClick={(e) => { e.preventDefault(); handleTicketClick(ticket); }}
-                            className="hover:underline text-primary"
-                          >
-                            {ticket.title}
-                          </a>
+                          <span className="hover:underline text-primary">{ticket.title}</span>
                         </td>
                         {isAdmin && (
                           <td className="py-3">
@@ -651,7 +647,7 @@ const TicketsPage = () => {
                         )}
                         <td className="py-3">{formatDate(ticket.created_at)}</td>
                         <td className="py-3">{ticket.location_of_issue || 'Not specified'}</td>
-                        <td className="py-3">
+                        <td className="py-3" onClick={e => e.stopPropagation()}>
                           {canEditTickets ? (
                             <Select
                               value={ticket.priority}
@@ -681,7 +677,7 @@ const TicketsPage = () => {
                             </span>
                           )}
                         </td>
-                        <td className="py-3">
+                        <td className="py-3" onClick={e => e.stopPropagation()}>
                           {canEditTickets ? (
                             <Select
                               value={ticket.status}
@@ -721,24 +717,8 @@ const TicketsPage = () => {
                           </div>
                         </td>
                         {canEditTickets && (
-                          <td className="py-3">
-                            <div className="flex space-x-2">
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => onEditTicket(ticket)}
-                              >
-                                Edit
-                              </Button>
-                              <Button
-                                variant="destructive"
-                                size="sm"
-                                onClick={() => onDeleteTicket(ticket.id)}
-                              >
-                                Delete
-                              </Button>
-                            </div>
-                          </td>
+                          // Remove 3-dot button cell
+                          null
                         )}
                       </tr>
                     ))}
@@ -948,151 +928,109 @@ const TicketsPage = () => {
         </DialogContent>
       </Dialog>
       
-      {/* Drawer for ticket details */}
-      <Drawer open={isDrawerOpen} onOpenChange={setIsDrawerOpen}>
-        <DrawerContent>
-          <div className="mx-auto w-full max-w-3xl">
-            <DrawerHeader>
-              <DrawerTitle className="text-xl font-semibold">{selectedTicket?.title}</DrawerTitle>
-              <DrawerDescription>
-                Ticket #{selectedTicket?.id?.substring(0, 8)}
-              </DrawerDescription>
-            </DrawerHeader>
-            
-            {selectedTicket && (
-              <div className="p-6">
-                <div className="flex justify-between items-center mb-4">
-                  <Badge className={getStatusColor(selectedTicket.status)}>
-                    {selectedTicket.status.charAt(0).toUpperCase() + selectedTicket.status.slice(1)}
-                  </Badge>
-                  <span className={`px-2 py-1 rounded-full text-sm ${getPriorityColor(selectedTicket.priority)}`}>
-                    {selectedTicket.priority}
-                  </span>
+      {/* Floating Dialog for ticket details */}
+      <TicketDialog open={isTicketDialogOpen} onOpenChange={setIsTicketDialogOpen}>
+        <TicketDialogContent className="sm:max-w-2xl">
+          <TicketDialogHeader>
+            <TicketDialogTitle className="text-xl font-semibold">{selectedTicket?.title}</TicketDialogTitle>
+            <TicketDialogDescription>
+              Ticket #{selectedTicket?.id?.substring(0, 8)}
+            </TicketDialogDescription>
+          </TicketDialogHeader>
+          {selectedTicket && (
+            <div className="p-2">
+              <div className="flex justify-between items-center mb-4">
+                <Badge className={getStatusColor(selectedTicket.status)}>
+                  {selectedTicket.status.charAt(0).toUpperCase() + selectedTicket.status.slice(1)}
+                </Badge>
+                <span className={`px-2 py-1 rounded-full text-sm ${getPriorityColor(selectedTicket.priority)}`}>
+                  {selectedTicket.priority}
+                </span>
+              </div>
+              <div className="space-y-6">
+                <div>
+                  <h3 className="text-sm font-medium text-muted-foreground">Description</h3>
+                  <p className="mt-1">{selectedTicket.description}</p>
                 </div>
-                
-                <div className="space-y-6">
+                <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <h3 className="text-sm font-medium text-muted-foreground">Description</h3>
-                    <p className="mt-1">{selectedTicket.description}</p>
+                    <h3 className="text-sm font-medium text-muted-foreground">Category</h3>
+                    <p className="mt-1 capitalize">
+                      {selectedTicket.category === 'pending' ? 'Pending Category' : selectedTicket.category}
+                    </p>
                   </div>
-                  
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <h3 className="text-sm font-medium text-muted-foreground">Category</h3>
-                      <p className="mt-1 capitalize">
-                        {selectedTicket.category === 'pending' ? 'Pending Category' : selectedTicket.category}
-                      </p>
-                    </div>
-                    <div>
-                      <h3 className="text-sm font-medium text-muted-foreground">Location</h3>
-                      <p className="mt-1">{selectedTicket.location_of_issue || 'Not specified'}</p>
-                    </div>
-                    
-                    {selectedTicket.wing_no && (
-                      <div>
-                        <h3 className="text-sm font-medium text-muted-foreground">Wing/Building</h3>
-                        <p className="mt-1">{selectedTicket.wing_no}</p>
-                      </div>
-                    )}
-                    
-                    {selectedTicket.flat_no && (
-                      <div>
-                        <h3 className="text-sm font-medium text-muted-foreground">Flat Number</h3>
-                        <p className="mt-1">{selectedTicket.flat_no}</p>
-                      </div>
-                    )}
-                    
-                    <div>
-                      <h3 className="text-sm font-medium text-muted-foreground">Created By</h3>
-                      <p className="mt-1">{(selectedTicket as any).creator?.name || 'Unknown'}</p>
-                    </div>
-                    
-                    <div>
-                      <h3 className="text-sm font-medium text-muted-foreground">Created On</h3>
-                      <p className="mt-1">{formatDate(selectedTicket.created_at)}</p>
-                    </div>
-                    
-                    <div>
-                      <h3 className="text-sm font-medium text-muted-foreground">Society</h3>
-                      <p className="mt-1">{(selectedTicket as any).society?.name || 'Not Specified'}</p>
-                    </div>
-                    
-                    <div>
-                      <h3 className="text-sm font-medium text-muted-foreground">Assigned To</h3>
-                      <p className="mt-1">{(selectedTicket as any).assignee?.name || 'Not Assigned'}</p>
-                    </div>
+                  <div>
+                    <h3 className="text-sm font-medium text-muted-foreground">Location</h3>
+                    <p className="mt-1">{selectedTicket.location_of_issue || 'Not specified'}</p>
                   </div>
-                  
-                  {isAdmin && (
-                    <div className="pt-4 border-t">
-                      <h3 className="text-sm font-medium mb-2">Manage Ticket</h3>
-                      <div className="flex flex-wrap gap-2">
-                        {selectedTicket.status === 'open' && (
-                          <Button size="sm" variant="outline">
-                            Mark In Progress
-                          </Button>
-                        )}
-                        
-                        {(selectedTicket.status === 'open' || selectedTicket.status === 'in-progress') && (
-                          <Button size="sm" variant="outline" className="text-green-600">
-                            Mark Resolved
-                          </Button>
-                        )}
-                        
-                        {selectedTicket.status === 'resolved' && (
-                          <Button size="sm" variant="outline" className="text-gray-600">
-                            Close Ticket
-                          </Button>
-                        )}
-                        
-                        <Button size="sm" variant="outline" className="text-blue-600">
-                          Assign
-                        </Button>
-                        
-                        {selectedTicket.category === 'pending' && (
-                          <Button size="sm" variant="outline" className="text-amber-600">
-                            Set Category
-                          </Button>
-                        )}
-                        
-                        <Button 
-                          size="sm" 
-                          variant="outline" 
-                          className="text-primary"
-                          onClick={() => {
-                            setIsDrawerOpen(false);
-                            onEditTicket(selectedTicket);
-                          }}
-                        >
-                          Edit
-                        </Button>
-                        
-                        <Button 
-                          size="sm" 
-                          variant="outline" 
-                          className="text-red-600"
-                          onClick={() => {
-                            setIsDrawerOpen(false);
-                            onDeleteTicket(selectedTicket.id);
-                          }}
-                        >
-                          Delete
-                        </Button>
-                      </div>
+                  {selectedTicket.wing_no && (
+                    <div>
+                      <h3 className="text-sm font-medium text-muted-foreground">Wing/Building</h3>
+                      <p className="mt-1">{selectedTicket.wing_no}</p>
                     </div>
                   )}
+                  {selectedTicket.flat_no && (
+                    <div>
+                      <h3 className="text-sm font-medium text-muted-foreground">Flat Number</h3>
+                      <p className="mt-1">{selectedTicket.flat_no}</p>
+                    </div>
+                  )}
+                  <div>
+                    <h3 className="text-sm font-medium text-muted-foreground">Created By</h3>
+                    <p className="mt-1">{(selectedTicket as any).creator?.name || 'Unknown'}</p>
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-medium text-muted-foreground">Created On</h3>
+                    <p className="mt-1">{formatDate(selectedTicket.created_at)}</p>
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-medium text-muted-foreground">Society</h3>
+                    <p className="mt-1">{(selectedTicket as any).society?.name || 'Not Specified'}</p>
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-medium text-muted-foreground">Assigned To</h3>
+                    <p className="mt-1">{(selectedTicket as any).assignee?.name || 'Not Assigned'}</p>
+                  </div>
                 </div>
+                {isAdmin && (
+                  <div className="pt-4 border-t">
+                    <h3 className="text-sm font-medium mb-2">Manage Ticket</h3>
+                    <div className="flex flex-wrap gap-2">
+                      <Button 
+                        size="sm" 
+                        variant="outline" 
+                        className="text-primary"
+                        onClick={() => {
+                          setIsTicketDialogOpen(false);
+                          onEditTicket(selectedTicket);
+                        }}
+                      >
+                        Edit
+                      </Button>
+                      <Button 
+                        size="sm" 
+                        variant="outline" 
+                        className="text-red-600"
+                        onClick={() => {
+                          setIsTicketDialogOpen(false);
+                          onDeleteTicket(selectedTicket.id);
+                        }}
+                      >
+                        Delete
+                      </Button>
+                    </div>
+                  </div>
+                )}
               </div>
-            )}
-            
-            <DrawerFooter>
-              <DrawerClose asChild>
-                <Button variant="outline">Close</Button>
-              </DrawerClose>
-            </DrawerFooter>
-          </div>
-        </DrawerContent>
-      </Drawer>
+            </div>
+          )}
+          <TicketDialogFooter>
+            <TicketDialogClose asChild>
+              <Button variant="outline">Close</Button>
+            </TicketDialogClose>
+          </TicketDialogFooter>
+        </TicketDialogContent>
+      </TicketDialog>
     </PageLayout>
   );
 };
