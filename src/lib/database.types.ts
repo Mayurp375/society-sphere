@@ -1,3 +1,4 @@
+
 export interface Society {
   id: string;
   name: string;
@@ -39,8 +40,9 @@ export interface SocietyMember {
   has_electricity_bill?: boolean | null;
   has_property_tax?: boolean | null;
   has_maintenance_receipt?: boolean | null;
-  maintenance_charge?: boolean| null;
-  parking_charges?: boolean | null;
+  maintenance_charge?: number | null; // Changed from boolean to number
+  parking_charges?: number | null;  // Changed from boolean to number
+  outstanding?: number | null;  // Changed from boolean to number
   name?: string;
   auth_user_id?: string | null;
   registration_number?: string | null;

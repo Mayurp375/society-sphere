@@ -341,9 +341,9 @@ export const importSocietyMembers = async (societyId: string, membersData: any[]
       stilt: member.stilt === 'true' || false,
       four_wheelers: parseInt(member.four_wheelers) || 0,
       two_wheelers: parseInt(member.two_wheelers) || 0,
-      maintenance_charge: parseFloat(member.maintenance_charge) || 0,
-      parking_charges: parseFloat(member.parking_charges) || 0,
-      outstanding: parseFloat(member.outstanding) || 0,
+      maintenance_charge: parseFloat(member.maintenance_charge) || 0, // Changed from boolean to number
+      parking_charges: parseFloat(member.parking_charges) || 0, // Changed from boolean to number
+      outstanding: parseFloat(member.outstanding) || 0, // Changed from boolean to number
       has_rent_agreement: member.has_rent_agreement === 'true' || false,
       has_police_verification: member.has_police_verification === 'true' || false,
       has_noc: member.has_noc === 'true' || false,
@@ -357,10 +357,10 @@ export const importSocietyMembers = async (societyId: string, membersData: any[]
       auth_user_id: null // This will be updated by a separate operation after import
     }));
     
-    // Import the data
+    // Import the data - using upsert instead of insert to handle existing records
     const { data, error } = await supabase
       .from('society_members')
-      .insert(formattedMembers);
+      .upsert(formattedMembers);
     
     if (error) throw error;
     
