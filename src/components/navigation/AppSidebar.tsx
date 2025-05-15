@@ -1,4 +1,3 @@
-
 import React from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { 
@@ -19,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/lib/types';
+import { useIsMobile } from '@/hooks/use-mobile';
 import {
   Sidebar,
   SidebarContent,
@@ -38,8 +38,7 @@ export const AppSidebar: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, logout } = useAuth();
-  const { setOpen, isMobile, state } = useSidebar();
-  const isCollapsed = state === 'collapsed';
+  const { setOpen, isMobile } = useSidebar();
 
   // Check if the current path matches the given path
   const isActive = (path: string) => {
@@ -220,20 +219,16 @@ export const AppSidebar: React.FC = () => {
   return (
     <Sidebar>
       <SidebarHeader className="text-center p-4">
-        <div className="font-bold text-lg">
-          {!isCollapsed ? 'SocietySphere' : 'SS'}
+        <div className="font-bold text-lg">SocietySphere</div>
+        <div className="text-xs text-muted-foreground">
+          {user ? `Logged in as ${user.name}` : 'Not logged in'}
         </div>
-        {!isCollapsed && (
-          <div className="text-xs text-muted-foreground">
-            {user ? `Logged in as ${user.name}` : 'Not logged in'}
-          </div>
-        )}
       </SidebarHeader>
 
       <SidebarContent>
         {/* Common navigation items */}
         <SidebarGroup>
-          <SidebarGroupLabel>{!isCollapsed && 'General'}</SidebarGroupLabel>
+          <SidebarGroupLabel>General</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
               {commonItems.map((item) => (
@@ -244,7 +239,7 @@ export const AppSidebar: React.FC = () => {
                     tooltip={item.title}
                   >
                     <item.icon />
-                    {!isCollapsed && <span>{item.title}</span>}
+                    <span>{item.title}</span>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               ))}
@@ -257,7 +252,7 @@ export const AppSidebar: React.FC = () => {
           <>
             <SidebarSeparator />
             <SidebarGroup>
-              <SidebarGroupLabel>{!isCollapsed && 'Super Admin'}</SidebarGroupLabel>
+              <SidebarGroupLabel>Super Admin</SidebarGroupLabel>
               <SidebarGroupContent>
                 <SidebarMenu>
                   {superAdminItems.map((item) => (
@@ -268,7 +263,7 @@ export const AppSidebar: React.FC = () => {
                         tooltip={item.title}
                       >
                         <item.icon />
-                        {!isCollapsed && <span>{item.title}</span>}
+                        <span>{item.title}</span>
                       </SidebarMenuButton>
                     </SidebarMenuItem>
                   ))}
@@ -283,7 +278,7 @@ export const AppSidebar: React.FC = () => {
           <>
             <SidebarSeparator />
             <SidebarGroup>
-              <SidebarGroupLabel>{!isCollapsed && 'Administration'}</SidebarGroupLabel>
+              <SidebarGroupLabel>Administration</SidebarGroupLabel>
               <SidebarGroupContent>
                 <SidebarMenu>
                   {adminItems.map((item) => (
@@ -294,7 +289,7 @@ export const AppSidebar: React.FC = () => {
                         tooltip={item.title}
                       >
                         <item.icon />
-                        {!isCollapsed && <span>{item.title}</span>}
+                        <span>{item.title}</span>
                       </SidebarMenuButton>
                     </SidebarMenuItem>
                   ))}
@@ -309,7 +304,7 @@ export const AppSidebar: React.FC = () => {
           <>
             <SidebarSeparator />
             <SidebarGroup>
-              <SidebarGroupLabel>{!isCollapsed && 'Role-specific'}</SidebarGroupLabel>
+              <SidebarGroupLabel>Role-specific</SidebarGroupLabel>
               <SidebarGroupContent>
                 <SidebarMenu>
                   {roleSpecificItems.map((item) => (
@@ -320,7 +315,7 @@ export const AppSidebar: React.FC = () => {
                         tooltip={item.title}
                       >
                         <item.icon />
-                        {!isCollapsed && <span>{item.title}</span>}
+                        <span>{item.title}</span>
                       </SidebarMenuButton>
                     </SidebarMenuItem>
                   ))}
@@ -334,15 +329,15 @@ export const AppSidebar: React.FC = () => {
       <SidebarFooter className="p-4">
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton onClick={() => handleNavigate('/help')} tooltip="Help & Support">
+            <SidebarMenuButton onClick={() => handleNavigate('/help')}>
               <HelpCircle />
-              {!isCollapsed && <span>Help & Support</span>}
+              <span>Help & Support</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>
-            <SidebarMenuButton onClick={handleLogout} tooltip="Logout">
+            <SidebarMenuButton onClick={handleLogout}>
               <LogOut />
-              {!isCollapsed && <span>Logout</span>}
+              <span>Logout</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
