@@ -151,7 +151,7 @@ const FlatInfoDialog: React.FC<FlatInfoDialogProps> = ({ isOpen, onClose, member
     try {
       setIsLoading(true);
 
-      const updateData = {
+      const updateData: Partial<Omit<SocietyMember, 'id' | 'created_at'>> = {
         flat_number: data.flat_number,
         wing_building_no: data.wing_building_no || null,
         phone: data.phone,
@@ -169,9 +169,9 @@ const FlatInfoDialog: React.FC<FlatInfoDialogProps> = ({ isOpen, onClose, member
         stilt: data.stilt,
         four_wheelers: data.four_wheelers,
         two_wheelers: data.two_wheelers,
-        maintenance_charge: data.maintenance_charge, // This is a number now
-        parking_charges: data.parking_charges, // This is a number now
-        outstanding: data.outstanding, // This is a number now
+        maintenance_charge: data.maintenance_charge,
+        parking_charges: data.parking_charges,
+        outstanding: data.outstanding,
         has_rent_agreement: data.has_rent_agreement,
         has_police_verification: data.has_police_verification,
         has_noc: data.has_noc,

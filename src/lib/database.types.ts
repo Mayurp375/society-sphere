@@ -39,12 +39,13 @@ export interface SocietyMember {
   has_electricity_bill?: boolean | null;
   has_property_tax?: boolean | null;
   has_maintenance_receipt?: boolean | null;
-  maintenance_charge?: number | null; // This should be number, not boolean
-  parking_charges?: number | null;  // This should be number, not boolean
-  outstanding?: number | null;  // This should be number, not boolean
+  maintenance_charge?: number | null;
+  parking_charges?: number | null;
+  outstanding?: number | null;
   name?: string;
   auth_user_id?: string | null;
   registration_number?: string | null;
+  updated_at?: string | null;
 }
 
 export interface Event {

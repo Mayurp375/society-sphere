@@ -322,19 +322,19 @@ export const deleteBranchWithValidation = async (branchId: number) => {
 export const importSocietyMembers = async (societyId: string, membersData: any[]) => {
   try {
     // Validate and format the data
-    const formattedMembers = membersData.map(member => ({
+    const formattedMembers: Omit<SocietyMember, 'id' | 'created_at'>[] = membersData.map(member => ({
       society_id: societyId,
       user_id: member.user_id || crypto.randomUUID(), // Generate a temporary user_id for each member
       flat_number: member.flat_number, // Required field
       phone: member.phone, // Required field
-      wing_building_no: member.wing_building_no || '',
-      email: member.email || '',
-      flat_owner_name: member.flat_owner_name || '',
-      tenant_name: member.tenant_name || '',
-      owner_contact: member.owner_contact || '',
-      tenant_contact: member.tenant_contact || '',
-      flat_type: member.flat_type || '',
-      flat_area_sqft: parseFloat(member.flat_area_sqft) || 0,
+      wing_building_no: member.wing_building_no || null,
+      email: member.email || null,
+      flat_owner_name: member.flat_owner_name || null,
+      tenant_name: member.tenant_name || null,
+      owner_contact: member.owner_contact || null,
+      tenant_contact: member.tenant_contact || null,
+      flat_type: member.flat_type || null,
+      flat_area_sqft: parseFloat(member.flat_area_sqft) || null,
       member_type: member.member_type || 'owner',
       has_share_certificate: member.has_share_certificate === 'true' || false,
       has_pet: member.has_pet === 'true' || false,
@@ -342,7 +342,7 @@ export const importSocietyMembers = async (societyId: string, membersData: any[]
       stilt: member.stilt === 'true' || false,
       four_wheelers: parseInt(member.four_wheelers) || 0,
       two_wheelers: parseInt(member.two_wheelers) || 0,
-      maintenance_charge: parseFloat(member.maintenance_charge) || 0, 
+      maintenance_charge: parseFloat(member.maintenance_charge) || 0,
       parking_charges: parseFloat(member.parking_charges) || 0,
       outstanding: parseFloat(member.outstanding) || 0,
       has_rent_agreement: member.has_rent_agreement === 'true' || false,
@@ -352,7 +352,7 @@ export const importSocietyMembers = async (societyId: string, membersData: any[]
       has_electricity_bill: member.has_electricity_bill === 'true' || false,
       has_property_tax: member.has_property_tax === 'true' || false,
       has_maintenance_receipt: member.has_maintenance_receipt === 'true' || false,
-      remarks: member.remarks || '',
+      remarks: member.remarks || null,
       status: member.status || 'active',
       // If this member has an email, try to link them to an existing auth_user
       auth_user_id: null // This will be updated by a separate operation after import
