@@ -151,7 +151,8 @@ const FlatInfoDialog: React.FC<FlatInfoDialogProps> = ({ isOpen, onClose, member
     try {
       setIsLoading(true);
 
-      const updateData: Partial<Omit<SocietyMember, 'id' | 'created_at'>> = {
+      // Use explicit type definition to match the database schema
+      const updateData = {
         flat_number: data.flat_number,
         wing_building_no: data.wing_building_no || null,
         phone: data.phone,

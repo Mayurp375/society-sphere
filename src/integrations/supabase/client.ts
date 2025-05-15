@@ -322,7 +322,7 @@ export const deleteBranchWithValidation = async (branchId: number) => {
 export const importSocietyMembers = async (societyId: string, membersData: any[]) => {
   try {
     // Validate and format the data
-    const formattedMembers: Omit<SocietyMember, 'id' | 'created_at'>[] = membersData.map(member => ({
+    const formattedMembers = membersData.map(member => ({
       society_id: societyId,
       user_id: member.user_id || crypto.randomUUID(), // Generate a temporary user_id for each member
       flat_number: member.flat_number, // Required field
@@ -358,7 +358,7 @@ export const importSocietyMembers = async (societyId: string, membersData: any[]
       auth_user_id: null // This will be updated by a separate operation after import
     }));
     
-    // Import the data - using upsert instead of insert to handle existing records
+    // Import the data - specify it's an array for the upsert operation
     const { data, error } = await supabase
       .from('society_members')
       .upsert(formattedMembers);

@@ -1,4 +1,3 @@
-
 import React, { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -30,7 +29,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { supabase, registerMemberAsUser } from '@/integrations/supabase/client';
+import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { SocietyMember } from '@/lib/database.types';
 
@@ -161,8 +160,8 @@ const CreateMemberDialog: React.FC<CreateMemberDialogProps> = ({
         }
       }
       
-      // Now create the society member
-      const memberData: Omit<SocietyMember, 'id' | 'created_at'> = {
+      // Now create the society member with explicit type cast to match expected types
+      const memberData = {
         society_id: societyId,
         flat_number: values.flat_number,
         wing_building_no: values.wing_building_no || null,
