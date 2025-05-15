@@ -342,9 +342,9 @@ export const importSocietyMembers = async (societyId: string, membersData: any[]
       stilt: member.stilt === 'true' || false,
       four_wheelers: parseInt(member.four_wheelers) || 0,
       two_wheelers: parseInt(member.two_wheelers) || 0,
-      maintenance_charge: parseFloat(member.maintenance_charge) || 0, // Changed from boolean to number
-      parking_charges: parseFloat(member.parking_charges) || 0, // Changed from boolean to number
-      outstanding: parseFloat(member.outstanding) || 0, // Changed from boolean to number
+      maintenance_charge: parseFloat(member.maintenance_charge) || 0, 
+      parking_charges: parseFloat(member.parking_charges) || 0,
+      outstanding: parseFloat(member.outstanding) || 0,
       has_rent_agreement: member.has_rent_agreement === 'true' || false,
       has_police_verification: member.has_police_verification === 'true' || false,
       has_noc: member.has_noc === 'true' || false,
@@ -406,9 +406,9 @@ export const exportSocietyMembersTemplate = () => {
       member_type: 'owner', // or 'tenant'
       flat_type: '2BHK',
       flat_area_sqft: '1000',
-      maintenance_charge: '1000', // Changed from 'true' to numeric value
-      parking_charges: '500', // Changed from 'true' to numeric value
-      outstanding: '0', // Changed from 'true' to numeric value
+      maintenance_charge: '1000', // Numeric value
+      parking_charges: '500', // Numeric value
+      outstanding: '0', // Numeric value
       four_wheelers: '1',
       two_wheelers: '2',
       has_share_certificate: 'true',

@@ -1,4 +1,3 @@
-
 export interface Society {
   id: string;
   name: string;
@@ -40,9 +39,9 @@ export interface SocietyMember {
   has_electricity_bill?: boolean | null;
   has_property_tax?: boolean | null;
   has_maintenance_receipt?: boolean | null;
-  maintenance_charge?: number | null; // Changed from boolean to number
-  parking_charges?: number | null;  // Changed from boolean to number
-  outstanding?: number | null;  // Changed from boolean to number
+  maintenance_charge?: number | null; // This should be number, not boolean
+  parking_charges?: number | null;  // This should be number, not boolean
+  outstanding?: number | null;  // This should be number, not boolean
   name?: string;
   auth_user_id?: string | null;
   registration_number?: string | null;
@@ -241,7 +240,7 @@ export interface Database {
         Update: Partial<Omit<Society, 'id' | 'created_at'>>;
       };
       
-      society_member: {
+      society_members: {
         Row: SocietyMember;
         Insert: Omit<SocietyMember, 'id' | 'created_at'>;
         Update: Partial<Omit<SocietyMember, 'id' | 'created_at'>>;
