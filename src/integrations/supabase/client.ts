@@ -405,8 +405,9 @@ export const exportSocietyMembersTemplate = () => {
       member_type: 'owner', // or 'tenant'
       flat_type: '2BHK',
       flat_area_sqft: '1000',
-      maintenance_charge: 'true',
-      parking_charges: 'true',
+      maintenance_charge: '1000', // Changed from 'true' to numeric value
+      parking_charges: '500', // Changed from 'true' to numeric value
+      outstanding: '0', // Changed from 'true' to numeric value
       four_wheelers: '1',
       two_wheelers: '2',
       has_share_certificate: 'true',
@@ -641,3 +642,5 @@ export const deleteEmergencyContact = async (id: number) => {
     return { error };
   }
 };
+
+</edits_to_apply>
