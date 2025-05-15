@@ -97,17 +97,21 @@ const MaintenancePage = () => {
         const { data, error } = await supabase
           .from('society_members')
           .select('*')
-          .eq('society_id', selectedSocietyId);
+          .eq('society_id', selectedSocietyId)
+          .order('flat_number');
           
         if (error) {
-          console.error('Error fetching members:', error);
-          return;
+          throw error;
         }
         
-        // Explicitly cast data to match the updated SocietyMember type
-        setMembers(data as unknown as SocietyMember[]);
+        if (data) {
+          setMembers(data);
+          if (data.length > 0 && !selectedFlatNumber) {
+            setSelectedFlatNumber(data[0].flat_number);
+          }
+        }
       } catch (error) {
-        console.error('Error:', error);
+        console.error('Error fetching society members:', error);
       }
     };
     

@@ -1,188 +1,109 @@
-
 import React, { useState, useEffect } from 'react';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
+import { SocietyMember } from '@/lib/database.types';
+import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
-import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
+  DialogFooter,
 } from '@/components/ui/dialog';
 import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from '@/components/ui/form';
+  Table,
+  TableBody,
+  TableCell,
+  TableRow,
+} from '@/components/ui/table';
+import { Badge } from '@/components/ui/badge';
+import { Separator } from '@/components/ui/separator';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Checkbox } from '@/components/ui/checkbox';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import { supabase } from '@/integrations/supabase/client';
-import { SocietyMember } from '@/lib/database.types';
-
-const formSchema = z.object({
-  flat_number: z.string().min(1, { message: "Flat number is required" }),
-  wing_building_no: z.string().optional(),
-  phone: z.string().min(10, { message: "Valid phone number is required" }),
-  email: z.string().email({ message: "Valid email is required" }).optional(),
-  flat_owner_name: z.string().optional(),
-  tenant_name: z.string().optional(),
-  owner_contact: z.string().optional(),
-  tenant_contact: z.string().optional(),
-  flat_type: z.string().optional(),
-  flat_area_sqft: z.coerce.number().optional(),
-  member_type: z.string().default('owner'),
-  has_share_certificate: z.boolean().default(false),
-  has_pet: z.boolean().default(false),
-  has_maid: z.boolean().default(false),
-  stilt: z.boolean().default(false),
-  four_wheelers: z.coerce.number().default(0),
-  two_wheelers: z.coerce.number().default(0),
-  maintenance_charge: z.coerce.number().default(0),
-  parking_charges: z.coerce.number().default(0),
-  outstanding: z.coerce.number().default(0),
-  has_rent_agreement: z.boolean().default(false),
-  has_police_verification: z.boolean().default(false),
-  has_noc: z.boolean().default(false),
-  has_id_proof: z.boolean().default(false),
-  has_electricity_bill: z.boolean().default(false),
-  has_property_tax: z.boolean().default(false),
-  has_maintenance_receipt: z.boolean().default(false),
-  remarks: z.string().optional(),
-  status: z.string().default('active'),
-});
+import { formatDate } from '@/lib/utils';
+import { Edit, Save } from 'lucide-react';
+import { DocumentVerificationPanel } from './DocumentVerificationPanel';
+import { DocumentRangeDialog } from './DocumentRangeDialog';
 
 interface FlatInfoDialogProps {
   isOpen: boolean;
   onClose: () => void;
-  member: SocietyMember;
+  member: SocietyMember | null;
 }
 
-const FlatInfoDialog: React.FC<FlatInfoDialogProps> = ({ isOpen, onClose, member }) => {
+const FlatInfoDialog = ({ isOpen, onClose, member }: FlatInfoDialogProps) => {
+  const [isEditing, setIsEditing] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [editedData, setEditedData] = useState<Partial<SocietyMember>>({});
+  const [regNumber, setRegNumber] = useState('');
+  const [isCommitteeMember, setIsCommitteeMember] = useState(false);
+  const [showRangeDialog, setShowRangeDialog] = useState(false);
+  const [authEmail, setAuthEmail] = useState<string>('');
 
-  const form = useForm<z.infer<typeof formSchema>>({
-    resolver: zodResolver(formSchema),
-    defaultValues: {
-      flat_number: '',
-      wing_building_no: '',
-      phone: '',
-      email: '',
-      flat_owner_name: '',
-      tenant_name: '',
-      owner_contact: '',
-      tenant_contact: '',
-      flat_type: '',
-      flat_area_sqft: 0,
-      member_type: 'owner',
-      has_share_certificate: false,
-      has_pet: false,
-      has_maid: false,
-      stilt: false,
-      four_wheelers: 0,
-      two_wheelers: 0,
-      maintenance_charge: 0,
-      parking_charges: 0,
-      outstanding: 0,
-      has_rent_agreement: false,
-      has_police_verification: false,
-      has_noc: false,
-      has_id_proof: false,
-      has_electricity_bill: false,
-      has_property_tax: false,
-      has_maintenance_receipt: false,
-      remarks: '',
-      status: 'active',
-    },
-  });
+  if (!member) return null;
+
+  const isTenant = member.member_type === 'tenant' || editedData.member_type === 'tenant';
+
+  useEffect(() => {
+    const checkCommitteeMember = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) {
+        const { data } = await supabase
+          .from('society_members')
+          .select('member_type')
+          .eq('auth_user_id', user.id)
+          .single();
+        
+        setIsCommitteeMember(data?.member_type === 'committee' || data?.member_type === 'sct');
+      }
+    };
+    
+    checkCommitteeMember();
+  }, []);
 
   useEffect(() => {
     if (member) {
-      form.reset({
-        flat_number: member.flat_number || '',
-        wing_building_no: member.wing_building_no || '',
-        phone: member.phone || '',
-        email: member.email || '',
-        flat_owner_name: member.flat_owner_name || '',
-        tenant_name: member.tenant_name || '',
-        owner_contact: member.owner_contact || '',
-        tenant_contact: member.tenant_contact || '',
-        flat_type: member.flat_type || '',
-        flat_area_sqft: member.flat_area_sqft || 0,
-        member_type: member.member_type || 'owner',
-        has_share_certificate: member.has_share_certificate || false,
-        has_pet: member.has_pet || false,
-        has_maid: member.has_maid || false,
-        stilt: member.stilt || false,
-        four_wheelers: member.four_wheelers || 0,
-        two_wheelers: member.two_wheelers || 0,
-        maintenance_charge: member.maintenance_charge as number || 0,
-        parking_charges: member.parking_charges as number || 0,
-        outstanding: member.outstanding as number || 0,
-        has_rent_agreement: member.has_rent_agreement || false,
-        has_police_verification: member.has_police_verification || false,
-        has_noc: member.has_noc || false,
-        has_id_proof: member.has_id_proof || false,
-        has_electricity_bill: member.has_electricity_bill || false,
-        has_property_tax: member.has_property_tax || false,
-        has_maintenance_receipt: member.has_maintenance_receipt || false,
-        remarks: member.remarks || '',
-        status: member.status || 'active',
-      });
+      setEditedData({});
+      setRegNumber(member.registration_number || '');
     }
-  }, [member, form]);
+  }, [member]);
 
-  const onSubmit = async (data: z.infer<typeof formSchema>) => {
-    if (!member?.id) return;
+  // Fetch email from auth_users when member changes
+  useEffect(() => {
+    const fetchAuthEmail = async () => {
+      if (member?.auth_user_id) {
+        const { data, error } = await supabase
+          .from('auth_users')
+          .select('email')
+          .eq('id', member.auth_user_id)
+          .single();
+        if (!error && data?.email) {
+          setAuthEmail(data.email);
+        } else {
+          setAuthEmail(member.email || '');
+        }
+      } else {
+        setAuthEmail(member?.email || '');
+      }
+    };
+    fetchAuthEmail();
+  }, [member]);
+
+  const handleSave = async () => {
+    if (!member) return;
+    setIsLoading(true);
 
     try {
-      setIsLoading(true);
-
-      // Use explicit type definition to match the database schema
-      const updateData = {
-        flat_number: data.flat_number,
-        wing_building_no: data.wing_building_no || null,
-        phone: data.phone,
-        email: data.email ? data.email.trim().toLowerCase() : null,
-        flat_owner_name: data.flat_owner_name || null,
-        tenant_name: data.tenant_name || null,
-        owner_contact: data.owner_contact || null,
-        tenant_contact: data.tenant_contact || null,
-        flat_type: data.flat_type || null,
-        flat_area_sqft: data.flat_area_sqft || null,
-        member_type: data.member_type,
-        has_share_certificate: data.has_share_certificate,
-        has_pet: data.has_pet,
-        has_maid: data.has_maid,
-        stilt: data.stilt,
-        four_wheelers: data.four_wheelers,
-        two_wheelers: data.two_wheelers,
-        maintenance_charge: data.maintenance_charge,
-        parking_charges: data.parking_charges,
-        outstanding: data.outstanding,
-        has_rent_agreement: data.has_rent_agreement,
-        has_police_verification: data.has_police_verification,
-        has_noc: data.has_noc,
-        has_id_proof: data.has_id_proof,
-        has_electricity_bill: data.has_electricity_bill,
-        has_property_tax: data.has_property_tax,
-        has_maintenance_receipt: data.has_maintenance_receipt,
-        remarks: data.remarks || null,
-        status: data.status,
+      // Convert boolean fields to numbers for maintenance_charge and parking_charges
+      const updateData: any = {
+        ...editedData,
+        registration_number: regNumber,
       };
+      if (typeof updateData.maintenance_charge === 'boolean') {
+        updateData.maintenance_charge = updateData.maintenance_charge ? 1 : 0;
+      }
+      if (typeof updateData.parking_charges === 'boolean') {
+        updateData.parking_charges = updateData.parking_charges ? 1 : 0;
+      }
 
       const { error } = await supabase
         .from('society_members')
@@ -191,11 +112,154 @@ const FlatInfoDialog: React.FC<FlatInfoDialogProps> = ({ isOpen, onClose, member
 
       if (error) throw error;
 
-      toast.success('Flat information updated successfully');
+      toast.success('Information updated successfully');
+      setIsEditing(false);
+      // Refresh the table by closing the dialog (parent should refetch)
+      if (onClose) onClose();
+    } catch (error: any) {
+      console.error('Error updating member:', error);
+      toast.error(error.message || 'Failed to update information');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleEdit = (field: keyof SocietyMember, value: any) => {
+    setEditedData(prev => ({
+      ...prev,
+      [field]: value
+    }));
+  };
+
+  const renderEditableCell = (field: keyof SocietyMember, value: any, type: string = 'text') => {
+    // Add maxLength and pattern for phone/owner_contact fields
+    const isPhoneField = field === 'phone' || field === 'owner_contact';
+    // For email field, always use authEmail as value
+    if (isEditing && field === 'email') {
+      return (
+        <Input
+          type="email"
+          value={authEmail}
+          disabled
+        />
+      );
+    }
+    if (!isEditing && field === 'email') {
+      return authEmail || 'N/A';
+    }
+    if (isEditing) {
+      return (
+        <Input
+          type={type}
+          value={editedData[field] ?? value ?? ''}
+          onChange={(e) => {
+            let val = e.target.value;
+            // Only allow digits and max 10 for phone/owner_contact
+            if (isPhoneField) {
+              val = val.replace(/\D/g, '').slice(0, 10);
+            }
+            handleEdit(field, val);
+          }}
+          maxLength={isPhoneField ? 10 : undefined}
+          pattern={isPhoneField ? '[0-9]{10}' : undefined}
+        />
+      );
+    }
+    return value ?? 'N/A';
+  };
+
+  const renderRegNumber = () => {
+    if (isEditing) {
+      return (
+        <Input
+          value={regNumber}
+          onChange={(e) => setRegNumber(e.target.value)}
+        />
+      );
+    }
+    return regNumber || 'N/A';
+  };
+
+  const renderYesNo = (value: boolean | null | undefined) => {
+    if (value === null || value === undefined) return 'No';
+    return value ? 'Yes' : 'No';
+  };
+
+  // Add new subscription for real-time updates
+  useEffect(() => {
+    if (!member) return;
+
+    const channel = supabase
+      .channel('society_members_changes')
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'society_members',
+          filter: `id=eq.${member.id}`
+        },
+        (payload) => {
+          console.log('Member updated:', payload);
+          if (onClose) {
+            onClose();
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [member, onClose]);
+
+  const onSubmit = async (values: any) => {
+    if (!member) return;
+    
+    setIsLoading(true);
+    
+    try {
+      // First update the auth_user if it exists
+      if (member.auth_user_id) {
+        const { error: authError } = await supabase
+          .from('auth_users')
+          .update({
+            name: values.name,
+            email: values.email,
+            phone: values.phone
+          })
+          .eq('id', member.auth_user_id);
+          
+        if (authError) throw authError;
+      }
+      
+      // Now update the society_member with real-time trigger
+      const { error: memberError } = await supabase
+        .from('society_members')
+        .update({
+          phone: values.phone,
+          member_type: values.member_type,
+          remarks: values.remarks,
+          email: values.email,
+          flat_owner_name: values.name,
+          updated_at: new Date().toISOString() // Add updated timestamp
+        })
+        .eq('id', member.id);
+        
+      if (memberError) throw memberError;
+      
+      toast.success('Member updated successfully');
+      
+      // Call the update callback to refresh the member list
+      if (onClose) {
+        onClose();
+      }
+      
       onClose();
-    } catch (error) {
-      console.error('Error updating flat information:', error);
-      toast.error('Failed to update flat information');
+      
+    } catch (error: any) {
+      console.error('Error updating member:', error);
+      toast.error(error.message || 'Failed to update member');
     } finally {
       setIsLoading(false);
     }
@@ -203,550 +267,478 @@ const FlatInfoDialog: React.FC<FlatInfoDialogProps> = ({ isOpen, onClose, member
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-md sm:max-w-xl">
+      <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Edit Flat Information</DialogTitle>
-          <DialogDescription>
-            Update the details of the society member's flat.
-          </DialogDescription>
+          <div className="flex items-center justify-between">
+            <DialogTitle>Flat Information</DialogTitle>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                if (isEditing) {
+                  handleSave();
+                } else {
+                  setIsEditing(true);
+                }
+              }}
+              disabled={isLoading}
+            >
+              {isEditing ? (
+                <>
+                  <Save className="w-4 h-4 mr-2" />
+                  Save
+                </>
+              ) : (
+                <>
+                  <Edit className="w-4 h-4 mr-2" />
+                  Edit
+                </>
+              )}
+            </Button>
+          </div>
         </DialogHeader>
 
-        <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <FormField
-                control={form.control}
-                name="flat_number"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Flat Number *</FormLabel>
-                    <FormControl>
-                      <Input {...field} placeholder="A-101" />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+        <div className="space-y-4">
+          <div className="flex justify-between items-center">
+            <h3 className="text-lg font-medium">
+              {member.wing_building_no} {member.flat_number}
+            </h3>
+          </div>
 
-              <FormField
-                control={form.control}
-                name="wing_building_no"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Wing/Building</FormLabel>
-                    <FormControl>
-                      <Input {...field} placeholder="A" />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <FormField
-                control={form.control}
-                name="phone"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Phone Number *</FormLabel>
-                    <FormControl>
-                      <Input {...field} placeholder="9876543210" />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="email"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Email (for login access)</FormLabel>
-                    <FormControl>
-                      <Input {...field} placeholder="member@example.com" />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <FormField
-                control={form.control}
-                name="flat_owner_name"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Flat Owner Name</FormLabel>
-                    <FormControl>
-                      <Input {...field} placeholder="John Doe" />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="tenant_name"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Tenant Name</FormLabel>
-                    <FormControl>
-                      <Input {...field} placeholder="Jane Smith" />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <FormField
-                control={form.control}
-                name="owner_contact"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Owner Contact</FormLabel>
-                    <FormControl>
-                      <Input {...field} placeholder="9876543211" />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="tenant_contact"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Tenant Contact</FormLabel>
-                    <FormControl>
-                      <Input {...field} placeholder="9876543212" />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <FormField
-                control={form.control}
-                name="flat_type"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Flat Type</FormLabel>
-                    <FormControl>
-                      <Input {...field} placeholder="2BHK" />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="flat_area_sqft"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Flat Area (sq.ft)</FormLabel>
-                    <FormControl>
-                      <Input
-                        type="number"
-                        {...field}
-                        onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
-                        placeholder="1000"
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
-
-            <FormField
-              control={form.control}
-              name="member_type"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Member Type</FormLabel>
-                  <Select
-                    value={field.value}
-                    onValueChange={field.onChange}
-                  >
-                    <FormControl>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select member type" />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      <SelectItem value="owner">Owner</SelectItem>
-                      <SelectItem value="tenant">Tenant</SelectItem>
-                      <SelectItem value="committee">Committee Member</SelectItem>
-                      <SelectItem value="sct">SCT Member</SelectItem>
-                    </SelectContent>
-                  </Select>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <FormField
-                control={form.control}
-                name="has_share_certificate"
-                render={({ field }) => (
-                  <FormItem className="flex flex-row items-start space-x-3 space-y-0 p-2">
-                    <FormControl>
-                      <Checkbox
-                        checked={field.value}
-                        onCheckedChange={field.onChange}
-                      />
-                    </FormControl>
-                    <div className="space-y-1 leading-none">
-                      <FormLabel>Has Share Certificate</FormLabel>
-                    </div>
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="has_pet"
-                render={({ field }) => (
-                  <FormItem className="flex flex-row items-start space-x-3 space-y-0 p-2">
-                    <FormControl>
-                      <Checkbox
-                        checked={field.value}
-                        onCheckedChange={field.onChange}
-                      />
-                    </FormControl>
-                    <div className="space-y-1 leading-none">
-                      <FormLabel>Has Pet</FormLabel>
-                    </div>
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="has_maid"
-                render={({ field }) => (
-                  <FormItem className="flex flex-row items-start space-x-3 space-y-0 p-2">
-                    <FormControl>
-                      <Checkbox
-                        checked={field.value}
-                        onCheckedChange={field.onChange}
-                      />
-                    </FormControl>
-                    <div className="space-y-1 leading-none">
-                      <FormLabel>Has Maid</FormLabel>
-                    </div>
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="stilt"
-                render={({ field }) => (
-                  <FormItem className="flex flex-row items-start space-x-3 space-y-0 p-2">
-                    <FormControl>
-                      <Checkbox
-                        checked={field.value}
-                        onCheckedChange={field.onChange}
-                      />
-                    </FormControl>
-                    <div className="space-y-1 leading-none">
-                      <FormLabel>Has Stilt</FormLabel>
-                    </div>
-                  </FormItem>
-                )}
-              />
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <FormField
-                control={form.control}
-                name="four_wheelers"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Four Wheelers</FormLabel>
-                    <FormControl>
-                      <Input
-                        type="number"
-                        {...field}
-                        onChange={(e) => field.onChange(parseInt(e.target.value) || 0)}
-                        placeholder="0"
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="two_wheelers"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Two Wheelers</FormLabel>
-                    <FormControl>
-                      <Input
-                        type="number"
-                        {...field}
-                        onChange={(e) => field.onChange(parseInt(e.target.value) || 0)}
-                        placeholder="0"
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="status"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Status</FormLabel>
-                    <Select
-                      value={field.value}
-                      onValueChange={field.onChange}
+          <Table>
+            <TableBody>
+              <TableRow>
+                <TableCell className="font-medium">Flat Number</TableCell>
+                <TableCell>{renderEditableCell('flat_number', member.flat_number)}</TableCell>
+                <TableCell className="font-medium">Wing/Building</TableCell>
+                <TableCell>{renderEditableCell('wing_building_no', member.wing_building_no || 'N/A')}</TableCell>
+              </TableRow>
+              <TableRow>
+                <TableCell className="font-medium">Flat Type</TableCell>
+                <TableCell>
+                  {isEditing ? (
+                    <select
+                      value={editedData['flat_type'] ?? member.flat_type ?? ''}
+                      onChange={(e) => handleEdit('flat_type', e.target.value)}
+                      className="border rounded px-8 py-2"
                     >
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select status" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value="active">Active</SelectItem>
-                        <SelectItem value="inactive">Inactive</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
+                      <option value="">Select Flat Type</option>
+                      <option value="1RK">1RK</option>
+                      <option value="1BHK">1BHK</option>
+                      <option value="2BHK">2BHK</option>
+                      <option value="3BHK">3BHK</option>
+                      <option value="4BHK">4BHK</option>
+                      <option value="Penthouse">Penthouse</option>
+                    </select>
+                  ) : (
+                    member.flat_type || 'N/A'
+                  )}
+                </TableCell>
+                <TableCell className="font-medium">Flat Area</TableCell>
+                <TableCell>{renderEditableCell('flat_area_sqft', member.flat_area_sqft ? `${member.flat_area_sqft} sqft` : 'N/A')}</TableCell>
+              </TableRow>
+              <TableRow>
+                <TableCell className="font-medium">Member Type</TableCell>
+                <TableCell className="capitalize">
+                  {isEditing ? (
+                    <select
+                      value={editedData['member_type'] ?? member.member_type ?? ''}
+                      onChange={(e) => handleEdit('member_type', e.target.value)}
+                      className="border rounded px-2 py-1"
+                    >
+                      <option value="regular">Regular</option>
+                      <option value="committee">Committee</option>
+                      <option value="sct">SCT</option>
+                      <option value="tenant">Tenant</option>
+                    </select>
+                  ) : (
+                    member.member_type || 'Regular'
+                  )}
+                </TableCell>
+              </TableRow>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <FormField
-                control={form.control}
-                name="maintenance_charge"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Maintenance Charge (₹)</FormLabel>
-                    <FormControl>
-                      <Input
-                        type="number"
-                        {...field}
-                        onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
-                        placeholder="0.00"
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="parking_charges"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Parking Charges (₹)</FormLabel>
-                    <FormControl>
-                      <Input
-                        type="number"
-                        {...field}
-                        onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
-                        placeholder="0.00"
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="outstanding"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Outstanding (₹)</FormLabel>
-                    <FormControl>
-                      <Input
-                        type="number"
-                        {...field}
-                        onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
-                        placeholder="0.00"
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <FormField
-                control={form.control}
-                name="has_rent_agreement"
-                render={({ field }) => (
-                  <FormItem className="flex flex-row items-start space-x-3 space-y-0 p-2">
-                    <FormControl>
-                      <Checkbox
-                        checked={field.value}
-                        onCheckedChange={field.onChange}
-                      />
-                    </FormControl>
-                    <div className="space-y-1 leading-none">
-                      <FormLabel>Has Rent Agreement</FormLabel>
-                    </div>
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="has_police_verification"
-                render={({ field }) => (
-                  <FormItem className="flex flex-row items-start space-x-3 space-y-0 p-2">
-                    <FormControl>
-                      <Checkbox
-                        checked={field.value}
-                        onCheckedChange={field.onChange}
-                      />
-                    </FormControl>
-                    <div className="space-y-1 leading-none">
-                      <FormLabel>Has Police Verification</FormLabel>
-                    </div>
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="has_noc"
-                render={({ field }) => (
-                  <FormItem className="flex flex-row items-start space-x-3 space-y-0 p-2">
-                    <FormControl>
-                      <Checkbox
-                        checked={field.value}
-                        onCheckedChange={field.onChange}
-                      />
-                    </FormControl>
-                    <div className="space-y-1 leading-none">
-                      <FormLabel>Has NOC</FormLabel>
-                    </div>
-                  </FormItem>
-                )}
-              />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <FormField
-                control={form.control}
-                name="has_id_proof"
-                render={({ field }) => (
-                  <FormItem className="flex flex-row items-start space-x-3 space-y-0 p-2">
-                    <FormControl>
-                      <Checkbox
-                        checked={field.value}
-                        onCheckedChange={field.onChange}
-                      />
-                    </FormControl>
-                    <div className="space-y-1 leading-none">
-                      <FormLabel>Has ID Proof</FormLabel>
-                    </div>
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="has_electricity_bill"
-                render={({ field }) => (
-                  <FormItem className="flex flex-row items-start space-x-3 space-y-0 p-2">
-                    <FormControl>
-                      <Checkbox
-                        checked={field.value}
-                        onCheckedChange={field.onChange}
-                      />
-                    </FormControl>
-                    <div className="space-y-1 leading-none">
-                      <FormLabel>Has Electricity Bill</FormLabel>
-                    </div>
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="has_property_tax"
-                render={({ field }) => (
-                  <FormItem className="flex flex-row items-start space-x-3 space-y-0 p-2">
-                    <FormControl>
-                      <Checkbox
-                        checked={field.value}
-                        onCheckedChange={field.onChange}
-                      />
-                    </FormControl>
-                    <div className="space-y-1 leading-none">
-                      <FormLabel>Has Property Tax</FormLabel>
-                    </div>
-                  </FormItem>
-                )}
-              />
-            </div>
-
-            <FormField
-              control={form.control}
-              name="has_maintenance_receipt"
-              render={({ field }) => (
-                <FormItem className="flex flex-row items-start space-x-3 space-y-0 p-2">
-                  <FormControl>
-                    <Checkbox
-                      checked={field.value}
-                      onCheckedChange={field.onChange}
-                    />
-                  </FormControl>
-                  <div className="space-y-1 leading-none">
-                    <FormLabel>Has Maintenance Receipt</FormLabel>
-                  </div>
-                </FormItem>
+              {isTenant ? (
+                <>
+                  <TableRow>
+                    <TableCell colSpan={4} className="pb-0">
+                      <Separator className="my-2" />
+                      <h4 className="font-semibold text-md">Owner Information</h4>
+                    </TableCell>
+                  </TableRow>
+                  <TableRow>
+                    <TableCell className="font-medium">Owner Name</TableCell>
+                    <TableCell>{renderEditableCell('flat_owner_name', member.flat_owner_name || 'N/A')}</TableCell>
+                    <TableCell className="font-medium">Owner Contact</TableCell>
+                    <TableCell>{renderEditableCell('owner_contact', member.owner_contact || 'N/A')}</TableCell>
+                  </TableRow>
+                  <TableRow>
+                    <TableCell colSpan={4} className="pb-0">
+                      <Separator className="my-2" />
+                      <h4 className="font-semibold text-md">Tenant Information</h4>
+                    </TableCell>
+                  </TableRow>
+                  <TableRow>
+                    <TableCell className="font-medium">Tenant Name</TableCell>
+                    <TableCell>{renderEditableCell('tenant_name', member.tenant_name || 'N/A')}</TableCell>
+                    <TableCell className="font-medium">Tenant Contact</TableCell>
+                    <TableCell>{renderEditableCell('tenant_contact', member.tenant_contact || 'N/A')}</TableCell>
+                  </TableRow>
+                  {/* Additional Documents for Tenant */}
+                  <TableRow>
+                    <TableCell className="font-medium">NOC</TableCell>
+                    <TableCell>
+                      {isEditing ? (
+                        <select
+                          value={editedData['has_noc'] !== undefined ? (editedData['has_noc'] ? 'Yes' : 'No') : (member.has_noc ? 'Yes' : 'No')}
+                          onChange={(e) => handleEdit('has_noc', e.target.value === 'Yes')}
+                          className="border rounded px-2 py-1"
+                        >
+                          <option value="Yes">Yes</option>
+                          <option value="No">No</option>
+                        </select>
+                      ) : (
+                        renderYesNo(member.has_noc)
+                      )}
+                    </TableCell>
+                    <TableCell className="font-medium">Rent Agreement</TableCell>
+                    <TableCell>
+                      {isEditing ? (
+                        <select
+                          value={editedData['has_rent_agreement'] !== undefined ? (editedData['has_rent_agreement'] ? 'Yes' : 'No') : (member.has_rent_agreement ? 'Yes' : 'No')}
+                          onChange={(e) => handleEdit('has_rent_agreement', e.target.value === 'Yes')}
+                          className="border rounded px-2 py-1"
+                        >
+                          <option value="Yes">Yes</option>
+                          <option value="No">No</option>
+                        </select>
+                      ) : (
+                        renderYesNo(member.has_rent_agreement)
+                      )}
+                    </TableCell>
+                  </TableRow>
+                </>
+              ) : (
+                <TableRow>
+                  <TableCell className="font-medium">Owner Name</TableCell>
+                  <TableCell>{renderEditableCell('flat_owner_name', member.flat_owner_name || 'N/A')}</TableCell>
+                  <TableCell className="font-medium">Owner Contact</TableCell>
+                  <TableCell>{renderEditableCell('owner_contact', member.owner_contact || 'N/A')}</TableCell>
+                </TableRow>
               )}
-            />
 
-            <FormField
-              control={form.control}
-              name="remarks"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Remarks</FormLabel>
-                  <FormControl>
-                    <Input {...field} placeholder="Any additional information" />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
+              <TableRow>
+                <TableCell className="font-medium">Email</TableCell>
+                <TableCell>{renderEditableCell('email', member.email || 'N/A')}</TableCell>
+                <TableCell className="font-medium">Phone</TableCell>
+                <TableCell>{renderEditableCell('phone', member.phone || 'N/A')}</TableCell>
+              </TableRow>
+              {/* <TableRow>
+                <TableCell className="font-medium">User ID</TableCell>
+                <TableCell>{member.user_id || 'N/A'}</TableCell>
+                <TableCell className="font-medium">Auth User ID</TableCell>
+                <TableCell>{member.auth_user_id || 'N/A'}</TableCell>
+              </TableRow> */}
+              <TableRow>
+                <TableCell className="font-medium">Created At</TableCell>
+                <TableCell>{member.created_at ? formatDate(member.created_at) : 'N/A'}</TableCell>
+                <TableCell className="font-medium">Status</TableCell>
+                <TableCell className="capitalize">{member.status || 'N/A'}</TableCell>
+              </TableRow>
+
+              <TableRow className=''>
+                <TableCell colSpan={4} className="pb-0">
+                  <h4 className="font-semibold  text-md">Financial Information</h4>
+                  <Separator className="my-2" />
+                </TableCell>
+              </TableRow>
+              <TableRow>
+                <TableCell className="font-medium">Maintenance Charge</TableCell>
+                <TableCell>
+                  {isEditing ? (
+                    <select
+                      value={
+                        editedData['maintenance_charge'] !== undefined
+                          ? (editedData['maintenance_charge'] ? 'Yes' : 'No')
+                          : (member.maintenance_charge ? 'Yes' : 'No')
+                      }
+                      onChange={(e) => handleEdit('maintenance_charge', e.target.value === 'Yes')}
+                      className="border rounded px-2 py-1"
+                    >
+                      <option value="Yes">Yes</option>
+                      <option value="No">No</option>
+                    </select>
+                  ) : (
+                    renderYesNo(member.maintenance_charge)
+                  )}
+                </TableCell>
+                <TableCell className="font-medium">Parking Charges</TableCell>
+                <TableCell>
+                  {isEditing ? (
+                    <select
+                      value={
+                        editedData['parking_charges'] !== undefined
+                          ? (editedData['parking_charges'] ? 'Yes' : 'No')
+                          : (member.parking_charges ? 'Yes' : 'No')
+                      }
+                      onChange={(e) => handleEdit('parking_charges', e.target.value === 'Yes')}
+                      className="border rounded px-2 py-1"
+                    >
+                      <option value="Yes">Yes</option>
+                      <option value="No">No</option>
+                    </select>
+                  ) : (
+                    renderYesNo(member.parking_charges)
+                  )}
+                </TableCell>
+              </TableRow>
+              <TableRow>
+                <TableCell className="font-medium">Stilt Parking</TableCell>
+                <TableCell>
+                  {isEditing ? (
+                    <select
+                      value={editedData['stilt'] !== undefined ? (editedData['stilt'] ? 'Yes' : 'No') : (member.stilt ? 'Yes' : 'No')}
+                      onChange={(e) => handleEdit('stilt', e.target.value === 'Yes')}
+                      className="border rounded px-2 py-1"
+                    >
+                      <option value="Yes">Yes</option>
+                      <option value="No">No</option>
+                    </select>
+                  ) : (
+                    renderYesNo(member.stilt)
+                  )}
+                </TableCell>
+              </TableRow>
+
+              <TableRow className=''>
+                <TableCell colSpan={4} className="pb-0">
+                  <h4 className="font-semibold text-md">Vehicle Information</h4>
+                  <Separator className="my-2" />
+                </TableCell>
+              </TableRow>
+              <TableRow>
+                <TableCell className="font-medium">Four Wheelers</TableCell>
+                <TableCell>{renderEditableCell('four_wheelers', member.four_wheelers || '0')}</TableCell>
+                <TableCell className="font-medium">Two Wheelers</TableCell>
+                <TableCell>{renderEditableCell('two_wheelers', member.two_wheelers || '0')}</TableCell>
+              </TableRow>
+
+              <TableRow className=''>
+                <TableCell colSpan={4} className="pb-0">
+                  <h4 className="font-semibold text-md">Household Information</h4>
+                  <Separator className="my-2" />
+                </TableCell>
+              </TableRow>
+              <TableRow>
+                <TableCell className="font-medium">Has Pet</TableCell>
+                <TableCell>
+                  {isEditing ? (
+                    <select
+                      value={editedData['has_pet'] !== undefined ? (editedData['has_pet'] ? 'Yes' : 'No') : (member.has_pet ? 'Yes' : 'No')}
+                      onChange={(e) => handleEdit('has_pet', e.target.value === 'Yes')}
+                      className="border rounded px-2 py-1"
+                    >
+                      <option value="Yes">Yes</option>
+                      <option value="No">No</option>
+                    </select>
+                  ) : (
+                    renderYesNo(member.has_pet)
+                  )}
+                </TableCell>
+                <TableCell className="font-medium">Has Maid</TableCell>
+                <TableCell>
+                  {isEditing ? (
+                    <select
+                      value={editedData['has_maid'] !== undefined ? (editedData['has_maid'] ? 'Yes' : 'No') : (member.has_maid ? 'Yes' : 'No')}
+                      onChange={(e) => handleEdit('has_maid', e.target.value === 'Yes')}
+                      className="border rounded px-2 py-1"
+                    >
+                      <option value="Yes">Yes</option>
+                      <option value="No">No</option>
+                    </select>
+                  ) : (
+                    renderYesNo(member.has_maid)
+                  )}
+                </TableCell>
+              </TableRow>
+
+              <TableRow className=''>
+                <TableCell colSpan={4} className="pb-0">
+                  <h4 className="font-semibold text-md">Document Information</h4>
+                  <Separator className="my-2" />
+                </TableCell>
+              </TableRow>
+              <TableRow>
+                <TableCell className="font-medium">Share Certificate</TableCell>
+                <TableCell>
+                  {isEditing ? (
+                    <select
+                      value={editedData['has_share_certificate'] !== undefined ? (editedData['has_share_certificate'] ? 'Yes' : 'No') : (member.has_share_certificate ? 'Yes' : 'No')}
+                      onChange={(e) => handleEdit('has_share_certificate', e.target.value === 'Yes')}
+                      className="border rounded px-2 py-1"
+                    >
+                      <option value="Yes">Yes</option>
+                      <option value="No">No</option>
+                    </select>
+                  ) : (
+                    renderYesNo(member.has_share_certificate)
+                  )}
+                </TableCell>
+                <TableCell className="font-medium">Property Tax</TableCell>
+                <TableCell>
+                  {isEditing ? (
+                    <select
+                      value={editedData['has_property_tax'] !== undefined ? (editedData['has_property_tax'] ? 'Yes' : 'No') : (member.has_property_tax ? 'Yes' : 'No')}
+                      onChange={(e) => handleEdit('has_property_tax', e.target.value === 'Yes')}
+                      className="border rounded px-2 py-1"
+                    >
+                      <option value="Yes">Yes</option>
+                      <option value="No">No</option>
+                    </select>
+                  ) : (
+                    renderYesNo(member.has_property_tax)
+                  )}
+                </TableCell>
+              </TableRow>
+              <TableRow>
+                <TableCell className="font-medium">Maintenance Receipt</TableCell>
+                <TableCell>
+                  {isEditing ? (
+                    <select
+                      value={editedData['has_maintenance_receipt'] !== undefined ? (editedData['has_maintenance_receipt'] ? 'Yes' : 'No') : (member.has_maintenance_receipt ? 'Yes' : 'No')}
+                      onChange={(e) => handleEdit('has_maintenance_receipt', e.target.value === 'Yes')}
+                      className="border rounded px-2 py-1"
+                    >
+                      <option value="Yes">Yes</option>
+                      <option value="No">No</option>
+                    </select>
+                  ) : (
+                    renderYesNo(member.has_maintenance_receipt)
+                  )}
+                </TableCell>
+                <TableCell className="font-medium">Electricity Bill</TableCell>
+                <TableCell>
+                  {isEditing ? (
+                    <select
+                      value={editedData['has_electricity_bill'] !== undefined ? (editedData['has_electricity_bill'] ? 'Yes' : 'No') : (member.has_electricity_bill ? 'Yes' : 'No')}
+                      onChange={(e) => handleEdit('has_electricity_bill', e.target.value === 'Yes')}
+                      className="border rounded px-2 py-1"
+                    >
+                      <option value="Yes">Yes</option>
+                      <option value="No">No</option>
+                    </select>
+                  ) : (
+                    renderYesNo(member.has_electricity_bill)
+                  )}
+                </TableCell>
+              </TableRow>
+              <TableRow>
+                <TableCell className="font-medium">ID Proof</TableCell>
+                <TableCell>
+                  {isEditing ? (
+                    <select
+                      value={editedData['has_id_proof'] !== undefined ? (editedData['has_id_proof'] ? 'Yes' : 'No') : (member.has_id_proof ? 'Yes' : 'No')}
+                      onChange={(e) => handleEdit('has_id_proof', e.target.value === 'Yes')}
+                      className="border rounded px-2 py-1"
+                    >
+                      <option value="Yes">Yes</option>
+                      <option value="No">No</option>
+                    </select>
+                  ) : (
+                    renderYesNo(member.has_id_proof)
+                  )}
+                </TableCell>
+                <TableCell className="font-medium">Police Verification</TableCell>
+                <TableCell>
+                  {isEditing ? (
+                    <select
+                      value={editedData['has_police_verification'] !== undefined ? (editedData['has_police_verification'] ? 'Yes' : 'No') : (member.has_police_verification ? 'Yes' : 'No')}
+                      onChange={(e) => handleEdit('has_police_verification', e.target.value === 'Yes')}
+                      className="border rounded px-2 py-1"
+                    >
+                      <option value="Yes">Yes</option>
+                      <option value="No">No</option>
+                    </select>
+                  ) : (
+                    renderYesNo(member.has_police_verification)
+                  )}
+                </TableCell>
+              </TableRow>
+
+              {isTenant && (
+                <TableRow>
+                  <TableCell className="font-medium">NOC</TableCell>
+                  <TableCell>
+                    {isEditing ? (
+                      <select
+                        value={editedData['has_noc'] !== undefined ? (editedData['has_noc'] ? 'Yes' : 'No') : (member.has_noc ? 'Yes' : 'No')}
+                        onChange={(e) => handleEdit('has_noc', e.target.value === 'Yes')}
+                        className="border rounded px-2 py-1"
+                      >
+                        <option value="Yes">Yes</option>
+                        <option value="No">No</option>
+                      </select>
+                    ) : (
+                      renderYesNo(member.has_noc)
+                    )}
+                  </TableCell>
+                  <TableCell className="font-medium">Rent Agreement</TableCell>
+                  <TableCell>
+                    {isEditing ? (
+                      <select
+                        value={editedData['has_rent_agreement'] !== undefined ? (editedData['has_rent_agreement'] ? 'Yes' : 'No') : (member.has_rent_agreement ? 'Yes' : 'No')}
+                        onChange={(e) => handleEdit('has_rent_agreement', e.target.value === 'Yes')}
+                        className="border rounded px-2 py-1"
+                      >
+                        <option value="Yes">Yes</option>
+                        <option value="No">No</option>
+                      </select>
+                    ) : (
+                      renderYesNo(member.has_rent_agreement)
+                    )}
+                  </TableCell>
+                </TableRow>
               )}
-            />
 
-            <DialogFooter>
-              <Button variant="outline" type="button" onClick={onClose} disabled={isLoading}>
-                Cancel
-              </Button>
-              <Button type="submit" disabled={isLoading}>
-                {isLoading ? 'Updating...' : 'Update Information'}
-              </Button>
-            </DialogFooter>
-          </form>
-        </Form>
+              {/* <TableRow>
+                <TableCell className="font-medium">Registration Number</TableCell>
+                <TableCell>
+                  {renderRegNumber()}
+                </TableCell>
+              </TableRow> */}
+
+              {member.remarks && (
+                <TableRow>
+                  <TableCell className="font-medium">Remarks</TableCell>
+                  <TableCell colSpan={3}>{renderEditableCell('remarks', member.remarks)}</TableCell>
+                </TableRow>
+              )}
+            </TableBody>
+          </Table>
+          
+          <DocumentVerificationPanel 
+            societyMemberId={member.id} 
+            isCommitteeMember={isCommitteeMember}
+          />
+        </div>
+
+        {isCommitteeMember && (
+          <DocumentRangeDialog
+            isOpen={showRangeDialog}
+            onClose={() => setShowRangeDialog(false)}
+            societyId={member.society_id}
+          />
+        )}
+        
+        {isEditing && (
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsEditing(false)}>
+              Cancel
+            </Button>
+            <Button onClick={handleSave} disabled={isLoading}>
+              {isLoading ? 'Saving...' : 'Save Changes'}
+            </Button>
+          </DialogFooter>
+        )}
       </DialogContent>
     </Dialog>
   );

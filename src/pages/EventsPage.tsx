@@ -339,16 +339,16 @@ const EventsPage = () => {
   };
 
   return (
-    <PageLayout title="Society Notices & Events" icon={<Calendar className="h-6 w-6" />}>
+    <PageLayout title="Events" icon={<Calendar className="h-6 w-6" />}>
       <div className="space-y-6">
         <div className="flex justify-between items-center">
           <p className="text-muted-foreground">
-            View and manage notices and events across all societies.
+            View and manage events across all societies.
           </p>
           {isAdminOrManagerOrSCT && (
             <Button onClick={openCreateEventDialog}>
               <Plus className="h-4 w-4 mr-2" />
-              Add Notice/Event
+              Add Event
             </Button>
           )}
         </div>

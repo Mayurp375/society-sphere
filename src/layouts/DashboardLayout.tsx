@@ -1,4 +1,3 @@
-
 import { useState } from 'react';
 import { Link, useLocation, Navigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
@@ -89,7 +88,7 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
       roles: [UserRole.ADMIN, UserRole.MANAGER]
     },
     {
-      title: 'Society Notices & Events',
+      title: 'Events',
       href: '/events',
       icon: Calendar,
       roles: [UserRole.ADMIN, UserRole.MANAGER, UserRole.SCT, UserRole.COMMITTEE]
