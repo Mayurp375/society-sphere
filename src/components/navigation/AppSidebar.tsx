@@ -1,3 +1,4 @@
+
 import React from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { 
@@ -141,7 +142,7 @@ export const AppSidebar: React.FC = () => {
         roles: [UserRole.ADMIN, UserRole.MANAGER]
       },
       {
-        title: 'Events',
+        title: 'Society Notices & Events',
         path: '/events',
         icon: Calendar,
         roles: [UserRole.ADMIN, UserRole.MANAGER, UserRole.SCT, UserRole.COMMITTEE]

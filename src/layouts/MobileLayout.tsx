@@ -1,3 +1,4 @@
+
 import React, { useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/lib/types';
@@ -92,7 +93,7 @@ const MobileSidebar: React.FC = () => {
           roles: [UserRole.MANAGER]
         },
         {
-          title: 'Events',
+          title: 'Society Notices & Events',
           path: '/events',
           icon: Calendar,
           roles: [UserRole.MANAGER]
@@ -110,7 +111,7 @@ const MobileSidebar: React.FC = () => {
     if (user?.role === UserRole.SCT) {
       items.push(
         {
-          title: 'Events',
+          title: 'Society Notices & Events',
           path: '/events',
           icon: Calendar,
           roles: [UserRole.SCT]
@@ -128,7 +129,7 @@ const MobileSidebar: React.FC = () => {
     if (user?.role === UserRole.COMMITTEE) {
       items.push(
         {
-          title: 'Events',
+          title: 'Society Notices & Events',
           path: '/events',
           icon: Calendar,
           roles: [UserRole.COMMITTEE]
