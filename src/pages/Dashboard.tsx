@@ -1,7 +1,8 @@
+
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/lib/types';
-import { Home, CheckCircle } from 'lucide-react';
+import { Home, CheckCircle, Calendar, Clock } from 'lucide-react';
 import ExpiringAMCWidget from '@/components/dashboard/ExpiringAMCWidget';
 import PageLayout from '@/components/layout/PageLayout';
 import { supabase } from '@/integrations/supabase/client';
@@ -9,12 +10,13 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Progress } from "@/components/ui/progress";
 import { getTicketVolumeByDate } from '@/lib/database-operations';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
-import { format } from 'date-fns';
+import { format, startOfMonth, startOfYear, subMonths } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Link } from 'react-router-dom';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import ClockInOutButton from '@/components/timesheet/ClockInOutButton';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 const Dashboard = () => {
   const { user } = useAuth();
@@ -36,6 +38,17 @@ const Dashboard = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [pendingTimesheets, setPendingTimesheets] = useState([]);
   const [isTimesheetPopupOpen, setIsTimesheetPopupOpen] = useState(false);
+  const [financeData, setFinanceData] = useState({
+    income: 0,
+    expense: 0,
+    balance: 0,
+    cumulative: 0
+  });
+  const [financePeriod, setFinancePeriod] = useState('ytd');
+  const [projectionMonth, setProjectionMonth] = useState(format(new Date(), 'yyyy-MM'));
+  const [projectionData, setProjectionData] = useState([]);
+  const [isLoadingFinance, setIsLoadingFinance] = useState(false);
+  const [isLoadingProjections, setIsLoadingProjections] = useState(false);
   
   const canSeeAMCWidget = user && [UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.MANAGER, UserRole.SCT].includes(user.role);
   const isAdminOrManager = user && [UserRole.ADMIN, UserRole.MANAGER].includes(user.role);
@@ -270,217 +283,158 @@ const Dashboard = () => {
     fetchDashboardStats();
   }, [user, isAdminOrManager, isAdmin]);
 
+  // Finance data and projections
   useEffect(() => {
-    const fetchDashboardStats = async () => {
-      if (!user) return;
+    fetchFinanceData(financePeriod);
+    fetchProjectionData(projectionMonth);
+  }, [user, financePeriod, projectionMonth]);
 
-      setIsLoading(true);
-      try {
-        // Fetch societies count
-        let query = supabase.from('societies').select('id', { count: 'exact', head: true });
-        if (user.role !== UserRole.SUPER_ADMIN) {
-          if (user.role === UserRole.ADMIN || user.role === UserRole.MANAGER) {
-            query = query.eq('branch_id', user.branchId);
-          }
-          if (
-            [UserRole.SCT, UserRole.COMMITTEE, UserRole.MEMBER, UserRole.TENANT].includes(user.role) // <-- Allow TENANT same as MEMBER
-            && user.societyId
-          ) {
-            query = query.eq('id', user.societyId);
-          }
-        } else if (user.branchId) {
-          query = query.eq('branch_id', user.branchId);
-        }
-
-        const { count: societiesCount, error: societiesError } = await query;
-
-        if (societiesError) {
-          console.error('Error fetching societies count:', societiesError);
-        }
-
-        // Fetch members count
-        let membersQuery = supabase.from('society_members').select('id', { count: 'exact', head: true });
-        if (user.societyId) {
-          membersQuery = membersQuery.eq('society_id', user.societyId);
-        } else if (user.role === UserRole.ADMIN || user.role === UserRole.MANAGER) {
-          const { data: branchSocieties } = await supabase
-            .from('societies')
-            .select('id')
-            .eq('branch_id', user.branchId);
-
-          if (branchSocieties && branchSocieties.length > 0) {
-            const societyIds = branchSocieties.map(s => s.id);
-            membersQuery = membersQuery.in('society_id', societyIds);
-          }
-        } else if (user.role === UserRole.SUPER_ADMIN && user.branchId) {
-          const { data: branchSocieties } = await supabase
-            .from('societies')
-            .select('id')
-            .eq('branch_id', user.branchId);
-
-          if (branchSocieties && branchSocieties.length > 0) {
-            const societyIds = branchSocieties.map(s => s.id);
-            membersQuery = membersQuery.in('society_id', societyIds);
-          }
-        }
-
-        const { count: membersCount, error: membersError } = await membersQuery;
-
-        if (membersError) {
-          console.error('Error fetching members count:', membersError);
-        }
-
-        // Fetch events count
-        let eventsQuery = supabase.from('events').select('id', { count: 'exact', head: true });
-        if (user.societyId) {
-          eventsQuery = eventsQuery.eq('society_id', user.societyId);
-        } else if (user.role === UserRole.ADMIN || user.role === UserRole.MANAGER) {
-          const { data: branchSocieties } = await supabase
-            .from('societies')
-            .select('id')
-            .eq('branch_id', user.branchId);
-
-          if (branchSocieties && branchSocieties.length > 0) {
-            const societyIds = branchSocieties.map(s => s.id);
-            eventsQuery = eventsQuery.in('society_id', societyIds);
-          }
-        } else if (user.role === UserRole.SUPER_ADMIN && user.branchId) {
-          const { data: branchSocieties } = await supabase
-            .from('societies')
-            .select('id')
-            .eq('branch_id', user.branchId);
-
-          if (branchSocieties && branchSocieties.length > 0) {
-            const societyIds = branchSocieties.map(s => s.id);
-            eventsQuery = eventsQuery.in('society_id', societyIds);
-          }
-        }
-
-        const { count: eventsCount, error: eventsError } = await eventsQuery;
-
-        if (eventsError) {
-          console.error('Error fetching events count:', eventsError);
-        }
-
-        setStats({
-          societies: societiesCount || 0,
-          members: membersCount || 0,
-          events: eventsCount || 0
-        });
-
-        if (isAdmin) {
-          // Fetch downline managers
-          const { data: managers, error: managersError } = await supabase
-            .from('auth_users')
-            .select('id, name')
-            .eq('role', 'MANAGER')
-            .eq('branch_id', user.branchId);
-
-          if (managersError) {
-            console.error('Error fetching branch managers:', managersError);
-          } else {
-            setBranchManagers(managers || []);
-
-            // Fetch timesheets for downline managers
-            if (managers && managers.length > 0) {
-              const managerIds = managers.map((manager) => manager.id);
-              // Ensure the join with auth_users works: use the correct foreign key
-              // and select the manager's name for each timesheet
-              const { data: timesheets, error: timesheetsError } = await supabase
-                .from('timesheets')
-                .select('*, auth_users:auth_users!timesheets_user_id_fkey(id, name)')
-                .in('user_id', managerIds)
-                .order('date', { ascending: false });
-
-              if (timesheetsError) {
-                console.error('Error fetching timesheets:', timesheetsError);
-              } else {
-                setPendingTimesheets(timesheets || []);
-              }
-            }
-          }
-        }
-
-        try {
-          const { data: tableInfo, error: tableError } = await supabase
-            .from('tickets')
-            .select('*')
-            .limit(1);
-
-          if (tableError) {
-            console.error('Error checking tickets table:', tableError);
-            throw tableError;
-          }
-
-          let query: any = supabase.from('tickets').select('status');
-
-          if (user.branchId) {
-            if (tableInfo && tableInfo.length > 0 && 'branch_id' in tableInfo[0]) {
-              query = query.eq('branch_id', user.branchId);
-            }
-          }
-
-          const { data, error } = await query;
-
-          if (error) {
-            console.error('Error fetching tickets by status:', error);
-          } else if (data) {
-            const statusCounts = {
-              open: 0,
-              resolved: 0,
-              closed: 0
-            };
-
-            data.forEach((ticket) => {
-              const status = ticket.status?.toLowerCase();
-              if (status && status in statusCounts) {
-                statusCounts[status]++;
-              }
-            });
-
-            const formattedStatusCounts = [
-              { status: 'Open', count: statusCounts.open, color: '#F97316' },
-              { status: 'Resolved', count: statusCounts.resolved, color: '#22C55E' },
-              { status: 'Closed', count: statusCounts.closed, color: '#3B82F6' },
-            ];
-
-            setTicketsByStatus(formattedStatusCounts);
-          }
-        } catch (error) {
-          console.error('Error processing ticket status data:', error);
-          setTicketsByStatus([
-            { status: 'Open', count: 12, color: '#F97316' },
-            { status: 'Resolved', count: 15, color: '#22C55E' },
-            { status: 'Closed', count: 22, color: '#3B82F6' },
-          ]);
-        }
-
-        const volumeData = await getTicketVolumeByDate(7, user.branchId);
-        if (volumeData) {
-          setTicketVolume(volumeData);
-        }
-
-        if (isAdmin) {
-          setQAScores([
-            { name: 'Team Average', score: 88 },
-            { name: 'Ava Gilbert', score: 91 },
-            { name: 'Tobias Merritt', score: 89 },
-            { name: 'Elena Rodriguez', score: 87 },
-            { name: 'Marcus Chen', score: 85 },
-            { name: 'Sophia Williams', score: 90 },
-          ]);
-
-          setCsatScore(95);
-        }
-      } catch (error) {
-        console.error('Error fetching dashboard stats:', error);
-      } finally {
-        setIsLoading(false);
+  const fetchFinanceData = async (period) => {
+    if (!user) return;
+    
+    setIsLoadingFinance(true);
+    try {
+      // Calculate date range based on period (YTD or MTD)
+      const today = new Date();
+      let startDate;
+      
+      if (period === 'ytd') {
+        // Financial Year starts from April 1st
+        const currentYear = today.getFullYear();
+        const previousYear = today.getMonth() >= 3 ? currentYear : currentYear - 1;
+        startDate = new Date(previousYear, 3, 1); // April 1st
+      } else {
+        // Month to date - first day of current month
+        startDate = startOfMonth(today);
       }
-    };
+      
+      const formattedStartDate = format(startDate, 'yyyy-MM-dd');
+      const formattedEndDate = format(today, 'yyyy-MM-dd');
+      
+      // Fetch financial data from finance_in_out table
+      const { data, error } = await supabase
+        .from('finance_in_out')
+        .select('*')
+        .gte('date', formattedStartDate)
+        .lte('date', formattedEndDate);
+        
+      if (error) {
+        console.error('Error fetching finance data:', error);
+        return;
+      }
 
-    fetchDashboardStats();
-  }, [user, isAdminOrManager, isAdmin]);
+      // Calculate totals
+      let income = 0;
+      let expense = 0;
+      
+      if (data && data.length > 0) {
+        for (const item of data) {
+          if (item.category === 'income' || item.category === 'collection') {
+            income += Number(item.amount || 0);
+          } else if (item.category === 'expense') {
+            expense += Number(item.amount || 0);
+          }
+        }
+      }
+      
+      // Calculate balance and cumulative
+      const balance = income - expense;
+      
+      // For cumulative, we'll fetch all data up to current date
+      const { data: cumulativeData, error: cumulativeError } = await supabase
+        .from('finance_in_out')
+        .select('*')
+        .lte('date', formattedEndDate);
+        
+      let cumulative = 0;
+      
+      if (!cumulativeError && cumulativeData && cumulativeData.length > 0) {
+        let totalIncome = 0;
+        let totalExpense = 0;
+        
+        for (const item of cumulativeData) {
+          if (item.category === 'income' || item.category === 'collection') {
+            totalIncome += Number(item.amount || 0);
+          } else if (item.category === 'expense') {
+            totalExpense += Number(item.amount || 0);
+          }
+        }
+        
+        cumulative = totalIncome - totalExpense;
+      }
+      
+      setFinanceData({
+        income,
+        expense,
+        balance,
+        cumulative
+      });
+      
+    } catch (error) {
+      console.error('Error processing finance data:', error);
+    } finally {
+      setIsLoadingFinance(false);
+    }
+  };
+
+  const fetchProjectionData = async (selectedMonth) => {
+    if (!user) return;
+    
+    setIsLoadingProjections(true);
+    try {
+      const [year, month] = selectedMonth.split('-').map(Number);
+      const startDate = new Date(year, month - 1, 1);
+      const endDate = new Date(year, month, 0); // Last day of the selected month
+      
+      const formattedStartDate = format(startDate, 'yyyy-MM-dd');
+      const formattedEndDate = format(endDate, 'yyyy-MM-dd');
+      
+      // Fetch AMC data for the selected month
+      const { data: amcData, error: amcError } = await supabase
+        .from('annual_maintenance_contracts')
+        .select('*')
+        .or(`start_date.gte.${formattedStartDate},end_date.lte.${formattedEndDate}`);
+        
+      if (amcError) {
+        console.error('Error fetching AMC data:', amcError);
+        return;
+      }
+      
+      // Prepare projection data
+      const projections = [];
+      
+      if (amcData && amcData.length > 0) {
+        // Group by service type
+        const groupedByType = {};
+        
+        for (const contract of amcData) {
+          const serviceType = contract.service_type || 'Other';
+          if (!groupedByType[serviceType]) {
+            groupedByType[serviceType] = {
+              serviceType,
+              count: 0,
+              totalValue: 0
+            };
+          }
+          
+          groupedByType[serviceType].count += 1;
+          groupedByType[serviceType].totalValue += Number(contract.contract_value || 0);
+        }
+        
+        // Convert to array
+        for (const key in groupedByType) {
+          projections.push(groupedByType[key]);
+        }
+      }
+      
+      setProjectionData(projections);
+      
+    } catch (error) {
+      console.error('Error processing projection data:', error);
+    } finally {
+      setIsLoadingProjections(false);
+    }
+  };
 
   const getCurrentTime = () => {
     const now = new Date();
@@ -517,6 +471,30 @@ const Dashboard = () => {
     } catch (error) {
       console.error(`Error ${action}ing timesheet:`, error);
     }
+  };
+
+  // Format currency
+  const formatCurrency = (amount) => {
+    return new Intl.NumberFormat('en-IN', {
+      style: 'currency',
+      currency: 'INR',
+      maximumFractionDigits: 0
+    }).format(amount);
+  };
+
+  // Generate months for projection dropdown
+  const getMonthOptions = () => {
+    const options = [];
+    const today = new Date();
+    
+    for (let i = 0; i < 12; i++) {
+      const date = new Date(today.getFullYear(), today.getMonth() + i, 1);
+      const value = format(date, 'yyyy-MM');
+      const label = format(date, 'MMMM yyyy');
+      options.push({ value, label });
+    }
+    
+    return options;
   };
 
   return (
@@ -566,6 +544,140 @@ const Dashboard = () => {
           </CardContent>
         </Card>
         
+        {/* Manager's Clock In/Out Section */}
+        {isManager && (
+          <Card className="bg-card rounded-lg border">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-lg text-primary">Daily Attendance</CardTitle>
+              <CardDescription>Check in and out for your daily attendance</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="flex items-center justify-center">
+                <ClockInOutButton onSuccess={() => {}} compact={false} />
+              </div>
+            </CardContent>
+          </Card>
+        )}
+        
+        {/* Account Overview */}
+        {isAdminOrManager && (
+          <Card className="bg-card rounded-lg border">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-lg text-primary">Account Overview</CardTitle>
+              <div className="flex justify-between items-center">
+                <CardDescription>Financial summary</CardDescription>
+                <div className="flex space-x-2">
+                  <Button 
+                    size="sm" 
+                    variant={financePeriod === 'ytd' ? "default" : "outline"} 
+                    onClick={() => setFinancePeriod('ytd')}
+                  >
+                    YTD
+                  </Button>
+                  <Button 
+                    size="sm" 
+                    variant={financePeriod === 'mtd' ? "default" : "outline"} 
+                    onClick={() => setFinancePeriod('mtd')}
+                  >
+                    MTD
+                  </Button>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent className="grid grid-cols-1 md:grid-cols-4 gap-4 pt-4">
+              {isLoadingFinance ? (
+                <div className="md:col-span-4 flex justify-center py-8">
+                  <div className="h-8 w-8 rounded-full border-2 border-primary border-t-transparent animate-spin" />
+                </div>
+              ) : (
+                <>
+                  <div className="bg-green-50 dark:bg-green-900/20 p-4 rounded-lg">
+                    <h3 className="text-sm font-medium text-green-600 dark:text-green-400">Income</h3>
+                    <div className="text-2xl font-bold mt-1">{formatCurrency(financeData.income)}</div>
+                  </div>
+                  <div className="bg-red-50 dark:bg-red-900/20 p-4 rounded-lg">
+                    <h3 className="text-sm font-medium text-red-600 dark:text-red-400">Expense</h3>
+                    <div className="text-2xl font-bold mt-1">{formatCurrency(financeData.expense)}</div>
+                  </div>
+                  <div className="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-lg">
+                    <h3 className="text-sm font-medium text-blue-600 dark:text-blue-400">Balance</h3>
+                    <div className="text-2xl font-bold mt-1">{formatCurrency(financeData.balance)}</div>
+                  </div>
+                  <div className="bg-purple-50 dark:bg-purple-900/20 p-4 rounded-lg">
+                    <h3 className="text-sm font-medium text-purple-600 dark:text-purple-400">Cumulative</h3>
+                    <div className="text-2xl font-bold mt-1">{formatCurrency(financeData.cumulative)}</div>
+                  </div>
+                </>
+              )}
+            </CardContent>
+          </Card>
+        )}
+        
+        {/* Projection Cost */}
+        {isAdminOrManager && (
+          <Card className="bg-card rounded-lg border">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-lg text-primary">Projection Cost</CardTitle>
+              <div className="flex justify-between items-center">
+                <CardDescription>Future maintenance costs based on AMC</CardDescription>
+                <select 
+                  className="border p-1 text-sm rounded-md"
+                  value={projectionMonth}
+                  onChange={(e) => setProjectionMonth(e.target.value)}
+                >
+                  {getMonthOptions().map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </CardHeader>
+            <CardContent className="pt-4">
+              {isLoadingProjections ? (
+                <div className="flex justify-center py-8">
+                  <div className="h-8 w-8 rounded-full border-2 border-primary border-t-transparent animate-spin" />
+                </div>
+              ) : projectionData.length > 0 ? (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Service Type</TableHead>
+                      <TableHead>Contracts</TableHead>
+                      <TableHead className="text-right">Projected Cost</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {projectionData.map((item, index) => (
+                      <TableRow key={index}>
+                        <TableCell className="font-medium">{item.serviceType}</TableCell>
+                        <TableCell>{item.count}</TableCell>
+                        <TableCell className="text-right">{formatCurrency(item.totalValue)}</TableCell>
+                      </TableRow>
+                    ))}
+                    <TableRow>
+                      <TableCell className="font-medium">Total</TableCell>
+                      <TableCell>{projectionData.reduce((sum, item) => sum + item.count, 0)}</TableCell>
+                      <TableCell className="text-right font-bold">
+                        {formatCurrency(projectionData.reduce((sum, item) => sum + item.totalValue, 0))}
+                      </TableCell>
+                    </TableRow>
+                  </TableBody>
+                </Table>
+              ) : (
+                <div className="text-center py-8 text-gray-500">
+                  No AMC contracts found for this month
+                </div>
+              )}
+            </CardContent>
+            <CardFooter>
+              <Button variant="outline" size="sm" asChild>
+                <Link to="/maintenance">View All AMCs</Link>
+              </Button>
+            </CardFooter>
+          </Card>
+        )}
+
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {canSeeAMCWidget && (
             <div className="md:col-span-1">

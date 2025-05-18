@@ -225,9 +225,6 @@ export const MobileLayout: React.FC<{ children: React.ReactNode }> = ({ children
     UserRole.MEMBER
   ].includes(user.role);
   
-  // Check if the user is a Manager to display ClockInOutButton
-  const isManager = user?.role === UserRole.MANAGER;
-
   // Redirect unauthorized users
   if (user && !hasAllowedRole) {
     return <Navigate to="/unauthorized" state={{ message: "This mobile app is only for Managers, SCT, Committee members, and Regular members" }} />;
@@ -241,7 +238,6 @@ export const MobileLayout: React.FC<{ children: React.ReactNode }> = ({ children
           <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b bg-background px-4">
             <div></div>
             <div className="flex items-center gap-2">
-              {isManager && <ClockInOutButton onSuccess={() => {}} compact={true} />}
               <NotificationDropdown />
             </div>
           </header>
