@@ -88,7 +88,7 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
       roles: [UserRole.ADMIN, UserRole.MANAGER]
     },
     {
-      title: 'Events',
+      title: 'Society Notice & Events',
       href: '/events',
       icon: Calendar,
       roles: [UserRole.ADMIN, UserRole.MANAGER, UserRole.SCT, UserRole.COMMITTEE]
@@ -130,7 +130,7 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
       roles: [UserRole.SCT]
     },
     {
-      title: 'Emergency Contacts',
+      title: 'Contacts',
       href: '/emergency',
       icon: Phone,
       roles: [UserRole.ADMIN, UserRole.MANAGER, UserRole.SCT, UserRole.COMMITTEE, UserRole.MEMBER]

@@ -141,7 +141,7 @@ export const AppSidebar: React.FC = () => {
         roles: [UserRole.ADMIN, UserRole.MANAGER]
       },
       {
-        title: 'Events',
+        title: 'Society Notice & Events',
         path: '/events',
         icon: Calendar,
         roles: [UserRole.ADMIN, UserRole.MANAGER, UserRole.SCT, UserRole.COMMITTEE]

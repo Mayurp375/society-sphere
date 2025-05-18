@@ -32,7 +32,7 @@ const featureLabels: Record<string, string> = {
   events: 'Events Management',
   maintenance: 'Maintenance Management',
   finance: 'Finance Management',
-  emergency: 'Emergency Contacts',
+  emergency: 'Contacts',
   profile: 'User Profiles',
 };
 

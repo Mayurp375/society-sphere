@@ -213,7 +213,7 @@ const App = () => {
                         <Route path="/funds" element={<FundsPage />} />
                       </Route>
                       
-                      {/* Emergency Contacts - for members and committee */}
+                      {/* Contacts - for members and committee */}
                       <Route element={<ProtectedRoute allowedRoles={[UserRole.MEMBER, UserRole.COMMITTEE, UserRole.ADMIN, UserRole.MANAGER, UserRole.SCT]} />}>
                         <Route path="/emergency" element={<EmergencyPage />} />
                       </Route>

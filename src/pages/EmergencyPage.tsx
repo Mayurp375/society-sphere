@@ -337,7 +337,7 @@ const EmergencyPage = () => {
   };
 
   return (
-    <PageLayout title="Emergency Contacts" icon={<PhoneCall className="h-6 w-6" />}>
+    <PageLayout title="Contacts" icon={<PhoneCall className="h-6 w-6" />}>
       <div className="space-y-6">
         <div className="flex justify-between items-center">
           <p className="text-muted-foreground">

@@ -75,7 +75,7 @@ const MobileSidebar: React.FC = () => {
         roles: [UserRole.MANAGER, UserRole.SCT, UserRole.COMMITTEE, UserRole.MEMBER]
       },
       {
-        title: 'Emergency Contacts',
+        title: 'Contacts',
         path: '/emergency',
         icon: Phone,
         roles: [UserRole.MANAGER, UserRole.SCT, UserRole.COMMITTEE, UserRole.MEMBER]
@@ -92,7 +92,7 @@ const MobileSidebar: React.FC = () => {
           roles: [UserRole.MANAGER]
         },
         {
-          title: 'Events',
+          title: 'Society Notice & Events',
           path: '/events',
           icon: Calendar,
           roles: [UserRole.MANAGER]
@@ -110,7 +110,7 @@ const MobileSidebar: React.FC = () => {
     if (user?.role === UserRole.SCT) {
       items.push(
         {
-          title: 'Events',
+          title: 'Society Notice & Events',
           path: '/events',
           icon: Calendar,
           roles: [UserRole.SCT]
@@ -128,7 +128,7 @@ const MobileSidebar: React.FC = () => {
     if (user?.role === UserRole.COMMITTEE) {
       items.push(
         {
-          title: 'Events',
+          title: 'Society Notice & Events',
           path: '/events',
           icon: Calendar,
           roles: [UserRole.COMMITTEE]

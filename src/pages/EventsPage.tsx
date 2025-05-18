@@ -28,12 +28,17 @@ import { z } from 'zod';
 import { toast } from 'sonner';
 import { supabase, getSocietiesTable, getEventsTable } from '@/integrations/supabase/client';
 import { Event } from '@/lib/database.types';
-import {
-  Select,
-  SelectContent,
+import { 
+  Select, 
+  SelectTrigger, 
+  SelectValue, 
+  SelectContent, 
   SelectItem,
-  SelectTrigger,
-  SelectValue,
+  Select as ShadSelect, 
+  SelectContent as ShadSelectContent, 
+  SelectItem as ShadSelectItem, 
+  SelectTrigger as ShadSelectTrigger, 
+  SelectValue as ShadSelectValue 
 } from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Calendar as CalendarIcon, Clock } from 'lucide-react';
@@ -57,6 +62,8 @@ const EventsPage = () => {
   const [events, setEvents] = useState<Event[]>([]);
   const [societies, setSocieties] = useState<{ id: string; name: string }[]>([]);
   const [editingEvent, setEditingEvent] = useState<Event | null>(null);
+  const [members, setMembers] = useState<{ id: string; flat_number: string; wing_building_no?: string; flat_owner_name?: string; tenant_name?: string }[]>([]);
+  const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([]);
 
   const isAdmin = user?.role === UserRole.ADMIN;
   const isAdminOrManagerOrSCT = [UserRole.ADMIN, UserRole.MANAGER, UserRole.SCT, UserRole.TENANT].includes(user?.role as UserRole);
@@ -219,38 +226,27 @@ const EventsPage = () => {
       const adjustedEndDate = new Date(values.end_date);
       adjustedEndDate.setHours(adjustedEndDate.getHours() + 5, adjustedEndDate.getMinutes() + 30);
 
+      const payload: any = {
+        title: values.title,
+        description: values.description,
+        society_id: values.society_id || null,
+        location: values.location,
+        start_date: adjustedStartDate.toISOString(),
+        end_date: adjustedEndDate.toISOString(),
+        created_by: user?.id || '',
+        recipients: values.recipients,
+      };
+      if (values.recipients.includes('flat_member')) {
+        payload.flat_member_ids = selectedMemberIds;
+      }
       if (editingEvent) {
         // Update existing event
-        const { error } = await getEventsTable()
-          .update({
-            title: values.title,
-            description: values.description,
-            society_id: values.society_id || null, // Handle nullable society_id
-            location: values.location,
-            start_date: adjustedStartDate.toISOString(),
-            end_date: adjustedEndDate.toISOString(),
-            recipients: values.recipients,
-          })
-          .eq('id', editingEvent.id);
-
-        if (error) throw error;
+        await getEventsTable().update(payload).eq('id', editingEvent.id);
 
         toast.success('Event updated successfully');
       } else {
         // Create new event
-        const { error } = await getEventsTable()
-          .insert({
-            title: values.title,
-            description: values.description,
-            society_id: values.society_id || null, // Handle nullable society_id
-            location: values.location,
-            start_date: adjustedStartDate.toISOString(),
-            end_date: adjustedEndDate.toISOString(),
-            created_by: user?.id || '', // Ensure created_by is set
-            recipients: values.recipients,
-          });
-
-        if (error) throw error;
+        await getEventsTable().insert(payload);
 
         toast.success('Event added successfully');
       }
@@ -338,8 +334,27 @@ const EventsPage = () => {
     setIsDialogOpen(true);
   };
 
+  // Fetch members for selected society
+  const watchedSocietyId = form.watch('society_id');
+  useEffect(() => {
+    const fetchMembers = async () => {
+      if (!watchedSocietyId) {
+        setMembers([]);
+        return;
+      }
+      const { data, error } = await supabase
+        .from('society_members')
+        .select('id, flat_number, wing_building_no, flat_owner_name, tenant_name')
+        .eq('society_id', watchedSocietyId)
+        .order('flat_number');
+      if (!error && data) setMembers(data);
+      else setMembers([]);
+    };
+    fetchMembers();
+  }, [watchedSocietyId]);
+
   return (
-    <PageLayout title="Events" icon={<Calendar className="h-6 w-6" />}>
+    <PageLayout title="Society Notice & Events" icon={<Calendar className="h-6 w-6" />}>
       <div className="space-y-6">
         <div className="flex justify-between items-center">
           <p className="text-muted-foreground">
@@ -507,7 +522,7 @@ const EventsPage = () => {
       </div>
 
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>{editingEvent ? 'Edit Event' : 'Create New Event'}</DialogTitle>
             <DialogDescription>
@@ -587,7 +602,10 @@ const EventsPage = () => {
                   <FormItem>
                     <FormLabel>Send To</FormLabel>
                     <MultiSelect
-                      options={getRecipientOptions()}
+                      options={[
+                        ...getRecipientOptions(),
+                        { value: 'flat_member', label: 'Flat Member(s)' }
+                      ]}
                       value={field.value}
                       onChange={field.onChange}
                       placeholder="Select recipients"
@@ -596,6 +614,19 @@ const EventsPage = () => {
                   </FormItem>
                 )}
               />
+              
+              {/* Show member select if 'flat_member' is selected and society is chosen */}
+              {form.watch('recipients')?.includes('flat_member') && form.watch('society_id') && (
+                <FormItem>
+                  <FormLabel>Select Flat Member(s)</FormLabel>
+                  {/* Replace ShadSelect with custom multi-select with search */}
+                  <FlatMemberMultiSelect
+                    members={members}
+                    selected={selectedMemberIds}
+                    setSelected={setSelectedMemberIds}
+                  />
+                </FormItem>
+              )}
               
               <FormField
                 control={form.control}
@@ -730,6 +761,7 @@ function DateTimePicker({ value, onChange, placeholder }: { value: string; onCha
 }
 
 // TimeSelector component for picking time with Hr, Min, AM/PM
+// In TimeSelector, limit dropdown height to 5 visible options (with scroll)
 function TimeSelector({
   date,
   onChange,
@@ -777,6 +809,8 @@ function TimeSelector({
           value={hour}
           onChange={e => setHour(Number(e.target.value))}
           className="border rounded px-2 py-1"
+          style={{ maxHeight: 5 * 32, overflowY: 'auto' }} // 5 rows, 32px each
+          size={5}
         >
           {Array.from({ length: 12 }).map((_, i) => {
             const val = i + 1;
@@ -792,6 +826,8 @@ function TimeSelector({
           value={minute}
           onChange={e => setMinute(Number(e.target.value))}
           className="border rounded px-2 py-1"
+          style={{ maxHeight: 5 * 32, overflowY: 'auto' }}
+          size={5}
         >
           {Array.from({ length: 60 }).map((_, i) => (
             <option key={i} value={i}>
@@ -931,6 +967,110 @@ function MultiSelect({
               </label>
             );
           })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Replace the Flat Member select with a searchable, multi-select dropdown
+// (This code should only appear inside the EventsPage component's render/return block)
+
+// Add this component at the end of the file
+function FlatMemberMultiSelect({
+  members,
+  selected,
+  setSelected,
+}: {
+  members: { id: string; flat_number: string; wing_building_no?: string; flat_owner_name?: string; tenant_name?: string }[];
+  selected: string[];
+  setSelected: (ids: string[]) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  const filtered = members.filter(m =>
+    (m.flat_owner_name || m.tenant_name || '').toLowerCase().includes(search.toLowerCase()) ||
+    (m.flat_number || '').toLowerCase().includes(search.toLowerCase()) ||
+    (m.wing_building_no || '').toLowerCase().includes(search.toLowerCase())
+  );
+
+  const toggle = (id: string) => {
+    setSelected(
+      selected.includes(id)
+        ? selected.filter(sid => sid !== id)
+        : [...selected, id]
+    );
+  };
+
+  return (
+    <div className="relative">
+      <div
+        className="border rounded px-2 py-2 min-h-[38px] bg-background cursor-pointer flex flex-wrap gap-1"
+        onClick={() => setOpen(o => !o)}
+        tabIndex={0}
+        role="button"
+      >
+        {selected.length === 0 && (
+          <span className="text-muted-foreground">Select flat member(s)</span>
+        )}
+        {selected.length > 0 &&
+          selected.map(id => {
+            const m = members.find(mem => mem.id === id);
+            if (!m) return null;
+            return (
+              <span
+                key={id}
+                className="inline-flex items-center bg-primary/10 text-primary rounded px-2 py-0.5 text-xs mr-1"
+              >
+                {(m.flat_owner_name || m.tenant_name || "Unknown")} - {m.wing_building_no ? `${m.wing_building_no}-` : ''}{m.flat_number}
+                <button
+                  type="button"
+                  className="ml-1 text-primary hover:text-red-500"
+                  onClick={e => {
+                    e.stopPropagation();
+                    toggle(id);
+                  }}
+                  tabIndex={-1}
+                >
+                  <span className="sr-only">Remove</span>
+                  <Trash2 className="h-3 w-3" />
+                </button>
+              </span>
+            );
+          })}
+        <ChevronDown className="ml-auto h-4 w-4 opacity-50" />
+      </div>
+      {open && (
+        <div className="absolute z-50 mt-1 bg-white border rounded shadow min-w-[250px] max-h-60 overflow-y-auto">
+          <div className="p-2">
+            <Input
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              placeholder="Search member..."
+              className="mb-2"
+            />
+            {filtered.length === 0 ? (
+              <div className="text-muted-foreground text-sm px-2 py-1">No members found</div>
+            ) : (
+              filtered.map(m => (
+                <label
+                  key={m.id}
+                  className={`flex items-center px-2 py-1 cursor-pointer hover:bg-muted ${
+                    selected.includes(m.id) ? 'bg-primary/10' : ''
+                  }`}
+                  style={{ userSelect: 'none' }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={selected.includes(m.id)}
+                    onChange={() => toggle(m.id)}
+                    className="mr-2"
+                  />
+                  {(m.flat_owner_name || m.tenant_name || "Unknown")} - {m.wing_building_no ? `${m.wing_building_no}-` : ''}{m.flat_number}
+                </label>
+              ))
+            )}
+          </div>
         </div>
       )}
     </div>

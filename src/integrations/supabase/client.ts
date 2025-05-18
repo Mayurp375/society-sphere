@@ -466,7 +466,7 @@ export const getTransactionsTable = () => {
   return supabase.from('transactions') as any;
 };
 
-// Utility function to handle emergency contacts
+// Utility function to handle Contacts
 export const getEmergencyContactsTable = () => supabase.from('emergency_contacts');
 
 // --- Attendance Regularization Helpers ---
