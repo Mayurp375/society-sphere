@@ -23,6 +23,7 @@ import { formatDate } from '@/lib/utils';
 import { Edit, Save } from 'lucide-react';
 import { DocumentVerificationPanel } from './DocumentVerificationPanel';
 import { DocumentRangeDialog } from './DocumentRangeDialog';
+import { getSocietyMemberFields } from '@/integrations/supabase/utils';
 
 interface FlatInfoDialogProps {
   isOpen: boolean;
@@ -93,21 +94,17 @@ const FlatInfoDialog = ({ isOpen, onClose, member }: FlatInfoDialogProps) => {
     setIsLoading(true);
 
     try {
-      // Convert boolean fields to numbers for maintenance_charge and parking_charges
-      const updateData: any = {
-        ...editedData,
-        registration_number: regNumber,
-      };
-      if (typeof updateData.maintenance_charge === 'boolean') {
-        updateData.maintenance_charge = updateData.maintenance_charge ? 1 : 0;
-      }
-      if (typeof updateData.parking_charges === 'boolean') {
-        updateData.parking_charges = updateData.parking_charges ? 1 : 0;
-      }
-
+      // Apply type conversions for numeric fields
+      const processedData = getSocietyMemberFields({
+        ...editedData
+      });
+      
       const { error } = await supabase
         .from('society_members')
-        .update(updateData)
+        .update({
+          ...processedData,
+          registration_number: regNumber
+        })
         .eq('id', member.id);
 
       if (error) throw error;
@@ -263,6 +260,44 @@ const FlatInfoDialog = ({ isOpen, onClose, member }: FlatInfoDialogProps) => {
     } finally {
       setIsLoading(false);
     }
+  };
+
+  // Fix type issues by properly handling boolean vs number conversion
+  const getMaintenanceDisplayValue = (field: 'maintenance_charge' | 'parking_charges', value: any) => {
+    // For display purposes, convert to boolean for the select
+    if (isEditing) {
+      // The value could be a number or a boolean
+      let boolValue = false;
+      if (typeof value === 'number') {
+        boolValue = value > 0;
+      } else if (typeof value === 'boolean') {
+        boolValue = value;
+      }
+      
+      return (
+        <select
+          value={
+            editedData[field] !== undefined
+              ? (editedData[field] ? 'Yes' : 'No')
+              : (boolValue ? 'Yes' : 'No')
+          }
+          onChange={(e) => {
+            // Store as boolean for now, will be converted to number during save
+            handleEdit(field, e.target.value === 'Yes');
+          }}
+          className="border rounded px-2 py-1"
+        >
+          <option value="Yes">Yes</option>
+          <option value="No">No</option>
+        </select>
+      );
+    }
+    
+    // Display value - convert number to boolean for display
+    if (typeof value === 'number') {
+      return value > 0 ? 'Yes' : 'No';
+    }
+    return renderYesNo(value);
   };
 
   return (
@@ -454,41 +489,11 @@ const FlatInfoDialog = ({ isOpen, onClose, member }: FlatInfoDialogProps) => {
               <TableRow>
                 <TableCell className="font-medium">Maintenance Charge</TableCell>
                 <TableCell>
-                  {isEditing ? (
-                    <select
-                      value={
-                        editedData['maintenance_charge'] !== undefined
-                          ? (editedData['maintenance_charge'] ? 'Yes' : 'No')
-                          : (member.maintenance_charge ? 'Yes' : 'No')
-                      }
-                      onChange={(e) => handleEdit('maintenance_charge', e.target.value === 'Yes')}
-                      className="border rounded px-2 py-1"
-                    >
-                      <option value="Yes">Yes</option>
-                      <option value="No">No</option>
-                    </select>
-                  ) : (
-                    renderYesNo(member.maintenance_charge)
-                  )}
+                  {getMaintenanceDisplayValue('maintenance_charge', member.maintenance_charge)}
                 </TableCell>
                 <TableCell className="font-medium">Parking Charges</TableCell>
                 <TableCell>
-                  {isEditing ? (
-                    <select
-                      value={
-                        editedData['parking_charges'] !== undefined
-                          ? (editedData['parking_charges'] ? 'Yes' : 'No')
-                          : (member.parking_charges ? 'Yes' : 'No')
-                      }
-                      onChange={(e) => handleEdit('parking_charges', e.target.value === 'Yes')}
-                      className="border rounded px-2 py-1"
-                    >
-                      <option value="Yes">Yes</option>
-                      <option value="No">No</option>
-                    </select>
-                  ) : (
-                    renderYesNo(member.parking_charges)
-                  )}
+                  {getMaintenanceDisplayValue('parking_charges', member.parking_charges)}
                 </TableCell>
               </TableRow>
               <TableRow>
@@ -508,7 +513,7 @@ const FlatInfoDialog = ({ isOpen, onClose, member }: FlatInfoDialogProps) => {
                   )}
                 </TableCell>
               </TableRow>
-
+              
               <TableRow className=''>
                 <TableCell colSpan={4} className="pb-0">
                   <h4 className="font-semibold text-md">Vehicle Information</h4>
