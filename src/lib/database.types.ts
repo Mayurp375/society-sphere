@@ -209,6 +209,7 @@ export interface Attendance {
   created_at: string | null;
   total_minutes_worked?: number;
   multiple_entries?: boolean;
+  notes?: string; // Added notes field for tracking special circumstances
 }
 
 export interface DocumentRange {
@@ -307,6 +308,11 @@ export interface Database {
         Row: Transaction;
         Insert: Omit<Transaction, 'id' | 'created_at'>;
         Update: Partial<Omit<Transaction, 'id' | 'created_at'>>;
+      };
+      attendance: {
+        Row: Attendance;
+        Insert: Omit<Attendance, 'id' | 'created_at'>;
+        Update: Partial<Omit<Attendance, 'id' | 'created_at'>>;
       };
     };
   };

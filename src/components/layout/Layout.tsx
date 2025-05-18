@@ -5,6 +5,8 @@ import { SidebarProvider } from '@/components/ui/sidebar';
 import AppSidebar from '@/components/navigation/AppSidebar';
 import { useLocation } from 'react-router-dom';
 import NotificationDropdown from '@/components/notifications/NotificationDropdown';
+import ClockInOutButton from '@/components/timesheet/ClockInOutButton';
+import { UserRole } from '@/lib/types';
 
 export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user } = useAuth();
@@ -37,6 +39,9 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
       console.log('Current user branch ID:', user.branchId);
     }
   }, [user]);
+
+  // Check if the user is a Manager to display ClockInOutButton
+  const isManager = user?.role === UserRole.MANAGER;
   
   return (
     <SidebarProvider defaultOpen={window.innerWidth >= 768} open={sidebarOpen} onOpenChange={setSidebarOpen}>
@@ -48,6 +53,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
               {/* Sidebar toggle button moved from DashboardLayout */}
             </div>
             <div className="flex items-center gap-4">
+              {isManager && <ClockInOutButton onSuccess={() => {}} compact={true} />}
               <NotificationDropdown />
               <div className="text-sm font-medium">
                 {user?.name && `${user.name} (${user.role})`}

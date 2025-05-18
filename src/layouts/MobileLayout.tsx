@@ -1,3 +1,4 @@
+
 import React, { useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/lib/types';
@@ -16,6 +17,7 @@ import {
   LogOut
 } from 'lucide-react';
 import NotificationDropdown from '@/components/notifications/NotificationDropdown';
+import ClockInOutButton from '@/components/timesheet/ClockInOutButton';
 import {
   Sidebar,
   SidebarContent,
@@ -222,6 +224,9 @@ export const MobileLayout: React.FC<{ children: React.ReactNode }> = ({ children
     UserRole.COMMITTEE, 
     UserRole.MEMBER
   ].includes(user.role);
+  
+  // Check if the user is a Manager to display ClockInOutButton
+  const isManager = user?.role === UserRole.MANAGER;
 
   // Redirect unauthorized users
   if (user && !hasAllowedRole) {
@@ -235,7 +240,10 @@ export const MobileLayout: React.FC<{ children: React.ReactNode }> = ({ children
         <div className="flex-1 w-full overflow-y-auto">
           <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b bg-background px-4">
             <div></div>
-            <NotificationDropdown />
+            <div className="flex items-center gap-2">
+              {isManager && <ClockInOutButton onSuccess={() => {}} compact={true} />}
+              <NotificationDropdown />
+            </div>
           </header>
           <main className="px-4 py-6">
             {children}
