@@ -17,7 +17,6 @@ import {
   LogOut
 } from 'lucide-react';
 import NotificationDropdown from '@/components/notifications/NotificationDropdown';
-import ClockInOutButton from '@/components/timesheet/ClockInOutButton';
 import {
   Sidebar,
   SidebarContent,

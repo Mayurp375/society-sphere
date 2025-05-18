@@ -54,6 +54,7 @@ const Dashboard = () => {
   const isAdminOrManager = user && [UserRole.ADMIN, UserRole.MANAGER].includes(user.role);
   const isAdmin = user && user.role === UserRole.ADMIN;
   const isManager = user && user.role === UserRole.MANAGER;
+  const canSeeFinanceData = user && [UserRole.ADMIN, UserRole.MANAGER, UserRole.SCT].includes(user.role);
 
   useEffect(() => {
     const fetchDashboardStats = async () => {
@@ -285,12 +286,17 @@ const Dashboard = () => {
 
   // Finance data and projections
   useEffect(() => {
-    fetchFinanceData(financePeriod);
-    fetchProjectionData(projectionMonth);
-  }, [user, financePeriod, projectionMonth]);
+    if (canSeeFinanceData) {
+      fetchFinanceData(financePeriod);
+    }
+    
+    if (canSeeFinanceData) {
+      fetchProjectionData(projectionMonth);
+    }
+  }, [user, financePeriod, projectionMonth, canSeeFinanceData]);
 
   const fetchFinanceData = async (period) => {
-    if (!user) return;
+    if (!user || !canSeeFinanceData) return;
     
     setIsLoadingFinance(true);
     try {
@@ -378,7 +384,7 @@ const Dashboard = () => {
   };
 
   const fetchProjectionData = async (selectedMonth) => {
-    if (!user) return;
+    if (!user || !canSeeFinanceData) return;
     
     setIsLoadingProjections(true);
     try {
@@ -560,7 +566,7 @@ const Dashboard = () => {
         )}
         
         {/* Account Overview */}
-        {isAdminOrManager && (
+        {canSeeFinanceData && (
           <Card className="bg-card rounded-lg border">
             <CardHeader className="pb-2">
               <CardTitle className="text-lg text-primary">Account Overview</CardTitle>
@@ -614,7 +620,7 @@ const Dashboard = () => {
         )}
         
         {/* Projection Cost */}
-        {isAdminOrManager && (
+        {canSeeFinanceData && (
           <Card className="bg-card rounded-lg border">
             <CardHeader className="pb-2">
               <CardTitle className="text-lg text-primary">Projection Cost</CardTitle>
@@ -742,6 +748,7 @@ const Dashboard = () => {
           )}
         </div>
         
+        {/* Admin-only section for timesheets */}
         {isAdmin && (
           <Card className="border shadow-sm">
             <CardHeader className="pb-2">
