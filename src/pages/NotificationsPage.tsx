@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+
+import React, { useState, useEffect } from 'react';
 import { Bell } from 'lucide-react';
 import PageLayout from '@/components/layout/PageLayout';
 import { useNotifications } from '@/hooks/use-notifications';
@@ -6,11 +7,22 @@ import NotificationItem from '@/components/notifications/NotificationItem';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { useNavigate } from 'react-router-dom';
+import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
 
 const NotificationsPage = () => {
   const { notifications, markAsRead, markAllAsRead } = useNotifications();
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState('all');
+  const [isLoading, setIsLoading] = useState(true);
+
+  // Simulate loading state for notifications
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setIsLoading(false);
+    }, 500);
+    
+    return () => clearTimeout(timer);
+  }, []);
 
   // Filter notifications based on active tab
   const filteredNotifications = notifications.filter(notification => {
@@ -20,10 +32,6 @@ const NotificationsPage = () => {
     if (activeTab === 'system') return ['amc', 'maintenance', 'timesheet', 'attendance', 'password', 'other'].includes(notification.type);
     return true;
   });
-
-  // If you have any role checks for MEMBER, add TENANT as well
-  // Example:
-  // const isMemberOrTenant = [UserRole.MEMBER, UserRole.TENANT].includes(user?.role);
 
   const handleNotificationClick = (id: string, type: string) => {
     markAsRead(id);
@@ -43,7 +51,44 @@ const NotificationsPage = () => {
       case 'maintenance':
         navigate('/maintenance');
         break;
+      default:
+        // No navigation for other types
+        break;
     }
+  };
+
+  const renderNotificationList = () => {
+    if (isLoading) {
+      return (
+        <div className="flex items-center justify-center p-8">
+          <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent"></div>
+        </div>
+      );
+    }
+
+    if (filteredNotifications.length === 0) {
+      return (
+        <div className="rounded-lg border p-8 text-center">
+          <h3 className="text-lg font-medium">No notifications</h3>
+          <p className="text-sm text-muted-foreground mt-2">
+            You don't have any {activeTab !== 'all' ? `${activeTab} ` : ''}notifications at the moment.
+          </p>
+        </div>
+      );
+    }
+
+    return (
+      <div className="space-y-4">
+        {filteredNotifications.map(notification => (
+          <div key={notification.id} className="rounded-lg border overflow-hidden">
+            <NotificationItem 
+              {...notification} 
+              onClick={() => handleNotificationClick(notification.id, notification.type)}
+            />
+          </div>
+        ))}
+      </div>
+    );
   };
 
   return (
@@ -71,93 +116,11 @@ const NotificationsPage = () => {
             <TabsTrigger value="system">System</TabsTrigger>
           </TabsList>
           
-          <TabsContent value="all" className="mt-4">
-            <div className="space-y-4">
-              {filteredNotifications.length === 0 ? (
-                <div className="rounded-lg border p-8 text-center">
-                  <h3 className="text-lg font-medium">No notifications</h3>
-                  <p className="text-sm text-muted-foreground mt-2">
-                    You don't have any notifications at the moment.
-                  </p>
-                </div>
-              ) : (
-                filteredNotifications.map(notification => (
-                  <div key={notification.id} className="rounded-lg border overflow-hidden">
-                    <NotificationItem 
-                      {...notification} 
-                      onClick={() => handleNotificationClick(notification.id, notification.type)}
-                    />
-                  </div>
-                ))
-              )}
-            </div>
-          </TabsContent>
-
-          <TabsContent value="events" className="mt-4">
-            <div className="space-y-4">
-              {filteredNotifications.length === 0 ? (
-                <div className="rounded-lg border p-8 text-center">
-                  <h3 className="text-lg font-medium">No event notifications</h3>
-                  <p className="text-sm text-muted-foreground mt-2">
-                    You don't have any event notifications at the moment.
-                  </p>
-                </div>
-              ) : (
-                filteredNotifications.map(notification => (
-                  <div key={notification.id} className="rounded-lg border overflow-hidden">
-                    <NotificationItem 
-                      {...notification} 
-                      onClick={() => handleNotificationClick(notification.id, notification.type)}
-                    />
-                  </div>
-                ))
-              )}
-            </div>
-          </TabsContent>
-
-          <TabsContent value="tickets" className="mt-4">
-            <div className="space-y-4">
-              {filteredNotifications.length === 0 ? (
-                <div className="rounded-lg border p-8 text-center">
-                  <h3 className="text-lg font-medium">No ticket notifications</h3>
-                  <p className="text-sm text-muted-foreground mt-2">
-                    You don't have any ticket notifications at the moment.
-                  </p>
-                </div>
-              ) : (
-                filteredNotifications.map(notification => (
-                  <div key={notification.id} className="rounded-lg border overflow-hidden">
-                    <NotificationItem 
-                      {...notification} 
-                      onClick={() => handleNotificationClick(notification.id, notification.type)}
-                    />
-                  </div>
-                ))
-              )}
-            </div>
-          </TabsContent>
-
-          <TabsContent value="system" className="mt-4">
-            <div className="space-y-4">
-              {filteredNotifications.length === 0 ? (
-                <div className="rounded-lg border p-8 text-center">
-                  <h3 className="text-lg font-medium">No system notifications</h3>
-                  <p className="text-sm text-muted-foreground mt-2">
-                    You don't have any system notifications at the moment.
-                  </p>
-                </div>
-              ) : (
-                filteredNotifications.map(notification => (
-                  <div key={notification.id} className="rounded-lg border overflow-hidden">
-                    <NotificationItem 
-                      {...notification} 
-                      onClick={() => handleNotificationClick(notification.id, notification.type)}
-                    />
-                  </div>
-                ))
-              )}
-            </div>
-          </TabsContent>
+          {['all', 'events', 'tickets', 'system'].map((tab) => (
+            <TabsContent key={tab} value={tab} className="mt-4">
+              {renderNotificationList()}
+            </TabsContent>
+          ))}
         </Tabs>
       </div>
     </PageLayout>
