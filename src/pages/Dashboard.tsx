@@ -43,7 +43,10 @@ const Dashboard = () => {
   const canSeeAMCWidget = user && [UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.MANAGER, UserRole.SCT].includes(user.role);
   const isAdminOrManager = user && [UserRole.ADMIN, UserRole.MANAGER].includes(user.role);
   const isAdmin = user && user.role === UserRole.ADMIN;
-  const showAttendanceCard = user && [UserRole.ADMIN, UserRole.MANAGER].includes(user.role);
+  const isManager = user && user.role === UserRole.MANAGER;
+  
+  // Only managers can see their attendance card
+  const showAttendanceCard = isManager;
 
   useEffect(() => {
     const fetchDashboardStats = async () => {
@@ -409,7 +412,7 @@ const Dashboard = () => {
           </div>
         </div>
 
-        {/* Attendance Card for Managers and Admins */}
+        {/* Attendance Card only for Managers */}
         {showAttendanceCard && (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="col-span-1">

@@ -7,6 +7,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
 import { format, differenceInSeconds } from 'date-fns';
 import { Attendance } from '@/lib/database.types';
+import { UserRole } from '@/lib/types';
 
 interface ClockInOutButtonProps {
   onSuccess: () => void;
@@ -20,44 +21,83 @@ const ClockInOutButton = ({ onSuccess }: ClockInOutButtonProps) => {
   const [clockInTime, setClockInTime] = useState<Date | null>(null);
   const [attendanceId, setAttendanceId] = useState<string | null>(null);
   
-  // Check if already clocked in for today
+  // Check if the user is a Manager
+  const isManager = user?.role === UserRole.MANAGER;
+  
   useEffect(() => {
-    const checkTodayAttendance = async () => {
-      if (!user?.id) return;
-      
-      try {
-        const today = format(new Date(), 'yyyy-MM-dd');
-        
-        // Check if there's an attendance record for today
-        const { data, error } = await supabase
-          .from('attendance')
-          .select('*')
-          .eq('user_id', user.id)
-          .eq('date', today)
-          .maybeSingle();
-        
-        if (error) throw error;
-        
-        if (data) {
-          setAttendanceId(data.id);
-          
-          // If clock_in exists but no clock_out, user is still clocked in
-          if (data.clock_in && !data.clock_out) {
-            setIsClockedIn(true);
-            const startTime = new Date(data.clock_in);
-            setClockInTime(startTime);
-            // Calculate elapsed time since clock in
-            const secondsElapsed = differenceInSeconds(new Date(), startTime);
-            setElapsedTime(secondsElapsed);
-          }
-        }
-      } catch (error) {
-        console.error('Error checking attendance:', error);
-      }
-    };
+    // Only run for managers
+    if (!isManager) return;
     
-    checkTodayAttendance();
-  }, [user?.id]);
+    // Restore clock-in state from localStorage
+    const storedClockInState = localStorage.getItem('clockInState');
+    if (storedClockInState) {
+      const parsedState = JSON.parse(storedClockInState);
+      setIsClockedIn(parsedState.isClockedIn);
+      setAttendanceId(parsedState.attendanceId);
+      
+      if (parsedState.isClockedIn && parsedState.clockInTime) {
+        const startTime = new Date(parsedState.clockInTime);
+        setClockInTime(startTime);
+        // Calculate elapsed time since clock in
+        const secondsElapsed = differenceInSeconds(new Date(), startTime);
+        setElapsedTime(secondsElapsed);
+      }
+    } else {
+      // Check if already clocked in from database
+      checkTodayAttendance();
+    }
+  }, [user?.id, isManager]);
+  
+  // Check if already clocked in for today
+  const checkTodayAttendance = async () => {
+    if (!user?.id || !isManager) return;
+    
+    try {
+      const today = format(new Date(), 'yyyy-MM-dd');
+      
+      // Check if there's an attendance record for today
+      const { data, error } = await supabase
+        .from('attendance')
+        .select('*')
+        .eq('user_id', user.id)
+        .eq('date', today)
+        .maybeSingle();
+      
+      if (error) throw error;
+      
+      if (data) {
+        setAttendanceId(data.id);
+        
+        // If clock_in exists but no clock_out, user is still clocked in
+        if (data.clock_in && !data.clock_out) {
+          setIsClockedIn(true);
+          const startTime = new Date(data.clock_in);
+          setClockInTime(startTime);
+          // Calculate elapsed time since clock in
+          const secondsElapsed = differenceInSeconds(new Date(), startTime);
+          setElapsedTime(secondsElapsed);
+          
+          // Save to localStorage
+          saveClockInState(true, data.id, startTime.toISOString());
+        }
+      }
+    } catch (error) {
+      console.error('Error checking attendance:', error);
+    }
+  };
+  
+  // Save clock-in state to localStorage
+  const saveClockInState = (
+    isClockedIn: boolean, 
+    attendanceId: string | null, 
+    clockInTime: string | null
+  ) => {
+    localStorage.setItem('clockInState', JSON.stringify({
+      isClockedIn,
+      attendanceId,
+      clockInTime
+    }));
+  };
   
   // Timer effect
   useEffect(() => {
@@ -90,7 +130,7 @@ const ClockInOutButton = ({ onSuccess }: ClockInOutButtonProps) => {
   };
   
   const handleClockInOut = async () => {
-    if (!user?.id) return;
+    if (!user?.id || !isManager) return;
     
     try {
       setIsLoading(true);
@@ -125,6 +165,9 @@ const ClockInOutButton = ({ onSuccess }: ClockInOutButtonProps) => {
           if (error) throw error;
           if (data && data.length > 0) {
             setAttendanceId(data[0].id);
+            
+            // Save to localStorage
+            saveClockInState(true, data[0].id, now);
           }
         }
         
@@ -132,6 +175,9 @@ const ClockInOutButton = ({ onSuccess }: ClockInOutButtonProps) => {
         setIsClockedIn(true);
         setClockInTime(new Date());
         setElapsedTime(0);
+        
+        // Save to localStorage
+        saveClockInState(true, attendanceId, now);
       } else {
         // Check Out
         if (attendanceId) {
@@ -147,6 +193,9 @@ const ClockInOutButton = ({ onSuccess }: ClockInOutButtonProps) => {
           toast.success(`Checked out successfully! You worked ${getHoursWorked()} hours`);
           setIsClockedIn(false);
           setClockInTime(null);
+          
+          // Clear localStorage
+          localStorage.removeItem('clockInState');
         }
       }
       
@@ -158,6 +207,11 @@ const ClockInOutButton = ({ onSuccess }: ClockInOutButtonProps) => {
       setIsLoading(false);
     }
   };
+  
+  // Don't render if user is not a manager
+  if (!isManager) {
+    return null;
+  }
   
   return (
     <div className="space-y-2">
