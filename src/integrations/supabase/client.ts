@@ -461,7 +461,7 @@ export const getAnnualMaintenanceContractsTable = () => {
 };
 
 export const getTransactionsTable = () => {
-  return supabase.from('transactions') as any;
+  return supabase.from('transactions');
 };
 
 // Utility function to handle Contacts
