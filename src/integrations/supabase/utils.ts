@@ -61,3 +61,23 @@ export const getByIdAndBranch = async <T>(
     error: result.error 
   };
 };
+
+/**
+ * Helper function to get the proper type for society member fields
+ * This helps resolve type conflicts between boolean and number types
+ */
+export const getSocietyMemberFields = (member: any) => {
+  // Convert fields that should be numbers from boolean if needed
+  return {
+    ...member,
+    maintenance_charge: typeof member.maintenance_charge === 'boolean' 
+      ? 0 
+      : Number(member.maintenance_charge),
+    parking_charges: typeof member.parking_charges === 'boolean' 
+      ? 0 
+      : Number(member.parking_charges),
+    outstanding: typeof member.outstanding === 'boolean' 
+      ? 0 
+      : Number(member.outstanding)
+  };
+};

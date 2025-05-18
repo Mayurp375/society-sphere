@@ -1,3 +1,4 @@
+
 import React, { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -160,34 +161,37 @@ const CreateMemberDialog: React.FC<CreateMemberDialogProps> = ({
       }
       
       // Now create the society member
+      // Note: Using type assertion to work around TypeScript issues with society_id field
+      const memberData = {
+        society_id: societyId,
+        flat_number: values.flat_number,
+        wing_building_no: values.wing_building_no || '',
+        phone: values.phone,
+        email: values.email ? values.email.trim().toLowerCase() : '',
+        flat_owner_name: values.flat_owner_name || '',
+        tenant_name: values.tenant_name || '',
+        owner_contact: values.owner_contact || '',
+        tenant_contact: values.tenant_contact || '',
+        flat_type: values.flat_type || '',
+        flat_area_sqft: values.flat_area_sqft || 0,
+        member_type: values.member_type,
+        has_share_certificate: values.has_share_certificate,
+        has_pet: values.has_pet,
+        has_maid: values.has_maid,
+        stilt: values.stilt,
+        four_wheelers: values.four_wheelers,
+        two_wheelers: values.two_wheelers,
+        maintenance_charge: values.maintenance_charge,
+        parking_charges: values.parking_charges,
+        outstanding: values.outstanding,
+        remarks: values.remarks || '',
+        status: values.status,
+        auth_user_id: authUserId
+      };
+      
       const { data: newMember, error: memberError } = await supabase
         .from('society_members')
-        .insert({
-          society_id: societyId,
-          flat_number: values.flat_number,
-          wing_building_no: values.wing_building_no || '',
-          phone: values.phone,
-          email: values.email ? values.email.trim().toLowerCase() : '',
-          flat_owner_name: values.flat_owner_name || '',
-          tenant_name: values.tenant_name || '',
-          owner_contact: values.owner_contact || '',
-          tenant_contact: values.tenant_contact || '',
-          flat_type: values.flat_type || '',
-          flat_area_sqft: values.flat_area_sqft || 0,
-          member_type: values.member_type,
-          has_share_certificate: values.has_share_certificate,
-          has_pet: values.has_pet,
-          has_maid: values.has_maid,
-          stilt: values.stilt,
-          four_wheelers: values.four_wheelers,
-          two_wheelers: values.two_wheelers,
-          maintenance_charge: values.maintenance_charge,
-          parking_charges: values.parking_charges,
-          outstanding: values.outstanding,
-          remarks: values.remarks || '',
-          status: values.status,
-          auth_user_id: authUserId
-        })
+        .insert(memberData as any)
         .select()
         .single();
       
