@@ -3,6 +3,7 @@ import { UserPlus, Edit2, Trash2, Search, Plus, Upload, Info } from 'lucide-reac
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/lib/types';
 import { supabase } from '@/integrations/supabase/client';
+import { normalizeSocietyMember, getSocietyMemberFields } from '@/integrations/supabase/utils';
 import { toast } from 'sonner';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -44,27 +45,12 @@ import PageLayout from '@/components/layout/PageLayout';
 import MemberDetailDialog from '@/components/members/MemberDetailDialog';
 import ImportMembersDialog from '@/components/members/ImportMembersDialog';
 import FlatInfoDialog from '@/components/members/FlatInfoDialog';
+import { SocietyMember } from '@/lib/database.types';
 
 interface Society {
   id: string;
   name: string;
   branch_id: number | null;
-}
-
-interface SocietyMember {
-  id: string;
-  created_at: string;
-  society_id: string;
-  user_id: string;
-  flat_number: string;
-  member_type: string;
-  phone: string;
-  status: string;
-  auth_users: {
-    name: string;
-    email: string;
-    phone: string | null;
-  } | null;
 }
 
 const formSchema = z.object({
@@ -176,13 +162,10 @@ const MemberPage = () => {
         }
 
         if (data) {
-          // Convert financial fields to ensure they're numbers
-          const formattedMembers = data.map((member: any) => ({
-            ...member,
-            maintenance_charge: typeof member.maintenance_charge === 'boolean' ? 0 : Number(member.maintenance_charge),
-            parking_charges: typeof member.parking_charges === 'boolean' ? 0 : Number(member.parking_charges),
-            outstanding: typeof member.outstanding === 'boolean' ? 0 : Number(member.outstanding),
-          }));
+          // Convert and normalize the member data
+          const formattedMembers = data.map((member: any) => 
+            getSocietyMemberFields(member)
+          );
           setMembers(formattedMembers as SocietyMember[]);
         }
       } catch (error) {
@@ -215,19 +198,8 @@ const MemberPage = () => {
   };
 
   const handleViewMemberDetails = (member: SocietyMember) => {
-    // Ensure all required properties are present with proper types
-    const enhancedMember = {
-      ...member,
-      maintenance_charge: typeof member.maintenance_charge === 'undefined' ? 0 : 
-                          typeof member.maintenance_charge === 'boolean' ? 0 : 
-                          Number(member.maintenance_charge),
-      parking_charges: typeof member.parking_charges === 'undefined' ? 0 : 
-                       typeof member.parking_charges === 'boolean' ? 0 : 
-                       Number(member.parking_charges),
-      outstanding: typeof member.outstanding === 'undefined' ? 0 : 
-                   typeof member.outstanding === 'boolean' ? 0 : 
-                   Number(member.outstanding),
-    };
+    // Normalize member data to ensure proper types
+    const enhancedMember = getSocietyMemberFields(member);
     setSelectedMember(enhancedMember);
     setIsMemberDetailOpen(true);
   };
@@ -262,19 +234,8 @@ const MemberPage = () => {
   };
 
   const handleViewFlatInfo = (member: SocietyMember) => {
-    // Ensure all required properties are present with proper types
-    const enhancedMember = {
-      ...member,
-      maintenance_charge: typeof member.maintenance_charge === 'undefined' ? 0 : 
-                          typeof member.maintenance_charge === 'boolean' ? 0 : 
-                          Number(member.maintenance_charge),
-      parking_charges: typeof member.parking_charges === 'undefined' ? 0 : 
-                       typeof member.parking_charges === 'boolean' ? 0 : 
-                       Number(member.parking_charges),
-      outstanding: typeof member.outstanding === 'undefined' ? 0 : 
-                   typeof member.outstanding === 'boolean' ? 0 : 
-                   Number(member.outstanding),
-    };
+    // Normalize member data to ensure proper types
+    const enhancedMember = getSocietyMemberFields(member);
     setSelectedFlatInfo(enhancedMember);
     setIsFlatInfoOpen(true);
   };
