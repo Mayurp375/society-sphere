@@ -14,7 +14,6 @@ import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Link } from 'react-router-dom';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import ClockInOutButton from '@/components/timesheet/ClockInOutButton';
 import AttendanceHistory from '@/components/timesheet/AttendanceHistory';
 
 const Dashboard = () => {
@@ -285,10 +284,96 @@ const Dashboard = () => {
 
       setIsLoading(true);
       try {
-        // ...existing code for fetching societies, members, and events...
+        let query = supabase.from('societies').select('id', { count: 'exact', head: true });
+        if (user.role !== UserRole.SUPER_ADMIN) {
+          if (user.role === UserRole.ADMIN || user.role === UserRole.MANAGER) {
+            query = query.eq('branch_id', user.branchId);
+          }
+          if (
+            [UserRole.SCT, UserRole.COMMITTEE, UserRole.MEMBER, UserRole.TENANT].includes(user.role) // <-- Allow TENANT same as MEMBER
+            && user.societyId
+          ) {
+            query = query.eq('id', user.societyId);
+          }
+        } else if (user.branchId) {
+          query = query.eq('branch_id', user.branchId);
+        }
+
+        const { count: societiesCount, error: societiesError } = await query;
+
+        if (societiesError) {
+          console.error('Error fetching societies count:', societiesError);
+        }
+
+        let membersQuery = supabase.from('society_members').select('id', { count: 'exact', head: true });
+        if (user.societyId) {
+          membersQuery = membersQuery.eq('society_id', user.societyId);
+        } else if (user.role === UserRole.ADMIN || user.role === UserRole.MANAGER) {
+          const { data: branchSocieties } = await supabase
+            .from('societies')
+            .select('id')
+            .eq('branch_id', user.branchId);
+
+          if (branchSocieties && branchSocieties.length > 0) {
+            const societyIds = branchSocieties.map(s => s.id);
+            membersQuery = membersQuery.in('society_id', societyIds);
+          }
+        } else if (user.role === UserRole.SUPER_ADMIN && user.branchId) {
+          const { data: branchSocieties } = await supabase
+            .from('societies')
+            .select('id')
+            .eq('branch_id', user.branchId);
+
+          if (branchSocieties && branchSocieties.length > 0) {
+            const societyIds = branchSocieties.map(s => s.id);
+            membersQuery = membersQuery.in('society_id', societyIds);
+          }
+        }
+
+        const { count: membersCount, error: membersError } = await membersQuery;
+
+        if (membersError) {
+          console.error('Error fetching members count:', membersError);
+        }
+
+        let eventsQuery = supabase.from('events').select('id', { count: 'exact', head: true });
+        if (user.societyId) {
+          eventsQuery = eventsQuery.eq('society_id', user.societyId);
+        } else if (user.role === UserRole.ADMIN || user.role === UserRole.MANAGER) {
+          const { data: branchSocieties } = await supabase
+            .from('societies')
+            .select('id')
+            .eq('branch_id', user.branchId);
+
+          if (branchSocieties && branchSocieties.length > 0) {
+            const societyIds = branchSocieties.map(s => s.id);
+            eventsQuery = eventsQuery.in('society_id', societyIds);
+          }
+        } else if (user.role === UserRole.SUPER_ADMIN && user.branchId) {
+          const { data: branchSocieties } = await supabase
+            .from('societies')
+            .select('id')
+            .eq('branch_id', user.branchId);
+
+          if (branchSocieties && branchSocieties.length > 0) {
+            const societyIds = branchSocieties.map(s => s.id);
+            eventsQuery = eventsQuery.in('society_id', societyIds);
+          }
+        }
+
+        const { count: eventsCount, error: eventsError } = await eventsQuery;
+
+        if (eventsError) {
+          console.error('Error fetching events count:', eventsError);
+        }
+
+        setStats({
+          societies: societiesCount || 0,
+          members: membersCount || 0,
+          events: eventsCount || 0
+        });
 
         if (isAdmin) {
-          // Fetch downline managers
           const { data: managers, error: managersError } = await supabase
             .from('auth_users')
             .select('id, name')
@@ -300,11 +385,8 @@ const Dashboard = () => {
           } else {
             setBranchManagers(managers || []);
 
-            // Fetch timesheets for downline managers
             if (managers && managers.length > 0) {
               const managerIds = managers.map((manager) => manager.id);
-              // Ensure the join with auth_users works: use the correct foreign key
-              // and select the manager's name for each timesheet
               const { data: timesheets, error: timesheetsError } = await supabase
                 .from('timesheets')
                 .select('*, auth_users:auth_users!timesheets_user_id_fkey(id, name)')
@@ -319,8 +401,6 @@ const Dashboard = () => {
             }
           }
         }
-
-        // ...existing code for fetching tickets and other data...
       } catch (error) {
         console.error('Error fetching dashboard stats:', error);
       } finally {
@@ -412,21 +492,10 @@ const Dashboard = () => {
           </div>
         </div>
 
-        {/* Attendance Card only for Managers */}
+        {/* Attendance Card only for Managers, now showing only history since button is in header */}
         {showAttendanceCard && (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="col-span-1">
-              <Card>
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-lg text-primary">Daily Attendance</CardTitle>
-                  <CardDescription>Mark your attendance for today</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <ClockInOutButton onSuccess={handleAttendanceSuccess} />
-                </CardContent>
-              </Card>
-            </div>
-            <div className="col-span-1 md:col-span-2">
+            <div className="col-span-1 md:col-span-3">
               <AttendanceHistory refreshTrigger={attendanceRefreshTrigger} />
             </div>
           </div>

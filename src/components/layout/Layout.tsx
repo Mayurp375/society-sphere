@@ -1,15 +1,21 @@
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import AppSidebar from '@/components/navigation/AppSidebar';
 import { useLocation } from 'react-router-dom';
 import NotificationDropdown from '@/components/notifications/NotificationDropdown';
+import ClockInOutButton from '@/components/timesheet/ClockInOutButton';
+import { UserRole } from '@/lib/types';
 
 export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user } = useAuth();
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = React.useState(true);
+  const [attendanceRefreshTrigger, setAttendanceRefreshTrigger] = useState(0);
+  
+  // Check if the user is a Manager
+  const isManager = user?.role === UserRole.MANAGER;
   
   // Set initial sidebar state based on screen size
   useEffect(() => {
@@ -38,6 +44,10 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
     }
   }, [user]);
   
+  const handleAttendanceSuccess = () => {
+    setAttendanceRefreshTrigger(prev => prev + 1);
+  };
+  
   return (
     <SidebarProvider defaultOpen={window.innerWidth >= 768} open={sidebarOpen} onOpenChange={setSidebarOpen}>
       <div className="min-h-screen bg-background flex w-full">
@@ -48,6 +58,11 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
               {/* Sidebar toggle button moved from DashboardLayout */}
             </div>
             <div className="flex items-center gap-4">
+              {isManager && (
+                <div className="max-w-[180px]">
+                  <ClockInOutButton onSuccess={handleAttendanceSuccess} />
+                </div>
+              )}
               <NotificationDropdown />
               <div className="text-sm font-medium">
                 {user?.name && `${user.name} (${user.role})`}
