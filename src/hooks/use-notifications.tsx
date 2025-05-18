@@ -1,137 +1,63 @@
 
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
-import { NotificationItemProps } from '@/components/notifications/NotificationItem';
+import { supabase } from '@/integrations/supabase/client';
 import { useToast } from './use-toast';
-import { UserRole } from '@/lib/types';
 
-// Mock notifications data - in a real app, this would come from the server
-const mockNotifications: NotificationItemProps[] = [
-  {
-    id: '1',
-    type: 'event',
-    title: 'New Event',
-    message: 'Annual General Meeting scheduled for next week.',
-    createdAt: new Date(Date.now() - 1000 * 60 * 60 * 2), // 2 hours ago
-    isRead: false,
-  },
-  {
-    id: '2',
-    type: 'ticket',
-    title: 'Ticket Updated',
-    message: 'Your maintenance ticket #12345 has been resolved.',
-    createdAt: new Date(Date.now() - 1000 * 60 * 60 * 5), // 5 hours ago
-    isRead: false,
-  },
-  {
-    id: '3',
-    type: 'amc',
-    title: 'AMC Due Reminder',
-    message: 'Elevator AMC payment is due in 7 days.',
-    createdAt: new Date(Date.now() - 1000 * 60 * 60 * 24), // 1 day ago
-    isRead: true,
-  },
-  {
-    id: '4',
-    type: 'timesheet',
-    title: 'Timesheet Approval',
-    message: 'Your timesheet for last week has been approved.',
-    createdAt: new Date(Date.now() - 1000 * 60 * 60 * 48), // 2 days ago
-    isRead: true,
-  },
-  {
-    id: '5',
-    type: 'attendance',
-    title: 'Attendance Marked',
-    message: 'Your attendance for today has been marked.',
-    createdAt: new Date(Date.now() - 1000 * 60 * 60 * 3), // 3 hours ago
-    isRead: false,
-  },
-  {
-    id: '6',
-    type: 'password',
-    title: 'Security Alert',
-    message: 'Your password was changed recently. If this wasn\'t you, please contact support.',
-    createdAt: new Date(Date.now() - 1000 * 60 * 30), // 30 minutes ago
-    isRead: false,
-  },
-];
-
-// Filter notifications based on user role and access
-const filterNotificationsByRole = (
-  notifications: NotificationItemProps[], 
-  role?: UserRole,
-  branchId?: number,
-  societyId?: string
-) => {
-  if (!role) return [];
-  
-  // Super Admin sees all notifications
-  if (role === UserRole.SUPER_ADMIN) {
-    return notifications;
-  }
-  
-  // Admin sees branch-related notifications
-  if (role === UserRole.ADMIN) {
-    // In a real app, filter by branch ID
-    return notifications;
-  }
-  
-  // Manager sees society-related notifications
-  if (role === UserRole.MANAGER) {
-    // In a real app, filter by societies managed
-    return notifications;
-  }
-  
-  // Society roles (SCT, COMMITTEE, MEMBER) see society-specific notifications
-  if ([UserRole.SCT, UserRole.COMMITTEE, UserRole.MEMBER].includes(role)) {
-    // In a real app, filter by society ID
-    return notifications;
-  }
-  
-  return [];
-};
+export interface Notification {
+  id: string;
+  title: string;
+  message: string;
+  type: string;
+  target_roles: string[];
+  target_users: string[];
+  is_read: boolean;
+  user_id: string;
+  created_at: string;
+  metadata?: Record<string, any>;
+}
 
 export const useNotifications = () => {
   const { user } = useAuth();
   const { toast } = useToast();
-  const [notifications, setNotifications] = useState<NotificationItemProps[]>([]);
+  const [notifications, setNotifications] = useState<Notification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Load notifications
+  // Fetch notifications
   useEffect(() => {
     const fetchNotifications = async () => {
+      if (!user) {
+        setNotifications([]);
+        setUnreadCount(0);
+        setLoading(false);
+        return;
+      }
+
       setLoading(true);
       setError(null);
-      
+
       try {
-        // Simulate API call delay
-        await new Promise(resolve => setTimeout(resolve, 300));
-        
-        if (user) {
-          // In a real app, fetch notifications from the server
-          // For now, use mock data filtered by role
-          const filteredNotifications = filterNotificationsByRole(
-            mockNotifications, 
-            user.role,
-            user.branchId,
-            user.societyId
-          );
-          setNotifications(filteredNotifications);
-          setUnreadCount(filteredNotifications.filter(n => !n.isRead).length);
-        } else {
-          setNotifications([]);
-          setUnreadCount(0);
-        }
+        const { data, error } = await supabase
+          .from('notifications')
+          .select('*')
+          .or(`user_id.eq.${user.id},target_users.cs.{${user.id}}`)
+          .order('created_at', { ascending: false });
+
+        if (error) throw error;
+
+        // If we have user role information, filter by that as well
+        const filteredNotifications = data as Notification[];
+        setNotifications(filteredNotifications);
+        setUnreadCount(filteredNotifications.filter(n => !n.is_read).length);
       } catch (err) {
-        console.error('Failed to load notifications:', err);
-        setError('Failed to load notifications. Please try again.');
+        console.error('Error fetching notifications:', err);
+        setError('Failed to load notifications');
         toast({
           title: "Error",
           description: "Failed to load notifications",
-          variant: "destructive"
+          variant: "destructive",
         });
       } finally {
         setLoading(false);
@@ -141,27 +67,85 @@ export const useNotifications = () => {
     fetchNotifications();
   }, [user, toast]);
 
-  // Mark a single notification as read
-  const markAsRead = (id: string) => {
+  // Setup realtime subscription
+  useEffect(() => {
+    if (!user) return;
+
+    // Subscribe to changes on the notifications table
+    const channel = supabase
+      .channel('notifications_changes')
+      .on('postgres_changes', 
+        { 
+          event: 'INSERT', 
+          schema: 'public', 
+          table: 'notifications',
+          filter: `user_id=eq.${user.id}` 
+        }, 
+        (payload) => {
+          // Handle new notification
+          const newNotification = payload.new as Notification;
+          setNotifications(prev => [newNotification, ...prev]);
+          setUnreadCount(prev => prev + 1);
+          
+          // Show a toast for the new notification
+          toast({
+            title: newNotification.title,
+            description: newNotification.message,
+          });
+        }
+      )
+      .on('postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'notifications'
+        },
+        (payload) => {
+          // Handle notification updates
+          const updatedNotification = payload.new as Notification;
+          setNotifications(prev => 
+            prev.map(notification => 
+              notification.id === updatedNotification.id 
+                ? updatedNotification 
+                : notification
+            )
+          );
+          
+          // Update unread count
+          setNotifications(currentNotifications => {
+            setUnreadCount(currentNotifications.filter(n => !n.is_read).length);
+            return currentNotifications;
+          });
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [user, toast]);
+
+  // Mark a notification as read
+  const markAsRead = async (id: string) => {
     try {
-      setNotifications(prev => 
-        prev.map(notification => 
-          notification.id === id 
-            ? { ...notification, isRead: true } 
+      const { error } = await supabase
+        .from('notifications')
+        .update({ is_read: true })
+        .eq('id', id);
+
+      if (error) throw error;
+
+      // Update local state
+      setNotifications(prev =>
+        prev.map(notification =>
+          notification.id === id
+            ? { ...notification, is_read: true }
             : notification
         )
       );
-      
-      // Update unread count
-      const notificationWasUnread = notifications.find(n => n.id === id && !n.isRead);
-      if (notificationWasUnread) {
-        setUnreadCount(prev => Math.max(0, prev - 1));
-      }
-      
-      // In a real app, send update to server
-      console.log(`Marked notification ${id} as read`);
+      setUnreadCount(prev => Math.max(0, prev - 1));
     } catch (err) {
-      console.error('Failed to mark notification as read:', err);
+      console.error('Error marking notification as read:', err);
       toast({
         title: "Error",
         description: "Failed to update notification",
@@ -171,55 +155,33 @@ export const useNotifications = () => {
   };
 
   // Mark all notifications as read
-  const markAllAsRead = () => {
+  const markAllAsRead = async () => {
     try {
-      setNotifications(prev => 
-        prev.map(notification => ({ ...notification, isRead: true }))
+      if (!user) return;
+
+      const { error } = await supabase
+        .from('notifications')
+        .update({ is_read: true })
+        .eq('user_id', user.id)
+        .is('is_read', false);
+
+      if (error) throw error;
+
+      // Update local state
+      setNotifications(prev =>
+        prev.map(notification => ({ ...notification, is_read: true }))
       );
       setUnreadCount(0);
-      
-      // In a real app, send update to server
-      console.log('Marked all notifications as read');
-      
+
       toast({
         title: "Success",
         description: "All notifications marked as read",
       });
     } catch (err) {
-      console.error('Failed to mark all notifications as read:', err);
+      console.error('Error marking all notifications as read:', err);
       toast({
         title: "Error",
         description: "Failed to update notifications",
-        variant: "destructive"
-      });
-    }
-  };
-
-  // Add a new notification (for demo purposes)
-  const addNotification = (notification: Omit<NotificationItemProps, 'id' | 'createdAt' | 'isRead'>) => {
-    try {
-      const newNotification: NotificationItemProps = {
-        id: Date.now().toString(),
-        ...notification,
-        createdAt: new Date(),
-        isRead: false,
-      };
-      
-      setNotifications(prev => [newNotification, ...prev]);
-      setUnreadCount(prev => prev + 1);
-      
-      // In a real app, send to server
-      console.log('Added new notification', newNotification);
-      
-      toast({
-        title: notification.title,
-        description: notification.message,
-      });
-    } catch (err) {
-      console.error('Failed to add notification:', err);
-      toast({
-        title: "Error",
-        description: "Failed to create notification",
         variant: "destructive"
       });
     }
@@ -231,7 +193,6 @@ export const useNotifications = () => {
     loading,
     error,
     markAsRead,
-    markAllAsRead,
-    addNotification,
+    markAllAsRead
   };
 };

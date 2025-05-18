@@ -1,17 +1,15 @@
 
-import { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Bell } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { useAuth } from '@/contexts/AuthContext';
-import NotificationItem, { NotificationItemProps } from './NotificationItem';
+import { useNotifications, Notification } from '@/hooks/use-notifications';
+import NotificationItem from './NotificationItem';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Separator } from '@/components/ui/separator';
-import { useNotifications } from '@/hooks/use-notifications';
 
 const NotificationDropdown = () => {
-  const { user } = useAuth();
   const navigate = useNavigate();
   const { notifications, unreadCount, markAllAsRead, markAsRead } = useNotifications();
   const [open, setOpen] = useState(false);
@@ -23,7 +21,7 @@ const NotificationDropdown = () => {
     n => ['amc', 'maintenance', 'timesheet', 'attendance', 'password', 'other'].includes(n.type)
   );
 
-  const handleNotificationClick = (notification: NotificationItemProps) => {
+  const handleNotificationClick = (notification: Notification) => {
     // Mark as read
     markAsRead(notification.id);
     

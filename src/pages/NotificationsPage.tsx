@@ -102,7 +102,7 @@ const NotificationsPage = () => {
           <Button
             variant="outline"
             onClick={() => markAllAsRead()}
-            disabled={!notifications.some(n => !n.isRead)}
+            disabled={!notifications.some(n => !n.is_read)}
           >
             Mark all as read
           </Button>
