@@ -105,47 +105,55 @@ export type Database = {
           status?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "attendance_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "auth_users"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       attendance_regularization: {
         Row: {
-          id: number
-          user_id: string
-          date: string
-          reason: string
           check_in: string
           check_out: string
-          status: string
+          created_at: string
+          date: string
+          reason: string
           requested_at: string
-          reviewed_at: string | null
-          reviewed_by: string | null
+          status: string
+          user_id: string
         }
         Insert: {
-          id?: number
-          user_id: string
-          date: string
-          reason: string
-          check_in: string
-          check_out: string
-          status?: string
-          requested_at?: string
-          reviewed_at?: string | null
-          reviewed_by?: string | null
-        }
-        Update: {
-          id?: number
-          user_id?: string
-          date?: string
-          reason?: string
           check_in?: string
           check_out?: string
-          status?: string
+          created_at?: string
+          date: string
+          reason?: string
           requested_at?: string
-          reviewed_at?: string | null
-          reviewed_by?: string | null
+          status: string
+          user_id: string
+        }
+        Update: {
+          check_in?: string
+          check_out?: string
+          created_at?: string
+          date?: string
+          reason?: string
+          requested_at?: string
+          status?: string
+          user_id?: string
         }
         Relationships: [
-          // No foreign keys defined, add if you have any
+          {
+            foreignKeyName: "attendance_regularization_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "auth_users"
+            referencedColumns: ["id"]
+          },
         ]
       }
       auth_users: {
@@ -454,7 +462,15 @@ export type Database = {
           phone?: number | null
           society_name?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "emergency_contacts_society_name_fkey"
+            columns: ["society_name"]
+            isOneToOne: false
+            referencedRelation: "societies"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       events: {
         Row: {
@@ -462,6 +478,7 @@ export type Database = {
           created_by: string
           description: string
           end_date: string
+          flat_member_ids: string | null
           id: string
           location: string
           recipients: string[] | null
@@ -476,6 +493,7 @@ export type Database = {
           created_by: string
           description: string
           end_date: string
+          flat_member_ids?: string | null
           id?: string
           location: string
           recipients?: string[] | null
@@ -490,6 +508,7 @@ export type Database = {
           created_by?: string
           description?: string
           end_date?: string
+          flat_member_ids?: string | null
           id?: string
           location?: string
           recipients?: string[] | null
@@ -557,27 +576,26 @@ export type Database = {
       fd_details_report: {
         Row: {
           account_number: string
+          amount: number | null
           bank_name: string
-          serial:number
-          amount:number
-          comment:number
           comments: string | null
           created_at: string
+          description: string
           fd_date: string
           id: number
           interest_rate: number
-          days_left:number
           maturity_date: string
-          receipt_number:number
           reference_number: string
           society_id: string
           source_of_funds: string
         }
         Insert: {
           account_number?: string
+          amount?: number | null
           bank_name?: string
           comments?: string | null
           created_at?: string
+          description?: string
           fd_date: string
           id?: number
           interest_rate: number
@@ -588,9 +606,11 @@ export type Database = {
         }
         Update: {
           account_number?: string
+          amount?: number | null
           bank_name?: string
           comments?: string | null
           created_at?: string
+          description?: string
           fd_date?: string
           id?: number
           interest_rate?: number
@@ -1004,11 +1024,11 @@ export type Database = {
           has_rent_agreement: boolean | null
           has_share_certificate: boolean | null
           id: string
-          maintenance_charge: number | null
+          maintenance_charge: boolean | null
           member_type: string | null
-          outstanding: number | null
+          outstanding: boolean | null
           owner_contact: string | null
-          parking_charges: number | null
+          parking_charges: boolean | null
           phone: string
           registration_number: string | null
           remarks: string | null
@@ -1042,11 +1062,11 @@ export type Database = {
           has_rent_agreement?: boolean | null
           has_share_certificate?: boolean | null
           id?: string
-          maintenance_charge?: number | null
+          maintenance_charge?: boolean | null
           member_type?: string | null
-          outstanding?: number | null
+          outstanding?: boolean | null
           owner_contact?: string | null
-          parking_charges?: number | null
+          parking_charges?: boolean | null
           phone: string
           registration_number?: string | null
           remarks?: string | null
@@ -1080,11 +1100,11 @@ export type Database = {
           has_rent_agreement?: boolean | null
           has_share_certificate?: boolean | null
           id?: string
-          maintenance_charge?: number | null
+          maintenance_charge?: boolean | null
           member_type?: string | null
-          outstanding?: number | null
+          outstanding?: boolean | null
           owner_contact?: string | null
-          parking_charges?: number | null
+          parking_charges?: boolean | null
           phone?: string
           registration_number?: string | null
           remarks?: string | null
@@ -1266,7 +1286,15 @@ export type Database = {
           updated_at?: string | null
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "timesheets_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "auth_users"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       transactions: {
         Row: {

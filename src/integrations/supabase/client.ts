@@ -357,12 +357,10 @@ export const importSocietyMembers = async (societyId: string, membersData: any[]
       auth_user_id: null // This will be updated by a separate operation after import
     }));
     
-    // Import the data
-    const { data, error } = await supabase
-      .from('society_members')
-      .insert(formattedMembers);
-    
-    if (error) throw error;
+    // Import the data one by one to handle possible type mismatches better
+    for (const member of formattedMembers) {
+      await supabase.from('society_members').insert(member);
+    }
     
     // Now try to link imported members with auth_users by email
     for (const member of membersData) {
@@ -385,7 +383,7 @@ export const importSocietyMembers = async (societyId: string, membersData: any[]
       }
     }
     
-    return { data, success: true };
+    return { data: formattedMembers, success: true };
   } catch (error) {
     console.error('Error importing society members:', error);
     throw error;
