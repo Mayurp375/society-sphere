@@ -81,3 +81,14 @@ export const getSocietyMemberFields = (member: any) => {
       : Number(member.outstanding)
   };
 };
+
+/**
+ * Helper function to normalize society member data from database
+ * This ensures all fields match the expected types in our application
+ */
+export const normalizeSocietyMember = (data: any) => {
+  if (Array.isArray(data)) {
+    return data.map(member => getSocietyMemberFields(member));
+  }
+  return getSocietyMemberFields(data);
+};

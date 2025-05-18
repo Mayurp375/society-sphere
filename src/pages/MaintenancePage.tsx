@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Wrench, Calendar, Building2, Plus, Trash2 } from 'lucide-react';
@@ -48,7 +49,7 @@ const MaintenancePage = () => {
             user.role === UserRole.MEMBER ||
             user.role === UserRole.COMMITTEE ||
             user.role === UserRole.SCT ||
-            user.role === UserRole.TENANT // <-- Allow TENANT same as MEMBER
+            user.role === UserRole.TENANT 
           ) {
             if (user.societyId) {
               query = query.eq('id', user.societyId);
@@ -105,9 +106,17 @@ const MaintenancePage = () => {
         }
         
         if (data) {
-          setMembers(data);
-          if (data.length > 0 && !selectedFlatNumber) {
-            setSelectedFlatNumber(data[0].flat_number);
+          // Convert data to match SocietyMember type with proper number types
+          const convertedData = data.map((member: any) => ({
+            ...member,
+            maintenance_charge: typeof member.maintenance_charge === 'boolean' ? 0 : Number(member.maintenance_charge),
+            parking_charges: typeof member.parking_charges === 'boolean' ? 0 : Number(member.parking_charges),
+            outstanding: typeof member.outstanding === 'boolean' ? 0 : Number(member.outstanding),
+          }));
+          setMembers(convertedData as SocietyMember[]);
+          
+          if (convertedData.length > 0 && !selectedFlatNumber) {
+            setSelectedFlatNumber(convertedData[0].flat_number);
           }
         }
       } catch (error) {

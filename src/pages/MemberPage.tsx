@@ -176,7 +176,14 @@ const MemberPage = () => {
         }
 
         if (data) {
-          setMembers(data as SocietyMember[]);
+          // Convert financial fields to ensure they're numbers
+          const formattedMembers = data.map((member: any) => ({
+            ...member,
+            maintenance_charge: typeof member.maintenance_charge === 'boolean' ? 0 : Number(member.maintenance_charge),
+            parking_charges: typeof member.parking_charges === 'boolean' ? 0 : Number(member.parking_charges),
+            outstanding: typeof member.outstanding === 'boolean' ? 0 : Number(member.outstanding),
+          }));
+          setMembers(formattedMembers as SocietyMember[]);
         }
       } catch (error) {
         console.error("Unexpected error:", error);
@@ -208,7 +215,20 @@ const MemberPage = () => {
   };
 
   const handleViewMemberDetails = (member: SocietyMember) => {
-    setSelectedMember(member);
+    // Ensure all required properties are present with proper types
+    const enhancedMember = {
+      ...member,
+      maintenance_charge: typeof member.maintenance_charge === 'undefined' ? 0 : 
+                          typeof member.maintenance_charge === 'boolean' ? 0 : 
+                          Number(member.maintenance_charge),
+      parking_charges: typeof member.parking_charges === 'undefined' ? 0 : 
+                       typeof member.parking_charges === 'boolean' ? 0 : 
+                       Number(member.parking_charges),
+      outstanding: typeof member.outstanding === 'undefined' ? 0 : 
+                   typeof member.outstanding === 'boolean' ? 0 : 
+                   Number(member.outstanding),
+    };
+    setSelectedMember(enhancedMember);
     setIsMemberDetailOpen(true);
   };
 
@@ -242,7 +262,20 @@ const MemberPage = () => {
   };
 
   const handleViewFlatInfo = (member: SocietyMember) => {
-    setSelectedFlatInfo(member);
+    // Ensure all required properties are present with proper types
+    const enhancedMember = {
+      ...member,
+      maintenance_charge: typeof member.maintenance_charge === 'undefined' ? 0 : 
+                          typeof member.maintenance_charge === 'boolean' ? 0 : 
+                          Number(member.maintenance_charge),
+      parking_charges: typeof member.parking_charges === 'undefined' ? 0 : 
+                       typeof member.parking_charges === 'boolean' ? 0 : 
+                       Number(member.parking_charges),
+      outstanding: typeof member.outstanding === 'undefined' ? 0 : 
+                   typeof member.outstanding === 'boolean' ? 0 : 
+                   Number(member.outstanding),
+    };
+    setSelectedFlatInfo(enhancedMember);
     setIsFlatInfoOpen(true);
   };
 
