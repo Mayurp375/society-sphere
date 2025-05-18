@@ -760,8 +760,7 @@ function DateTimePicker({ value, onChange, placeholder }: { value: string; onCha
   );
 }
 
-// TimeSelector component for picking time with Hr, Min, AM/PM
-// In TimeSelector, limit dropdown height to 5 visible options (with scroll)
+// Replace TimeSelector with the same UI as Attendance Calendar & Regularization (native <input type="time">)
 function TimeSelector({
   date,
   onChange,
@@ -771,84 +770,44 @@ function TimeSelector({
   onChange: (date: Date) => void;
   onBack: () => void;
 }) {
-  // Default to 12:00 PM if no date
-  const initial = date
-    ? {
-        hour: date.getHours() % 12 === 0 ? 12 : date.getHours() % 12,
-        minute: date.getMinutes(),
-        ampm: date.getHours() < 12 ? 'AM' : 'PM',
-      }
-    : { hour: 12, minute: 0, ampm: 'PM' };
-
-  const [hour, setHour] = useState(initial.hour);
-  const [minute, setMinute] = useState(initial.minute);
-  const [ampm, setAmpm] = useState<'AM' | 'PM'>(initial.ampm as 'AM' | 'PM');
+  // Default to "12:00" if no date
+  const [time, setTime] = useState(() => {
+    if (!date) return '';
+    const h = date.getHours().toString().padStart(2, '0');
+    const m = date.getMinutes().toString().padStart(2, '0');
+    return `${h}:${m}`;
+  });
 
   useEffect(() => {
     if (date) {
-      setHour(date.getHours() % 12 === 0 ? 12 : date.getHours() % 12);
-      setMinute(date.getMinutes());
-      setAmpm(date.getHours() < 12 ? 'AM' : 'PM');
+      const h = date.getHours().toString().padStart(2, '0');
+      const m = date.getMinutes().toString().padStart(2, '0');
+      setTime(`${h}:${m}`);
     }
   }, [date]);
 
   const handleSet = () => {
-    if (!date) return;
-    let h = hour % 12;
-    if (ampm === 'PM') h += 12;
-    if (ampm === 'AM' && h === 12) h = 0;
+    if (!date || !time) return;
+    const [h, m] = time.split(':').map(Number);
     const d = new Date(date);
-    d.setHours(h, minute, 0, 0);
+    d.setHours(h, m, 0, 0);
     onChange(d);
   };
 
   return (
     <div className="flex flex-col items-center gap-2">
-      <div className="flex gap-2 items-center">
-        <select
-          value={hour}
-          onChange={e => setHour(Number(e.target.value))}
-          className="border rounded px-2 py-1"
-          style={{ maxHeight: 5 * 32, overflowY: 'auto' }} // 5 rows, 32px each
-          size={5}
-        >
-          {Array.from({ length: 12 }).map((_, i) => {
-            const val = i + 1;
-            return (
-              <option key={val} value={val}>
-                {val.toString().padStart(2, '0')}
-              </option>
-            );
-          })}
-        </select>
-        <span>:</span>
-        <select
-          value={minute}
-          onChange={e => setMinute(Number(e.target.value))}
-          className="border rounded px-2 py-1"
-          style={{ maxHeight: 5 * 32, overflowY: 'auto' }}
-          size={5}
-        >
-          {Array.from({ length: 60 }).map((_, i) => (
-            <option key={i} value={i}>
-              {i.toString().padStart(2, '0')}
-            </option>
-          ))}
-        </select>
-        <select
-          value={ampm}
-          onChange={e => setAmpm(e.target.value as 'AM' | 'PM')}
-          className="border rounded px-2 py-1"
-        >
-          <option value="AM">AM</option>
-          <option value="PM">PM</option>
-        </select>
-      </div>
+      <input
+        type="time"
+        className="border rounded px-2 py-1"
+        value={time}
+        onChange={e => setTime(e.target.value)}
+        style={{ minWidth: 100 }}
+      />
       <div className="flex gap-2 mt-2">
         <Button size="sm" variant="outline" type="button" onClick={onBack}>
           Back
         </Button>
-        <Button size="sm" type="button" onClick={handleSet}>
+        <Button size="sm" type="button" onClick={handleSet} disabled={!time}>
           Set Time
         </Button>
       </div>

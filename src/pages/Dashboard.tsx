@@ -17,6 +17,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import ClockInOutButton from '@/components/timesheet/ClockInOutButton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
+import { Select } from '@/components/ui/select';
 
 const Dashboard = () => {
   const { user } = useAuth();
@@ -55,6 +56,32 @@ const Dashboard = () => {
   const isAdmin = user && user.role === UserRole.ADMIN;
   const isManager = user && user.role === UserRole.MANAGER;
   const canSeeFinanceData = user && [UserRole.ADMIN, UserRole.MANAGER, UserRole.SCT].includes(user.role);
+
+  // Societies for Account Overview filter
+  const [societyOptions, setSocietyOptions] = useState<{ id: string; name: string }[]>([]);
+  const [selectedSocietyId, setSelectedSocietyId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const fetchSocieties = async () => {
+      if (!user) return;
+      let query = supabase.from('societies').select('id, name').eq('status', 'active');
+      if (user.role === UserRole.MANAGER) {
+        // Manager: only assigned societies
+        query = query.eq('manager_id', user.id);
+      } else if (user.role === UserRole.ADMIN && user.branchId) {
+        // Admin: all societies in branch
+        query = query.eq('branch_id', user.branchId);
+      }
+      const { data, error } = await query;
+      if (!error && data) {
+        setSocietyOptions(data);
+        // Default to first society if not set
+        if (!selectedSocietyId && data.length > 0) setSelectedSocietyId(data[0].id);
+      }
+    };
+    fetchSocieties();
+  // eslint-disable-next-line
+  }, [user]);
 
   useEffect(() => {
     const fetchDashboardStats = async () => {
@@ -295,9 +322,32 @@ const Dashboard = () => {
     }
   }, [user, financePeriod, projectionMonth, canSeeFinanceData]);
 
+  // Add these category arrays above fetchFinanceData
+  const incomeCategories = [
+    'Sales',
+    'Services',
+    'Rent Income',
+    'Interest',
+    'Commission',
+    'Investments',
+    'Misc. Income',
+  ];
+
+  const expenseCategories = [
+    'Salaries',
+    'Maintenance',
+    'Repairs',
+    'Utilities',
+    'Raw Material',
+    'Rent',
+    'Transport',
+    'Marketing',
+    'Office Supplies',
+    'Misc. Expenses',
+  ];
+
   const fetchFinanceData = async (period) => {
     if (!user || !canSeeFinanceData) return;
-    
     setIsLoadingFinance(true);
     try {
       // Calculate date range based on period (YTD or MTD)
@@ -320,11 +370,18 @@ const Dashboard = () => {
       console.log(`Fetching finance data from ${formattedStartDate} to ${formattedEndDate}`);
       
       // Fetch financial data from finance_in_out table
-      const { data, error } = await supabase
+      // Add society filter
+      let financeQuery = supabase
         .from('finance_in_out')
         .select('*')
         .gte('date', formattedStartDate)
         .lte('date', formattedEndDate);
+
+      if (selectedSocietyId) {
+        financeQuery = financeQuery.eq('society_id', selectedSocietyId);
+      }
+
+      const { data, error } = await financeQuery;
         
       if (error) {
         console.error('Error fetching finance data:', error);
@@ -332,28 +389,17 @@ const Dashboard = () => {
         return;
       }
 
-      console.log(`Retrieved ${data?.length || 0} finance records`);
-
-      // Calculate totals
+      // Calculate totals using category filters
       let income = 0;
       let expense = 0;
       
       if (data && data.length > 0) {
         for (const item of data) {
-          // Check if the category is income or collection and properly formatted
-          if (
-            (item.category === 'income' || 
-             item.category === 'collection' || 
-             item.category?.toLowerCase() === 'income' || 
-             item.category?.toLowerCase() === 'collection')
-          ) {
+          // Normalize category for comparison
+          const cat = (item.category || '').trim();
+          if (incomeCategories.includes(cat)) {
             income += Number(item.amount || 0);
-          } 
-          // Check if the category is expense and properly formatted
-          else if (
-            item.category === 'expense' || 
-            item.category?.toLowerCase() === 'expense'
-          ) {
+          } else if (expenseCategories.includes(cat)) {
             expense += Number(item.amount || 0);
           }
         }
@@ -365,10 +411,16 @@ const Dashboard = () => {
       const balance = income - expense;
       
       // For cumulative, we'll fetch all data up to current date
-      const { data: cumulativeData, error: cumulativeError } = await supabase
+      let cumulativeQuery = supabase
         .from('finance_in_out')
         .select('*')
         .lte('date', formattedEndDate);
+
+      if (selectedSocietyId) {
+        cumulativeQuery = cumulativeQuery.eq('society_id', selectedSocietyId);
+      }
+
+      const { data: cumulativeData, error: cumulativeError } = await cumulativeQuery;
         
       if (cumulativeError) {
         console.error('Error fetching cumulative finance data:', cumulativeError);
@@ -380,24 +432,14 @@ const Dashboard = () => {
       if (!cumulativeError && cumulativeData && cumulativeData.length > 0) {
         let totalIncome = 0;
         let totalExpense = 0;
-        
         for (const item of cumulativeData) {
-          if (
-            (item.category === 'income' || 
-             item.category === 'collection' || 
-             item.category?.toLowerCase() === 'income' || 
-             item.category?.toLowerCase() === 'collection')
-          ) {
+          const cat = (item.category || '').trim();
+          if (incomeCategories.includes(cat)) {
             totalIncome += Number(item.amount || 0);
-          } 
-          else if (
-            item.category === 'expense' || 
-            item.category?.toLowerCase() === 'expense'
-          ) {
+          } else if (expenseCategories.includes(cat)) {
             totalExpense += Number(item.amount || 0);
           }
         }
-        
         cumulative = totalIncome - totalExpense;
       }
       
@@ -406,7 +448,7 @@ const Dashboard = () => {
       setFinanceData({
         income,
         expense,
-        balance,
+        balance: income - expense,
         cumulative
       });
       
@@ -545,69 +587,110 @@ const Dashboard = () => {
           Welcome to SocietySphere, your comprehensive society management solution.
         </p>
         
-        {/* Merged statistics card */}
-        <Card className="bg-card rounded-lg border">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-lg text-primary">Statistics Overview</CardTitle>
-            <CardDescription>Current data for your properties</CardDescription>
-          </CardHeader>
-          <CardContent className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-4">
-            <div>
-              <h3 className="font-medium mb-1">Societies</h3>
-              <div className="text-2xl font-bold text-primary">
-                {isLoading ? (
-                  <div className="h-6 w-6 rounded-full border-2 border-primary border-t-transparent animate-spin" />
-                ) : (
-                  stats.societies
-                )}
-              </div>
+        {/* Statistics Overview and Daily Attendance side by side */}
+        <div className="flex flex-col lg:flex-row gap-4">
+          {/* Statistics Overview */}
+          <div className={isManager ? "flex-1" : "flex-1 w-full"}>
+            <Card className="bg-card rounded-lg border">
+              <CardHeader className="pb-2">
+                <div className="flex flex-col">
+                  <CardDescription>Current data for your properties</CardDescription>
+                  <div className="flex w-full">
+                    <span className="flex-1 text-lg font-semibold text-primary">Statistics Overview</span>
+                    <span className="w-[120px] text-center font-medium text-muted-foreground">Societies</span>
+                    <span className="w-[120px] text-center font-medium text-muted-foreground">Members</span>
+                    <span className="w-[120px] text-center font-medium text-muted-foreground">Events</span>
+                    <span className="h-8 border-l border-muted-foreground/30 mx-2" /> {/* Vertical divider */}
+                    <span className="w-[120px] text-center font-medium text-muted-foreground">Tickets Open</span>
+                    <span className="w-[120px] text-center font-medium text-muted-foreground">Resolved</span>
+
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent className="pt-0">
+                <div className="flex w-full items-center border-t border-muted-foreground/10 pt-4">
+                  <span className="flex-1 text-muted-foreground font-medium">Overview</span>
+                  <span className="w-[120px] text-center text-2xl font-bold text-primary">
+                    {isLoading ? (
+                      <div className="h-6 w-6 rounded-full border-2 border-primary border-t-transparent animate-spin mx-auto" />
+                    ) : (
+                      stats.societies
+                    )}
+                  </span>
+                  <span className="w-[120px] text-center text-2xl font-bold text-primary">
+                    {isLoading ? (
+                      <div className="h-6 w-6 rounded-full border-2 border-primary border-t-transparent animate-spin mx-auto" />
+                    ) : (
+                      stats.members
+                    )}
+                  </span>
+                  <span className="w-[120px] text-center text-2xl font-bold text-primary">
+                    {isLoading ? (
+                      <div className="h-6 w-6 rounded-full border-2 border-primary border-t-transparent animate-spin mx-auto" />
+                    ) : (
+                      stats.events
+                    )}
+                  </span>
+                  <span className="h-8 border-l border-muted-foreground/30 mx-2" /> {/* Vertical divider */}
+                  <span className="w-[120px] text-center text-2xl font-bold text-primary">
+                    {isLoading ? (
+                      <div className="h-6 w-6 rounded-full border-2 border-primary border-t-transparent animate-spin mx-auto" />
+                    ) : (
+                      ticketsByStatus.find(t => t.status === 'Open')?.count || 0
+                    )}
+                  </span>
+                  <span className="w-[120px] text-center text-2xl font-bold text-primary">
+                    {isLoading ? (
+                      <div className="h-6 w-6 rounded-full border-2 border-primary border-t-transparent animate-spin mx-auto" />
+                    ) : (
+                      ticketsByStatus.find(t => t.status === 'Resolved')?.count || 0
+                    )}
+                  </span>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+          {/* Daily Attendance for Manager on right */}
+          {isManager && (
+            <div className="flex-shrink-0 w-full lg:w-[350px]">
+              <Card className="bg-card rounded-lg border h-full flex flex-col">
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-lg text-primary">Daily Attendance</CardTitle>
+                  <CardDescription>Check in and out for your daily attendance</CardDescription>
+                </CardHeader>
+                <CardContent className="flex-1 flex items-center justify-center">
+                  <ClockInOutButton onSuccess={() => {}} compact={false} />
+                </CardContent>
+              </Card>
             </div>
-            <div>
-              <h3 className="font-medium mb-1">Members</h3>
-              <div className="text-2xl font-bold text-primary">
-                {isLoading ? (
-                  <div className="h-6 w-6 rounded-full border-2 border-primary border-t-transparent animate-spin" />
-                ) : (
-                  stats.members
-                )}
-              </div>
-            </div>
-            <div>
-              <h3 className="font-medium mb-1">Events</h3>
-              <div className="text-2xl font-bold text-primary">
-                {isLoading ? (
-                  <div className="h-6 w-6 rounded-full border-2 border-primary border-t-transparent animate-spin" />
-                ) : (
-                  stats.events
-                )}
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        
-        {/* Manager's Clock In/Out Section */}
-        {isManager && (
-          <Card className="bg-card rounded-lg border">
-            <CardHeader className="pb-2">
-              <CardTitle className="text-lg text-primary">Daily Attendance</CardTitle>
-              <CardDescription>Check in and out for your daily attendance</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="flex items-center justify-center">
-                <ClockInOutButton onSuccess={() => {}} compact={false} />
-              </div>
-            </CardContent>
-          </Card>
-        )}
+          )}
+        </div>
         
         {/* Account Overview */}
         {canSeeFinanceData && (
           <Card className="bg-card rounded-lg border">
             <CardHeader className="pb-2">
               <CardTitle className="text-lg text-primary">Account Overview</CardTitle>
-              <div className="flex justify-between items-center">
+              <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-2">
                 <CardDescription>Financial summary</CardDescription>
-                <div className="flex space-x-2">
+                <div className="flex flex-wrap gap-2 items-center">
+                  {/* Society select */}
+                  <Select
+                    value={selectedSocietyId || ''}
+                    onValueChange={v => setSelectedSocietyId(v)}
+                  >
+                    <select
+                      className="border p-1 text-sm rounded-md"
+                      value={selectedSocietyId || ''}
+                      onChange={e => setSelectedSocietyId(e.target.value)}
+                    >
+                      {societyOptions.map(soc => (
+                        <option key={soc.id} value={soc.id}>
+                          {soc.name}
+                        </option>
+                      ))}
+                    </select>
+                  </Select>
                   <Button 
                     size="sm" 
                     variant={financePeriod === 'ytd' ? "default" : "outline"} 
@@ -624,7 +707,7 @@ const Dashboard = () => {
                   </Button>
                 </div>
               </div>
-            </CardHeader>
+              </CardHeader>
             <CardContent className="grid grid-cols-1 md:grid-cols-4 gap-4 pt-4">
               {isLoadingFinance ? (
                 <div className="md:col-span-4 flex justify-center py-8">
@@ -632,19 +715,19 @@ const Dashboard = () => {
                 </div>
               ) : (
                 <>
-                  <div className="bg-green-50 dark:bg-green-900/20 p-4 rounded-lg">
+                  <div className="bg-green-200 dark:bg-green-900/20 p-4 rounded-lg">
                     <h3 className="text-sm font-medium text-green-600 dark:text-green-400">Income</h3>
                     <div className="text-2xl font-bold mt-1">{formatCurrency(financeData.income)}</div>
                   </div>
-                  <div className="bg-red-50 dark:bg-red-900/20 p-4 rounded-lg">
+                  <div className="bg-red-200 dark:bg-red-900/20 p-4 rounded-lg">
                     <h3 className="text-sm font-medium text-red-600 dark:text-red-400">Expense</h3>
                     <div className="text-2xl font-bold mt-1">{formatCurrency(financeData.expense)}</div>
                   </div>
-                  <div className="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-lg">
+                  <div className="bg-blue-200 dark:bg-blue-900/20 p-4 rounded-lg">
                     <h3 className="text-sm font-medium text-blue-600 dark:text-blue-400">Balance</h3>
                     <div className="text-2xl font-bold mt-1">{formatCurrency(financeData.balance)}</div>
                   </div>
-                  <div className="bg-purple-50 dark:bg-purple-900/20 p-4 rounded-lg">
+                  <div className="bg-purple-200 dark:bg-purple-900/20 p-4 rounded-lg">
                     <h3 className="text-sm font-medium text-purple-600 dark:text-purple-400">Cumulative</h3>
                     <div className="text-2xl font-bold mt-1">{formatCurrency(financeData.cumulative)}</div>
                   </div>
@@ -654,132 +737,105 @@ const Dashboard = () => {
           </Card>
         )}
         
-        {/* Projection Cost */}
-        {canSeeFinanceData && (
-          <Card className="bg-card rounded-lg border">
-            <CardHeader className="pb-2">
-              <CardTitle className="text-lg text-primary">Projection Cost</CardTitle>
-              <div className="flex justify-between items-center">
-                <CardDescription>Future maintenance costs based on AMC</CardDescription>
-                <select 
-                  className="border p-1 text-sm rounded-md"
-                  value={projectionMonth}
-                  onChange={(e) => setProjectionMonth(e.target.value)}
-                >
-                  {getMonthOptions().map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </CardHeader>
-            <CardContent className="pt-4">
-              {isLoadingProjections ? (
-                <div className="flex justify-center py-8">
-                  <div className="h-8 w-8 rounded-full border-2 border-primary border-t-transparent animate-spin" />
-                </div>
-              ) : projectionData.length > 0 ? (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Service Type</TableHead>
-                      <TableHead>Contracts</TableHead>
-                      <TableHead className="text-right">Projected Cost</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {projectionData.map((item, index) => (
-                      <TableRow key={index}>
-                        <TableCell className="font-medium">{item.serviceType}</TableCell>
-                        <TableCell>{item.count}</TableCell>
-                        <TableCell className="text-right">{formatCurrency(item.totalValue)}</TableCell>
-                      </TableRow>
-                    ))}
-                    <TableRow>
-                      <TableCell className="font-medium">Total</TableCell>
-                      <TableCell>{projectionData.reduce((sum, item) => sum + item.count, 0)}</TableCell>
-                      <TableCell className="text-right font-bold">
-                        {formatCurrency(projectionData.reduce((sum, item) => sum + item.totalValue, 0))}
-                      </TableCell>
-                    </TableRow>
-                  </TableBody>
-                </Table>
-              ) : (
-                <div className="text-center py-8 text-gray-500">
-                  No AMC contracts found for this month
-                </div>
-              )}
-            </CardContent>
-            <CardFooter>
-              <Button variant="outline" size="sm" asChild>
-                <Link to="/maintenance">View All AMCs</Link>
-              </Button>
-            </CardFooter>
-          </Card>
-        )}
-
+        {/* AMC Status, Projection Cost, Top Ticket Solvers in one row */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {/* AMC Status */}
           {canSeeAMCWidget && (
-            <div className="md:col-span-1">
+            <div>
               <ExpiringAMCWidget />
             </div>
           )}
-          
-          {isAdminOrManager && (
-            <>
-              <Card className="col-span-1 md:col-span-1 border shadow-sm">
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-lg text-primary">Tickets by Status</CardTitle>
-                  <CardDescription>This week's breakdown</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-4">
-                    {ticketsByStatus.map((item) => (
-                      <div key={item.status} className="space-y-1">
-                        <div className="flex justify-between text-sm">
-                          <span>{item.status}</span>
-                          <span className="font-medium">{item.count}</span>
-                        </div>
-                        <Progress 
-                          value={(item.count / Math.max(...ticketsByStatus.map(s => s.count), 1)) * 100} 
-                          className="h-2"
-                          indicatorColor={item.color}
-                        />
-                      </div>
+
+          {/* Projection Cost */}
+          {canSeeFinanceData && (
+            <Card className="bg-card rounded-lg border h-full flex flex-col">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-lg text-primary">Projection Cost</CardTitle>
+                <div className="flex justify-between items-center">
+                  <CardDescription>Future maintenance costs based on AMC</CardDescription>
+                  <select 
+                    className="border p-1 text-sm rounded-md"
+                    value={projectionMonth}
+                    onChange={(e) => setProjectionMonth(e.target.value)}
+                  >
+                    {getMonthOptions().map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
                     ))}
+                  </select>
+                </div>
+              </CardHeader>
+              <CardContent className="pt-4 flex-1">
+                {isLoadingProjections ? (
+                  <div className="flex justify-center py-8">
+                    <div className="h-8 w-8 rounded-full border-2 border-primary border-t-transparent animate-spin" />
                   </div>
-                </CardContent>
-              </Card>
-            </>
+                ) : projectionData.length > 0 ? (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Service Type</TableHead>
+                        <TableHead>Contracts</TableHead>
+                        <TableHead className="text-right">Projected Cost</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {projectionData.map((item, index) => (
+                        <TableRow key={index}>
+                          <TableCell className="font-medium">{item.serviceType}</TableCell>
+                          <TableCell>{item.count}</TableCell>
+                          <TableCell className="text-right">{formatCurrency(item.totalValue)}</TableCell>
+                        </TableRow>
+                      ))}
+                      <TableRow>
+                        <TableCell className="font-medium">Total</TableCell>
+                        <TableCell>{projectionData.reduce((sum, item) => sum + item.count, 0)}</TableCell>
+                        <TableCell className="text-right font-bold">
+                          {formatCurrency(projectionData.reduce((sum, item) => sum + item.totalValue, 0))}
+                        </TableCell>
+                      </TableRow>
+                    </TableBody>
+                  </Table>
+                ) : (
+                  <div className="text-center py-8 text-gray-500">
+                    No AMC contracts found for this month
+                  </div>
+                )}
+              </CardContent>
+              <CardFooter>
+                <Button variant="outline" size="sm" asChild>
+                  <Link to="/maintenance">View All AMCs</Link>
+                </Button>
+              </CardFooter>
+            </Card>
           )}
 
+          {/* Top Ticket Solvers */}
           {isAdmin && (
-            <>
-              <Card className="col-span-1 md:col-span-1 border shadow-sm">
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-lg text-primary">Top Ticket Solvers</CardTitle>
-                  <CardDescription>This week's performance</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <ul className="space-y-2">
-                    {topTicketSolvers.slice(0, 5).map((solver, index) => (
-                      <li key={index} className="flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <div className="flex h-7 w-7 items-center justify-center rounded-full bg-primary/20 text-xs font-medium text-primary">
-                            {index + 1}
-                          </div>
-                          <span className="text-primary ">
-                            {solver.name}
-                          </span>
+            <Card className="border shadow-sm h-full flex flex-col">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-lg text-primary">Top Ticket Solvers</CardTitle>
+                <CardDescription>This week's performance</CardDescription>
+              </CardHeader>
+              <CardContent className="flex-1">
+                <ul className="space-y-2">
+                  {topTicketSolvers.slice(0, 5).map((solver, index) => (
+                    <li key={index} className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <div className="flex h-7 w-7 items-center justify-center rounded-full bg-primary/20 text-xs font-medium text-primary">
+                          {index + 1}
                         </div>
-                        <span className="font-medium">{solver.count}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </CardContent>
-              </Card>
-            </>
+                        <span className="text-primary ">
+                          {solver.name}
+                        </span>
+                      </div>
+                      <span className="font-medium">{solver.count}</span>
+                    </li>
+                  ))}
+                </ul>
+              </CardContent>
+            </Card>
           )}
         </div>
         
