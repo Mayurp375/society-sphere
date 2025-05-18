@@ -35,7 +35,6 @@ const TimesheetPage = () => {
   const [hasNewNotifications, setHasNewNotifications] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
   const [showCalendarModal, setShowCalendarModal] = useState(false);
-  const [showTimesheetModal, setShowTimesheetModal] = useState(false);
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
   const [selectedAttendance, setSelectedAttendance] = useState<any>(null);
   const [regularizationReason, setRegularizationReason] = useState('');
@@ -47,7 +46,6 @@ const TimesheetPage = () => {
   
   const handleDataRefresh = () => {
     setRefreshTrigger(prev => prev + 1);
-    setShowTimesheetModal(false); // Close the timesheet modal after successful submission
   };
   
   useEffect(() => {
@@ -262,21 +260,6 @@ const TimesheetPage = () => {
                 </div>
               )}
             </div>
-            <Dialog open={showTimesheetModal} onOpenChange={setShowTimesheetModal}>
-              <DialogTrigger asChild>
-                <Button variant="outline">
-                  <FileClock className="h-4 w-4 mr-2" />
-                  Submit Timesheet
-                </Button>
-              </DialogTrigger>
-              <DialogContent>
-                <DialogHeader>
-                  <DialogTitle>Submit Daily Timesheet</DialogTitle>
-                </DialogHeader>
-                <TimesheetForm onSuccess={handleDataRefresh} inDialog={true} />
-              </DialogContent>
-            </Dialog>
-            
             <Button variant="outline" onClick={() => setShowCalendarModal(true)}>
               <Calendar className="h-4 w-4 mr-2" />
               Attendance Calendar
@@ -343,8 +326,12 @@ const TimesheetPage = () => {
           </div>
         </div>
         
-        <Tabs defaultValue="attendance">
-          <TabsList className="grid grid-cols-2 w-full max-w-md mb-4">
+        <Tabs defaultValue="submit">
+          <TabsList className="grid grid-cols-3 w-full max-w-md mb-4">
+            <TabsTrigger value="submit">
+              <FileText className="h-4 w-4 mr-2" />
+              Submit
+            </TabsTrigger>
             <TabsTrigger value="attendance">
               <Calendar className="h-4 w-4 mr-2" />
               Attendance
@@ -354,6 +341,10 @@ const TimesheetPage = () => {
               Timesheets
             </TabsTrigger>
           </TabsList>
+          
+          <TabsContent value="submit" className="mt-0">
+            <TimesheetForm onSuccess={handleDataRefresh} />
+          </TabsContent>
           
           <TabsContent value="attendance" className="mt-0">
             <AttendanceHistory refreshTrigger={refreshTrigger} />
