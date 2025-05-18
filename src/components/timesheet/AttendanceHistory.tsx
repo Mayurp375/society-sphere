@@ -14,14 +14,20 @@ import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/lib/types';
 import { format, parseISO, differenceInMinutes } from 'date-fns';
 import { Attendance } from '@/lib/database.types';
+import { calculateTotalWorkingHours, formatWorkingHours } from '@/lib/utils';
 
 interface AttendanceHistoryProps {
   refreshTrigger: number;
 }
 
+interface ExtendedAttendance extends Attendance {
+  total_minutes_worked: number;
+  multiple_entries: boolean;
+}
+
 const AttendanceHistory = ({ refreshTrigger }: AttendanceHistoryProps) => {
   const { user } = useAuth();
-  const [attendance, setAttendance] = useState<Attendance[]>([]);
+  const [attendance, setAttendance] = useState<ExtendedAttendance[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const isAdmin = user?.role === UserRole.ADMIN || user?.role === UserRole.SUPER_ADMIN;
   
@@ -53,7 +59,7 @@ const AttendanceHistory = ({ refreshTrigger }: AttendanceHistoryProps) => {
   }, [user?.id, refreshTrigger]);
   
   // Process daily attendance records to handle multiple check-ins/outs
-  const processDailyAttendance = (records: Attendance[]): Attendance[] => {
+  const processDailyAttendance = (records: Attendance[]): ExtendedAttendance[] => {
     // Group records by date
     const groupedByDate: { [key: string]: Attendance[] } = {};
     
@@ -70,8 +76,16 @@ const AttendanceHistory = ({ refreshTrigger }: AttendanceHistoryProps) => {
       const dayRecords = groupedByDate[date];
       
       if (dayRecords.length === 1) {
-        // If only one record for the day, return it as is
-        return dayRecords[0];
+        // If only one record for the day, calculate minutes worked and return it
+        const record = dayRecords[0];
+        const minutesWorked = (record.clock_in && record.clock_out) ?
+          differenceInMinutes(new Date(record.clock_out), new Date(record.clock_in)) : 0;
+        
+        return {
+          ...record,
+          total_minutes_worked: minutesWorked > 0 ? minutesWorked : 0,
+          multiple_entries: false
+        } as ExtendedAttendance;
       }
       
       // Multiple records for the day - find first check-in and last check-out
@@ -118,8 +132,8 @@ const AttendanceHistory = ({ refreshTrigger }: AttendanceHistoryProps) => {
         clock_in: firstCheckIn, // First check-in of the day
         clock_out: lastCheckOut, // Last check-out of the day
         total_minutes_worked: totalMinutesWorked, // Total minutes worked
-        multiple_entries: true, // Flag to indicate this is a combined record
-      } as Attendance;
+        multiple_entries: true // Flag to indicate this is a combined record
+      } as ExtendedAttendance;
     });
   };
   
@@ -138,9 +152,9 @@ const AttendanceHistory = ({ refreshTrigger }: AttendanceHistoryProps) => {
     }
   };
   
-  const calculateWorkingHours = (record: Attendance) => {
+  const calculateWorkingHours = (record: ExtendedAttendance) => {
     // If we have total_minutes_worked from multiple entries processing
-    if ('total_minutes_worked' in record && record.total_minutes_worked) {
+    if (typeof record.total_minutes_worked === 'number') {
       const hours = Math.floor(record.total_minutes_worked / 60);
       const minutes = record.total_minutes_worked % 60;
       return `${hours}h ${minutes}m${record.multiple_entries ? ' (multiple entries)' : ''}`;
@@ -229,7 +243,7 @@ const AttendanceHistory = ({ refreshTrigger }: AttendanceHistoryProps) => {
                 </div>
               </div>
               
-              {'multiple_entries' in record && record.multiple_entries && (
+              {record.multiple_entries && (
                 <div className="text-xs text-muted-foreground mt-2">
                   This record combines multiple check-ins and check-outs for the day.
                 </div>

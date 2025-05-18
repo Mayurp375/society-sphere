@@ -207,6 +207,8 @@ export interface Attendance {
   clock_out: string | null;
   status: 'present' | 'absent' | 'half-day' | 'leave';
   created_at: string | null;
+  total_minutes_worked?: number;
+  multiple_entries?: boolean;
 }
 
 export interface DocumentRange {
