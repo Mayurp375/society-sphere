@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/lib/types';
@@ -17,6 +16,7 @@ import { Link } from 'react-router-dom';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import ClockInOutButton from '@/components/timesheet/ClockInOutButton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { toast } from "sonner";
 
 const Dashboard = () => {
   const { user } = useAuth();
@@ -316,6 +316,8 @@ const Dashboard = () => {
       
       const formattedStartDate = format(startDate, 'yyyy-MM-dd');
       const formattedEndDate = format(today, 'yyyy-MM-dd');
+
+      console.log(`Fetching finance data from ${formattedStartDate} to ${formattedEndDate}`);
       
       // Fetch financial data from finance_in_out table
       const { data, error } = await supabase
@@ -326,8 +328,11 @@ const Dashboard = () => {
         
       if (error) {
         console.error('Error fetching finance data:', error);
+        toast.error("Error loading finance data");
         return;
       }
+
+      console.log(`Retrieved ${data?.length || 0} finance records`);
 
       // Calculate totals
       let income = 0;
@@ -335,13 +340,26 @@ const Dashboard = () => {
       
       if (data && data.length > 0) {
         for (const item of data) {
-          if (item.category === 'income' || item.category === 'collection') {
+          // Check if the category is income or collection and properly formatted
+          if (
+            (item.category === 'income' || 
+             item.category === 'collection' || 
+             item.category?.toLowerCase() === 'income' || 
+             item.category?.toLowerCase() === 'collection')
+          ) {
             income += Number(item.amount || 0);
-          } else if (item.category === 'expense') {
+          } 
+          // Check if the category is expense and properly formatted
+          else if (
+            item.category === 'expense' || 
+            item.category?.toLowerCase() === 'expense'
+          ) {
             expense += Number(item.amount || 0);
           }
         }
       }
+      
+      console.log(`Calculated income: ${income}, expense: ${expense}`);
       
       // Calculate balance and cumulative
       const balance = income - expense;
@@ -352,6 +370,11 @@ const Dashboard = () => {
         .select('*')
         .lte('date', formattedEndDate);
         
+      if (cumulativeError) {
+        console.error('Error fetching cumulative finance data:', cumulativeError);
+        toast.error("Error loading cumulative finance data");
+      }
+      
       let cumulative = 0;
       
       if (!cumulativeError && cumulativeData && cumulativeData.length > 0) {
@@ -359,15 +382,26 @@ const Dashboard = () => {
         let totalExpense = 0;
         
         for (const item of cumulativeData) {
-          if (item.category === 'income' || item.category === 'collection') {
+          if (
+            (item.category === 'income' || 
+             item.category === 'collection' || 
+             item.category?.toLowerCase() === 'income' || 
+             item.category?.toLowerCase() === 'collection')
+          ) {
             totalIncome += Number(item.amount || 0);
-          } else if (item.category === 'expense') {
+          } 
+          else if (
+            item.category === 'expense' || 
+            item.category?.toLowerCase() === 'expense'
+          ) {
             totalExpense += Number(item.amount || 0);
           }
         }
         
         cumulative = totalIncome - totalExpense;
       }
+      
+      console.log(`Calculated cumulative: ${cumulative}`);
       
       setFinanceData({
         income,
@@ -378,6 +412,7 @@ const Dashboard = () => {
       
     } catch (error) {
       console.error('Error processing finance data:', error);
+      toast.error("Error processing finance data");
     } finally {
       setIsLoadingFinance(false);
     }
