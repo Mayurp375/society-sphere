@@ -16,7 +16,7 @@ import {
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
-import { format, parseISO } from 'date-fns';
+import { format, parseISO, differenceInHours, differenceInMinutes } from 'date-fns';
 import { Timesheet, Attendance } from '@/lib/database.types';
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar as CalendarComponent } from "@/components/ui/calendar";
@@ -67,9 +67,18 @@ const TimesheetForm = ({ onSuccess, displayMode = 'card' }: TimesheetFormProps) 
       if (data.clock_in && data.clock_out) {
         const clockIn = new Date(data.clock_in);
         const clockOut = new Date(data.clock_out);
+        
+        // Calculate precise hours with minutes
         const diffMs = clockOut.getTime() - clockIn.getTime();
-        const diffHrs = diffMs / (1000 * 60 * 60);
-        setHoursWorked(diffHrs.toFixed(1));
+        const diffMins = diffMs / (1000 * 60);
+        const hours = Math.floor(diffMins / 60);
+        const minutes = diffMins % 60;
+        
+        // Format as decimal hours (e.g., 8.5 for 8 hours and 30 minutes)
+        const decimalHours = hours + (minutes / 60);
+        setHoursWorked(decimalHours.toFixed(2));
+        
+        console.log(`Hours calculated: ${hours}h ${minutes}m (${decimalHours.toFixed(2)} hours)`);
       } else {
         setHoursWorked('0');
       }
@@ -147,6 +156,16 @@ const TimesheetForm = ({ onSuccess, displayMode = 'card' }: TimesheetFormProps) 
     }
   };
   
+  // Function to format the time display for better readability
+  const formatTimeDisplay = (isoTime: string) => {
+    try {
+      return format(parseISO(isoTime), 'h:mm a');
+    } catch (e) {
+      console.error('Error formatting time:', e);
+      return 'Invalid time';
+    }
+  };
+  
   const formContent = (
     <>
       <div className="space-y-4">
@@ -185,16 +204,23 @@ const TimesheetForm = ({ onSuccess, displayMode = 'card' }: TimesheetFormProps) 
             type="number"
             min="0"
             max="24"
-            step="0.5"
+            step="0.01"
             value={hoursWorked}
             onChange={(e) => setHoursWorked(e.target.value)}
             required
             disabled={!attendanceData}
           />
           <p className="text-xs text-muted-foreground mt-1">
-            {attendanceData 
-              ? `Calculated from check-in/out: ${attendanceData.clock_in ? format(parseISO(attendanceData.clock_in), 'h:mm a') : 'N/A'} - ${attendanceData.clock_out ? format(parseISO(attendanceData.clock_out), 'h:mm a') : 'N/A'}` 
-              : 'Hours will be calculated from your attendance record'}
+            {attendanceData && attendanceData.clock_in ? (
+              <>
+                Calculated from check-in/out: 
+                <span className="font-medium ml-1">
+                  {formatTimeDisplay(attendanceData.clock_in)} - {attendanceData.clock_out ? formatTimeDisplay(attendanceData.clock_out) : 'N/A'}
+                </span>
+              </>
+            ) : (
+              'Hours will be calculated from your attendance record'
+            )}
           </p>
         </div>
         <div>
