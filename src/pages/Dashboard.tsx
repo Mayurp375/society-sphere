@@ -15,7 +15,6 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Link } from 'react-router-dom';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import ClockInOutButton from '@/components/timesheet/ClockInOutButton';
-import AttendanceHistory from '@/components/timesheet/AttendanceHistory';
 
 const Dashboard = () => {
   const { user } = useAuth();
@@ -26,7 +25,6 @@ const Dashboard = () => {
   });
   const [ticketsByStatus, setTicketsByStatus] = useState([
     { status: 'Open', count: 0, color: '#F97316' },
-    { status: 'Pending', count: 0, color: '#EAB308' },
     { status: 'Resolved', count: 0, color: '#22C55E' },
     { status: 'Closed', count: 0, color: '#3B82F6' },
   ]);
@@ -38,15 +36,11 @@ const Dashboard = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [pendingTimesheets, setPendingTimesheets] = useState([]);
   const [isTimesheetPopupOpen, setIsTimesheetPopupOpen] = useState(false);
-  const [attendanceRefreshTrigger, setAttendanceRefreshTrigger] = useState(0);
   
   const canSeeAMCWidget = user && [UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.MANAGER, UserRole.SCT].includes(user.role);
   const isAdminOrManager = user && [UserRole.ADMIN, UserRole.MANAGER].includes(user.role);
   const isAdmin = user && user.role === UserRole.ADMIN;
   const isManager = user && user.role === UserRole.MANAGER;
-  
-  // Only managers can see their attendance card
-  const showAttendanceCard = isManager;
 
   useEffect(() => {
     const fetchDashboardStats = async () => {
@@ -217,7 +211,6 @@ const Dashboard = () => {
               } else if (data) {
                 const statusCounts = {
                   open: 0,
-                  pending: 0,
                   resolved: 0,
                   closed: 0
                 };
@@ -231,7 +224,6 @@ const Dashboard = () => {
                 
                 const formattedStatusCounts = [
                   { status: 'Open', count: statusCounts.open, color: '#F97316' },
-                  { status: 'Pending', count: statusCounts.pending, color: '#EAB308' },
                   { status: 'Resolved', count: statusCounts.resolved, color: '#22C55E' },
                   { status: 'Closed', count: statusCounts.closed, color: '#3B82F6' },
                 ];
@@ -242,7 +234,6 @@ const Dashboard = () => {
               console.error('Error processing ticket status data:', error);
               setTicketsByStatus([
                 { status: 'Open', count: 12, color: '#F97316' },
-                { status: 'Pending', count: 8, color: '#EAB308' },
                 { status: 'Resolved', count: 15, color: '#22C55E' },
                 { status: 'Closed', count: 22, color: '#3B82F6' },
               ]);
@@ -285,7 +276,97 @@ const Dashboard = () => {
 
       setIsLoading(true);
       try {
-        // ...existing code for fetching societies, members, and events...
+        // Fetch societies count
+        let query = supabase.from('societies').select('id', { count: 'exact', head: true });
+        if (user.role !== UserRole.SUPER_ADMIN) {
+          if (user.role === UserRole.ADMIN || user.role === UserRole.MANAGER) {
+            query = query.eq('branch_id', user.branchId);
+          }
+          if (
+            [UserRole.SCT, UserRole.COMMITTEE, UserRole.MEMBER, UserRole.TENANT].includes(user.role) // <-- Allow TENANT same as MEMBER
+            && user.societyId
+          ) {
+            query = query.eq('id', user.societyId);
+          }
+        } else if (user.branchId) {
+          query = query.eq('branch_id', user.branchId);
+        }
+
+        const { count: societiesCount, error: societiesError } = await query;
+
+        if (societiesError) {
+          console.error('Error fetching societies count:', societiesError);
+        }
+
+        // Fetch members count
+        let membersQuery = supabase.from('society_members').select('id', { count: 'exact', head: true });
+        if (user.societyId) {
+          membersQuery = membersQuery.eq('society_id', user.societyId);
+        } else if (user.role === UserRole.ADMIN || user.role === UserRole.MANAGER) {
+          const { data: branchSocieties } = await supabase
+            .from('societies')
+            .select('id')
+            .eq('branch_id', user.branchId);
+
+          if (branchSocieties && branchSocieties.length > 0) {
+            const societyIds = branchSocieties.map(s => s.id);
+            membersQuery = membersQuery.in('society_id', societyIds);
+          }
+        } else if (user.role === UserRole.SUPER_ADMIN && user.branchId) {
+          const { data: branchSocieties } = await supabase
+            .from('societies')
+            .select('id')
+            .eq('branch_id', user.branchId);
+
+          if (branchSocieties && branchSocieties.length > 0) {
+            const societyIds = branchSocieties.map(s => s.id);
+            membersQuery = membersQuery.in('society_id', societyIds);
+          }
+        }
+
+        const { count: membersCount, error: membersError } = await membersQuery;
+
+        if (membersError) {
+          console.error('Error fetching members count:', membersError);
+        }
+
+        // Fetch events count
+        let eventsQuery = supabase.from('events').select('id', { count: 'exact', head: true });
+        if (user.societyId) {
+          eventsQuery = eventsQuery.eq('society_id', user.societyId);
+        } else if (user.role === UserRole.ADMIN || user.role === UserRole.MANAGER) {
+          const { data: branchSocieties } = await supabase
+            .from('societies')
+            .select('id')
+            .eq('branch_id', user.branchId);
+
+          if (branchSocieties && branchSocieties.length > 0) {
+            const societyIds = branchSocieties.map(s => s.id);
+            eventsQuery = eventsQuery.in('society_id', societyIds);
+          }
+        } else if (user.role === UserRole.SUPER_ADMIN && user.branchId) {
+          const { data: branchSocieties } = await supabase
+            .from('societies')
+            .select('id')
+            .eq('branch_id', user.branchId);
+
+          if (branchSocieties && branchSocieties.length > 0) {
+            const societyIds = branchSocieties.map(s => s.id);
+            eventsQuery = eventsQuery.in('society_id', societyIds);
+          }
+        }
+
+        const { count: eventsCount, error: eventsError } = await eventsQuery;
+
+        if (eventsError) {
+          console.error('Error fetching events count:', eventsError);
+        }
+
+        setStats({
+          societies: societiesCount || 0,
+          members: membersCount || 0,
+          events: eventsCount || 0
+        });
 
         if (isAdmin) {
           // Fetch downline managers
@@ -320,7 +401,77 @@ const Dashboard = () => {
           }
         }
 
-        // ...existing code for fetching tickets and other data...
+        try {
+          const { data: tableInfo, error: tableError } = await supabase
+            .from('tickets')
+            .select('*')
+            .limit(1);
+
+          if (tableError) {
+            console.error('Error checking tickets table:', tableError);
+            throw tableError;
+          }
+
+          let query: any = supabase.from('tickets').select('status');
+
+          if (user.branchId) {
+            if (tableInfo && tableInfo.length > 0 && 'branch_id' in tableInfo[0]) {
+              query = query.eq('branch_id', user.branchId);
+            }
+          }
+
+          const { data, error } = await query;
+
+          if (error) {
+            console.error('Error fetching tickets by status:', error);
+          } else if (data) {
+            const statusCounts = {
+              open: 0,
+              resolved: 0,
+              closed: 0
+            };
+
+            data.forEach((ticket) => {
+              const status = ticket.status?.toLowerCase();
+              if (status && status in statusCounts) {
+                statusCounts[status]++;
+              }
+            });
+
+            const formattedStatusCounts = [
+              { status: 'Open', count: statusCounts.open, color: '#F97316' },
+              { status: 'Resolved', count: statusCounts.resolved, color: '#22C55E' },
+              { status: 'Closed', count: statusCounts.closed, color: '#3B82F6' },
+            ];
+
+            setTicketsByStatus(formattedStatusCounts);
+          }
+        } catch (error) {
+          console.error('Error processing ticket status data:', error);
+          setTicketsByStatus([
+            { status: 'Open', count: 12, color: '#F97316' },
+            { status: 'Resolved', count: 15, color: '#22C55E' },
+            { status: 'Closed', count: 22, color: '#3B82F6' },
+          ]);
+        }
+
+        const volumeData = await getTicketVolumeByDate(7, user.branchId);
+        if (volumeData) {
+          setTicketVolume(volumeData);
+        }
+
+        if (isAdmin) {
+          setQAScores([
+            { name: 'Team Average', score: 88 },
+            { name: 'Ava Gilbert', score: 91 },
+            { name: 'Tobias Merritt', score: 89 },
+            { name: 'Elena Rodriguez', score: 87 },
+            { name: 'Marcus Chen', score: 85 },
+            { name: 'Sophia Williams', score: 90 },
+          ]);
+
+          setCsatScore(95);
+        }
       } catch (error) {
         console.error('Error fetching dashboard stats:', error);
       } finally {
@@ -368,10 +519,6 @@ const Dashboard = () => {
     }
   };
 
-  const handleAttendanceSuccess = () => {
-    setAttendanceRefreshTrigger(prev => prev + 1);
-  };
-
   return (
     <PageLayout title="Dashboard" icon={<Home className="h-6 w-6" />}>
       <div className="space-y-6">
@@ -379,58 +526,45 @@ const Dashboard = () => {
           Welcome to SocietySphere, your comprehensive society management solution.
         </p>
         
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="bg-card rounded-lg border p-6">
-            <h3 className="font-medium mb-2">Societies</h3>
-            <div className="text-3xl font-bold text-primary">
-              {isLoading ? (
-                <div className="h-8 w-8 rounded-full border-2 border-primary border-t-transparent animate-spin" />
-              ) : (
-                stats.societies
-              )}
+        {/* Merged statistics card */}
+        <Card className="bg-card rounded-lg border">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-lg text-primary">Statistics Overview</CardTitle>
+            <CardDescription>Current data for your properties</CardDescription>
+          </CardHeader>
+          <CardContent className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-4">
+            <div>
+              <h3 className="font-medium mb-1">Societies</h3>
+              <div className="text-2xl font-bold text-primary">
+                {isLoading ? (
+                  <div className="h-6 w-6 rounded-full border-2 border-primary border-t-transparent animate-spin" />
+                ) : (
+                  stats.societies
+                )}
+              </div>
             </div>
-          </div>
-          <div className="bg-card rounded-lg border p-6">
-            <h3 className="font-medium mb-2">Members</h3>
-            <div className="text-3xl font-bold text-primary">
-              {isLoading ? (
-                <div className="h-8 w-8 rounded-full border-2 border-primary border-t-transparent animate-spin" />
-              ) : (
-                stats.members
-              )}
+            <div>
+              <h3 className="font-medium mb-1">Members</h3>
+              <div className="text-2xl font-bold text-primary">
+                {isLoading ? (
+                  <div className="h-6 w-6 rounded-full border-2 border-primary border-t-transparent animate-spin" />
+                ) : (
+                  stats.members
+                )}
+              </div>
             </div>
-          </div>
-          <div className="bg-card rounded-lg border p-6">
-            <h3 className="font-medium mb-2">Events</h3>
-            <div className="text-3xl font-bold text-primary">
-              {isLoading ? (
-                <div className="h-8 w-8 rounded-full border-2 border-primary border-t-transparent animate-spin" />
-              ) : (
-                stats.events
-              )}
+            <div>
+              <h3 className="font-medium mb-1">Events</h3>
+              <div className="text-2xl font-bold text-primary">
+                {isLoading ? (
+                  <div className="h-6 w-6 rounded-full border-2 border-primary border-t-transparent animate-spin" />
+                ) : (
+                  stats.events
+                )}
+              </div>
             </div>
-          </div>
-        </div>
-
-        {/* Attendance Card only for Managers */}
-        {showAttendanceCard && (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="col-span-1">
-              <Card>
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-lg text-primary">Daily Attendance</CardTitle>
-                  <CardDescription>Mark your attendance for today</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <ClockInOutButton onSuccess={handleAttendanceSuccess} />
-                </CardContent>
-              </Card>
-            </div>
-            <div className="col-span-1 md:col-span-2">
-              <AttendanceHistory refreshTrigger={attendanceRefreshTrigger} />
-            </div>
-          </div>
-        )}
+          </CardContent>
+        </Card>
         
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {canSeeAMCWidget && (
