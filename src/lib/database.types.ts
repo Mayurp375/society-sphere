@@ -1,3 +1,4 @@
+
 export interface Society {
   id: string;
   name: string;
@@ -45,6 +46,7 @@ export interface SocietyMember {
   name?: string;
   auth_user_id?: string | null;
   registration_number?: string | null;
+  updated_at?: string | null;
 }
 
 export interface Event {

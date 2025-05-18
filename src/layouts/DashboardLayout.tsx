@@ -1,3 +1,4 @@
+
 import { useState } from 'react';
 import { Link, useLocation, Navigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
@@ -70,15 +71,15 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
       roles: [UserRole.SUPER_ADMIN]
     },
     {
-      title: 'Societies',
-      href: '/societies',
-      icon: Building2,
-      roles: [UserRole.ADMIN]
-    },
-    {
       title: 'Managers',
       href: '/managers',
       icon: Users,
+      roles: [UserRole.ADMIN]
+    },
+    {
+      title: 'Societies',
+      href: '/societies',
+      icon: Building2,
       roles: [UserRole.ADMIN]
     },
     {

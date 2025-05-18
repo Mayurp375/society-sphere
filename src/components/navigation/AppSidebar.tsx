@@ -122,15 +122,15 @@ export const AppSidebar: React.FC = () => {
     // Admin & Management items
     const adminItems = [
       {
-        title: 'Societies',
-        path: '/societies',
-        icon: Building,
-        roles: [UserRole.ADMIN]
-      },
-      {
         title: 'Managers',
         path: '/managers',
         icon: Users,
+        roles: [UserRole.ADMIN]
+      },
+      {
+        title: 'Societies',
+        path: '/societies',
+        icon: Building,
         roles: [UserRole.ADMIN]
       },
       // Keep the Members menu item but it will point to a non-existent page
