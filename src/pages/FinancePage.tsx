@@ -4,7 +4,12 @@ import PageLayout from '@/components/layout/PageLayout';
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/lib/types';
 import { supabase } from '@/integrations/supabase/client';
-import { Transaction } from '@/lib/database.types';
+import { Transaction as BaseTransaction } from '@/lib/database.types';
+
+// Extend Transaction type to include optional status
+type Transaction = BaseTransaction & {
+  status?: string | null;
+};
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
@@ -29,7 +34,8 @@ const transactionSchema = z.object({
   transaction_date: z.string(),
   reference_number: z.string().optional(),
   payment_method: z.string().optional(),
-  member_id: z.string().optional()
+  member_id: z.string().optional(),
+  status: z.string().optional(), // <-- Add status field
 });
 
 type TransactionFormValues = z.infer<typeof transactionSchema>;
@@ -45,6 +51,7 @@ type FinanceInOut = {
   payment_method: string | null;
   reference_number: string | null;
   society_id: string;
+  status?: string | null; // <-- Add status
 };
 
 // Define a type for society member data
@@ -87,7 +94,8 @@ const FinancePage = () => {
       transaction_date: format(new Date(), 'yyyy-MM-dd'),
       reference_number: '',
       payment_method: '',
-      member_id: ''
+      member_id: '',
+      status: 'Paid', // Default to Paid
     }
   });
 
@@ -251,7 +259,6 @@ const FinancePage = () => {
         const mappedTransactions = (data || []).map((item: FinanceInOut) => {
           // Determine if it's income or expense based on the category
           const transactionType = incomeCategories.includes(item.category || '') ? 'income' as const : 'expense' as const;
-          
           return {
             id: item.id.toString(),
             amount: item.amount || 0,
@@ -264,9 +271,9 @@ const FinancePage = () => {
             society_id: item.society_id,
             created_at: item.created_at,
             created_by: user?.id || '',
+            status: item.status || (transactionType === 'expense' ? 'Paid' : undefined), // fallback for old data
           };
         });
-        
         return mappedTransactions;
       } catch (error) {
         console.error('Unexpected error fetching transactions:', error);
@@ -286,6 +293,11 @@ const FinancePage = () => {
     }
   }, [transactionData, transactionLoading]);
 
+  // Outstanding Amount: sum of all unpaid expenses
+  const outstandingAmount = transactions
+    .filter(t => t.type === 'expense' && t.status === 'Unpaid')
+    .reduce((sum, transaction) => sum + transaction.amount, 0);
+
   const onSubmit = async (values: TransactionFormValues) => {
     if (!selectedSociety || !user) {
       toast({ variant: "destructive", title: "You must select a society first" });
@@ -296,7 +308,7 @@ const FinancePage = () => {
       // Determine if it's income or expense based on the form type
       const isIncome = values.type === 'income';
       
-      const newTransaction = {
+      const newTransaction: any = {
         society_id: selectedSociety,
         amount: values.amount,
         description: values.description,
@@ -305,6 +317,10 @@ const FinancePage = () => {
         reference_number: values.reference_number || null,
         payment_method: values.payment_method || null,
       };
+
+      if (!isIncome) {
+        newTransaction.status = values.status || 'Paid'; // Only for expense
+      }
 
       console.log('Submitting transaction:', newTransaction);
 
@@ -409,7 +425,12 @@ const FinancePage = () => {
                             <FormItem>
                               <FormLabel>Transaction Type</FormLabel>
                               <Select
-                                onValueChange={field.onChange}
+                                onValueChange={value => {
+                                  field.onChange(value);
+                                  // Reset status to Paid when switching to income
+                                  if (value === 'income') form.setValue('status', undefined);
+                                  else form.setValue('status', 'Paid');
+                                }}
                                 defaultValue={field.value}
                               >
                                 <FormControl>
@@ -494,7 +515,7 @@ const FinancePage = () => {
                                           {(member.flat_owner_name || member.tenant_name || "Unknown")} - {member.wing_building_no ? `${member.wing_building_no}-` : ''}{member.flat_number}
                                         </SelectItem>
                                       ))
-                                    )}
+                                    }
                                   </SelectContent>
                                 </Select>
                                 <FormMessage />
@@ -577,6 +598,34 @@ const FinancePage = () => {
                           )}
                         />
 
+                        {/* Show Paid/Unpaid only for expense */}
+                        {form.watch('type') === 'expense' && (
+                          <FormField
+                            control={form.control}
+                            name="status"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Status</FormLabel>
+                                <Select
+                                  onValueChange={field.onChange}
+                                  value={field.value}
+                                >
+                                  <FormControl>
+                                    <SelectTrigger>
+                                      <SelectValue placeholder="Select status" />
+                                    </SelectTrigger>
+                                  </FormControl>
+                                  <SelectContent>
+                                    <SelectItem value="Paid">Paid</SelectItem>
+                                    <SelectItem value="Unpaid">Unpaid</SelectItem>
+                                  </SelectContent>
+                                </Select>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                        )}
+
                         <Button type="submit" className="w-full">Add Transaction</Button>
                       </form>
                     </Form>
@@ -589,7 +638,7 @@ const FinancePage = () => {
 
         <Tabs value={activeTab} className="w-full">
           <TabsContent value="transactions">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
               <div className="bg-card rounded-lg border p-6">
                 <h3 className="font-medium mb-2">Total Income</h3>
                 <div className="text-3xl font-bold text-green-500 flex items-center">
@@ -609,6 +658,17 @@ const FinancePage = () => {
                     <div className="h-8 w-8 rounded-full border-2 border-destructive border-t-transparent animate-spin" />
                   ) : (
                     totalExpenses.toFixed(2)
+                  )}
+                </div>
+              </div>
+              <div className="bg-card rounded-lg border p-6">
+                <h3 className="font-medium mb-2">Outstanding Amount</h3>
+                <div className="text-3xl font-bold text-yellow-600 flex items-center">
+                  <IndianRupee className="h-6 w-6 mr-1" />
+                  {isLoading ? (
+                    <div className="h-8 w-8 rounded-full border-2 border-yellow-600 border-t-transparent animate-spin" />
+                  ) : (
+                    outstandingAmount.toFixed(2)
                   )}
                 </div>
               </div>
@@ -657,6 +717,11 @@ const FinancePage = () => {
                         <div>
                           <h4 className="font-medium">{transaction.description}</h4>
                           <p className="text-sm text-muted-foreground">{transaction.category}</p>
+                          {transaction.type === 'expense' && (
+                            <span className={`inline-block text-xs mt-1 px-2 py-0.5 rounded-full ${transaction.status === 'Paid' ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'}`}>
+                              {transaction.status || 'Paid'}
+                            </span>
+                          )}
                         </div>
                         <div className={`font-semibold flex items-center ${transaction.type === 'income' ? 'text-green-500' : 'text-destructive'}`}>
                           <IndianRupee className="h-4 w-4 mr-1" />
@@ -669,7 +734,7 @@ const FinancePage = () => {
                           {transaction.payment_method && `${transaction.payment_method}${transaction.reference_number ? ` • ${transaction.reference_number}` : ''}`}
                         </div>
                         <div className="text-muted-foreground">
-                          {renderFormattedDate(transaction.transaction_date)} {/* Format date for display */}
+                          {renderFormattedDate(transaction.transaction_date)}
                         </div>
                       </div>
                     </div>
