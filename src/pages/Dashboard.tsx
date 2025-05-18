@@ -14,6 +14,8 @@ import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Link } from 'react-router-dom';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import ClockInOutButton from '@/components/timesheet/ClockInOutButton';
+import AttendanceHistory from '@/components/timesheet/AttendanceHistory';
 
 const Dashboard = () => {
   const { user } = useAuth();
@@ -35,11 +37,13 @@ const Dashboard = () => {
   const [branchManagers, setBranchManagers] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [pendingTimesheets, setPendingTimesheets] = useState([]);
-  const [isTimesheetPopupOpen, setIsTimesheetPopupOpen] = useState(false); // New state for popup visibility
+  const [isTimesheetPopupOpen, setIsTimesheetPopupOpen] = useState(false);
+  const [attendanceRefreshTrigger, setAttendanceRefreshTrigger] = useState(0);
   
   const canSeeAMCWidget = user && [UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.MANAGER, UserRole.SCT].includes(user.role);
   const isAdminOrManager = user && [UserRole.ADMIN, UserRole.MANAGER].includes(user.role);
   const isAdmin = user && user.role === UserRole.ADMIN;
+  const showAttendanceCard = user && [UserRole.ADMIN, UserRole.MANAGER].includes(user.role);
 
   useEffect(() => {
     const fetchDashboardStats = async () => {
@@ -361,6 +365,10 @@ const Dashboard = () => {
     }
   };
 
+  const handleAttendanceSuccess = () => {
+    setAttendanceRefreshTrigger(prev => prev + 1);
+  };
+
   return (
     <PageLayout title="Dashboard" icon={<Home className="h-6 w-6" />}>
       <div className="space-y-6">
@@ -400,6 +408,26 @@ const Dashboard = () => {
             </div>
           </div>
         </div>
+
+        {/* Attendance Card for Managers and Admins */}
+        {showAttendanceCard && (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="col-span-1">
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-lg text-primary">Daily Attendance</CardTitle>
+                  <CardDescription>Mark your attendance for today</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <ClockInOutButton onSuccess={handleAttendanceSuccess} />
+                </CardContent>
+              </Card>
+            </div>
+            <div className="col-span-1 md:col-span-2">
+              <AttendanceHistory refreshTrigger={attendanceRefreshTrigger} />
+            </div>
+          </div>
+        )}
         
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {canSeeAMCWidget && (
@@ -485,7 +513,6 @@ const Dashboard = () => {
                   {pendingTimesheets.length > 0 ? (
                     pendingTimesheets.map((timesheet) => (
                       <TableRow key={timesheet.id}>
-                        {/* ...existing code for timesheet rows... */}
                         <TableCell>
                           <Link to={`/managers/${timesheet.user_id}`} className="text-primary hover:underline">
                             {timesheet.auth_users?.name || 'Unknown Manager'}
@@ -571,7 +598,7 @@ const Dashboard = () => {
               <Button 
                 variant="outline" 
                 size="sm" 
-                onClick={() => setIsTimesheetPopupOpen(true)} // Open popup on click
+                onClick={() => setIsTimesheetPopupOpen(true)}
               >
                 View all timesheets
               </Button>
