@@ -3,7 +3,7 @@ import { UserPlus, Edit2, Trash2, Search, Plus, Upload, Info } from 'lucide-reac
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/lib/types';
 import { supabase } from '@/integrations/supabase/client';
-import { normalizeSocietyMember, getSocietyMemberFields } from '@/integrations/supabase/utils';
+import { normalizeSocietyMember, getSocietyMemberFields, ExtendedSocietyMember } from '@/integrations/supabase/utils';
 import { toast } from 'sonner';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -65,19 +65,19 @@ const formSchema = z.object({
 
 const MemberPage = () => {
   const { user } = useAuth();
-  const [members, setMembers] = useState<SocietyMember[]>([]);
+  const [members, setMembers] = useState<ExtendedSocietyMember[]>([]);
   const [societies, setSocieties] = useState<Society[]>([]);
   const [selectedSocietyId, setSelectedSocietyId] = useState<string>('');
   const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedMember, setSelectedMember] = useState<SocietyMember | null>(null);
+  const [selectedMember, setSelectedMember] = useState<ExtendedSocietyMember | null>(null);
   const [isMemberDetailOpen, setIsMemberDetailOpen] = useState(false);
   const [isBulkImportOpen, setIsBulkImportOpen] = useState(false);
   const [isAddMemberDialogOpen, setIsAddMemberDialogOpen] = useState(false);
   const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
-  const [memberToDelete, setMemberToDelete] = useState<SocietyMember | null>(null);
+  const [memberToDelete, setMemberToDelete] = useState<ExtendedSocietyMember | null>(null);
   const [isFlatInfoOpen, setIsFlatInfoOpen] = useState(false);
-  const [selectedFlatInfo, setSelectedFlatInfo] = useState<SocietyMember | null>(null);
+  const [selectedFlatInfo, setSelectedFlatInfo] = useState<ExtendedSocietyMember | null>(null);
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -166,7 +166,7 @@ const MemberPage = () => {
           const formattedMembers = data.map((member: any) => 
             getSocietyMemberFields(member)
           );
-          setMembers(formattedMembers as SocietyMember[]);
+          setMembers(formattedMembers as ExtendedSocietyMember[]);
         }
       } catch (error) {
         console.error("Unexpected error:", error);
@@ -197,7 +197,7 @@ const MemberPage = () => {
     form.setValue('society_id', value);
   };
 
-  const handleViewMemberDetails = (member: SocietyMember) => {
+  const handleViewMemberDetails = (member: ExtendedSocietyMember) => {
     // Normalize member data to ensure proper types
     const enhancedMember = getSocietyMemberFields(member);
     setSelectedMember(enhancedMember);
@@ -216,7 +216,8 @@ const MemberPage = () => {
             .order('created_at', { ascending: false });
 
           if (!error && data) {
-            setMembers(data as SocietyMember[]);
+            const normalizedMembers = normalizeSocietyMember(data);
+            setMembers(normalizedMembers as ExtendedSocietyMember[]);
           }
         } catch (error) {
           // ignore
@@ -228,12 +229,12 @@ const MemberPage = () => {
     setSelectedMember(null);
   };
 
-  const handleDeleteMember = (member: SocietyMember) => {
+  const handleDeleteMember = (member: ExtendedSocietyMember) => {
     setMemberToDelete(member);
     setIsDeleteConfirmOpen(true);
   };
 
-  const handleViewFlatInfo = (member: SocietyMember) => {
+  const handleViewFlatInfo = (member: ExtendedSocietyMember) => {
     // Normalize member data to ensure proper types
     const enhancedMember = getSocietyMemberFields(member);
     setSelectedFlatInfo(enhancedMember);
@@ -252,7 +253,8 @@ const MemberPage = () => {
             .order('created_at', { ascending: false });
 
           if (!error && data) {
-            setMembers(data as SocietyMember[]);
+            const normalizedMembers = normalizeSocietyMember(data);
+            setMembers(normalizedMembers as ExtendedSocietyMember[]);
           }
         } catch (error) {
           // ignore
@@ -326,7 +328,8 @@ const MemberPage = () => {
           }
 
           if (data) {
-            setMembers(data as SocietyMember[]);
+            const normalizedMembers = normalizeSocietyMember(data);
+            setMembers(normalizedMembers as ExtendedSocietyMember[]);
           }
         } catch (error) {
           console.error("Unexpected error:", error);
@@ -356,7 +359,8 @@ const MemberPage = () => {
         }
 
         if (data) {
-          setMembers(data as SocietyMember[]);
+          const normalizedMembers = normalizeSocietyMember(data);
+          setMembers(normalizedMembers as ExtendedSocietyMember[]);
         }
       } catch (error) {
         console.error("Unexpected error:", error);
@@ -463,7 +467,8 @@ const MemberPage = () => {
           .order('created_at', { ascending: false });
 
         if (!error && data) {
-          setMembers(data as SocietyMember[]);
+          const normalizedMembers = normalizeSocietyMember(data);
+          setMembers(normalizedMembers as ExtendedSocietyMember[]);
         }
       }
     } catch (error: any) {
@@ -614,7 +619,7 @@ const MemberPage = () => {
         <MemberDetailDialog
           isOpen={isMemberDetailOpen}
           onClose={handleCloseMemberDetail}
-          member={selectedMember}
+          member={selectedMember as unknown as SocietyMember}
           onMemberUpdated={handleMemberUpdated}
         />
       )}
@@ -623,7 +628,7 @@ const MemberPage = () => {
         <FlatInfoDialog
           isOpen={isFlatInfoOpen}
           onClose={handleCloseFlatInfo}
-          member={selectedFlatInfo}
+          member={selectedFlatInfo as unknown as SocietyMember}
         />
       )}
 
