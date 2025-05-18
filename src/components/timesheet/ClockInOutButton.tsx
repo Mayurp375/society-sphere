@@ -55,30 +55,39 @@ const ClockInOutButton = ({ onSuccess }: ClockInOutButtonProps) => {
     try {
       const today = format(new Date(), 'yyyy-MM-dd');
       
-      // Check if there's an attendance record for today
+      // Get all attendance records for today
       const { data, error } = await supabase
         .from('attendance')
         .select('*')
         .eq('user_id', user.id)
         .eq('date', today)
-        .maybeSingle();
+        .order('created_at', { ascending: false });
       
       if (error) throw error;
       
-      if (data) {
-        setAttendanceId(data.id);
+      // If there are records for today
+      if (data && data.length > 0) {
+        // Check the most recent record
+        const latestRecord = data[0];
         
-        // If clock_in exists but no clock_out, user is still clocked in
-        if (data.clock_in && !data.clock_out) {
+        // If the latest record has a clock_in but no clock_out, user is still clocked in
+        if (latestRecord.clock_in && !latestRecord.clock_out) {
+          setAttendanceId(latestRecord.id);
           setIsClockedIn(true);
-          const startTime = new Date(data.clock_in);
+          const startTime = new Date(latestRecord.clock_in);
           setClockInTime(startTime);
+          
           // Calculate elapsed time since clock in
           const secondsElapsed = differenceInSeconds(new Date(), startTime);
           setElapsedTime(secondsElapsed);
           
           // Save to localStorage
-          saveClockInState(true, data.id, startTime.toISOString());
+          saveClockInState(true, latestRecord.id, startTime.toISOString());
+        } else {
+          // User has completed their last clock in/out cycle
+          setIsClockedIn(false);
+          setAttendanceId(null);
+          saveClockInState(false, null, null);
         }
       }
     } catch (error) {
@@ -138,48 +147,31 @@ const ClockInOutButton = ({ onSuccess }: ClockInOutButtonProps) => {
       const now = new Date().toISOString();
       
       if (!isClockedIn) {
-        // Check In
-        if (attendanceId) {
-          // Update existing record
-          const { error } = await supabase
-            .from('attendance')
-            .update({
-              clock_in: now,
-              status: 'present'
-            })
-            .eq('id', attendanceId);
+        // Check In - Always create a new attendance record
+        const { data, error } = await supabase
+          .from('attendance')
+          .insert({
+            user_id: user.id,
+            date: today,
+            clock_in: now,
+            status: 'present'
+          })
+          .select();
+        
+        if (error) throw error;
+        if (data && data.length > 0) {
+          setAttendanceId(data[0].id);
           
-          if (error) throw error;
-        } else {
-          // Create new record
-          const { data, error } = await supabase
-            .from('attendance')
-            .insert({
-              user_id: user.id,
-              date: today,
-              clock_in: now,
-              status: 'present'
-            })
-            .select();
-          
-          if (error) throw error;
-          if (data && data.length > 0) {
-            setAttendanceId(data[0].id);
-            
-            // Save to localStorage
-            saveClockInState(true, data[0].id, now);
-          }
+          // Save to localStorage
+          saveClockInState(true, data[0].id, now);
         }
         
         toast.success('Checked in successfully!');
         setIsClockedIn(true);
         setClockInTime(new Date());
         setElapsedTime(0);
-        
-        // Save to localStorage
-        saveClockInState(true, attendanceId, now);
       } else {
-        // Check Out
+        // Check Out - Update the current attendance record
         if (attendanceId) {
           const { error } = await supabase
             .from('attendance')
@@ -193,6 +185,7 @@ const ClockInOutButton = ({ onSuccess }: ClockInOutButtonProps) => {
           toast.success(`Checked out successfully! You worked ${getHoursWorked()} hours`);
           setIsClockedIn(false);
           setClockInTime(null);
+          setAttendanceId(null);
           
           // Clear localStorage
           localStorage.removeItem('clockInState');

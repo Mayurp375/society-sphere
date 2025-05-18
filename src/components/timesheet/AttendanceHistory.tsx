@@ -12,7 +12,7 @@ import { Badge } from '@/components/ui/badge';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/lib/types';
-import { format, parseISO } from 'date-fns';
+import { format, parseISO, differenceInMinutes } from 'date-fns';
 import { Attendance } from '@/lib/database.types';
 
 interface AttendanceHistoryProps {
@@ -39,7 +39,9 @@ const AttendanceHistory = ({ refreshTrigger }: AttendanceHistoryProps) => {
         
         if (error) throw error;
         
-        setAttendance(data as Attendance[]);
+        // Process data to combine multiple entries for the same day
+        const processedData = processDailyAttendance(data as Attendance[]);
+        setAttendance(processedData);
       } catch (error) {
         console.error('Error fetching attendance:', error);
       } finally {
@@ -49,6 +51,77 @@ const AttendanceHistory = ({ refreshTrigger }: AttendanceHistoryProps) => {
     
     fetchAttendance();
   }, [user?.id, refreshTrigger]);
+  
+  // Process daily attendance records to handle multiple check-ins/outs
+  const processDailyAttendance = (records: Attendance[]): Attendance[] => {
+    // Group records by date
+    const groupedByDate: { [key: string]: Attendance[] } = {};
+    
+    records.forEach(record => {
+      const dateKey = record.date;
+      if (!groupedByDate[dateKey]) {
+        groupedByDate[dateKey] = [];
+      }
+      groupedByDate[dateKey].push(record);
+    });
+    
+    // For each day, combine records if there are multiple entries
+    return Object.keys(groupedByDate).map(date => {
+      const dayRecords = groupedByDate[date];
+      
+      if (dayRecords.length === 1) {
+        // If only one record for the day, return it as is
+        return dayRecords[0];
+      }
+      
+      // Multiple records for the day - find first check-in and last check-out
+      let firstCheckIn: string | null = null;
+      let lastCheckOut: string | null = null;
+      let totalMinutesWorked = 0;
+      
+      // Sort records by clock_in time
+      const sortedRecords = [...dayRecords].sort((a, b) => {
+        if (!a.clock_in) return 1;
+        if (!b.clock_in) return -1;
+        return new Date(a.clock_in).getTime() - new Date(b.clock_in).getTime();
+      });
+      
+      // Find the first check-in time
+      for (const record of sortedRecords) {
+        if (record.clock_in && (!firstCheckIn || new Date(record.clock_in) < new Date(firstCheckIn))) {
+          firstCheckIn = record.clock_in;
+        }
+      }
+      
+      // Find the last check-out time
+      for (const record of sortedRecords) {
+        if (record.clock_out && (!lastCheckOut || new Date(record.clock_out) > new Date(lastCheckOut))) {
+          lastCheckOut = record.clock_out;
+        }
+      }
+      
+      // Calculate total working time for all complete check-in/out pairs
+      sortedRecords.forEach(record => {
+        if (record.clock_in && record.clock_out) {
+          const minutesWorked = differenceInMinutes(
+            new Date(record.clock_out),
+            new Date(record.clock_in)
+          );
+          totalMinutesWorked += minutesWorked > 0 ? minutesWorked : 0;
+        }
+      });
+      
+      // Create a combined record
+      return {
+        ...sortedRecords[0], // Base properties from the first record
+        id: sortedRecords[0].id, // Keep the ID of the first record
+        clock_in: firstCheckIn, // First check-in of the day
+        clock_out: lastCheckOut, // Last check-out of the day
+        total_minutes_worked: totalMinutesWorked, // Total minutes worked
+        multiple_entries: true, // Flag to indicate this is a combined record
+      } as Attendance;
+    });
+  };
   
   const getStatusBadge = (status: string) => {
     switch (status) {
@@ -63,6 +136,31 @@ const AttendanceHistory = ({ refreshTrigger }: AttendanceHistoryProps) => {
       default:
         return <Badge className="bg-gray-500">Unknown</Badge>;
     }
+  };
+  
+  const calculateWorkingHours = (record: Attendance) => {
+    // If we have total_minutes_worked from multiple entries processing
+    if ('total_minutes_worked' in record && record.total_minutes_worked) {
+      const hours = Math.floor(record.total_minutes_worked / 60);
+      const minutes = record.total_minutes_worked % 60;
+      return `${hours}h ${minutes}m${record.multiple_entries ? ' (multiple entries)' : ''}`;
+    }
+    
+    // Standard calculation for a single entry
+    if (record.clock_in && record.clock_out) {
+      const minutesWorked = differenceInMinutes(
+        new Date(record.clock_out),
+        new Date(record.clock_in)
+      );
+      
+      if (minutesWorked <= 0) return 'Invalid time';
+      
+      const hours = Math.floor(minutesWorked / 60);
+      const minutes = minutesWorked % 60;
+      return `${hours}h ${minutes}m`;
+    }
+    
+    return 'N/A';
   };
   
   if (isLoading) {
@@ -104,27 +202,38 @@ const AttendanceHistory = ({ refreshTrigger }: AttendanceHistoryProps) => {
               <div className="flex justify-between items-start">
                 <div>
                   <h4 className="font-medium">
-                    {format(parseISO(record.date), 'MMMM d, yyyy')}
+                    {format(new Date(record.date), 'MMMM d, yyyy')}
                   </h4>
                 </div>
                 {getStatusBadge(record.status)}
               </div>
               
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-3 gap-2">
                 {record.clock_in && (
                   <div>
-                    <span className="text-sm text-muted-foreground">Clock In:</span>
+                    <span className="text-sm text-muted-foreground">First Clock In:</span>
                     <p>{format(parseISO(record.clock_in), 'h:mm a')}</p>
                   </div>
                 )}
                 
                 {record.clock_out && (
                   <div>
-                    <span className="text-sm text-muted-foreground">Clock Out:</span>
+                    <span className="text-sm text-muted-foreground">Last Clock Out:</span>
                     <p>{format(parseISO(record.clock_out), 'h:mm a')}</p>
                   </div>
                 )}
+                
+                <div>
+                  <span className="text-sm text-muted-foreground">Hours Worked:</span>
+                  <p>{calculateWorkingHours(record)}</p>
+                </div>
               </div>
+              
+              {'multiple_entries' in record && record.multiple_entries && (
+                <div className="text-xs text-muted-foreground mt-2">
+                  This record combines multiple check-ins and check-outs for the day.
+                </div>
+              )}
             </div>
           ))}
         </div>
