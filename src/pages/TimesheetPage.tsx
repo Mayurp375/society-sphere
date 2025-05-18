@@ -1,5 +1,6 @@
+
 import { useState, useEffect } from 'react';
-import { Clock, Calendar, FileText, FileClock, BellRing } from 'lucide-react';
+import { Clock, Calendar, FileText, FileClock, BellRing, FileEdit } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import PageLayout from '@/components/layout/PageLayout';
 import ClockInOutButton from '@/components/timesheet/ClockInOutButton';
@@ -7,7 +8,7 @@ import TimesheetForm from '@/components/timesheet/TimesheetForm';
 import TimesheetHistory from '@/components/timesheet/TimesheetHistory';
 import AttendanceHistory from '@/components/timesheet/AttendanceHistory';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button'; // Updated to use correct casing
+import { Button } from '@/components/ui/button'; 
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/lib/types';
 import { supabase } from '@/integrations/supabase/client';
@@ -15,7 +16,7 @@ import { format } from 'date-fns';
 import { differenceInHours, parseISO } from 'date-fns';
 import { toast } from 'sonner';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-import { Calendar as DayPickerCalendar } from '@/components/ui/calendar'; // Use your calendar component
+import { Calendar as DayPickerCalendar } from '@/components/ui/calendar';
 
 interface Notification {
   id: string;
@@ -24,7 +25,7 @@ interface Notification {
   date: string;
   message: string;
   timestamp: string;
-  read: boolean; // Adding the read property to the notification interface
+  read: boolean;
 }
 
 const TimesheetPage = () => {
@@ -35,6 +36,7 @@ const TimesheetPage = () => {
   const [hasNewNotifications, setHasNewNotifications] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
   const [showCalendarModal, setShowCalendarModal] = useState(false);
+  const [showTimesheetModal, setShowTimesheetModal] = useState(false);
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
   const [selectedAttendance, setSelectedAttendance] = useState<any>(null);
   const [regularizationReason, setRegularizationReason] = useState('');
@@ -46,6 +48,7 @@ const TimesheetPage = () => {
   
   const handleDataRefresh = () => {
     setRefreshTrigger(prev => prev + 1);
+    setShowTimesheetModal(false);
   };
   
   useEffect(() => {
@@ -260,6 +263,22 @@ const TimesheetPage = () => {
                 </div>
               )}
             </div>
+            
+            <Dialog open={showTimesheetModal} onOpenChange={setShowTimesheetModal}>
+              <DialogTrigger asChild>
+                <Button variant="outline">
+                  <FileEdit className="h-4 w-4 mr-2" />
+                  Submit Timesheet
+                </Button>
+              </DialogTrigger>
+              <DialogContent size="lg">
+                <DialogHeader>
+                  <DialogTitle>Submit Daily Timesheet</DialogTitle>
+                </DialogHeader>
+                <TimesheetForm onSuccess={handleDataRefresh} displayMode="plain" />
+              </DialogContent>
+            </Dialog>
+            
             <Button variant="outline" onClick={() => setShowCalendarModal(true)}>
               <Calendar className="h-4 w-4 mr-2" />
               Attendance Calendar
@@ -326,12 +345,8 @@ const TimesheetPage = () => {
           </div>
         </div>
         
-        <Tabs defaultValue="submit">
-          <TabsList className="grid grid-cols-3 w-full max-w-md mb-4">
-            <TabsTrigger value="submit">
-              <FileText className="h-4 w-4 mr-2" />
-              Submit
-            </TabsTrigger>
+        <Tabs defaultValue="attendance">
+          <TabsList className="grid grid-cols-2 w-full max-w-md mb-4">
             <TabsTrigger value="attendance">
               <Calendar className="h-4 w-4 mr-2" />
               Attendance
@@ -341,10 +356,6 @@ const TimesheetPage = () => {
               Timesheets
             </TabsTrigger>
           </TabsList>
-          
-          <TabsContent value="submit" className="mt-0">
-            <TimesheetForm onSuccess={handleDataRefresh} />
-          </TabsContent>
           
           <TabsContent value="attendance" className="mt-0">
             <AttendanceHistory refreshTrigger={refreshTrigger} />

@@ -24,9 +24,10 @@ import { cn } from "@/lib/utils";
 
 interface TimesheetFormProps {
   onSuccess: () => void;
+  displayMode?: 'card' | 'plain';
 }
 
-const TimesheetForm = ({ onSuccess }: TimesheetFormProps) => {
+const TimesheetForm = ({ onSuccess, displayMode = 'card' }: TimesheetFormProps) => {
   const { user } = useAuth();
   const [isLoading, setIsLoading] = useState(false);
   const [hoursWorked, setHoursWorked] = useState('0');
@@ -146,88 +147,112 @@ const TimesheetForm = ({ onSuccess }: TimesheetFormProps) => {
     }
   };
   
+  const formContent = (
+    <>
+      <div className="space-y-4">
+        <div>
+          <Label htmlFor="date">Select Date</Label>
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button
+                variant="outline"
+                className={cn(
+                  "w-full justify-start text-left font-normal",
+                  "px-4 py-2 h-10"
+                )}
+              >
+                <Calendar className="h-4 w-4 mr-2" />
+                {selectedDate ? format(selectedDate, 'MMMM d, yyyy') : 'Select date'}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-0" align="start">
+              <CalendarComponent
+                mode="single"
+                selected={selectedDate}
+                onSelect={(date) => date && setSelectedDate(date)}
+                disabled={(date) => date > new Date()}
+                initialFocus
+                className={cn("p-3 pointer-events-auto")}
+              />
+            </PopoverContent>
+          </Popover>
+          {!attendanceData && <p className="text-sm text-destructive mt-1">No attendance record found for this date</p>}
+        </div>
+        <div>
+          <Label htmlFor="hours">Hours Worked</Label>
+          <Input
+            id="hours"
+            type="number"
+            min="0"
+            max="24"
+            step="0.5"
+            value={hoursWorked}
+            onChange={(e) => setHoursWorked(e.target.value)}
+            required
+            disabled={!attendanceData}
+          />
+          <p className="text-xs text-muted-foreground mt-1">
+            {attendanceData 
+              ? `Calculated from check-in/out: ${attendanceData.clock_in ? format(parseISO(attendanceData.clock_in), 'h:mm a') : 'N/A'} - ${attendanceData.clock_out ? format(parseISO(attendanceData.clock_out), 'h:mm a') : 'N/A'}` 
+              : 'Hours will be calculated from your attendance record'}
+          </p>
+        </div>
+        <div>
+          <Label htmlFor="tasks">Tasks Completed</Label>
+          <Textarea
+            id="tasks"
+            rows={5}
+            placeholder="Describe the tasks you completed on this date..."
+            value={tasksCompleted}
+            onChange={(e) => setTasksCompleted(e.target.value)}
+            required
+            disabled={!attendanceData}
+          />
+        </div>
+      </div>
+      <div className={displayMode === 'card' ? '' : 'mt-6'}>
+        <Button 
+          type="submit" 
+          className="w-full" 
+          disabled={isLoading || !attendanceData}
+        >
+          <FileClock className="h-4 w-4 mr-2" />
+          {isLoading ? 'Submitting...' : 'Submit Timesheet'}
+        </Button>
+      </div>
+    </>
+  );
+  
+  if (displayMode === 'card') {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>Submit Daily Timesheet</CardTitle>
+          <CardDescription>
+            Record your hours and tasks completed for the selected date
+          </CardDescription>
+        </CardHeader>
+        <form onSubmit={handleSubmit}>
+          <CardContent>{formContent}</CardContent>
+          <CardFooter>
+            <Button 
+              type="submit" 
+              className="w-full" 
+              disabled={isLoading || !attendanceData}
+            >
+              <FileClock className="h-4 w-4 mr-2" />
+              {isLoading ? 'Submitting...' : 'Submit Timesheet'}
+            </Button>
+          </CardFooter>
+        </form>
+      </Card>
+    );
+  }
+  
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Submit Daily Timesheet</CardTitle>
-        <CardDescription>
-          Record your hours and tasks completed for the selected date
-        </CardDescription>
-      </CardHeader>
-      <form onSubmit={handleSubmit}>
-        <CardContent className="space-y-4">
-          <div>
-            <Label htmlFor="date">Select Date</Label>
-            <Popover>
-              <PopoverTrigger asChild>
-                <Button
-                  variant="outline"
-                  className={cn(
-                    "w-full justify-start text-left font-normal",
-                    "px-4 py-2 h-10"
-                  )}
-                >
-                  <Calendar className="h-4 w-4 mr-2" />
-                  {selectedDate ? format(selectedDate, 'MMMM d, yyyy') : 'Select date'}
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-auto p-0" align="start">
-                <CalendarComponent
-                  mode="single"
-                  selected={selectedDate}
-                  onSelect={(date) => date && setSelectedDate(date)}
-                  disabled={(date) => date > new Date()}
-                  initialFocus
-                  className={cn("p-3 pointer-events-auto")}
-                />
-              </PopoverContent>
-            </Popover>
-            {!attendanceData && <p className="text-sm text-destructive mt-1">No attendance record found for this date</p>}
-          </div>
-          <div>
-            <Label htmlFor="hours">Hours Worked</Label>
-            <Input
-              id="hours"
-              type="number"
-              min="0"
-              max="24"
-              step="0.5"
-              value={hoursWorked}
-              onChange={(e) => setHoursWorked(e.target.value)}
-              required
-              disabled={!attendanceData}
-            />
-            <p className="text-xs text-muted-foreground mt-1">
-              {attendanceData 
-                ? `Calculated from check-in/out: ${attendanceData.clock_in ? format(parseISO(attendanceData.clock_in), 'h:mm a') : 'N/A'} - ${attendanceData.clock_out ? format(parseISO(attendanceData.clock_out), 'h:mm a') : 'N/A'}` 
-                : 'Hours will be calculated from your attendance record'}
-            </p>
-          </div>
-          <div>
-            <Label htmlFor="tasks">Tasks Completed</Label>
-            <Textarea
-              id="tasks"
-              rows={5}
-              placeholder="Describe the tasks you completed on this date..."
-              value={tasksCompleted}
-              onChange={(e) => setTasksCompleted(e.target.value)}
-              required
-              disabled={!attendanceData}
-            />
-          </div>
-        </CardContent>
-        <CardFooter>
-          <Button 
-            type="submit" 
-            className="w-full" 
-            disabled={isLoading || !attendanceData}
-          >
-            <FileClock className="h-4 w-4 mr-2" />
-            {isLoading ? 'Submitting...' : 'Submit Timesheet'}
-          </Button>
-        </CardFooter>
-      </form>
-    </Card>
+    <form onSubmit={handleSubmit}>
+      {formContent}
+    </form>
   );
 };
 
