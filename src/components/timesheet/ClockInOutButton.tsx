@@ -26,7 +26,7 @@ const ClockInOutButton = ({ onSuccess }: ClockInOutButtonProps) => {
   
   useEffect(() => {
     // Only run for managers
-    if (!isManager || !user?.id) return;
+    if (!isManager) return;
     
     // Restore clock-in state from localStorage
     const storedClockInState = localStorage.getItem('clockInState');
@@ -158,12 +158,7 @@ const ClockInOutButton = ({ onSuccess }: ClockInOutButtonProps) => {
           })
           .select();
         
-        if (error) {
-          console.error('Check-in error:', error);
-          toast.error('Failed to check in: ' + error.message);
-          return;
-        }
-        
+        if (error) throw error;
         if (data && data.length > 0) {
           setAttendanceId(data[0].id);
           
@@ -185,11 +180,7 @@ const ClockInOutButton = ({ onSuccess }: ClockInOutButtonProps) => {
             })
             .eq('id', attendanceId);
           
-          if (error) {
-            console.error('Check-out error:', error);
-            toast.error('Failed to check out: ' + error.message);
-            return;
-          }
+          if (error) throw error;
           
           toast.success(`Checked out successfully! You worked ${getHoursWorked()} hours`);
           setIsClockedIn(false);
@@ -198,8 +189,6 @@ const ClockInOutButton = ({ onSuccess }: ClockInOutButtonProps) => {
           
           // Clear localStorage
           localStorage.removeItem('clockInState');
-        } else {
-          toast.error('No active check-in found.');
         }
       }
       
@@ -212,35 +201,38 @@ const ClockInOutButton = ({ onSuccess }: ClockInOutButtonProps) => {
     }
   };
   
-  // For smaller layouts like in header, use a more compact button design
+  // Don't render if user is not a manager
+  if (!isManager) {
+    return null;
+  }
+  
   return (
-    <div className="space-y-1">
+    <div className="space-y-2">
       <Button 
         onClick={handleClockInOut} 
         disabled={isLoading}
         variant={isClockedIn ? "destructive" : "default"}
         className="w-full"
-        size="sm"
       >
         {isLoading ? (
-          <Clock className="h-4 w-4 animate-spin mr-1" />
+          <Clock className="h-4 w-4 animate-spin mr-2" />
         ) : isClockedIn ? (
           <>
-            <XCircle className="h-4 w-4 mr-1" />
+            <XCircle className="h-4 w-4 mr-2" />
             Check Out
           </>
         ) : (
           <>
-            <CheckCircle className="h-4 w-4 mr-1" />
+            <CheckCircle className="h-4 w-4 mr-2" />
             Check In
           </>
         )}
       </Button>
       
       {isClockedIn && (
-        <div className="flex items-center justify-center p-1 bg-slate-100 dark:bg-slate-800 rounded text-xs">
-          <Timer className="h-3 w-3 text-primary mr-1" />
-          <span className="font-mono text-xs">{formatElapsedTime()}</span>
+        <div className="flex items-center justify-center p-2 bg-slate-100 dark:bg-slate-800 rounded">
+          <Timer className="h-4 w-4 text-primary mr-2" />
+          <span className="font-mono">{formatElapsedTime()}</span>
         </div>
       )}
     </div>

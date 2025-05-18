@@ -1,5 +1,4 @@
-
-import React, { useEffect, useState } from 'react';
+import React, { useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/lib/types';
 import { Navigate, useNavigate, useLocation } from 'react-router-dom';
@@ -17,7 +16,6 @@ import {
   LogOut
 } from 'lucide-react';
 import NotificationDropdown from '@/components/notifications/NotificationDropdown';
-import ClockInOutButton from '@/components/timesheet/ClockInOutButton';
 import {
   Sidebar,
   SidebarContent,
@@ -198,11 +196,7 @@ const MobileSidebar: React.FC = () => {
 export const MobileLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user } = useAuth();
   const [sidebarOpen, setSidebarOpen] = React.useState(false);
-  const [attendanceRefreshTrigger, setAttendanceRefreshTrigger] = useState(0);
   const location = useLocation();
-  
-  // Check if the user is a Manager
-  const isManager = user?.role === UserRole.MANAGER;
   
   // Set initial sidebar state based on screen size
   useEffect(() => {
@@ -220,10 +214,6 @@ export const MobileLayout: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     setSidebarOpen(false);
   }, [location.pathname]);
-
-  const handleAttendanceSuccess = () => {
-    setAttendanceRefreshTrigger(prev => prev + 1);
-  };
 
   // Check if user has an allowed role for mobile app
   const hasAllowedRole = user && [
@@ -245,14 +235,7 @@ export const MobileLayout: React.FC<{ children: React.ReactNode }> = ({ children
         <div className="flex-1 w-full overflow-y-auto">
           <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b bg-background px-4">
             <div></div>
-            <div className="flex items-center gap-2">
-              {isManager && (
-                <div className="max-w-[180px]">
-                  <ClockInOutButton onSuccess={handleAttendanceSuccess} />
-                </div>
-              )}
-              <NotificationDropdown />
-            </div>
+            <NotificationDropdown />
           </header>
           <main className="px-4 py-6">
             {children}
