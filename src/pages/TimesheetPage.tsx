@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { Clock, Calendar, FileText, FileClock, BellRing, FileEdit } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -208,6 +207,39 @@ const TimesheetPage = () => {
     }
   };
   
+  // Attendance map for calendar dots
+  const [attendanceMap, setAttendanceMap] = useState<{ [date: string]: 'present' | 'absent' }>({});
+
+  // Fetch attendance for the month for calendar dots
+  useEffect(() => {
+    if (!user?.id) return;
+    const fetchMonthAttendance = async () => {
+      const start = new Date();
+      start.setDate(1);
+      const end = new Date(start.getFullYear(), start.getMonth() + 1, 0);
+      const startStr = format(start, 'yyyy-MM-dd');
+      const endStr = format(end, 'yyyy-MM-dd');
+      const { data, error } = await supabase
+        .from('attendance')
+        .select('date,status')
+        .eq('user_id', user.id)
+        .gte('date', startStr)
+        .lte('date', endStr);
+      if (!error && data) {
+        const map: { [date: string]: 'present' | 'absent' } = {};
+        data.forEach((row: any) => {
+          if (row.status && row.status.toLowerCase() === 'present') {
+            map[row.date] = 'present';
+          } else {
+            map[row.date] = 'absent';
+          }
+        });
+        setAttendanceMap(map);
+      }
+    };
+    fetchMonthAttendance();
+  }, [user?.id, refreshTrigger]);
+  
   return (
     <PageLayout title="Timesheet" icon={<Clock className="h-6 w-6" />}>
       <div className="space-y-6">
@@ -395,8 +427,37 @@ const TimesheetPage = () => {
               mode="single"
               selected={selectedDate}
               onSelect={setSelectedDate}
-              // Optionally: disable future dates
               disabled={date => date > new Date()}
+              modifiers={{
+                present: Object.keys(attendanceMap)
+                  .filter(date => attendanceMap[date] === 'present')
+                  .map(date => new Date(date)),
+                absent: Object.keys(attendanceMap)
+                  .filter(date => attendanceMap[date] === 'absent')
+                  .map(date => new Date(date)),
+              }}
+              modifiersClassNames={{
+                present: '',
+                absent: '',
+              }}
+              components={{
+                DayContent: (props) => {
+                  const date = props.date;
+                  const dateStr = format(date, 'yyyy-MM-dd');
+                  const status = attendanceMap[dateStr];
+                  return (
+                    <div className="flex flex-col items-center">
+                      <span>{date.getDate()}</span>
+                      {status === 'present' && (
+                        <span className="w-2 h-2 rounded-full bg-green-500 mt-0.5" />
+                      )}
+                      {status === 'absent' && (
+                        <span className="w-2 h-2 rounded-full bg-red-500 mt-0.5" />
+                      )}
+                    </div>
+                  );
+                }
+              }}
             />
             {selectedDate && (
               <div className="mt-4">

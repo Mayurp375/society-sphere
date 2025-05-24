@@ -760,7 +760,7 @@ function DateTimePicker({ value, onChange, placeholder }: { value: string; onCha
   );
 }
 
-// Replace TimeSelector with the same UI as Attendance Calendar & Regularization (native <input type="time">)
+// Replace TimeSelector with the same UI as 
 function TimeSelector({
   date,
   onChange,
