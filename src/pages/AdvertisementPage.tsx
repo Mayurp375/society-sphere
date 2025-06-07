@@ -11,11 +11,13 @@ import {
   Plus, 
   Edit, 
   Trash2, 
-  Image, 
+  Upload, 
   Eye, 
   EyeOff,
   Calendar,
-  MapPin
+  MapPin,
+  MoreHorizontal,
+  Settings
 } from 'lucide-react';
 import {
   Dialog,
@@ -32,6 +34,23 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import { AdPreviewSection } from '@/components/advertisement/AdPreviewSection';
+import { CreateAdDialog } from '@/components/advertisement/CreateAdDialog';
+import { VendorBillingSection } from '@/components/advertisement/VendorBillingSection';
 
 interface Advertisement {
   id: string;
@@ -39,11 +58,25 @@ interface Advertisement {
   description: string;
   imageUrl?: string;
   targetAudience: 'all' | 'members' | 'managers' | 'committee';
-  status: 'active' | 'inactive';
+  status: 'active' | 'inactive' | 'expired';
   startDate: string;
   endDate: string;
   location?: string;
   createdAt: string;
+  expiresAt: string;
+  vendor?: string;
+  cost?: number;
+}
+
+interface VendorBilling {
+  id: string;
+  vendorName: string;
+  adTitle: string;
+  amount: number;
+  billingDate: string;
+  dueDate: string;
+  status: 'pending' | 'paid' | 'overdue';
+  invoiceNumber: string;
 }
 
 const AdvertisementPage: React.FC = () => {
@@ -57,8 +90,11 @@ const AdvertisementPage: React.FC = () => {
       status: 'active',
       startDate: '2024-06-01',
       endDate: '2024-12-31',
+      expiresAt: '2024-12-31T23:59:59Z',
       location: 'Community Center',
-      createdAt: '2024-06-01T10:00:00Z'
+      createdAt: '2024-06-01T10:00:00Z',
+      vendor: 'Green Spaces Ltd',
+      cost: 5000
     },
     {
       id: '2',
@@ -68,50 +104,60 @@ const AdvertisementPage: React.FC = () => {
       status: 'active',
       startDate: '2024-06-15',
       endDate: '2024-06-15',
+      expiresAt: '2024-06-15T23:59:59Z',
       location: 'Main Hall',
       createdAt: '2024-06-01T10:00:00Z'
     }
   ]);
 
-  const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
-  const [formData, setFormData] = useState<{
-    title: string;
-    description: string;
-    imageUrl: string;
-    targetAudience: 'all' | 'members' | 'managers' | 'committee';
-    status: 'active' | 'inactive';
-    startDate: string;
-    endDate: string;
-    location: string;
-  }>({
-    title: '',
-    description: '',
-    imageUrl: '',
-    targetAudience: 'all',
-    status: 'active',
-    startDate: '',
-    endDate: '',
-    location: ''
-  });
+  const [vendorBilling, setVendorBilling] = useState<VendorBilling[]>([
+    {
+      id: '1',
+      vendorName: 'Green Spaces Ltd',
+      adTitle: 'Community Garden Initiative',
+      amount: 5000,
+      billingDate: '2024-06-01',
+      dueDate: '2024-06-30',
+      status: 'paid',
+      invoiceNumber: 'INV-001'
+    },
+    {
+      id: '2',
+      vendorName: 'Event Solutions',
+      adTitle: 'Society Event Promotion',
+      amount: 2500,
+      billingDate: '2024-06-15',
+      dueDate: '2024-07-15',
+      status: 'pending',
+      invoiceNumber: 'INV-002'
+    }
+  ]);
 
-  const handleCreateAd = () => {
+  const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
+  const [editingAd, setEditingAd] = useState<Advertisement | null>(null);
+
+  // Get active ads for preview (max 5)
+  const activeAds = advertisements.filter(ad => ad.status === 'active').slice(0, 5);
+
+  const handleCreateAd = (adData: Omit<Advertisement, 'id' | 'createdAt'>) => {
     const newAd: Advertisement = {
+      ...adData,
       id: Date.now().toString(),
-      ...formData,
       createdAt: new Date().toISOString()
     };
     setAdvertisements([newAd, ...advertisements]);
-    setFormData({
-      title: '',
-      description: '',
-      imageUrl: '',
-      targetAudience: 'all',
-      status: 'active',
-      startDate: '',
-      endDate: '',
-      location: ''
-    });
     setIsCreateDialogOpen(false);
+  };
+
+  const handleEditAd = (adData: Omit<Advertisement, 'id' | 'createdAt'>) => {
+    if (!editingAd) return;
+    
+    setAdvertisements(advertisements.map(ad => 
+      ad.id === editingAd.id 
+        ? { ...ad, ...adData }
+        : ad
+    ));
+    setEditingAd(null);
   };
 
   const handleDeleteAd = (id: string) => {
@@ -124,6 +170,15 @@ const AdvertisementPage: React.FC = () => {
         ? { ...ad, status: ad.status === 'active' ? 'inactive' : 'active' }
         : ad
     ));
+  };
+
+  const getStatusBadge = (status: string) => {
+    const colors = {
+      active: 'bg-green-100 text-green-800',
+      inactive: 'bg-gray-100 text-gray-800',
+      expired: 'bg-red-100 text-red-800'
+    };
+    return colors[status as keyof typeof colors] || colors.active;
   };
 
   const getTargetAudienceBadge = (audience: string) => {
@@ -143,211 +198,150 @@ const AdvertisementPage: React.FC = () => {
           <div>
             <h1 className="text-3xl font-bold">Advertisement Management</h1>
             <p className="text-muted-foreground">
-              Create and manage advertisements for society members
+              Create, manage and preview advertisements for society members
             </p>
           </div>
           
-          <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
-            <DialogTrigger asChild>
-              <Button>
-                <Plus className="w-4 h-4 mr-2" />
-                Create Advertisement
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="max-w-md">
-              <DialogHeader>
-                <DialogTitle>Create New Advertisement</DialogTitle>
-                <DialogDescription>
-                  Add a new advertisement for society members
-                </DialogDescription>
-              </DialogHeader>
-              <div className="space-y-4">
-                <div>
-                  <Label htmlFor="title">Title</Label>
-                  <Input
-                    id="title"
-                    value={formData.title}
-                    onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                    placeholder="Advertisement title"
-                  />
-                </div>
-                
-                <div>
-                  <Label htmlFor="description">Description</Label>
-                  <Textarea
-                    id="description"
-                    value={formData.description}
-                    onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                    placeholder="Advertisement description"
-                    rows={3}
-                  />
-                </div>
-                
-                <div>
-                  <Label htmlFor="imageUrl">Image URL (Optional)</Label>
-                  <Input
-                    id="imageUrl"
-                    value={formData.imageUrl}
-                    onChange={(e) => setFormData({ ...formData, imageUrl: e.target.value })}
-                    placeholder="https://example.com/image.jpg"
-                  />
-                </div>
-                
-                <div>
-                  <Label htmlFor="targetAudience">Target Audience</Label>
-                  <Select 
-                    value={formData.targetAudience} 
-                    onValueChange={(value: 'all' | 'members' | 'managers' | 'committee') => 
-                      setFormData({ ...formData, targetAudience: value })
-                    }
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">All Users</SelectItem>
-                      <SelectItem value="members">Members Only</SelectItem>
-                      <SelectItem value="managers">Managers Only</SelectItem>
-                      <SelectItem value="committee">Committee Only</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <Label htmlFor="startDate">Start Date</Label>
-                    <Input
-                      id="startDate"
-                      type="date"
-                      value={formData.startDate}
-                      onChange={(e) => setFormData({ ...formData, startDate: e.target.value })}
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="endDate">End Date</Label>
-                    <Input
-                      id="endDate"
-                      type="date"
-                      value={formData.endDate}
-                      onChange={(e) => setFormData({ ...formData, endDate: e.target.value })}
-                    />
-                  </div>
-                </div>
-                
-                <div>
-                  <Label htmlFor="location">Location (Optional)</Label>
-                  <Input
-                    id="location"
-                    value={formData.location}
-                    onChange={(e) => setFormData({ ...formData, location: e.target.value })}
-                    placeholder="Event location"
-                  />
-                </div>
-                
-                <div className="flex justify-end space-x-2">
-                  <Button variant="outline" onClick={() => setIsCreateDialogOpen(false)}>
-                    Cancel
-                  </Button>
-                  <Button onClick={handleCreateAd}>Create Advertisement</Button>
-                </div>
-              </div>
-            </DialogContent>
-          </Dialog>
+          <CreateAdDialog
+            isOpen={isCreateDialogOpen}
+            onOpenChange={setIsCreateDialogOpen}
+            onSubmit={handleCreateAd}
+            editingAd={null}
+          />
         </div>
 
-        <div className="grid gap-6">
-          {advertisements.map((ad) => (
-            <Card key={ad.id} className="overflow-hidden">
-              <div className="flex">
-                {ad.imageUrl && (
-                  <div className="w-48 h-32 flex-shrink-0">
-                    <img 
-                      src={ad.imageUrl} 
-                      alt={ad.title}
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
-                )}
-                <div className="flex-1 p-6">
-                  <CardHeader className="p-0 pb-4">
-                    <div className="flex justify-between items-start">
-                      <div>
-                        <CardTitle className="text-xl">{ad.title}</CardTitle>
-                        <div className="flex items-center space-x-2 mt-2">
-                          <Badge className={getTargetAudienceBadge(ad.targetAudience)}>
-                            {ad.targetAudience.charAt(0).toUpperCase() + ad.targetAudience.slice(1)}
-                          </Badge>
-                          <Badge variant={ad.status === 'active' ? 'default' : 'secondary'}>
+        {/* Preview Section */}
+        <AdPreviewSection ads={activeAds} />
+
+        {/* Advertisement Management Table */}
+        <Card>
+          <CardHeader>
+            <CardTitle>All Advertisements</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Advertisement</TableHead>
+                  <TableHead>Target Audience</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Duration</TableHead>
+                  <TableHead>Vendor/Cost</TableHead>
+                  <TableHead>Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {advertisements.map((ad) => (
+                  <TableRow key={ad.id}>
+                    <TableCell>
+                      <div className="flex items-center space-x-3">
+                        {ad.imageUrl && (
+                          <img 
+                            src={ad.imageUrl} 
+                            alt={ad.title}
+                            className="w-12 h-12 object-cover rounded"
+                          />
+                        )}
+                        <div>
+                          <div className="font-medium">{ad.title}</div>
+                          <div className="text-sm text-muted-foreground">
+                            {ad.description.length > 50 
+                              ? `${ad.description.substring(0, 50)}...` 
+                              : ad.description
+                            }
+                          </div>
+                        </div>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <Badge className={getTargetAudienceBadge(ad.targetAudience)}>
+                        {ad.targetAudience.charAt(0).toUpperCase() + ad.targetAudience.slice(1)}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>
+                      <Badge className={getStatusBadge(ad.status)}>
+                        {ad.status === 'active' && <Eye className="w-3 h-3 mr-1" />}
+                        {ad.status === 'inactive' && <EyeOff className="w-3 h-3 mr-1" />}
+                        {ad.status.charAt(0).toUpperCase() + ad.status.slice(1)}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>
+                      <div className="text-sm">
+                        <div className="flex items-center">
+                          <Calendar className="w-4 h-4 mr-1" />
+                          {new Date(ad.startDate).toLocaleDateString()} - {new Date(ad.endDate).toLocaleDateString()}
+                        </div>
+                        <div className="text-muted-foreground">
+                          Expires: {new Date(ad.expiresAt).toLocaleDateString()}
+                        </div>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      {ad.vendor && (
+                        <div className="text-sm">
+                          <div>{ad.vendor}</div>
+                          {ad.cost && (
+                            <div className="text-muted-foreground">₹{ad.cost}</div>
+                          )}
+                        </div>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="sm">
+                            <MoreHorizontal className="w-4 h-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onClick={() => setEditingAd(ad)}>
+                            <Edit className="w-4 h-4 mr-2" />
+                            Edit
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => toggleAdStatus(ad.id)}>
                             {ad.status === 'active' ? (
                               <>
-                                <Eye className="w-3 h-3 mr-1" />
-                                Active
+                                <EyeOff className="w-4 h-4 mr-2" />
+                                Deactivate
                               </>
                             ) : (
                               <>
-                                <EyeOff className="w-3 h-3 mr-1" />
-                                Inactive
+                                <Eye className="w-4 h-4 mr-2" />
+                                Activate
                               </>
                             )}
-                          </Badge>
-                        </div>
-                      </div>
-                      <div className="flex space-x-2">
-                        <Button size="sm" variant="outline">
-                          <Edit className="w-4 h-4" />
-                        </Button>
-                        <Button 
-                          size="sm" 
-                          variant="outline"
-                          onClick={() => toggleAdStatus(ad.id)}
-                        >
-                          {ad.status === 'active' ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                        </Button>
-                        <Button 
-                          size="sm" 
-                          variant="outline"
-                          onClick={() => handleDeleteAd(ad.id)}
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </Button>
-                      </div>
-                    </div>
-                  </CardHeader>
-                  <CardContent className="p-0">
-                    <p className="text-muted-foreground mb-3">{ad.description}</p>
-                    <div className="flex items-center space-x-4 text-sm text-muted-foreground">
-                      <div className="flex items-center">
-                        <Calendar className="w-4 h-4 mr-1" />
-                        {new Date(ad.startDate).toLocaleDateString()} - {new Date(ad.endDate).toLocaleDateString()}
-                      </div>
-                      {ad.location && (
-                        <div className="flex items-center">
-                          <MapPin className="w-4 h-4 mr-1" />
-                          {ad.location}
-                        </div>
-                      )}
-                    </div>
-                  </CardContent>
-                </div>
-              </div>
-            </Card>
-          ))}
-        </div>
+                          </DropdownMenuItem>
+                          <DropdownMenuItem 
+                            onClick={() => handleDeleteAd(ad.id)}
+                            className="text-destructive"
+                          >
+                            <Trash2 className="w-4 h-4 mr-2" />
+                            Delete
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
 
-        {advertisements.length === 0 && (
-          <Card className="text-center py-12">
-            <CardContent>
-              <Image className="w-12 h-12 mx-auto mb-4 text-muted-foreground" />
-              <h3 className="text-lg font-semibold mb-2">No Advertisements</h3>
-              <p className="text-muted-foreground mb-4">
-                Create your first advertisement to get started
-              </p>
-              <Button onClick={() => setIsCreateDialogOpen(true)}>
-                <Plus className="w-4 h-4 mr-2" />
-                Create Advertisement
-              </Button>
-            </CardContent>
-          </Card>
+        {/* Vendor Billing Section */}
+        <VendorBillingSection 
+          vendorBilling={vendorBilling}
+          setVendorBilling={setVendorBilling}
+        />
+
+        {/* Edit Dialog */}
+        {editingAd && (
+          <CreateAdDialog
+            isOpen={!!editingAd}
+            onOpenChange={(open) => !open && setEditingAd(null)}
+            onSubmit={handleEditAd}
+            editingAd={editingAd}
+          />
         )}
       </div>
     </Layout>
