@@ -74,7 +74,16 @@ const AdvertisementPage: React.FC = () => {
   ]);
 
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState<{
+    title: string;
+    description: string;
+    imageUrl: string;
+    targetAudience: 'all' | 'members' | 'managers' | 'committee';
+    status: 'active' | 'inactive';
+    startDate: string;
+    endDate: string;
+    location: string;
+  }>({
     title: '',
     description: '',
     imageUrl: '',
@@ -188,7 +197,9 @@ const AdvertisementPage: React.FC = () => {
                   <Label htmlFor="targetAudience">Target Audience</Label>
                   <Select 
                     value={formData.targetAudience} 
-                    onValueChange={(value) => setFormData({ ...formData, targetAudience: value })}
+                    onValueChange={(value: 'all' | 'members' | 'managers' | 'committee') => 
+                      setFormData({ ...formData, targetAudience: value })
+                    }
                   >
                     <SelectTrigger>
                       <SelectValue />
