@@ -62,7 +62,7 @@ export const AdPreviewSection: React.FC<AdPreviewSectionProps> = ({ ads }) => {
                   <div className="space-y-2">
                     <div className="flex justify-between items-start">
                       <h3 className="font-semibold text-sm line-clamp-1">{ad.title}</h3>
-                      <Badge className={getTargetAudienceBadge(ad.targetAudience)} size="sm">
+                      <Badge className={getTargetAudienceBadge(ad.targetAudience)}>
                         {ad.targetAudience}
                       </Badge>
                     </div>
