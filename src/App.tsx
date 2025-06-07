@@ -23,6 +23,7 @@ import EventsPage from "./pages/EventsPage";
 import MaintenancePage from "./pages/MaintenancePage";
 import FinancePage from "./pages/FinancePage";
 import AdministrationPage from "./pages/AdministrationPage";
+import AdvertisementPage from "./pages/AdvertisementPage";
 import TimesheetPage from "./pages/TimesheetPage";
 import FundsPage from "./pages/FundsPage";
 import EmergencyPage from "./pages/EmergencyPage";

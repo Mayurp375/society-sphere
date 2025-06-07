@@ -19,7 +19,8 @@ import {
   X,
   Database,
   UserPlus,
-  Settings
+  Settings,
+  Megaphone
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
@@ -117,6 +118,12 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
       href: '/administration',
       icon: BriefcaseBusiness,
       roles: [UserRole.ADMIN, UserRole.MANAGER]
+    },
+    {
+      title: 'Advertisement',
+      href: '/advertisement',
+      icon: Megaphone,
+      roles: [UserRole.ADMIN]
     },
     {
       title: 'Timesheet',

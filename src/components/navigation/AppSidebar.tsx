@@ -14,7 +14,8 @@ import {
   UserPlus,
   CreditCard,
   Database,
-  Clock
+  Clock,
+  Megaphone
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/lib/types';
@@ -163,6 +164,12 @@ export const AppSidebar: React.FC = () => {
         path: '/administration',
         icon: Settings,
         roles: [UserRole.ADMIN, UserRole.MANAGER]
+      },
+      {
+        title: 'Advertisement',
+        path: '/advertisement',
+        icon: Megaphone,
+        roles: [UserRole.ADMIN]
       },
       // New item for Admin to access Manager Timesheets
       {
