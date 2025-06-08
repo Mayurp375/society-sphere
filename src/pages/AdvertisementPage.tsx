@@ -1,6 +1,5 @@
-
 import React, { useState, useEffect } from 'react';
-import { Layout } from '@/components/layout/Layout';
+import PageLayout from '@/components/layout/PageLayout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -16,7 +15,8 @@ import {
   EyeOff,
   Calendar,
   MapPin,
-  Upload
+  Upload,
+  Megaphone
 } from 'lucide-react';
 import {
   Dialog,
@@ -478,26 +478,23 @@ const AdvertisementPage: React.FC = () => {
 
   if (loading) {
     return (
-      <Layout>
+      <PageLayout title="Advertisement Management" icon={<Megaphone className="h-6 w-6" />}>
         <div className="flex items-center justify-center h-64">
           <div className="text-muted-foreground">Loading advertisements...</div>
         </div>
-      </Layout>
+      </PageLayout>
     );
   }
 
   return (
-    <Layout>
+    <PageLayout title="Advertisement Management" icon={<Megaphone className="h-6 w-6" />}>
       <div className="space-y-8">
+        <p className="text-muted-foreground">
+          Create and manage advertisements for society members.
+        </p>
+        
         <div className="flex justify-between items-center">
           <div className="flex items-center gap-4">
-            <div>
-              <h1 className="text-3xl font-bold">Advertisement Management</h1>
-              <p className="text-muted-foreground">
-                Create and manage advertisements for society members
-              </p>
-            </div>
-            
             {/* Timer Controls - updated with 5-second increments */}
             <div className="flex items-center gap-2">
               <Select value={timerDuration.toString()} onValueChange={(value) => setTimerDuration(parseInt(value))}>
@@ -770,7 +767,7 @@ const AdvertisementPage: React.FC = () => {
           </DialogContent>
         </Dialog>
       </div>
-    </Layout>
+    </PageLayout>
   );
 };
 
