@@ -1,3 +1,4 @@
+
 import React, { useEffect, useState } from 'react';
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as SonnerToaster } from "@/components/ui/sonner";
@@ -197,6 +198,11 @@ const App = () => {
                         <Route path="/maintenance" element={<MaintenancePage />} />
                         <Route path="/finance" element={<FinancePage />} />
                         <Route path="/administration" element={<AdministrationPage />} />
+                      </Route>
+                      
+                      {/* Admin only routes */}
+                      <Route element={<ProtectedRoute allowedRoles={[UserRole.ADMIN]} />}>
+                        <Route path="/advertisement" element={<AdvertisementPage />} />
                       </Route>
                       
                       {/* Admin, manager, SCT, committee routes */}
