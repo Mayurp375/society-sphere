@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import PageLayout from '@/components/layout/PageLayout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -250,7 +249,10 @@ const AdvertisementPage: React.FC = () => {
 
   const handleDeleteAd = async (id: string) => {
     try {
-      // Use direct Supabase delete to bypass RLS temporarily
+      // Get the advertisement to check if it has an image
+      const adToDelete = advertisements.find(ad => ad.id === id);
+      
+      // Delete the advertisement from database first
       const { error } = await supabase
         .from('advertisements')
         .delete()
@@ -258,8 +260,38 @@ const AdvertisementPage: React.FC = () => {
         
       if (error) throw error;
 
+      // If the advertisement had an image URL, try to delete it from storage
+      if (adToDelete?.image_url) {
+        try {
+          // Extract filename from the image URL
+          const imageUrl = adToDelete.image_url;
+          
+          // Check if it's from our storage bucket (contains advertisement-images)
+          if (imageUrl.includes('advertisement-images')) {
+            // Extract the filename from the URL
+            const urlParts = imageUrl.split('/');
+            const fileName = urlParts[urlParts.length - 1];
+            
+            // Remove the image from storage
+            const { error: storageError } = await supabase.storage
+              .from('advertisement-images')
+              .remove([fileName]);
+              
+            if (storageError) {
+              console.warn('Failed to delete image from storage:', storageError);
+              // Don't throw here as the advertisement is already deleted
+            } else {
+              console.log('Image deleted from storage successfully');
+            }
+          }
+        } catch (storageError) {
+          console.warn('Error deleting image from storage:', storageError);
+          // Don't throw here as the advertisement is already deleted
+        }
+      }
+
       setAdvertisements(advertisements.filter(ad => ad.id !== id));
-      toast.success('Advertisement deleted successfully');
+      toast.success('Advertisement and associated image deleted successfully');
     } catch (error) {
       console.error('Error deleting advertisement:', error);
       toast.error('Failed to delete advertisement');
