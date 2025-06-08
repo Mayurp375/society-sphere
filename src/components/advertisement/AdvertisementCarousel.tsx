@@ -103,8 +103,15 @@ const AdvertisementCarousel: React.FC<AdvertisementCarouselProps> = ({ className
   };
 
   const handleImageClick = (image: AdvertisementImage) => {
-    if (image.websiteUrl) {
-      window.open(image.websiteUrl, '_blank');
+    if (image.websiteUrl && image.websiteUrl.trim() !== '') {
+      // Ensure the URL has a protocol, if not add https://
+      let url = image.websiteUrl.trim();
+      if (!url.startsWith('http://') && !url.startsWith('https://')) {
+        url = 'https://' + url;
+      }
+      
+      // Open the URL directly in a new tab
+      window.open(url, '_blank', 'noopener,noreferrer');
     }
   };
 
