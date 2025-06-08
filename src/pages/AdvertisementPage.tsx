@@ -104,7 +104,7 @@ const AdvertisementPage: React.FC = () => {
   const [showTimer, setShowTimer] = useState(false);
   const [timeLeft, setTimeLeft] = useState(0);
 
-  // Fetch data from Supabase
+  // Fetch data using helper functions
   useEffect(() => {
     fetchAdvertisements();
     fetchVendorBills();
@@ -126,11 +126,7 @@ const AdvertisementPage: React.FC = () => {
 
   const fetchAdvertisements = async () => {
     try {
-      const { data, error } = await supabase
-        .from('advertisements')
-        .select('*')
-        .order('created_at', { ascending: false });
-
+      const { data, error } = await getAdvertisements();
       if (error) throw error;
       setAdvertisements(data || []);
     } catch (error) {
@@ -143,11 +139,7 @@ const AdvertisementPage: React.FC = () => {
 
   const fetchVendorBills = async () => {
     try {
-      const { data, error } = await supabase
-        .from('vendor_bills')
-        .select('*')
-        .order('created_at', { ascending: false });
-
+      const { data, error } = await getVendorBills();
       if (error) throw error;
       setVendorBills(data || []);
     } catch (error) {
@@ -170,20 +162,16 @@ const AdvertisementPage: React.FC = () => {
   };
 
   const handleCreateAd = async () => {
-    if (!user) return;
+    if (!user) {
+      toast.error('Please log in to create advertisements');
+      return;
+    }
 
     try {
-      const { data, error } = await supabase
-        .from('advertisements')
-        .insert([
-          {
-            ...formData,
-            society_id: user.societyId || '00000000-0000-0000-0000-000000000000',
-            created_by: user.id
-          }
-        ])
-        .select()
-        .single();
+      const { data, error } = await createAdvertisement({
+        ...formData,
+        society_id: user.societyId || '00000000-0000-0000-0000-000000000000'
+      }, user.id);
 
       if (error) throw error;
 
@@ -215,13 +203,7 @@ const AdvertisementPage: React.FC = () => {
     if (!editingAd) return;
 
     try {
-      const { data, error } = await supabase
-        .from('advertisements')
-        .update(formData)
-        .eq('id', editingAd.id)
-        .select()
-        .single();
-
+      const { data, error } = await updateAdvertisement(editingAd.id, formData);
       if (error) throw error;
 
       setAdvertisements(advertisements.map(ad => 
@@ -238,11 +220,7 @@ const AdvertisementPage: React.FC = () => {
 
   const handleDeleteAd = async (id: string) => {
     try {
-      const { error } = await supabase
-        .from('advertisements')
-        .delete()
-        .eq('id', id);
-
+      const { error } = await deleteAdvertisement(id);
       if (error) throw error;
 
       setAdvertisements(advertisements.filter(ad => ad.id !== id));
@@ -260,13 +238,7 @@ const AdvertisementPage: React.FC = () => {
     const newStatus = ad.status === 'active' ? 'inactive' : 'active';
 
     try {
-      const { data, error } = await supabase
-        .from('advertisements')
-        .update({ status: newStatus })
-        .eq('id', id)
-        .select()
-        .single();
-
+      const { data, error } = await updateAdvertisement(id, { status: newStatus });
       if (error) throw error;
 
       setAdvertisements(advertisements.map(a => 
@@ -369,20 +341,17 @@ const AdvertisementPage: React.FC = () => {
   };
 
   const handleAddVendorBill = async (bill: Omit<VendorBill, 'id' | 'created_at' | 'updated_at' | 'society_id' | 'created_by'>) => {
-    if (!user) return;
+    if (!user) {
+      toast.error('Please log in to add vendor bills');
+      return;
+    }
 
     try {
-      const { data, error } = await supabase
-        .from('vendor_bills')
-        .insert([
-          {
-            ...bill,
-            society_id: user.societyId || '00000000-0000-0000-0000-000000000000',
-            created_by: user.id
-          }
-        ])
-        .select()
-        .single();
+      const { data, error } = await createVendorBill(
+        bill,
+        user.id,
+        user.societyId || '00000000-0000-0000-0000-000000000000'
+      );
 
       if (error) throw error;
 
@@ -396,13 +365,7 @@ const AdvertisementPage: React.FC = () => {
 
   const handleEditVendorBill = async (updatedBill: VendorBill) => {
     try {
-      const { data, error } = await supabase
-        .from('vendor_bills')
-        .update(updatedBill)
-        .eq('id', updatedBill.id)
-        .select()
-        .single();
-
+      const { data, error } = await updateVendorBill(updatedBill.id, updatedBill);
       if (error) throw error;
 
       setVendorBills(vendorBills.map(bill => 
@@ -417,11 +380,7 @@ const AdvertisementPage: React.FC = () => {
 
   const handleDeleteVendorBill = async (id: string) => {
     try {
-      const { error } = await supabase
-        .from('vendor_bills')
-        .delete()
-        .eq('id', id);
-
+      const { error } = await deleteVendorBill(id);
       if (error) throw error;
 
       setVendorBills(vendorBills.filter(bill => bill.id !== id));
