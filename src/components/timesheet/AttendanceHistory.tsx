@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { CalendarCheck, CalendarX } from 'lucide-react';
 import {
@@ -9,6 +8,7 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { ScrollArea } from '@/components/ui/scroll-area';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/lib/types';
@@ -207,50 +207,52 @@ const AttendanceHistory = ({ refreshTrigger }: AttendanceHistoryProps) => {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <div className="space-y-4">
-          {attendance.map((record) => (
-            <div 
-              key={record.id} 
-              className="border rounded-lg p-4 space-y-2"
-            >
-              <div className="flex justify-between items-start">
-                <div>
-                  <h4 className="font-medium">
-                    {format(new Date(record.date), 'MMMM d, yyyy')}
-                  </h4>
-                </div>
-                {getStatusBadge(record.status)}
-              </div>
-              
-              <div className="grid grid-cols-3 gap-2">
-                {record.clock_in && (
+        <ScrollArea className="h-[400px] pr-4">
+          <div className="space-y-4">
+            {attendance.map((record) => (
+              <div 
+                key={record.id} 
+                className="border rounded-lg p-4 space-y-2"
+              >
+                <div className="flex justify-between items-start">
                   <div>
-                    <span className="text-sm text-muted-foreground">First Clock In:</span>
-                    <p>{format(parseISO(record.clock_in), 'h:mm a')}</p>
+                    <h4 className="font-medium">
+                      {format(new Date(record.date), 'MMMM d, yyyy')}
+                    </h4>
+                  </div>
+                  {getStatusBadge(record.status)}
+                </div>
+                
+                <div className="grid grid-cols-3 gap-2">
+                  {record.clock_in && (
+                    <div>
+                      <span className="text-sm text-muted-foreground">First Clock In:</span>
+                      <p>{format(parseISO(record.clock_in), 'h:mm a')}</p>
+                    </div>
+                  )}
+                  
+                  {record.clock_out && (
+                    <div>
+                      <span className="text-sm text-muted-foreground">Last Clock Out:</span>
+                      <p>{format(parseISO(record.clock_out), 'h:mm a')}</p>
+                    </div>
+                  )}
+                  
+                  <div>
+                    <span className="text-sm text-muted-foreground">Hours Worked:</span>
+                    <p>{calculateWorkingHours(record)}</p>
+                  </div>
+                </div>
+                
+                {record.multiple_entries && (
+                  <div className="text-xs text-muted-foreground mt-2">
+                    This record combines multiple check-ins and check-outs for the day.
                   </div>
                 )}
-                
-                {record.clock_out && (
-                  <div>
-                    <span className="text-sm text-muted-foreground">Last Clock Out:</span>
-                    <p>{format(parseISO(record.clock_out), 'h:mm a')}</p>
-                  </div>
-                )}
-                
-                <div>
-                  <span className="text-sm text-muted-foreground">Hours Worked:</span>
-                  <p>{calculateWorkingHours(record)}</p>
-                </div>
               </div>
-              
-              {record.multiple_entries && (
-                <div className="text-xs text-muted-foreground mt-2">
-                  This record combines multiple check-ins and check-outs for the day.
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        </ScrollArea>
       </CardContent>
     </Card>
   );
