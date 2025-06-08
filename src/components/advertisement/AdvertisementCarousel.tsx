@@ -3,6 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from '@/components/ui/carousel';
 import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent } from '@/components/ui/card';
+import type { CarouselApi } from '@/components/ui/carousel';
 
 interface AdvertisementCarouselProps {
   className?: string;
@@ -17,23 +18,35 @@ const AdvertisementCarousel: React.FC<AdvertisementCarouselProps> = ({ className
   const [images, setImages] = useState<AdvertisementImage[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
+  const [api, setApi] = useState<CarouselApi>();
 
   useEffect(() => {
     fetchAdvertisementImages();
   }, []);
 
+  // Set up carousel API
+  useEffect(() => {
+    if (!api) {
+      return;
+    }
+
+    // Update currentIndex when carousel selection changes
+    api.on("select", () => {
+      setCurrentIndex(api.selectedScrollSnap());
+    });
+  }, [api]);
+
   // Auto-slide every 5 seconds
   useEffect(() => {
-    if (images.length > 1) {
+    if (images.length > 1 && api) {
       const interval = setInterval(() => {
-        setCurrentIndex((prevIndex) => 
-          prevIndex === images.length - 1 ? 0 : prevIndex + 1
-        );
+        const nextIndex = (currentIndex + 1) % images.length;
+        api.scrollTo(nextIndex);
       }, 5000);
 
       return () => clearInterval(interval);
     }
-  }, [images.length]);
+  }, [images.length, currentIndex, api]);
 
   const fetchAdvertisementImages = async () => {
     try {
@@ -86,7 +99,7 @@ const AdvertisementCarousel: React.FC<AdvertisementCarouselProps> = ({ className
 
   return (
     <div className={className}>
-      <Carousel className="w-full">
+      <Carousel className="w-full" setApi={setApi}>
         <CarouselContent>
           {images.map((image, index) => (
             <CarouselItem key={image.name}>
@@ -96,9 +109,9 @@ const AdvertisementCarousel: React.FC<AdvertisementCarouselProps> = ({ className
                     className="relative overflow-hidden rounded-lg"
                     style={{ 
                       width: '100%', 
-                      height: '240px', // Approximately 6-10cm converted to pixels
-                      minHeight: '180px',
-                      maxHeight: '300px'
+                      height: '375px', // Approximately 8x15cm converted to pixels (increased from 240px)
+                      minHeight: '300px', // Increased from 180px
+                      maxHeight: '450px'  // Increased from 300px
                     }}
                   >
                     <img
@@ -133,7 +146,7 @@ const AdvertisementCarousel: React.FC<AdvertisementCarouselProps> = ({ className
               className={`w-2 h-2 rounded-full transition-colors ${
                 index === currentIndex ? 'bg-primary' : 'bg-muted-foreground/30'
               }`}
-              onClick={() => setCurrentIndex(index)}
+              onClick={() => api?.scrollTo(index)}
             />
           ))}
         </div>
