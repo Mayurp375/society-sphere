@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from 'react';
 import { Layout } from '@/components/layout/Layout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -34,7 +35,7 @@ import {
 } from '@/components/ui/select';
 import AdPreviewSection from '@/components/advertisement/AdPreviewSection';
 import VendorBillingSection from '@/components/advertisement/VendorBillingSection';
-import { supabase } from '@/integrations/supabase/client';
+import { supabase, getAdvertisements, createAdvertisement, updateAdvertisement, deleteAdvertisement, getVendorBills, createVendorBill, updateVendorBill, deleteVendorBill } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
 
