@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { CalendarCheck, CalendarX } from 'lucide-react';
+import { CalendarCheck, CalendarX, Calendar, Filter } from 'lucide-react';
 import {
   Card,
   CardContent,
@@ -8,11 +8,18 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover';
+import { Calendar as CalendarComponent } from '@/components/ui/calendar';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/lib/types';
-import { format, parseISO, differenceInMinutes } from 'date-fns';
+import { format, parseISO, differenceInMinutes, startOfMonth, endOfMonth } from 'date-fns';
 import { Attendance } from '@/lib/database.types';
 import { calculateTotalWorkingHours, formatWorkingHours } from '@/lib/utils';
 
@@ -28,7 +35,11 @@ interface ExtendedAttendance extends Attendance {
 const AttendanceHistory = ({ refreshTrigger }: AttendanceHistoryProps) => {
   const { user } = useAuth();
   const [attendance, setAttendance] = useState<ExtendedAttendance[]>([]);
+  const [filteredAttendance, setFilteredAttendance] = useState<ExtendedAttendance[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [selectedMonth, setSelectedMonth] = useState<Date>(new Date());
+  const [statusFilter, setStatusFilter] = useState<'all' | 'present' | 'absent'>('all');
+  const [showCalendar, setShowCalendar] = useState(false);
   const isAdmin = user?.role === UserRole.ADMIN || user?.role === UserRole.SUPER_ADMIN;
   
   useEffect(() => {
@@ -57,6 +68,27 @@ const AttendanceHistory = ({ refreshTrigger }: AttendanceHistoryProps) => {
     
     fetchAttendance();
   }, [user?.id, refreshTrigger]);
+  
+  // Filter attendance based on selected month and status
+  useEffect(() => {
+    let filtered = attendance;
+
+    // Filter by month
+    const monthStart = startOfMonth(selectedMonth);
+    const monthEnd = endOfMonth(selectedMonth);
+    
+    filtered = filtered.filter(record => {
+      const recordDate = new Date(record.date);
+      return recordDate >= monthStart && recordDate <= monthEnd;
+    });
+
+    // Filter by status
+    if (statusFilter !== 'all') {
+      filtered = filtered.filter(record => record.status === statusFilter);
+    }
+
+    setFilteredAttendance(filtered);
+  }, [attendance, selectedMonth, statusFilter]);
   
   // Process daily attendance records to handle multiple check-ins/outs
   const processDailyAttendance = (records: Attendance[]): ExtendedAttendance[] => {
@@ -203,54 +235,116 @@ const AttendanceHistory = ({ refreshTrigger }: AttendanceHistoryProps) => {
       <CardHeader>
         <CardTitle>Attendance History</CardTitle>
         <CardDescription>
-          View your recent attendance records
+          View your attendance records with filters
         </CardDescription>
+        
+        {/* Filter Controls */}
+        <div className="flex flex-wrap gap-2 mt-4">
+          <Popover open={showCalendar} onOpenChange={setShowCalendar}>
+            <PopoverTrigger asChild>
+              <Button variant="outline" className="justify-start text-left font-normal">
+                <Calendar className="mr-2 h-4 w-4" />
+                {format(selectedMonth, 'MMMM yyyy')}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-0" align="start">
+              <CalendarComponent
+                mode="single"
+                selected={selectedMonth}
+                onSelect={(date) => {
+                  if (date) {
+                    setSelectedMonth(date);
+                    setShowCalendar(false);
+                  }
+                }}
+                disabled={(date) => date > new Date()}
+                initialFocus
+              />
+            </PopoverContent>
+          </Popover>
+          
+          <div className="flex gap-1">
+            <Button
+              variant={statusFilter === 'all' ? 'default' : 'outline'}
+              size="sm"
+              onClick={() => setStatusFilter('all')}
+            >
+              <Filter className="mr-1 h-3 w-3" />
+              All
+            </Button>
+            <Button
+              variant={statusFilter === 'present' ? 'default' : 'outline'}
+              size="sm"
+              onClick={() => setStatusFilter('present')}
+              className={statusFilter === 'present' ? 'bg-green-600 hover:bg-green-700' : ''}
+            >
+              <CalendarCheck className="mr-1 h-3 w-3" />
+              Present
+            </Button>
+            <Button
+              variant={statusFilter === 'absent' ? 'default' : 'outline'}
+              size="sm"
+              onClick={() => setStatusFilter('absent')}
+              className={statusFilter === 'absent' ? 'bg-red-600 hover:bg-red-700' : ''}
+            >
+              <CalendarX className="mr-1 h-3 w-3" />
+              Absent
+            </Button>
+          </div>
+        </div>
       </CardHeader>
       <CardContent>
         <ScrollArea className="h-[400px] pr-4">
           <div className="space-y-4">
-            {attendance.map((record) => (
-              <div 
-                key={record.id} 
-                className="border rounded-lg p-4 space-y-2"
-              >
-                <div className="flex justify-between items-start">
-                  <div>
-                    <h4 className="font-medium">
-                      {format(new Date(record.date), 'MMMM d, yyyy')}
-                    </h4>
-                  </div>
-                  {getStatusBadge(record.status)}
-                </div>
-                
-                <div className="grid grid-cols-3 gap-2">
-                  {record.clock_in && (
-                    <div>
-                      <span className="text-sm text-muted-foreground">First Clock In:</span>
-                      <p>{format(parseISO(record.clock_in), 'h:mm a')}</p>
-                    </div>
-                  )}
-                  
-                  {record.clock_out && (
-                    <div>
-                      <span className="text-sm text-muted-foreground">Last Clock Out:</span>
-                      <p>{format(parseISO(record.clock_out), 'h:mm a')}</p>
-                    </div>
-                  )}
-                  
-                  <div>
-                    <span className="text-sm text-muted-foreground">Hours Worked:</span>
-                    <p>{calculateWorkingHours(record)}</p>
-                  </div>
-                </div>
-                
-                {record.multiple_entries && (
-                  <div className="text-xs text-muted-foreground mt-2">
-                    This record combines multiple check-ins and check-outs for the day.
-                  </div>
-                )}
+            {filteredAttendance.length === 0 ? (
+              <div className="text-center py-8 text-muted-foreground">
+                <CalendarX className="h-12 w-12 mx-auto mb-4" />
+                <p>No attendance records found for the selected filters.</p>
               </div>
-            ))}
+            ) : (
+              filteredAttendance.map((record) => (
+                <div 
+                  key={record.id} 
+                  className="border rounded-lg p-4 space-y-2"
+                >
+                  <div className="flex justify-between items-start">
+                    <div>
+                      <h4 className="font-medium">
+                        {format(new Date(record.date), 'MMMM d, yyyy')}
+                      </h4>
+                    </div>
+                    {getStatusBadge(record.status)}
+                  </div>
+                  
+                  <div className="grid grid-cols-3 gap-2">
+                    {record.clock_in && (
+                      <div>
+                        <span className="text-sm text-muted-foreground">First Clock In:</span>
+                        <p>{format(parseISO(record.clock_in), 'h:mm a')}</p>
+                      </div>
+                    )}
+                    
+                    {record.clock_out && (
+                      <div>
+                        <span className="text-sm text-muted-foreground">Last Clock Out:</span>
+                        <p>{format(parseISO(record.clock_out), 'h:mm a')}</p>
+                      </div>
+                    )}
+                    
+                    <div>
+                      <span className="text-sm text-muted-foreground">Hours Worked:</span>
+                      <p>{calculateWorkingHours(record)}</p>
+                    </div>
+                  </div>
+                  
+                  {record.multiple_entries && (
+                    <div className="text-xs text-muted-foreground mt-2">
+                      This record combines multiple check-ins and check-outs for the day.
+                    </div>
+                  )}
+                </div>
+              ))
+            )}
           </div>
         </ScrollArea>
       </CardContent>
