@@ -1,4 +1,3 @@
-
 import React, { useState } from 'react';
 import { Layout } from '@/components/layout/Layout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -242,6 +241,134 @@ const AdvertisementPage: React.FC = () => {
     setVendorBills(vendorBills.filter(bill => bill.id !== id));
   };
 
+  // Limit to 5 ads
+  const canCreateAd = advertisements.length < 5;
+
+  // Preview section with 3-dots menu for each ad
+  const AdPreviewSection = ({
+    advertisements,
+    onEdit,
+    onDelete,
+    onUploadImage,
+    onSetDuration,
+    onMoreOptions,
+  }: {
+    advertisements: Advertisement[];
+    onEdit: (ad: Advertisement) => void;
+    onDelete: (id: string) => void;
+    onUploadImage: (id: string) => void;
+    onSetDuration: (id: string) => void;
+    onMoreOptions: (ad: Advertisement) => void;
+  }) => (
+    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+      {advertisements.map((ad) => (
+        <Card key={ad.id} className="relative group">
+          <div className="absolute top-2 right-2 z-10">
+            <div className="relative">
+              <Button
+                variant="ghost"
+                size="icon"
+                className="rounded-full"
+                aria-label="More"
+                onClick={() => {
+                  // Toggle menu for this ad
+                  setMenuOpenId(menuOpenId === ad.id ? null : ad.id);
+                }}
+              >
+                <span className="sr-only">More</span>
+                <svg width="20" height="20" fill="currentColor"><circle cx="4" cy="10" r="2"/><circle cx="10" cy="10" r="2"/><circle cx="16" cy="10" r="2"/></svg>
+              </Button>
+              {menuOpenId === ad.id && (
+                <div className="absolute right-0 mt-2 w-40 bg-white border rounded shadow z-20">
+                  <button className="w-full px-4 py-2 text-left hover:bg-muted" onClick={() => { onEdit(ad); setMenuOpenId(null); }}>
+                    <Edit className="inline w-4 h-4 mr-2" /> Edit
+                  </button>
+                  <button className="w-full px-4 py-2 text-left hover:bg-muted" onClick={() => { onUploadImage(ad.id); setMenuOpenId(null); }}>
+                    <Upload className="inline w-4 h-4 mr-2" /> Upload Image
+                  </button>
+                  <button className="w-full px-4 py-2 text-left hover:bg-muted" onClick={() => { onSetDuration(ad.id); setMenuOpenId(null); }}>
+                    <Calendar className="inline w-4 h-4 mr-2" /> Set Duration
+                  </button>
+                  <button className="w-full px-4 py-2 text-left hover:bg-muted" onClick={() => { onDelete(ad.id); setMenuOpenId(null); }}>
+                    <Trash2 className="inline w-4 h-4 mr-2" /> Delete
+                  </button>
+                  <button className="w-full px-4 py-2 text-left hover:bg-muted" onClick={() => { onMoreOptions(ad); setMenuOpenId(null); }}>
+                    <Eye className="inline w-4 h-4 mr-2" /> More Options
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+          <CardHeader>
+            <CardTitle className="truncate">{ad.title}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {ad.imageUrl ? (
+              <img src={ad.imageUrl} alt={ad.title} className="w-full h-32 object-cover rounded mb-2" />
+            ) : (
+              <div className="w-full h-32 bg-muted flex items-center justify-center rounded mb-2 text-muted-foreground">
+                <Image className="w-8 h-8" />
+              </div>
+            )}
+            <div className="text-xs text-muted-foreground mb-1">{ad.description}</div>
+            <div className="flex flex-wrap gap-1 mb-1">
+              <Badge>{ad.targetAudience}</Badge>
+              <Badge variant={ad.status === 'active' ? 'default' : 'secondary'}>
+                {ad.status}
+              </Badge>
+            </div>
+            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+              <Calendar className="w-4 h-4" />
+              {ad.startDate} - {ad.endDate}
+            </div>
+            {ad.location && (
+              <div className="flex items-center gap-2 text-xs text-muted-foreground mt-1">
+                <MapPin className="w-4 h-4" />
+                {ad.location}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      ))}
+      {/* Fill empty slots if less than 5 */}
+      {Array.from({ length: 5 - advertisements.length }).map((_, idx) => (
+        <Card key={`empty-${idx}`} className="flex items-center justify-center h-full min-h-[200px] border-dashed border-2 border-muted-foreground/30">
+          <span className="text-muted-foreground">Empty Slot</span>
+        </Card>
+      ))}
+    </div>
+  );
+
+  // State for 3-dots menu
+  const [menuOpenId, setMenuOpenId] = useState<string | null>(null);
+
+  // Set duration handler (shows a dialog to set start/end date)
+  const [durationDialogAdId, setDurationDialogAdId] = useState<string | null>(null);
+  const [durationStart, setDurationStart] = useState('');
+  const [durationEnd, setDurationEnd] = useState('');
+  const handleSetDuration = (adId: string) => {
+    const ad = advertisements.find(a => a.id === adId);
+    if (ad) {
+      setDurationStart(ad.startDate);
+      setDurationEnd(ad.endDate);
+      setDurationDialogAdId(adId);
+    }
+  };
+  const handleSaveDuration = () => {
+    setAdvertisements(advertisements.map(ad =>
+      ad.id === durationDialogAdId
+        ? { ...ad, startDate: durationStart, endDate: durationEnd }
+        : ad
+    ));
+    setDurationDialogAdId(null);
+  };
+
+  // More options handler (placeholder)
+  const handleMoreOptions = (ad: Advertisement) => {
+    // Implement more options logic here (e.g., analytics, duplicate, etc.)
+    alert(`More options for "${ad.title}"`);
+  };
+
   return (
     <Layout>
       <div className="space-y-8">
@@ -255,7 +382,7 @@ const AdvertisementPage: React.FC = () => {
           
           <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
             <DialogTrigger asChild>
-              <Button>
+              <Button disabled={!canCreateAd}>
                 <Plus className="w-4 h-4 mr-2" />
                 Create Advertisement
               </Button>
@@ -366,17 +493,52 @@ const AdvertisementPage: React.FC = () => {
           advertisements={advertisements}
           onEdit={handleEditAd}
           onDelete={handleDeleteAd}
-          onToggleStatus={handleToggleStatus}
           onUploadImage={handleUploadImage}
+          onSetDuration={handleSetDuration}
+          onMoreOptions={handleMoreOptions}
         />
 
-        {/* Vendor Billing Section */}
-        <VendorBillingSection
-          bills={vendorBills}
-          onAddBill={handleAddVendorBill}
-          onEditBill={handleEditVendorBill}
-          onDeleteBill={handleDeleteVendorBill}
-        />
+        {/* Set Duration Dialog */}
+        <Dialog open={!!durationDialogAdId} onOpenChange={() => setDurationDialogAdId(null)}>
+          <DialogContent className="max-w-xs">
+            <DialogHeader>
+              <DialogTitle>Set Advertisement Duration</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-2">
+              <div>
+                <Label>Start Date</Label>
+                <Input
+                  type="date"
+                  value={durationStart}
+                  onChange={e => setDurationStart(e.target.value)}
+                />
+              </div>
+              <div>
+                <Label>End Date</Label>
+                <Input
+                  type="date"
+                  value={durationEnd}
+                  onChange={e => setDurationEnd(e.target.value)}
+                />
+              </div>
+              <div className="flex justify-end gap-2">
+                <Button variant="outline" onClick={() => setDurationDialogAdId(null)}>Cancel</Button>
+                <Button onClick={handleSaveDuration}>Save</Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
+
+        {/* Vendor Billing Table */}
+        <div>
+          <h2 className="text-xl font-semibold mb-2">Vendor Billing</h2>
+          <VendorBillingSection
+            bills={vendorBills}
+            onAddBill={handleAddVendorBill}
+            onEditBill={handleEditVendorBill}
+            onDeleteBill={handleDeleteVendorBill}
+          />
+        </div>
 
         {/* Edit Advertisement Dialog */}
         <Dialog open={!!editingAd} onOpenChange={() => setEditingAd(null)}>
