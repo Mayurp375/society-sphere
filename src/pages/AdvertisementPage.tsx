@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+
+import React, { useState, useEffect } from 'react';
 import { Layout } from '@/components/layout/Layout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -34,127 +35,166 @@ import {
 } from '@/components/ui/select';
 import AdPreviewSection from '@/components/advertisement/AdPreviewSection';
 import VendorBillingSection from '@/components/advertisement/VendorBillingSection';
+import { supabase } from '@/integrations/supabase/client';
+import { useAuthContext } from '@/contexts/AuthContext';
+import { toast } from 'sonner';
 
 interface Advertisement {
   id: string;
   title: string;
   description: string;
-  imageUrl?: string;
-  targetAudience: 'all' | 'members' | 'managers' | 'committee';
+  image_url?: string;
+  target_audience: 'all' | 'members' | 'managers' | 'committee';
   status: 'active' | 'inactive';
-  startDate: string;
-  endDate: string;
+  start_date: string;
+  end_date: string;
   location?: string;
-  createdAt: string;
+  society_id: string;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
 }
 
 interface VendorBill {
   id: string;
-  vendorName: string;
-  adTitle: string;
+  vendor_name: string;
+  ad_title: string;
   amount: number;
-  dueDate: string;
+  due_date: string;
   status: 'pending' | 'paid' | 'overdue';
   description: string;
-  createdAt: string;
+  advertisement_id?: string;
+  society_id: string;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
 }
 
 const AdvertisementPage: React.FC = () => {
-  const [advertisements, setAdvertisements] = useState<Advertisement[]>([
-    {
-      id: '1',
-      title: 'Community Garden Initiative',
-      description: 'Join us in creating a beautiful community garden for all residents to enjoy.',
-      imageUrl: 'https://images.unsplash.com/photo-1649972904349-6e44c42644a7?w=400',
-      targetAudience: 'all',
-      status: 'active',
-      startDate: '2024-06-01',
-      endDate: '2024-12-31',
-      location: 'Community Center',
-      createdAt: '2024-06-01T10:00:00Z'
-    },
-    {
-      id: '2',
-      title: 'Annual Society Meeting',
-      description: 'Important annual meeting to discuss society matters and budget planning.',
-      targetAudience: 'members',
-      status: 'active',
-      startDate: '2024-06-15',
-      endDate: '2024-06-15',
-      location: 'Main Hall',
-      createdAt: '2024-06-01T10:00:00Z'
-    }
-  ]);
-
-  const [vendorBills, setVendorBills] = useState<VendorBill[]>([
-    {
-      id: '1',
-      vendorName: 'Creative Designs Co.',
-      adTitle: 'Community Garden Initiative',
-      amount: 500.00,
-      dueDate: '2024-07-15',
-      status: 'pending',
-      description: 'Design and printing costs',
-      createdAt: '2024-06-01T10:00:00Z'
-    },
-    {
-      id: '2',
-      vendorName: 'Digital Print Solutions',
-      adTitle: 'Annual Society Meeting',
-      amount: 250.00,
-      dueDate: '2024-06-20',
-      status: 'paid',
-      description: 'Banner printing and setup',
-      createdAt: '2024-06-01T10:00:00Z'
-    }
-  ]);
-
+  const { user } = useAuthContext();
+  const [advertisements, setAdvertisements] = useState<Advertisement[]>([]);
+  const [vendorBills, setVendorBills] = useState<VendorBill[]>([]);
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [editingAd, setEditingAd] = useState<Advertisement | null>(null);
   const [uploadingImageForId, setUploadingImageForId] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
   
   const [formData, setFormData] = useState<{
     title: string;
     description: string;
-    imageUrl: string;
-    targetAudience: 'all' | 'members' | 'managers' | 'committee';
+    image_url: string;
+    target_audience: 'all' | 'members' | 'managers' | 'committee';
     status: 'active' | 'inactive';
-    startDate: string;
-    endDate: string;
+    start_date: string;
+    end_date: string;
     location: string;
   }>({
     title: '',
     description: '',
-    imageUrl: '',
-    targetAudience: 'all',
+    image_url: '',
+    target_audience: 'all',
     status: 'active',
-    startDate: '',
-    endDate: '',
+    start_date: '',
+    end_date: '',
     location: ''
   });
+
+  // Timer settings
+  const [timerDuration, setTimerDuration] = useState(5);
+  const [showTimer, setShowTimer] = useState(false);
+  const [timeLeft, setTimeLeft] = useState(0);
+
+  // Fetch data from Supabase
+  useEffect(() => {
+    fetchAdvertisements();
+    fetchVendorBills();
+  }, [user]);
+
+  // Timer effect
+  useEffect(() => {
+    let interval: NodeJS.Timeout;
+    if (showTimer && timeLeft > 0) {
+      interval = setInterval(() => {
+        setTimeLeft(time => time - 1);
+      }, 1000);
+    } else if (timeLeft === 0 && showTimer) {
+      setShowTimer(false);
+      toast.success('Timer completed!');
+    }
+    return () => clearInterval(interval);
+  }, [showTimer, timeLeft]);
+
+  const fetchAdvertisements = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('advertisements')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
+      setAdvertisements(data || []);
+    } catch (error) {
+      console.error('Error fetching advertisements:', error);
+      toast.error('Failed to fetch advertisements');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const fetchVendorBills = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('vendor_bills')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
+      setVendorBills(data || []);
+    } catch (error) {
+      console.error('Error fetching vendor bills:', error);
+      toast.error('Failed to fetch vendor bills');
+    }
+  };
 
   const resetForm = () => {
     setFormData({
       title: '',
       description: '',
-      imageUrl: '',
-      targetAudience: 'all',
+      image_url: '',
+      target_audience: 'all',
       status: 'active',
-      startDate: '',
-      endDate: '',
+      start_date: '',
+      end_date: '',
       location: ''
     });
   };
 
-  const handleCreateAd = () => {
-    const newAd: Advertisement = {
-      id: Date.now().toString(),
-      ...formData,
-      createdAt: new Date().toISOString()
-    };
-    setAdvertisements([newAd, ...advertisements]);
-    resetForm();
-    setIsCreateDialogOpen(false);
+  const handleCreateAd = async () => {
+    if (!user) return;
+
+    try {
+      const { data, error } = await supabase
+        .from('advertisements')
+        .insert([
+          {
+            ...formData,
+            society_id: user.society_id || '00000000-0000-0000-0000-000000000000',
+            created_by: user.id
+          }
+        ])
+        .select()
+        .single();
+
+      if (error) throw error;
+
+      setAdvertisements([data, ...advertisements]);
+      resetForm();
+      setIsCreateDialogOpen(false);
+      toast.success('Advertisement created successfully');
+    } catch (error) {
+      console.error('Error creating advertisement:', error);
+      toast.error('Failed to create advertisement');
+    }
   };
 
   const handleEditAd = (ad: Advertisement) => {
@@ -162,222 +202,256 @@ const AdvertisementPage: React.FC = () => {
     setFormData({
       title: ad.title,
       description: ad.description,
-      imageUrl: ad.imageUrl || '',
-      targetAudience: ad.targetAudience,
+      image_url: ad.image_url || '',
+      target_audience: ad.target_audience,
       status: ad.status,
-      startDate: ad.startDate,
-      endDate: ad.endDate,
+      start_date: ad.start_date,
+      end_date: ad.end_date,
       location: ad.location || ''
     });
   };
 
-  const handleUpdateAd = () => {
-    if (editingAd) {
+  const handleUpdateAd = async () => {
+    if (!editingAd) return;
+
+    try {
+      const { data, error } = await supabase
+        .from('advertisements')
+        .update(formData)
+        .eq('id', editingAd.id)
+        .select()
+        .single();
+
+      if (error) throw error;
+
       setAdvertisements(advertisements.map(ad => 
-        ad.id === editingAd.id 
-          ? { ...editingAd, ...formData }
-          : ad
+        ad.id === editingAd.id ? data : ad
       ));
       resetForm();
       setEditingAd(null);
+      toast.success('Advertisement updated successfully');
+    } catch (error) {
+      console.error('Error updating advertisement:', error);
+      toast.error('Failed to update advertisement');
     }
   };
 
-  const handleDeleteAd = (id: string) => {
-    setAdvertisements(advertisements.filter(ad => ad.id !== id));
+  const handleDeleteAd = async (id: string) => {
+    try {
+      const { error } = await supabase
+        .from('advertisements')
+        .delete()
+        .eq('id', id);
+
+      if (error) throw error;
+
+      setAdvertisements(advertisements.filter(ad => ad.id !== id));
+      toast.success('Advertisement deleted successfully');
+    } catch (error) {
+      console.error('Error deleting advertisement:', error);
+      toast.error('Failed to delete advertisement');
+    }
   };
 
-  const handleToggleStatus = (id: string) => {
-    setAdvertisements(advertisements.map(ad => 
-      ad.id === id 
-        ? { ...ad, status: ad.status === 'active' ? 'inactive' : 'active' }
-        : ad
-    ));
+  const handleToggleStatus = async (id: string) => {
+    const ad = advertisements.find(a => a.id === id);
+    if (!ad) return;
+
+    const newStatus = ad.status === 'active' ? 'inactive' : 'active';
+
+    try {
+      const { data, error } = await supabase
+        .from('advertisements')
+        .update({ status: newStatus })
+        .eq('id', id)
+        .select()
+        .single();
+
+      if (error) throw error;
+
+      setAdvertisements(advertisements.map(a => 
+        a.id === id ? data : a
+      ));
+      toast.success(`Advertisement ${newStatus === 'active' ? 'activated' : 'deactivated'} successfully`);
+    } catch (error) {
+      console.error('Error updating advertisement status:', error);
+      toast.error('Failed to update advertisement status');
+    }
   };
 
-  const handleUploadImage = (id: string) => {
+  const handleUploadImage = async (id: string) => {
     setUploadingImageForId(id);
-    // Create file input element
+    
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = 'image/*';
-    input.onchange = (e) => {
+    input.onchange = async (e) => {
       const file = (e.target as HTMLInputElement).files?.[0];
-      if (file) {
-        // In a real app, you would upload to a server and get back a URL
-        const reader = new FileReader();
-        reader.onload = (e) => {
-          const imageUrl = e.target?.result as string;
-          setAdvertisements(advertisements.map(ad => 
-            ad.id === id 
-              ? { ...ad, imageUrl }
-              : ad
-          ));
-        };
-        reader.readAsDataURL(file);
+      if (!file) {
+        setUploadingImageForId(null);
+        return;
       }
-      setUploadingImageForId(null);
+
+      try {
+        const fileExt = file.name.split('.').pop();
+        const fileName = `${id}-${Date.now()}.${fileExt}`;
+        
+        const { data: uploadData, error: uploadError } = await supabase.storage
+          .from('advertisement-images')
+          .upload(fileName, file);
+
+        if (uploadError) throw uploadError;
+
+        const { data: urlData } = supabase.storage
+          .from('advertisement-images')
+          .getPublicUrl(fileName);
+
+        const { data, error } = await supabase
+          .from('advertisements')
+          .update({ image_url: urlData.publicUrl })
+          .eq('id', id)
+          .select()
+          .single();
+
+        if (error) throw error;
+
+        setAdvertisements(advertisements.map(ad => 
+          ad.id === id ? data : ad
+        ));
+        toast.success('Image uploaded successfully');
+      } catch (error) {
+        console.error('Error uploading image:', error);
+        toast.error('Failed to upload image');
+      } finally {
+        setUploadingImageForId(null);
+      }
     };
     input.click();
   };
 
-  // Vendor billing handlers
-  const handleAddVendorBill = (bill: Omit<VendorBill, 'id' | 'createdAt'>) => {
-    const newBill: VendorBill = {
-      id: Date.now().toString(),
-      ...bill,
-      createdAt: new Date().toISOString()
-    };
-    setVendorBills([newBill, ...vendorBills]);
-  };
+  const handleAddVendorBill = async (bill: Omit<VendorBill, 'id' | 'created_at' | 'updated_at' | 'society_id' | 'created_by'>) => {
+    if (!user) return;
 
-  const handleEditVendorBill = (updatedBill: VendorBill) => {
-    setVendorBills(vendorBills.map(bill => 
-      bill.id === updatedBill.id ? updatedBill : bill
-    ));
-  };
+    try {
+      const { data, error } = await supabase
+        .from('vendor_bills')
+        .insert([
+          {
+            ...bill,
+            society_id: user.society_id || '00000000-0000-0000-0000-000000000000',
+            created_by: user.id
+          }
+        ])
+        .select()
+        .single();
 
-  const handleDeleteVendorBill = (id: string) => {
-    setVendorBills(vendorBills.filter(bill => bill.id !== id));
-  };
+      if (error) throw error;
 
-  // Limit to 5 ads
-  const canCreateAd = advertisements.length < 5;
-
-  // Preview section with 3-dots menu for each ad
-  const AdPreviewSection = ({
-    advertisements,
-    onEdit,
-    onDelete,
-    onUploadImage,
-    onSetDuration,
-    onMoreOptions,
-  }: {
-    advertisements: Advertisement[];
-    onEdit: (ad: Advertisement) => void;
-    onDelete: (id: string) => void;
-    onUploadImage: (id: string) => void;
-    onSetDuration: (id: string) => void;
-    onMoreOptions: (ad: Advertisement) => void;
-  }) => (
-    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
-      {advertisements.map((ad) => (
-        <Card key={ad.id} className="relative group">
-          <div className="absolute top-2 right-2 z-10">
-            <div className="relative">
-              <Button
-                variant="ghost"
-                size="icon"
-                className="rounded-full"
-                aria-label="More"
-                onClick={() => {
-                  // Toggle menu for this ad
-                  setMenuOpenId(menuOpenId === ad.id ? null : ad.id);
-                }}
-              >
-                <span className="sr-only">More</span>
-                <svg width="20" height="20" fill="currentColor"><circle cx="4" cy="10" r="2"/><circle cx="10" cy="10" r="2"/><circle cx="16" cy="10" r="2"/></svg>
-              </Button>
-              {menuOpenId === ad.id && (
-                <div className="absolute right-0 mt-2 w-40 bg-white border rounded shadow z-20">
-                  <button className="w-full px-4 py-2 text-left hover:bg-muted" onClick={() => { onEdit(ad); setMenuOpenId(null); }}>
-                    <Edit className="inline w-4 h-4 mr-2" /> Edit
-                  </button>
-                  <button className="w-full px-4 py-2 text-left hover:bg-muted" onClick={() => { onUploadImage(ad.id); setMenuOpenId(null); }}>
-                    <Upload className="inline w-4 h-4 mr-2" /> Upload Image
-                  </button>
-                  <button className="w-full px-4 py-2 text-left hover:bg-muted" onClick={() => { onSetDuration(ad.id); setMenuOpenId(null); }}>
-                    <Calendar className="inline w-4 h-4 mr-2" /> Set Duration
-                  </button>
-                  <button className="w-full px-4 py-2 text-left hover:bg-muted" onClick={() => { onDelete(ad.id); setMenuOpenId(null); }}>
-                    <Trash2 className="inline w-4 h-4 mr-2" /> Delete
-                  </button>
-                  <button className="w-full px-4 py-2 text-left hover:bg-muted" onClick={() => { onMoreOptions(ad); setMenuOpenId(null); }}>
-                    <Eye className="inline w-4 h-4 mr-2" /> More Options
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-          <CardHeader>
-            <CardTitle className="truncate">{ad.title}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {ad.imageUrl ? (
-              <img src={ad.imageUrl} alt={ad.title} className="w-full h-32 object-cover rounded mb-2" />
-            ) : (
-              <div className="w-full h-32 bg-muted flex items-center justify-center rounded mb-2 text-muted-foreground">
-                <Image className="w-8 h-8" />
-              </div>
-            )}
-            <div className="text-xs text-muted-foreground mb-1">{ad.description}</div>
-            <div className="flex flex-wrap gap-1 mb-1">
-              <Badge>{ad.targetAudience}</Badge>
-              <Badge variant={ad.status === 'active' ? 'default' : 'secondary'}>
-                {ad.status}
-              </Badge>
-            </div>
-            <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              <Calendar className="w-4 h-4" />
-              {ad.startDate} - {ad.endDate}
-            </div>
-            {ad.location && (
-              <div className="flex items-center gap-2 text-xs text-muted-foreground mt-1">
-                <MapPin className="w-4 h-4" />
-                {ad.location}
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      ))}
-      {/* Fill empty slots if less than 5 */}
-      {Array.from({ length: 5 - advertisements.length }).map((_, idx) => (
-        <Card key={`empty-${idx}`} className="flex items-center justify-center h-full min-h-[200px] border-dashed border-2 border-muted-foreground/30">
-          <span className="text-muted-foreground">Empty Slot</span>
-        </Card>
-      ))}
-    </div>
-  );
-
-  // State for 3-dots menu
-  const [menuOpenId, setMenuOpenId] = useState<string | null>(null);
-
-  // Set duration handler (shows a dialog to set start/end date)
-  const [durationDialogAdId, setDurationDialogAdId] = useState<string | null>(null);
-  const [durationStart, setDurationStart] = useState('');
-  const [durationEnd, setDurationEnd] = useState('');
-  const handleSetDuration = (adId: string) => {
-    const ad = advertisements.find(a => a.id === adId);
-    if (ad) {
-      setDurationStart(ad.startDate);
-      setDurationEnd(ad.endDate);
-      setDurationDialogAdId(adId);
+      setVendorBills([data, ...vendorBills]);
+      toast.success('Vendor bill added successfully');
+    } catch (error) {
+      console.error('Error adding vendor bill:', error);
+      toast.error('Failed to add vendor bill');
     }
   };
-  const handleSaveDuration = () => {
-    setAdvertisements(advertisements.map(ad =>
-      ad.id === durationDialogAdId
-        ? { ...ad, startDate: durationStart, endDate: durationEnd }
-        : ad
-    ));
-    setDurationDialogAdId(null);
+
+  const handleEditVendorBill = async (updatedBill: VendorBill) => {
+    try {
+      const { data, error } = await supabase
+        .from('vendor_bills')
+        .update(updatedBill)
+        .eq('id', updatedBill.id)
+        .select()
+        .single();
+
+      if (error) throw error;
+
+      setVendorBills(vendorBills.map(bill => 
+        bill.id === updatedBill.id ? data : bill
+      ));
+      toast.success('Vendor bill updated successfully');
+    } catch (error) {
+      console.error('Error updating vendor bill:', error);
+      toast.error('Failed to update vendor bill');
+    }
   };
 
-  // More options handler (placeholder)
-  const handleMoreOptions = (ad: Advertisement) => {
-    // Implement more options logic here (e.g., analytics, duplicate, etc.)
-    alert(`More options for "${ad.title}"`);
+  const handleDeleteVendorBill = async (id: string) => {
+    try {
+      const { error } = await supabase
+        .from('vendor_bills')
+        .delete()
+        .eq('id', id);
+
+      if (error) throw error;
+
+      setVendorBills(vendorBills.filter(bill => bill.id !== id));
+      toast.success('Vendor bill deleted successfully');
+    } catch (error) {
+      console.error('Error deleting vendor bill:', error);
+      toast.error('Failed to delete vendor bill');
+    }
   };
+
+  const startTimer = () => {
+    setTimeLeft(timerDuration);
+    setShowTimer(true);
+  };
+
+  const formatCurrency = (amount: number) => {
+    return new Intl.NumberFormat('en-IN', {
+      style: 'currency',
+      currency: 'INR',
+      minimumFractionDigits: 2
+    }).format(amount);
+  };
+
+  const canCreateAd = advertisements.length < 5;
+
+  if (loading) {
+    return (
+      <Layout>
+        <div className="flex items-center justify-center h-64">
+          <div className="text-muted-foreground">Loading advertisements...</div>
+        </div>
+      </Layout>
+    );
+  }
 
   return (
     <Layout>
       <div className="space-y-8">
         <div className="flex justify-between items-center">
-          <div>
-            <h1 className="text-3xl font-bold">Advertisement Management</h1>
-            <p className="text-muted-foreground">
-              Create and manage advertisements for society members
-            </p>
+          <div className="flex items-center gap-4">
+            <div>
+              <h1 className="text-3xl font-bold">Advertisement Management</h1>
+              <p className="text-muted-foreground">
+                Create and manage advertisements for society members
+              </p>
+            </div>
+            
+            {/* Timer Controls */}
+            <div className="flex items-center gap-2">
+              <Select value={timerDuration.toString()} onValueChange={(value) => setTimerDuration(parseInt(value))}>
+                <SelectTrigger className="w-20">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="5">5s</SelectItem>
+                  <SelectItem value="10">10s</SelectItem>
+                  <SelectItem value="30">30s</SelectItem>
+                  <SelectItem value="60">60s</SelectItem>
+                </SelectContent>
+              </Select>
+              <Button variant="outline" onClick={startTimer} disabled={showTimer}>
+                Start Timer
+              </Button>
+              {showTimer && (
+                <Badge variant="secondary" className="text-lg px-3 py-1">
+                  {timeLeft}s
+                </Badge>
+              )}
+            </div>
           </div>
           
           <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
@@ -417,11 +491,11 @@ const AdvertisementPage: React.FC = () => {
                 </div>
                 
                 <div>
-                  <Label htmlFor="imageUrl">Image URL (Optional)</Label>
+                  <Label htmlFor="image_url">Image URL (Optional)</Label>
                   <Input
-                    id="imageUrl"
-                    value={formData.imageUrl}
-                    onChange={(e) => setFormData({ ...formData, imageUrl: e.target.value })}
+                    id="image_url"
+                    value={formData.image_url}
+                    onChange={(e) => setFormData({ ...formData, image_url: e.target.value })}
                     placeholder="https://example.com/image.jpg"
                   />
                 </div>
@@ -429,9 +503,9 @@ const AdvertisementPage: React.FC = () => {
                 <div>
                   <Label htmlFor="targetAudience">Target Audience</Label>
                   <Select 
-                    value={formData.targetAudience} 
+                    value={formData.target_audience} 
                     onValueChange={(value: 'all' | 'members' | 'managers' | 'committee') => 
-                      setFormData({ ...formData, targetAudience: value })
+                      setFormData({ ...formData, target_audience: value })
                     }
                   >
                     <SelectTrigger>
@@ -452,8 +526,8 @@ const AdvertisementPage: React.FC = () => {
                     <Input
                       id="startDate"
                       type="date"
-                      value={formData.startDate}
-                      onChange={(e) => setFormData({ ...formData, startDate: e.target.value })}
+                      value={formData.start_date}
+                      onChange={(e) => setFormData({ ...formData, start_date: e.target.value })}
                     />
                   </div>
                   <div>
@@ -461,8 +535,8 @@ const AdvertisementPage: React.FC = () => {
                     <Input
                       id="endDate"
                       type="date"
-                      value={formData.endDate}
-                      onChange={(e) => setFormData({ ...formData, endDate: e.target.value })}
+                      value={formData.end_date}
+                      onChange={(e) => setFormData({ ...formData, end_date: e.target.value })}
                     />
                   </div>
                 </div>
@@ -493,52 +567,18 @@ const AdvertisementPage: React.FC = () => {
           advertisements={advertisements}
           onEdit={handleEditAd}
           onDelete={handleDeleteAd}
+          onToggleStatus={handleToggleStatus}
           onUploadImage={handleUploadImage}
-          onSetDuration={handleSetDuration}
-          onMoreOptions={handleMoreOptions}
         />
 
-        {/* Set Duration Dialog */}
-        <Dialog open={!!durationDialogAdId} onOpenChange={() => setDurationDialogAdId(null)}>
-          <DialogContent className="max-w-xs">
-            <DialogHeader>
-              <DialogTitle>Set Advertisement Duration</DialogTitle>
-            </DialogHeader>
-            <div className="space-y-2">
-              <div>
-                <Label>Start Date</Label>
-                <Input
-                  type="date"
-                  value={durationStart}
-                  onChange={e => setDurationStart(e.target.value)}
-                />
-              </div>
-              <div>
-                <Label>End Date</Label>
-                <Input
-                  type="date"
-                  value={durationEnd}
-                  onChange={e => setDurationEnd(e.target.value)}
-                />
-              </div>
-              <div className="flex justify-end gap-2">
-                <Button variant="outline" onClick={() => setDurationDialogAdId(null)}>Cancel</Button>
-                <Button onClick={handleSaveDuration}>Save</Button>
-              </div>
-            </div>
-          </DialogContent>
-        </Dialog>
-
-        {/* Vendor Billing Table */}
-        <div>
-          <h2 className="text-xl font-semibold mb-2">Vendor Billing</h2>
-          <VendorBillingSection
-            bills={vendorBills}
-            onAddBill={handleAddVendorBill}
-            onEditBill={handleEditVendorBill}
-            onDeleteBill={handleDeleteVendorBill}
-          />
-        </div>
+        {/* Vendor Billing Section */}
+        <VendorBillingSection
+          bills={vendorBills}
+          onAddBill={handleAddVendorBill}
+          onEditBill={handleEditVendorBill}
+          onDeleteBill={handleDeleteVendorBill}
+          formatCurrency={formatCurrency}
+        />
 
         {/* Edit Advertisement Dialog */}
         <Dialog open={!!editingAd} onOpenChange={() => setEditingAd(null)}>
@@ -550,7 +590,6 @@ const AdvertisementPage: React.FC = () => {
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-4">
-              {/* Same form fields as create dialog */}
               <div>
                 <Label htmlFor="editTitle">Title</Label>
                 <Input
@@ -576,8 +615,8 @@ const AdvertisementPage: React.FC = () => {
                 <Label htmlFor="editImageUrl">Image URL (Optional)</Label>
                 <Input
                   id="editImageUrl"
-                  value={formData.imageUrl}
-                  onChange={(e) => setFormData({ ...formData, imageUrl: e.target.value })}
+                  value={formData.image_url}
+                  onChange={(e) => setFormData({ ...formData, image_url: e.target.value })}
                   placeholder="https://example.com/image.jpg"
                 />
               </div>
@@ -585,9 +624,9 @@ const AdvertisementPage: React.FC = () => {
               <div>
                 <Label htmlFor="editTargetAudience">Target Audience</Label>
                 <Select 
-                  value={formData.targetAudience} 
+                  value={formData.target_audience} 
                   onValueChange={(value: 'all' | 'members' | 'managers' | 'committee') => 
-                    setFormData({ ...formData, targetAudience: value })
+                    setFormData({ ...formData, target_audience: value })
                   }
                 >
                   <SelectTrigger>
@@ -608,8 +647,8 @@ const AdvertisementPage: React.FC = () => {
                   <Input
                     id="editStartDate"
                     type="date"
-                    value={formData.startDate}
-                    onChange={(e) => setFormData({ ...formData, startDate: e.target.value })}
+                    value={formData.start_date}
+                    onChange={(e) => setFormData({ ...formData, start_date: e.target.value })}
                   />
                 </div>
                 <div>
@@ -617,8 +656,8 @@ const AdvertisementPage: React.FC = () => {
                   <Input
                     id="editEndDate"
                     type="date"
-                    value={formData.endDate}
-                    onChange={(e) => setFormData({ ...formData, endDate: e.target.value })}
+                    value={formData.end_date}
+                    onChange={(e) => setFormData({ ...formData, end_date: e.target.value })}
                   />
                 </div>
               </div>

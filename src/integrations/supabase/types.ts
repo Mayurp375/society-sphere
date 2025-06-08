@@ -9,6 +9,54 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
+      advertisements: {
+        Row: {
+          created_at: string | null
+          created_by: string
+          description: string
+          end_date: string
+          id: string
+          image_url: string | null
+          location: string | null
+          society_id: string
+          start_date: string
+          status: string
+          target_audience: string
+          title: string
+          updated_at: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          created_by: string
+          description: string
+          end_date: string
+          id?: string
+          image_url?: string | null
+          location?: string | null
+          society_id: string
+          start_date: string
+          status?: string
+          target_audience: string
+          title: string
+          updated_at?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          created_by?: string
+          description?: string
+          end_date?: string
+          id?: string
+          image_url?: string | null
+          location?: string | null
+          society_id?: string
+          start_date?: string
+          status?: string
+          target_audience?: string
+          title?: string
+          updated_at?: string | null
+        }
+        Relationships: []
+      }
       annual_maintenance_contracts: {
         Row: {
           contact_email: string | null
@@ -1393,6 +1441,59 @@ export type Database = {
             columns: ["society_id"]
             isOneToOne: false
             referencedRelation: "societies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      vendor_bills: {
+        Row: {
+          ad_title: string
+          advertisement_id: string | null
+          amount: number
+          created_at: string | null
+          created_by: string
+          description: string
+          due_date: string
+          id: string
+          society_id: string
+          status: string
+          updated_at: string | null
+          vendor_name: string
+        }
+        Insert: {
+          ad_title: string
+          advertisement_id?: string | null
+          amount: number
+          created_at?: string | null
+          created_by: string
+          description: string
+          due_date: string
+          id?: string
+          society_id: string
+          status?: string
+          updated_at?: string | null
+          vendor_name: string
+        }
+        Update: {
+          ad_title?: string
+          advertisement_id?: string | null
+          amount?: number
+          created_at?: string | null
+          created_by?: string
+          description?: string
+          due_date?: string
+          id?: string
+          society_id?: string
+          status?: string
+          updated_at?: string | null
+          vendor_name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vendor_bills_advertisement_id_fkey"
+            columns: ["advertisement_id"]
+            isOneToOne: false
+            referencedRelation: "advertisements"
             referencedColumns: ["id"]
           },
         ]

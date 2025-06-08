@@ -24,13 +24,16 @@ interface Advertisement {
   id: string;
   title: string;
   description: string;
-  imageUrl?: string;
-  targetAudience: 'all' | 'members' | 'managers' | 'committee';
+  image_url?: string;
+  target_audience: 'all' | 'members' | 'managers' | 'committee';
   status: 'active' | 'inactive';
-  startDate: string;
-  endDate: string;
+  start_date: string;
+  end_date: string;
   location?: string;
-  createdAt: string;
+  society_id: string;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
 }
 
 interface AdPreviewSectionProps {
@@ -64,116 +67,127 @@ const AdPreviewSection: React.FC<AdPreviewSectionProps> = ({
     return new Date(endDate) < new Date();
   };
 
-  if (activeAds.length === 0) {
-    return (
-      <Card className="p-8 text-center">
-        <h3 className="text-lg font-semibold mb-2">No Active Advertisements</h3>
-        <p className="text-muted-foreground">Create your first advertisement to see it here</p>
-      </Card>
-    );
-  }
+  // Show all advertisement slots (5 total)
+  const allSlots = Array.from({ length: 5 }, (_, index) => {
+    const ad = activeAds[index];
+    return { ad, index };
+  });
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-between items-center">
-        <h2 className="text-xl font-semibold">Active Advertisements ({activeAds.length}/5)</h2>
-        <Badge variant="outline">Preview Section</Badge>
-      </div>
-      
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {activeAds.map((ad) => (
-          <Card key={ad.id} className="overflow-hidden relative">
-            {/* Image Section */}
-            {ad.imageUrl ? (
-              <div className="h-32 overflow-hidden">
-                <img 
-                  src={ad.imageUrl} 
-                  alt={ad.title}
-                  className="w-full h-full object-cover"
-                />
-              </div>
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+        {allSlots.map(({ ad, index }) => (
+          <Card key={ad?.id || `empty-${index}`} className="overflow-hidden relative min-h-[280px]">
+            {ad ? (
+              <>
+                {/* Image Section */}
+                {ad.image_url ? (
+                  <div className="h-32 overflow-hidden">
+                    <img 
+                      src={ad.image_url} 
+                      alt={ad.title}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                ) : (
+                  <div className="h-32 bg-gray-100 flex items-center justify-center">
+                    <Upload className="w-8 h-8 text-gray-400" />
+                  </div>
+                )}
+
+                {/* 3-Dot Menu */}
+                <div className="absolute top-2 right-2">
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="secondary" size="sm" className="h-8 w-8 p-0">
+                        <MoreVertical className="h-4 w-4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem onClick={() => onEdit(ad)}>
+                        <Edit className="w-4 h-4 mr-2" />
+                        Edit
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => onUploadImage(ad.id)}>
+                        <Upload className="w-4 h-4 mr-2" />
+                        Upload Image
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => onToggleStatus(ad.id)}>
+                        {ad.status === 'active' ? (
+                          <>
+                            <EyeOff className="w-4 h-4 mr-2" />
+                            Deactivate
+                          </>
+                        ) : (
+                          <>
+                            <Eye className="w-4 h-4 mr-2" />
+                            Activate
+                          </>
+                        )}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem 
+                        onClick={() => onDelete(ad.id)}
+                        className="text-red-600"
+                      >
+                        <Trash2 className="w-4 h-4 mr-2" />
+                        Delete
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
+
+                <CardContent className="p-4">
+                  <div className="space-y-2">
+                    <div className="flex items-start justify-between">
+                      <h3 className="font-semibold text-sm line-clamp-1">{ad.title}</h3>
+                      {isExpired(ad.end_date) && (
+                        <Badge variant="destructive" className="text-xs">Expired</Badge>
+                      )}
+                    </div>
+                    
+                    <p className="text-xs text-muted-foreground line-clamp-2">
+                      {ad.description}
+                    </p>
+                    
+                    <div className="flex flex-wrap gap-1">
+                      <Badge className={getTargetAudienceBadge(ad.target_audience)} variant="secondary">
+                        {ad.target_audience.charAt(0).toUpperCase() + ad.target_audience.slice(1)}
+                      </Badge>
+                    </div>
+                    
+                    <div className="flex items-center text-xs text-muted-foreground space-x-2">
+                      <div className="flex items-center">
+                        <Calendar className="w-3 h-3 mr-1" />
+                        {new Date(ad.end_date).toLocaleDateString()}
+                      </div>
+                      {ad.location && (
+                        <div className="flex items-center">
+                          <MapPin className="w-3 h-3 mr-1" />
+                          {ad.location}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </CardContent>
+              </>
             ) : (
-              <div className="h-32 bg-gray-100 flex items-center justify-center">
-                <Upload className="w-8 h-8 text-gray-400" />
+              /* Empty Slot */
+              <div className="h-full flex flex-col items-center justify-center p-4 border-2 border-dashed border-gray-300 bg-gray-50">
+                <div className="text-center">
+                  <div className="w-12 h-12 mx-auto mb-3 bg-gray-200 rounded-full flex items-center justify-center">
+                    <span className="text-lg font-bold text-gray-400">{index + 1}</span>
+                  </div>
+                  <p className="text-sm text-gray-500">Advertisement Slot</p>
+                  <p className="text-xs text-gray-400 mt-1">Available for new ad</p>
+                </div>
               </div>
             )}
-
-            {/* 3-Dot Menu */}
-            <div className="absolute top-2 right-2">
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="secondary" size="sm" className="h-8 w-8 p-0">
-                    <MoreVertical className="h-4 w-4" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem onClick={() => onEdit(ad)}>
-                    <Edit className="w-4 h-4 mr-2" />
-                    Edit
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => onUploadImage(ad.id)}>
-                    <Upload className="w-4 h-4 mr-2" />
-                    Upload Image
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => onToggleStatus(ad.id)}>
-                    {ad.status === 'active' ? (
-                      <>
-                        <EyeOff className="w-4 h-4 mr-2" />
-                        Deactivate
-                      </>
-                    ) : (
-                      <>
-                        <Eye className="w-4 h-4 mr-2" />
-                        Activate
-                      </>
-                    )}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem 
-                    onClick={() => onDelete(ad.id)}
-                    className="text-red-600"
-                  >
-                    <Trash2 className="w-4 h-4 mr-2" />
-                    Delete
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-
-            <CardContent className="p-4">
-              <div className="space-y-2">
-                <div className="flex items-start justify-between">
-                  <h3 className="font-semibold text-sm line-clamp-1">{ad.title}</h3>
-                  {isExpired(ad.endDate) && (
-                    <Badge variant="destructive" className="text-xs">Expired</Badge>
-                  )}
-                </div>
-                
-                <p className="text-xs text-muted-foreground line-clamp-2">
-                  {ad.description}
-                </p>
-                
-                <div className="flex flex-wrap gap-1">
-                  <Badge className={getTargetAudienceBadge(ad.targetAudience)} variant="secondary">
-                    {ad.targetAudience.charAt(0).toUpperCase() + ad.targetAudience.slice(1)}
-                  </Badge>
-                </div>
-                
-                <div className="flex items-center text-xs text-muted-foreground space-x-2">
-                  <div className="flex items-center">
-                    <Calendar className="w-3 h-3 mr-1" />
-                    {new Date(ad.endDate).toLocaleDateString()}
-                  </div>
-                  {ad.location && (
-                    <div className="flex items-center">
-                      <MapPin className="w-3 h-3 mr-1" />
-                      {ad.location}
-                    </div>
-                  )}
-                </div>
-              </div>
-            </CardContent>
           </Card>
         ))}
+      </div>
+      
+      <div className="text-center text-sm text-muted-foreground">
+        {activeAds.length} of 5 advertisement slots filled
       </div>
     </div>
   );
