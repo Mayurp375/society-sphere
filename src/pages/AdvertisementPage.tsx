@@ -304,7 +304,7 @@ const AdvertisementPage: React.FC = () => {
         const fileExt = file.name.split('.').pop();
         const fileName = `${id}-${Date.now()}.${fileExt}`;
         
-        // Upload file to storage bucket
+        // Upload file to advertisement-images storage bucket
         const { data: uploadData, error: uploadError } = await supabase.storage
           .from('advertisement-images')
           .upload(fileName, file, {
@@ -363,7 +363,7 @@ const AdvertisementPage: React.FC = () => {
         const fileExt = file.name.split('.').pop();
         const fileName = `create-${Date.now()}.${fileExt}`;
         
-        // Upload file to storage bucket
+        // Upload file to advertisement-images storage bucket
         const { data: uploadData, error: uploadError } = await supabase.storage
           .from('advertisement-images')
           .upload(fileName, file, {
