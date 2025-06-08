@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from '@/components/ui/carousel';
 import { supabase } from '@/integrations/supabase/client';
@@ -56,36 +55,48 @@ const AdvertisementCarousel: React.FC<AdvertisementCarouselProps> = ({ className
       // Get all active advertisements with image URLs from the database
       const { data: advertisements, error: adsError } = await supabase
         .from('advertisements')
-        .select('image_url, website_url, title')
+        .select('id, image_url, website_url, title')
         .eq('status', 'active')
         .not('image_url', 'is', null)
         .neq('image_url', ''); // Also exclude empty strings
 
       if (adsError) {
         console.error('Error fetching advertisements:', adsError);
+        setImages([]);
+        return;
       }
 
-      const imageUrls: AdvertisementImage[] = [];
-      const seenUrls = new Set<string>(); // Track seen URLs to prevent duplicates
+      if (!advertisements || advertisements.length === 0) {
+        setImages([]);
+        return;
+      }
 
-      // Add images from advertisements table (only if they have image_url)
-      if (advertisements && advertisements.length > 0) {
-        advertisements.forEach(ad => {
-          if (ad.image_url && ad.image_url.trim() !== '' && !seenUrls.has(ad.image_url)) {
-            seenUrls.add(ad.image_url);
-            imageUrls.push({
+      // Use a Map to track unique URLs and keep only the first occurrence
+      const uniqueImagesMap = new Map<string, AdvertisementImage>();
+
+      advertisements.forEach(ad => {
+        if (ad.image_url && ad.image_url.trim() !== '') {
+          // Normalize URL for comparison (remove trailing spaces, convert to lowercase)
+          const normalizedUrl = ad.image_url.trim().toLowerCase();
+          
+          // Only add if this URL hasn't been seen before
+          if (!uniqueImagesMap.has(normalizedUrl)) {
+            uniqueImagesMap.set(normalizedUrl, {
               name: ad.title || 'Advertisement',
-              publicUrl: ad.image_url,
+              publicUrl: ad.image_url.trim(), // Use original URL (not normalized)
               websiteUrl: ad.website_url || undefined,
               title: ad.title || undefined
             });
           }
-        });
-      }
+        }
+      });
 
-      setImages(imageUrls);
+      // Convert Map values to array
+      const uniqueImages = Array.from(uniqueImagesMap.values());
+      setImages(uniqueImages);
     } catch (error) {
       console.error('Error processing advertisement images:', error);
+      setImages([]);
     } finally {
       setIsLoading(false);
     }
