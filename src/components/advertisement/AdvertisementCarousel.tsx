@@ -52,6 +52,7 @@ const AdvertisementCarousel: React.FC<AdvertisementCarouselProps> = ({ className
 
   const fetchAdvertisementImages = async () => {
     try {
+      console.log('Fetching advertisements...');
       // Get all active advertisements with image URLs from the database
       const { data: advertisements, error: adsError } = await supabase
         .from('advertisements')
@@ -66,7 +67,10 @@ const AdvertisementCarousel: React.FC<AdvertisementCarouselProps> = ({ className
         return;
       }
 
+      console.log('Fetched advertisements:', advertisements);
+
       if (!advertisements || advertisements.length === 0) {
+        console.log('No advertisements found');
         setImages([]);
         return;
       }
@@ -93,6 +97,7 @@ const AdvertisementCarousel: React.FC<AdvertisementCarouselProps> = ({ className
 
       // Convert Map values to array
       const uniqueImages = Array.from(uniqueImagesMap.values());
+      console.log('Unique images processed:', uniqueImages);
       setImages(uniqueImages);
     } catch (error) {
       console.error('Error processing advertisement images:', error);
@@ -103,6 +108,7 @@ const AdvertisementCarousel: React.FC<AdvertisementCarouselProps> = ({ className
   };
 
   const handleImageClick = (image: AdvertisementImage) => {
+    console.log('Image clicked:', image);
     if (image.websiteUrl && image.websiteUrl.trim() !== '') {
       // Ensure the URL has a protocol, if not add https://
       let url = image.websiteUrl.trim();
@@ -110,8 +116,15 @@ const AdvertisementCarousel: React.FC<AdvertisementCarouselProps> = ({ className
         url = 'https://' + url;
       }
       
+      console.log('Opening URL:', url);
       // Open the URL directly in a new tab
-      window.open(url, '_blank', 'noopener,noreferrer');
+      try {
+        window.open(url, '_blank', 'noopener,noreferrer');
+      } catch (error) {
+        console.error('Error opening URL:', error);
+      }
+    } else {
+      console.log('No website URL available for this advertisement');
     }
   };
 
@@ -124,8 +137,11 @@ const AdvertisementCarousel: React.FC<AdvertisementCarouselProps> = ({ className
   }
 
   if (images.length === 0) {
+    console.log('No images to display');
     return null; // Don't show anything if no images
   }
+
+  console.log('Rendering carousel with', images.length, 'images');
 
   return (
     <div className={className}>
