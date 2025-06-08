@@ -4,6 +4,7 @@ import { UserRole } from '@/lib/types';
 import { Home, CheckCircle, Calendar, Clock } from 'lucide-react';
 import ExpiringAMCWidget from '@/components/dashboard/ExpiringAMCWidget';
 import PageLayout from '@/components/layout/PageLayout';
+import AdvertisementCarousel from '@/components/advertisement/AdvertisementCarousel';
 import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -56,6 +57,9 @@ const Dashboard = () => {
   const isAdmin = user && user.role === UserRole.ADMIN;
   const isManager = user && user.role === UserRole.MANAGER;
   const canSeeFinanceData = user && [UserRole.ADMIN, UserRole.MANAGER, UserRole.SCT].includes(user.role);
+  
+  // Check if user should see advertisement carousel (exclude ADMIN and SUPER_ADMIN)
+  const canSeeAdvertisements = user && ![UserRole.ADMIN, UserRole.SUPER_ADMIN].includes(user.role);
 
   // Societies for Account Overview filter
   const [societyOptions, setSocietyOptions] = useState<{ id: string; name: string }[]>([]);
@@ -586,6 +590,11 @@ const Dashboard = () => {
         <p className="text-muted-foreground">
           Welcome to SocietySphere, your comprehensive society management solution.
         </p>
+        
+        {/* Advertisement Carousel - Only for non-admin users */}
+        {canSeeAdvertisements && (
+          <AdvertisementCarousel className="w-full max-w-4xl mx-auto" />
+        )}
         
         {/* Statistics Overview and Daily Attendance side by side */}
         <div className="flex flex-col lg:flex-row gap-4">
