@@ -145,19 +145,19 @@ const AdvertisementCarousel: React.FC<AdvertisementCarouselProps> = ({ className
               <Card className="border-0 shadow-none">
                 <CardContent className="p-0">
                   <div 
-                    className={`relative overflow-hidden rounded-lg ${image.websiteUrl ? 'cursor-pointer hover:opacity-90 transition-opacity' : ''}`}
+                    className={`relative overflow-hidden rounded-lg bg-muted ${image.websiteUrl ? 'cursor-pointer hover:opacity-90 transition-opacity' : ''}`}
                     style={{ 
                       width: '100%', 
-                      height: '375px', // Approximately 8x15cm converted to pixels (increased from 240px)
-                      minHeight: '300px', // Increased from 180px
-                      maxHeight: '450px'  // Increased from 300px
+                      height: '300px',
+                      aspectRatio: '16/9'
                     }}
                     onClick={() => handleImageClick(image)}
                   >
                     <img
                       src={image.publicUrl}
                       alt={image.title || `Advertisement ${index + 1}`}
-                      className="w-full h-full object-cover transition-transform duration-300 hover:scale-105"
+                      className="w-full h-full object-contain transition-transform duration-300 hover:scale-105"
+                      style={{ objectPosition: 'center' }}
                       onError={(e) => {
                         console.error('Error loading image:', image.publicUrl);
                         e.currentTarget.style.display = 'none';
