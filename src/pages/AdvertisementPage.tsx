@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from 'react';
 import PageLayout from '@/components/layout/PageLayout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -44,6 +45,7 @@ interface Advertisement {
   title: string;
   description: string;
   image_url?: string;
+  website_url?: string;
   target_audience: 'all' | 'members' | 'managers' | 'committee';
   status: 'active' | 'inactive';
   start_date: string;
@@ -84,6 +86,7 @@ const AdvertisementPage: React.FC = () => {
     title: string;
     description: string;
     image_url: string;
+    website_url: string;
     target_audience: 'all' | 'members' | 'managers' | 'committee';
     status: 'active' | 'inactive';
     start_date: string;
@@ -93,6 +96,7 @@ const AdvertisementPage: React.FC = () => {
     title: '',
     description: '',
     image_url: '',
+    website_url: '',
     target_audience: 'all',
     status: 'active',
     start_date: '',
@@ -164,6 +168,7 @@ const AdvertisementPage: React.FC = () => {
       title: '',
       description: '',
       image_url: '',
+      website_url: '',
       target_audience: 'all',
       status: 'active',
       start_date: '',
@@ -208,6 +213,7 @@ const AdvertisementPage: React.FC = () => {
       title: ad.title,
       description: ad.description,
       image_url: ad.image_url || '',
+      website_url: ad.website_url || '',
       target_audience: ad.target_audience,
       status: ad.status,
       start_date: ad.start_date,
@@ -584,6 +590,16 @@ const AdvertisementPage: React.FC = () => {
                     </Button>
                   </div>
                 </div>
+
+                <div>
+                  <Label htmlFor="website_url">Website URL (Optional)</Label>
+                  <Input
+                    id="website_url"
+                    value={formData.website_url}
+                    onChange={(e) => setFormData({ ...formData, website_url: e.target.value })}
+                    placeholder="https://example.com"
+                  />
+                </div>
                 
                 <div>
                   <Label htmlFor="targetAudience">Target Audience</Label>
@@ -703,6 +719,16 @@ const AdvertisementPage: React.FC = () => {
                   value={formData.image_url}
                   onChange={(e) => setFormData({ ...formData, image_url: e.target.value })}
                   placeholder="https://example.com/image.jpg"
+                />
+              </div>
+
+              <div>
+                <Label htmlFor="editWebsiteUrl">Website URL (Optional)</Label>
+                <Input
+                  id="editWebsiteUrl"
+                  value={formData.website_url}
+                  onChange={(e) => setFormData({ ...formData, website_url: e.target.value })}
+                  placeholder="https://example.com"
                 />
               </div>
               

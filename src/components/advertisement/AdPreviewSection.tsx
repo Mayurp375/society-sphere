@@ -17,7 +17,8 @@ import {
   EyeOff,
   Calendar,
   MapPin,
-  Upload
+  Upload,
+  ExternalLink
 } from 'lucide-react';
 
 interface Advertisement {
@@ -25,6 +26,7 @@ interface Advertisement {
   title: string;
   description: string;
   image_url?: string;
+  website_url?: string;
   target_audience: 'all' | 'members' | 'managers' | 'committee';
   status: 'active' | 'inactive';
   start_date: string;
@@ -67,6 +69,12 @@ const AdPreviewSection: React.FC<AdPreviewSectionProps> = ({
     return new Date(endDate) < new Date();
   };
 
+  const handleImageClick = (ad: Advertisement) => {
+    if (ad.website_url) {
+      window.open(ad.website_url, '_blank');
+    }
+  };
+
   // Show all advertisement slots (5 total)
   const allSlots = Array.from({ length: 5 }, (_, index) => {
     const ad = activeAds[index];
@@ -82,12 +90,20 @@ const AdPreviewSection: React.FC<AdPreviewSectionProps> = ({
               <>
                 {/* Image Section */}
                 {ad.image_url ? (
-                  <div className="h-32 overflow-hidden">
+                  <div 
+                    className={`h-32 overflow-hidden relative ${ad.website_url ? 'cursor-pointer hover:opacity-90 transition-opacity' : ''}`}
+                    onClick={() => handleImageClick(ad)}
+                  >
                     <img 
                       src={ad.image_url} 
                       alt={ad.title}
                       className="w-full h-full object-cover"
                     />
+                    {ad.website_url && (
+                      <div className="absolute top-1 left-1 bg-black bg-opacity-50 rounded-full p-1">
+                        <ExternalLink className="w-3 h-3 text-white" />
+                      </div>
+                    )}
                   </div>
                 ) : (
                   <div className="h-32 bg-gray-100 flex items-center justify-center">
@@ -167,6 +183,13 @@ const AdPreviewSection: React.FC<AdPreviewSectionProps> = ({
                         </div>
                       )}
                     </div>
+
+                    {ad.website_url && (
+                      <div className="flex items-center text-xs text-blue-600 hover:text-blue-800">
+                        <ExternalLink className="w-3 h-3 mr-1" />
+                        <span className="truncate">Website available</span>
+                      </div>
+                    )}
                   </div>
                 </CardContent>
               </>
