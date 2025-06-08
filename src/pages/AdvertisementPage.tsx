@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from 'react';
 import { Layout } from '@/components/layout/Layout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -177,7 +178,7 @@ const AdvertisementPage: React.FC = () => {
         .insert([
           {
             ...formData,
-            society_id: user.society_id || '00000000-0000-0000-0000-000000000000',
+            society_id: user.societyId || '00000000-0000-0000-0000-000000000000',
             created_by: user.id
           }
         ])
@@ -337,7 +338,7 @@ const AdvertisementPage: React.FC = () => {
         .insert([
           {
             ...bill,
-            society_id: user.society_id || '00000000-0000-0000-0000-000000000000',
+            society_id: user.societyId || '00000000-0000-0000-0000-000000000000',
             created_by: user.id
           }
         ])
