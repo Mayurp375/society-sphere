@@ -313,7 +313,7 @@ const TimesheetPage = () => {
             
             <Button variant="outline" onClick={() => setShowCalendarModal(true)}>
               <Calendar className="h-4 w-4 mr-2" />
-              Attendance Calendar
+              Regularization
             </Button>
           </div>
         </div>
@@ -420,7 +420,7 @@ const TimesheetPage = () => {
       <Dialog open={showCalendarModal} onOpenChange={setShowCalendarModal}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
-            <DialogTitle>Attendance Calendar & Regularization</DialogTitle>
+            <DialogTitle>Regularization</DialogTitle>
           </DialogHeader>
           <div>
             <DayPickerCalendar
