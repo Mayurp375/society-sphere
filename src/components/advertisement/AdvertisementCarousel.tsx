@@ -53,35 +53,26 @@ const AdvertisementCarousel: React.FC<AdvertisementCarouselProps> = ({ className
 
   const fetchAdvertisementImages = async () => {
     try {
-      // First get all active advertisements with their metadata
+      // Get all active advertisements with image URLs from the database
       const { data: advertisements, error: adsError } = await supabase
         .from('advertisements')
         .select('image_url, website_url, title')
         .eq('status', 'active')
-        .not('image_url', 'is', null);
+        .not('image_url', 'is', null)
+        .neq('image_url', ''); // Also exclude empty strings
 
       if (adsError) {
         console.error('Error fetching advertisements:', adsError);
       }
 
-      // Also get images from storage for backward compatibility
-      const { data: storageFiles, error: storageError } = await supabase.storage
-        .from('advertisement-images')
-        .list('', {
-          limit: 100,
-          sortBy: { column: 'created_at', order: 'desc' }
-        });
-
-      if (storageError) {
-        console.error('Error fetching storage images:', storageError);
-      }
-
       const imageUrls: AdvertisementImage[] = [];
+      const seenUrls = new Set<string>(); // Track seen URLs to prevent duplicates
 
-      // Add images from advertisements table
+      // Add images from advertisements table (only if they have image_url)
       if (advertisements && advertisements.length > 0) {
         advertisements.forEach(ad => {
-          if (ad.image_url) {
+          if (ad.image_url && ad.image_url.trim() !== '' && !seenUrls.has(ad.image_url)) {
+            seenUrls.add(ad.image_url);
             imageUrls.push({
               name: ad.title || 'Advertisement',
               publicUrl: ad.image_url,
@@ -90,24 +81,6 @@ const AdvertisementCarousel: React.FC<AdvertisementCarouselProps> = ({ className
             });
           }
         });
-      }
-
-      // Add images from storage (for backward compatibility)
-      if (storageFiles && storageFiles.length > 0) {
-        const storageImageUrls = storageFiles
-          .filter(file => file.name.match(/\.(jpg|jpeg|png|gif|webp)$/i))
-          .map(file => {
-            const { data: urlData } = supabase.storage
-              .from('advertisement-images')
-              .getPublicUrl(file.name);
-            
-            return {
-              name: file.name,
-              publicUrl: urlData.publicUrl
-            };
-          });
-        
-        imageUrls.push(...storageImageUrls);
       }
 
       setImages(imageUrls);
@@ -141,7 +114,7 @@ const AdvertisementCarousel: React.FC<AdvertisementCarouselProps> = ({ className
       <Carousel className="w-full" setApi={setApi}>
         <CarouselContent>
           {images.map((image, index) => (
-            <CarouselItem key={image.name}>
+            <CarouselItem key={`${image.publicUrl}-${index}`}>
               <Card className="border-0 shadow-none">
                 <CardContent className="p-0">
                   <div 
