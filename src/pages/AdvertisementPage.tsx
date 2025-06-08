@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { Layout } from '@/components/layout/Layout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -77,6 +76,7 @@ const AdvertisementPage: React.FC = () => {
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [editingAd, setEditingAd] = useState<Advertisement | null>(null);
   const [uploadingImageForId, setUploadingImageForId] = useState<string | null>(null);
+  const [uploadingImageForCreate, setUploadingImageForCreate] = useState(false);
   const [loading, setLoading] = useState(true);
   
   const [formData, setFormData] = useState<{
@@ -99,7 +99,7 @@ const AdvertisementPage: React.FC = () => {
     location: ''
   });
 
-  // Timer settings
+  // Timer settings - updated to increment by 5
   const [timerDuration, setTimerDuration] = useState(5);
   const [showTimer, setShowTimer] = useState(false);
   const [timeLeft, setTimeLeft] = useState(0);
@@ -329,6 +329,45 @@ const AdvertisementPage: React.FC = () => {
     input.click();
   };
 
+  const handleUploadImageForCreate = async () => {
+    setUploadingImageForCreate(true);
+    
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/*';
+    input.onchange = async (e) => {
+      const file = (e.target as HTMLInputElement).files?.[0];
+      if (!file) {
+        setUploadingImageForCreate(false);
+        return;
+      }
+
+      try {
+        const fileExt = file.name.split('.').pop();
+        const fileName = `create-${Date.now()}.${fileExt}`;
+        
+        const { data: uploadData, error: uploadError } = await supabase.storage
+          .from('advertisement-images')
+          .upload(fileName, file);
+
+        if (uploadError) throw uploadError;
+
+        const { data: urlData } = supabase.storage
+          .from('advertisement-images')
+          .getPublicUrl(fileName);
+
+        setFormData({ ...formData, image_url: urlData.publicUrl });
+        toast.success('Image uploaded successfully');
+      } catch (error) {
+        console.error('Error uploading image:', error);
+        toast.error('Failed to upload image');
+      } finally {
+        setUploadingImageForCreate(false);
+      }
+    };
+    input.click();
+  };
+
   const handleAddVendorBill = async (bill: Omit<VendorBill, 'id' | 'created_at' | 'updated_at' | 'society_id' | 'created_by'>) => {
     if (!user) return;
 
@@ -430,7 +469,7 @@ const AdvertisementPage: React.FC = () => {
               </p>
             </div>
             
-            {/* Timer Controls */}
+            {/* Timer Controls - updated with 5-second increments */}
             <div className="flex items-center gap-2">
               <Select value={timerDuration.toString()} onValueChange={(value) => setTimerDuration(parseInt(value))}>
                 <SelectTrigger className="w-20">
@@ -439,7 +478,15 @@ const AdvertisementPage: React.FC = () => {
                 <SelectContent>
                   <SelectItem value="5">5s</SelectItem>
                   <SelectItem value="10">10s</SelectItem>
+                  <SelectItem value="15">15s</SelectItem>
+                  <SelectItem value="20">20s</SelectItem>
+                  <SelectItem value="25">25s</SelectItem>
                   <SelectItem value="30">30s</SelectItem>
+                  <SelectItem value="35">35s</SelectItem>
+                  <SelectItem value="40">40s</SelectItem>
+                  <SelectItem value="45">45s</SelectItem>
+                  <SelectItem value="50">50s</SelectItem>
+                  <SelectItem value="55">55s</SelectItem>
                   <SelectItem value="60">60s</SelectItem>
                 </SelectContent>
               </Select>
@@ -491,13 +538,25 @@ const AdvertisementPage: React.FC = () => {
                 </div>
                 
                 <div>
-                  <Label htmlFor="image_url">Image URL (Optional)</Label>
-                  <Input
-                    id="image_url"
-                    value={formData.image_url}
-                    onChange={(e) => setFormData({ ...formData, image_url: e.target.value })}
-                    placeholder="https://example.com/image.jpg"
-                  />
+                  <Label htmlFor="image_url">Image</Label>
+                  <div className="space-y-2">
+                    <Input
+                      id="image_url"
+                      value={formData.image_url}
+                      onChange={(e) => setFormData({ ...formData, image_url: e.target.value })}
+                      placeholder="https://example.com/image.jpg or upload below"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={handleUploadImageForCreate}
+                      disabled={uploadingImageForCreate}
+                      className="w-full"
+                    >
+                      <Upload className="w-4 h-4 mr-2" />
+                      {uploadingImageForCreate ? 'Uploading...' : 'Upload Image'}
+                    </Button>
+                  </div>
                 </div>
                 
                 <div>
