@@ -1,4 +1,3 @@
-
 import React, { useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/lib/types';
@@ -17,6 +16,7 @@ import {
   LogOut
 } from 'lucide-react';
 import NotificationDropdown from '@/components/notifications/NotificationDropdown';
+import { ThemeToggle } from '@/components/ui/theme-toggle';
 import {
   Sidebar,
   SidebarContent,
@@ -182,10 +182,13 @@ const MobileSidebar: React.FC = () => {
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>
-            <SidebarMenuButton onClick={handleLogout}>
-              <LogOut />
-              <span>Logout</span>
-            </SidebarMenuButton>
+            <div className="flex items-center gap-2">
+              <ThemeToggle />
+              <SidebarMenuButton onClick={handleLogout} className="flex-1">
+                <LogOut />
+                <span>Logout</span>
+              </SidebarMenuButton>
+            </div>
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarFooter>

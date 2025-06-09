@@ -34,6 +34,7 @@ import {
   SidebarSeparator,
   useSidebar
 } from '@/components/ui/sidebar';
+import { ThemeToggle } from '@/components/ui/theme-toggle';
 
 export const AppSidebar: React.FC = () => {
   const navigate = useNavigate();
@@ -342,10 +343,13 @@ export const AppSidebar: React.FC = () => {
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>
-            <SidebarMenuButton onClick={handleLogout}>
-              <LogOut />
-              <span>Logout</span>
-            </SidebarMenuButton>
+            <div className="flex items-center gap-2">
+              <ThemeToggle />
+              <SidebarMenuButton onClick={handleLogout} className="flex-1">
+                <LogOut />
+                <span>Logout</span>
+              </SidebarMenuButton>
+            </div>
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarFooter>
