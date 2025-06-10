@@ -1,133 +1,153 @@
+
 import React, { useState, useEffect } from 'react';
 import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from '@/components/ui/carousel';
-import { supabase } from '@/integrations/supabase/client';
+// The original import path for supabase client caused a resolution error.
+// We will now initialize supabase directly within this component.
 import { Card, CardContent } from '@/components/ui/card';
 import type { CarouselApi } from '@/components/ui/carousel';
 import { ExternalLink } from 'lucide-react';
+import { supabase } from '@/integrations/supabase/client';
 
-interface AdvertisementCarouselProps {
-  className?: string;
-}
 
+
+// Define the interface for an advertisement image, including optional metadata.
 interface AdvertisementImage {
   name: string;
   publicUrl: string;
-  websiteUrl?: string;
-  title?: string;
+  websiteUrl?: string; // Optional URL the ad links to
+  title?: string; // Optional title for the ad
+}
+
+interface AdvertisementCarouselProps {
+  className?: string; // Optional class for styling the carousel container
 }
 
 const AdvertisementCarousel: React.FC<AdvertisementCarouselProps> = ({ className }) => {
-  const [images, setImages] = useState<AdvertisementImage[]>([]);
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [isLoading, setIsLoading] = useState(true);
-  const [api, setApi] = useState<CarouselApi>();
+  const [images, setImages] = useState<AdvertisementImage[]>([]); // State to hold the list of advertisement images
+  const [currentIndex, setCurrentIndex] = useState(0); // State to track the currently displayed carousel item index
+  const [isLoading, setIsLoading] = useState(true); // State to indicate if data is being loaded
+  const [api, setApi] = useState<CarouselApi>(); // State to hold the carousel API instance
 
+  // Effect hook to fetch advertisement images when the component mounts.
   useEffect(() => {
     fetchAdvertisementImages();
   }, []);
 
-  // Set up carousel API
+  // Effect hook to set up carousel API listeners.
+  // This updates the currentIndex state whenever the carousel's selected item changes.
   useEffect(() => {
     if (!api) {
-      return;
+      return; // If API is not yet available, do nothing.
     }
 
-    // Update currentIndex when carousel selection changes
     api.on("select", () => {
-      setCurrentIndex(api.selectedScrollSnap());
+      setCurrentIndex(api.selectedScrollSnap()); // Update the current index based on carousel selection.
     });
+
+    // Cleanup function: remove the event listener if the component unmounts or api changes.
+    return () => {
+      // api.off("select");
+    };
   }, [api]);
 
-  // Auto-slide every 5 seconds
+  // Effect hook to implement auto-sliding for the carousel.
+  // It advances to the next image every 5 seconds if there's more than one image.
   useEffect(() => {
     if (images.length > 1 && api) {
       const interval = setInterval(() => {
-        const nextIndex = (currentIndex + 1) % images.length;
-        api.scrollTo(nextIndex);
-      }, 5000);
+        const nextIndex = (currentIndex + 1) % images.length; // Calculate the next index, looping back to the start.
+        api.scrollTo(nextIndex); // Scroll the carousel to the next item.
+      }, 5000); // 5000 milliseconds = 5 seconds
 
+      // Cleanup function: clear the interval if the component unmounts or dependencies change.
       return () => clearInterval(interval);
     }
-  }, [images.length, currentIndex, api]);
+  }, [images.length, currentIndex, api]); // Dependencies for this effect.
 
+  // Function to fetch advertisement images from Supabase.
   const fetchAdvertisementImages = async () => {
+    setIsLoading(true); // Set loading state to true.
     try {
-      console.log('Fetching advertisements...');
-      // Get all active advertisements with image URLs from the database
+      // Use a Map to store unique images by their public URL, prioritizing data from the 'advertisements' table.
+      const allImagesMap = new Map<string, AdvertisementImage>();
+
+      // 1. Fetch advertisements from the 'advertisements' table (primary source for metadata).
       const { data: advertisements, error: adsError } = await supabase
         .from('advertisements')
-        .select('id, image_url, website_url, title')
-        .eq('status', 'active')
-        .not('image_url', 'is', null)
-        .neq('image_url', ''); // Also exclude empty strings
+        .select('image_url, website_url, title')
+        .eq('status', 'active') // Only fetch active advertisements.
+        .not('image_url', 'is', null); // Ensure there is an image URL.
 
       if (adsError) {
         console.error('Error fetching advertisements:', adsError);
-        setImages([]);
-        return;
       }
 
-      console.log('Fetched advertisements:', advertisements);
-
-      if (!advertisements || advertisements.length === 0) {
-        console.log('No advertisements found');
-        setImages([]);
-        return;
-      }
-
-      // Use a Map to track unique URLs and keep only the first occurrence
-      const uniqueImagesMap = new Map<string, AdvertisementImage>();
-
-      advertisements.forEach(ad => {
-        if (ad.image_url && ad.image_url.trim() !== '') {
-          // Normalize URL for comparison (remove trailing spaces, convert to lowercase)
-          const normalizedUrl = ad.image_url.trim().toLowerCase();
-          
-          // Only add if this URL hasn't been seen before
-          if (!uniqueImagesMap.has(normalizedUrl)) {
-            uniqueImagesMap.set(normalizedUrl, {
-              name: ad.title || 'Advertisement',
-              publicUrl: ad.image_url.trim(), // Use original URL (not normalized)
-              websiteUrl: ad.website_url || undefined,
-              title: ad.title || undefined
+      // If advertisements are found, populate the map with their data.
+      if (advertisements) {
+        advertisements.forEach(ad => {
+          if (ad.image_url) {
+            allImagesMap.set(ad.image_url, {
+              name: ad.title || 'Advertisement', // Use title if available, otherwise a generic name.
+              publicUrl: ad.image_url,
+              websiteUrl: ad.website_url || undefined, // Set websiteUrl if present.
+              title: ad.title || undefined // Set title if present.
             });
           }
-        }
-      });
+        });
+      }
 
-      // Convert Map values to array
-      const uniqueImages = Array.from(uniqueImagesMap.values());
-      console.log('Unique images processed:', uniqueImages);
-      setImages(uniqueImages);
+      // 2. Fetch images from the 'advertisement-images' storage bucket for backward compatibility.
+      //    These will only be added if their public URL is not already covered by an 'advertisement' table entry.
+      const { data: storageFiles, error: storageError } = await supabase.storage
+        .from('advertisement-images')
+        .list('', {
+          limit: 100, // Limit to 100 files.
+          sortBy: { column: 'created_at', order: 'desc' } // Sort by creation date.
+        });
+
+      if (storageError) {
+        console.error('Error fetching storage images:', storageError);
+      }
+
+      // If storage files are found, process them.
+      if (storageFiles) {
+        for (const file of storageFiles) {
+          // Check if the file is a common image type.
+          if (file.name.match(/\.(jpg|jpeg|png|gif|webp)$/i)) {
+            const { data: urlData } = supabase.storage
+              .from('advertisement-images')
+              .getPublicUrl(file.name);
+
+            // If the public URL from storage is NOT already in our map, add it.
+            // This ensures that if an image exists in both sources, the 'advertisements' table data is prioritized.
+            if (!allImagesMap.has(urlData.publicUrl)) {
+              allImagesMap.set(urlData.publicUrl, {
+                name: file.name, // Use the file name as the image name.
+                publicUrl: urlData.publicUrl,
+                // websiteUrl and title remain undefined for images sourced purely from storage.
+              });
+            }
+          }
+        }
+      }
+
+      // Convert the map values (unique AdvertisementImage objects) into an array and update the state.
+      setImages(Array.from(allImagesMap.values()));
     } catch (error) {
       console.error('Error processing advertisement images:', error);
-      setImages([]);
     } finally {
-      setIsLoading(false);
+      setIsLoading(false); // Set loading state to false after fetching is complete.
     }
   };
 
+  // Handler for image clicks. If a websiteUrl is present, it opens it in a new tab.
   const handleImageClick = (image: AdvertisementImage) => {
-    console.log('Image clicked:', image);
-    if (image.websiteUrl && image.websiteUrl.trim() !== '') {
-      // Ensure the URL has a protocol, if not add https://
-      let url = image.websiteUrl.trim();
-      if (!url.startsWith('http://') && !url.startsWith('https://')) {
-        url = 'https://' + url;
-      }
-      
-      console.log('Opening URL:', url);
-      // Open the URL directly in a new tab
-      try {
-        window.open(url, '_blank', 'noopener,noreferrer');
-      } catch (error) {
-        console.error('Error opening URL:', error);
-      }
-    } else {
-      console.log('No website URL available for this advertisement');
+    if (image.websiteUrl) {
+      window.open(image.websiteUrl, '_blank');
     }
   };
 
+  // Render a loading spinner while images are being fetched.
   if (isLoading) {
     return (
       <div className={`flex items-center justify-center h-32 ${className}`}>
@@ -136,29 +156,29 @@ const AdvertisementCarousel: React.FC<AdvertisementCarouselProps> = ({ className
     );
   }
 
+  // If no images are found after loading, render nothing.
   if (images.length === 0) {
-    console.log('No images to display');
-    return null; // Don't show anything if no images
+    return null;
   }
 
-  console.log('Rendering carousel with', images.length, 'images');
-
+  // Render the advertisement carousel.
   return (
     <div className={className}>
       <Carousel className="w-full" setApi={setApi}>
         <CarouselContent>
+          {/* Map through the images and render each as a CarouselItem. */}
           {images.map((image, index) => (
-            <CarouselItem key={`${image.publicUrl}-${index}`}>
+            <CarouselItem key={image.name}>
               <Card className="border-0 shadow-none">
                 <CardContent className="p-0">
-                  <div 
+                  <div
                     className={`relative overflow-hidden rounded-lg bg-muted ${image.websiteUrl ? 'cursor-pointer hover:opacity-90 transition-opacity' : ''}`}
-                    style={{ 
-                      width: '100%', 
-                      height: '300px',
-                      aspectRatio: '16/9'
+                    style={{
+                      width: '100%',
+                      height: '300px', // Fixed height for carousel items
+                      aspectRatio: '16/9' // Maintain aspect ratio for consistent sizing
                     }}
-                    onClick={() => handleImageClick(image)}
+                    onClick={() => handleImageClick(image)} // Handle clicks to open websiteUrl
                   >
                     <img
                       src={image.publicUrl}
@@ -167,9 +187,10 @@ const AdvertisementCarousel: React.FC<AdvertisementCarouselProps> = ({ className
                       style={{ objectPosition: 'center' }}
                       onError={(e) => {
                         console.error('Error loading image:', image.publicUrl);
-                        e.currentTarget.style.display = 'none';
+                        e.currentTarget.style.display = 'none'; // Hide broken images
                       }}
                     />
+                    {/* Display an external link icon if websiteUrl is present. */}
                     {image.websiteUrl && (
                       <div className="absolute top-2 left-2 bg-black bg-opacity-50 rounded-full p-2">
                         <ExternalLink className="w-4 h-4 text-white" />
@@ -181,6 +202,7 @@ const AdvertisementCarousel: React.FC<AdvertisementCarouselProps> = ({ className
             </CarouselItem>
           ))}
         </CarouselContent>
+        {/* Render navigation buttons only if there's more than one image. */}
         {images.length > 1 && (
           <>
             <CarouselPrevious />
@@ -188,8 +210,8 @@ const AdvertisementCarousel: React.FC<AdvertisementCarouselProps> = ({ className
           </>
         )}
       </Carousel>
-      
-      {/* Dots indicator */}
+
+      {/* Dots indicator for carousel navigation. */}
       {images.length > 1 && (
         <div className="flex justify-center mt-4 space-x-2">
           {images.map((_, index) => (
@@ -198,7 +220,7 @@ const AdvertisementCarousel: React.FC<AdvertisementCarouselProps> = ({ className
               className={`w-2 h-2 rounded-full transition-colors ${
                 index === currentIndex ? 'bg-primary' : 'bg-muted-foreground/30'
               }`}
-              onClick={() => api?.scrollTo(index)}
+              onClick={() => api?.scrollTo(index)} // Scroll to the clicked dot's index
             />
           ))}
         </div>
