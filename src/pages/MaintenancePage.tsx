@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Wrench, Calendar, Building2, Plus, Trash2 } from 'lucide-react';
@@ -194,7 +193,7 @@ const MaintenancePage = () => {
   const isSocietySelectionDisabled = user?.role === UserRole.MEMBER || 
                                     user?.role === UserRole.COMMITTEE || 
                                     user?.role === UserRole.SCT ||
-                                    user?.role === UserRole.TENANT || // <-- Disable for TENANT as well
+                                    user?.role === UserRole.TENANT ||
                                     societies.length === 0;
   
   return (
@@ -248,15 +247,11 @@ const MaintenancePage = () => {
           </div>
         </div>
         
-        <Tabs defaultValue="society" className="w-full">
-          <TabsList className="grid w-full grid-cols-3">
-            <TabsTrigger value="society" className="flex items-center gap-1">
+        <Tabs defaultValue="bills" className="w-full">
+          <TabsList className="grid w-full grid-cols-2">
+            <TabsTrigger value="bills" className="flex items-center gap-1">
               <Building2 className="h-4 w-4" />
-              <span>Society Maintenance</span>
-            </TabsTrigger>
-            <TabsTrigger value="flat" className="flex items-center gap-1">
-              <Building2 className="h-4 w-4" />
-              <span>Flat Maintenance</span>
+              <span>Maintenance Bills</span>
             </TabsTrigger>
             <TabsTrigger value="amc" className="flex items-center gap-1">
               <Calendar className="h-4 w-4" />
@@ -264,27 +259,9 @@ const MaintenancePage = () => {
             </TabsTrigger>
           </TabsList>
           
-          <TabsContent value="society" className="mt-6">
-            <div className="flex justify-between items-center mb-4">
-              <h2 className="text-xl font-semibold">Society Maintenance History</h2>
-              
-              <Button onClick={() => setIsBillDialogOpen(true)}>
-                <Plus className="mr-2 h-4 w-4" />
-                Add Bill
-              </Button>
-            </div>
-
-            <MaintenanceBillsTable 
-              societyId={selectedSocietyId} 
-              onRefresh={handleMaintenanceBillSuccess}
-              onDelete={handleDeleteBill}
-              key={refreshBills} // force remount/refetch on refresh
-            />
-          </TabsContent>
-          
-          <TabsContent value="flat" className="mt-6">
+          <TabsContent value="bills" className="mt-6">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 gap-4">
-              <h2 className="text-xl font-semibold">Flat Maintenance Bills</h2>
+              <h2 className="text-xl font-semibold">All Maintenance Bills</h2>
               
               <div className="flex flex-wrap gap-3 items-center">
                 <Select 
@@ -293,9 +270,10 @@ const MaintenancePage = () => {
                   disabled={!selectedSocietyId || members.length === 0}
                 >
                   <SelectTrigger className="w-[180px]">
-                    <SelectValue placeholder="Select Flat" />
+                    <SelectValue placeholder="Filter by Flat" />
                   </SelectTrigger>
                   <SelectContent>
+                    <SelectItem value="">All Flats</SelectItem>
                     {members.map((member) => (
                       <SelectItem key={member.id} value={member.flat_number}>
                         {member.wing_building_no 
@@ -307,9 +285,15 @@ const MaintenancePage = () => {
                   </SelectContent>
                 </Select>
                 
+                <Button onClick={() => setIsBillDialogOpen(true)}>
+                  <Plus className="mr-2 h-4 w-4" />
+                  Add Society Bill
+                </Button>
+                
                 <Button 
                   onClick={() => setIsFlatBillDialogOpen(true)}
                   disabled={!selectedSocietyId}
+                  variant="outline"
                 >
                   <Plus className="mr-2 h-4 w-4" />
                   Add Flat Bill
@@ -322,7 +306,7 @@ const MaintenancePage = () => {
               flatNumber={selectedFlatNumber}
               onRefresh={handleMaintenanceBillSuccess}
               onDelete={handleDeleteBill}
-              key={selectedFlatNumber + refreshBills} // force remount/refetch on refresh
+              key={selectedFlatNumber + refreshBills}
             />
           </TabsContent>
           
