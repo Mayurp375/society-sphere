@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Wrench, Calendar, Building2, Plus, Trash2 } from 'lucide-react';
@@ -30,7 +31,7 @@ import type { Society, SocietyMember } from '@/lib/database.types';
 const MaintenancePage = () => {
   const { user } = useAuth();
   const [selectedSocietyId, setSelectedSocietyId] = useState<string>('');
-  const [selectedFlatNumber, setSelectedFlatNumber] = useState<string>('');
+  const [selectedFlatNumber, setSelectedFlatNumber] = useState<string>('all');
   const [societies, setSocieties] = useState<Society[]>([]);
   const [members, setMembers] = useState<SocietyMember[]>([]);
   const [isAMCDialogOpen, setIsAMCDialogOpen] = useState(false);
@@ -152,13 +153,13 @@ const MaintenancePage = () => {
     refetch: refetchFlatRequests 
   } = useQuery({
     queryKey: ['maintenance', 'requests', selectedSocietyId, selectedFlatNumber],
-    queryFn: () => getMaintenanceRequestsByFlat(selectedSocietyId, selectedFlatNumber),
-    enabled: !!selectedSocietyId && !!selectedFlatNumber,
+    queryFn: () => getMaintenanceRequestsByFlat(selectedSocietyId, selectedFlatNumber === 'all' ? '' : selectedFlatNumber),
+    enabled: !!selectedSocietyId && selectedFlatNumber !== 'all',
   });
   
   const handleSocietyChange = (societyId: string) => {
     setSelectedSocietyId(societyId);
-    setSelectedFlatNumber('');
+    setSelectedFlatNumber('all');
   };
   
   const handleFlatChange = (flatNumber: string) => {
@@ -273,7 +274,7 @@ const MaintenancePage = () => {
                     <SelectValue placeholder="Filter by Flat" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="">All Flats</SelectItem>
+                    <SelectItem value="all">All Flats</SelectItem>
                     {members.map((member) => (
                       <SelectItem key={member.id} value={member.flat_number}>
                         {member.wing_building_no 
@@ -303,7 +304,7 @@ const MaintenancePage = () => {
             
             <MaintenanceBillsTable 
               societyId={selectedSocietyId}
-              flatNumber={selectedFlatNumber}
+              flatNumber={selectedFlatNumber === 'all' ? undefined : selectedFlatNumber}
               onRefresh={handleMaintenanceBillSuccess}
               onDelete={handleDeleteBill}
               key={selectedFlatNumber + refreshBills}
