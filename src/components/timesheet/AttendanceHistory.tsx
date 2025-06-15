@@ -239,7 +239,8 @@ const AttendanceHistory = ({ refreshTrigger }: AttendanceHistoryProps) => {
         </CardDescription>
         
         {/* Filter Controls */}
-        <div className="flex flex-wrap gap-2 mt-4">
+        <div className="flex flex-reow items-center justify-between mt-4">
+          {/* Month/Year Picker */}
           <Popover open={showCalendar} onOpenChange={setShowCalendar}>
             <PopoverTrigger asChild>
               <Button variant="outline" className="justify-start text-left font-normal">
@@ -247,19 +248,49 @@ const AttendanceHistory = ({ refreshTrigger }: AttendanceHistoryProps) => {
                 {format(selectedMonth, 'MMMM yyyy')}
               </Button>
             </PopoverTrigger>
-            <PopoverContent className="w-auto p-0" align="start">
-              <CalendarComponent
-                mode="single"
-                selected={selectedMonth}
-                onSelect={(date) => {
-                  if (date) {
-                    setSelectedMonth(date);
-                    setShowCalendar(false);
-                  }
-                }}
-                disabled={(date) => date > new Date()}
-                initialFocus
-              />
+            <PopoverContent className="w-auto p-4" align="start">
+              <div className="flex gap-2 items-center">
+                {/* Month Selector */}
+                <select
+                  className="border rounded px-2 py-1"
+                  value={selectedMonth.getMonth()}
+                  onChange={e => {
+                    const newMonth = parseInt(e.target.value, 10);
+                    setSelectedMonth(new Date(selectedMonth.getFullYear(), newMonth, 1));
+                  }}
+                >
+                  {Array.from({ length: 12 }).map((_, idx) => (
+                    <option key={idx} value={idx}>
+                      {format(new Date(2000, idx, 1), 'MMMM')}
+                    </option>
+                  ))}
+                </select>
+                {/* Year Selector */}
+                <select
+                  className="border rounded px-2 py-1"
+                  value={selectedMonth.getFullYear()}
+                  onChange={e => {
+                    const newYear = parseInt(e.target.value, 10);
+                    setSelectedMonth(new Date(newYear, selectedMonth.getMonth(), 1));
+                  }}
+                >
+                  {Array.from({ length: 5 }).map((_, idx) => {
+                    const year = new Date().getFullYear() - 4 + idx;
+                    return (
+                      <option key={year} value={year}>
+                        {year}
+                      </option>
+                    );
+                  })}
+                </select>
+                <Button
+                  size="sm"
+                  className="ml-2"
+                  onClick={() => setShowCalendar(false)}
+                >
+                  OK
+                </Button>
+              </div>
             </PopoverContent>
           </Popover>
           
