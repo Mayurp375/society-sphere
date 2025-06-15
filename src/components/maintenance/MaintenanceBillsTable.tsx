@@ -1,4 +1,3 @@
-
 import { useState } from 'react';
 import { Edit, Trash2 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
@@ -173,7 +172,6 @@ export default function MaintenanceBillsTable({
             <TableHead>Category</TableHead>
             <TableHead>Particulars</TableHead>
             <TableHead>Amount</TableHead>
-            <TableHead>Status</TableHead>
             <TableHead>Description</TableHead>
             <TableHead>Actions</TableHead>
           </TableRow>
@@ -188,7 +186,6 @@ export default function MaintenanceBillsTable({
               <TableCell>{bill.category || '-'}</TableCell>
               <TableCell>{bill.particulars || '-'}</TableCell>
               <TableCell>₹{bill.amount}</TableCell>
-              <TableCell>{bill.status}</TableCell>
               <TableCell>{bill.description || '-'}</TableCell>
               <TableCell className="flex gap-2">
                 <Button variant="outline" size="icon" onClick={() => handleEditOpen(bill)}>
@@ -206,7 +203,7 @@ export default function MaintenanceBillsTable({
           ))}
           {bills.length === 0 && (
             <TableRow>
-              <TableCell colSpan={flatNumber ? 9 : 10} className="text-center">
+              <TableCell colSpan={flatNumber ? 8 : 9} className="text-center">
                 No bills found
               </TableCell>
             </TableRow>
