@@ -344,11 +344,11 @@ export const AppSidebar: React.FC = () => {
           </SidebarMenuItem>
           <SidebarMenuItem>
             <div className="flex items-center gap-2">
+              <ThemeToggle />
               <SidebarMenuButton onClick={handleLogout} className="flex-1">
                 <LogOut />
                 <span>Logout</span>
               </SidebarMenuButton>
-              <ThemeToggle />
             </div>
           </SidebarMenuItem>
         </SidebarMenu>
