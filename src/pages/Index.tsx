@@ -27,7 +27,7 @@ const Index = () => {
   // Animation variants
   const fadeInUp = {
     hidden: { opacity: 0, y: 60 },
-    visible: { opacity: 1, y: 0, transition: { duration: 0.8, ease: "easeOut" } },
+    visible: { opacity: 1, y: 0, transition: { duration: 0.8, ease: [0.6, -0.05, 0.01, 0.99] } },
   };
 
   const staggerContainer = {
@@ -45,7 +45,7 @@ const Index = () => {
     transition: {
       duration: 3,
       repeat: Infinity,
-      ease: "easeInOut",
+      ease: [0.4, 0, 0.6, 1],
     },
   };
 
@@ -178,7 +178,7 @@ const Index = () => {
             <motion.div
               className="bg-white shadow-lg p-6 rounded-xl border border-gray-100"
               variants={fadeInUp}
-              whileHover={{ y: -10, shadow: "0 20px 40px rgba(0,0,0,0.1)" }}
+              whileHover={{ y: -10, boxShadow: "0 20px 40px rgba(0,0,0,0.1)" }}
               transition={{ duration: 0.3 }}
             >
               <h3 className="text-xl font-semibold mb-4 text-blue-800">Financial Management</h3>
@@ -193,7 +193,7 @@ const Index = () => {
             <motion.div
               className="bg-white shadow-lg p-6 rounded-xl border border-gray-100"
               variants={fadeInUp}
-              whileHover={{ y: -10, shadow: "0 20px 40px rgba(0,0,0,0.1)" }}
+              whileHover={{ y: -10, boxShadow: "0 20px 40px rgba(0,0,0,0.1)" }}
               transition={{ duration: 0.3 }}
             >
               <h3 className="text-xl font-semibold mb-4 text-blue-800">Maintenance</h3>
@@ -207,7 +207,7 @@ const Index = () => {
             <motion.div
               className="bg-white shadow-lg p-6 rounded-xl border border-gray-100"
               variants={fadeInUp}
-              whileHover={{ y: -10, shadow: "0 20px 40px rgba(0,0,0,0.1)" }}
+              whileHover={{ y: -10, boxShadow: "0 20px 40px rgba(0,0,0,0.1)" }}
               transition={{ duration: 0.3 }}
             >
               <h3 className="text-xl font-semibold mb-4 text-blue-800">Administrative Services</h3>
