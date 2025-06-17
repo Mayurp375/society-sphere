@@ -27,7 +27,7 @@ const Index = () => {
   // Animation variants
   const fadeInUp = {
     hidden: { opacity: 0, y: 60 },
-    visible: { opacity: 1, y: 0, transition: { duration: 0.8, ease: [0.6, -0.05, 0.01, 0.99] } },
+    visible: { opacity: 1, y: 0 },
   };
 
   const staggerContainer = {
@@ -42,16 +42,10 @@ const Index = () => {
 
   const floatingAnimation = {
     y: [0, -10, 0],
-    transition: {
-      duration: 3,
-      repeat: Infinity,
-      ease: [0.4, 0, 0.6, 1],
-    },
   };
 
   const scaleOnHover = {
     scale: 1.05,
-    transition: { duration: 0.2 },
   };
 
   return (
@@ -62,15 +56,27 @@ const Index = () => {
         initial="hidden"
         animate="visible"
         variants={fadeInUp}
+        transition={{ duration: 0.8 }}
       >
         {/* Floating background elements */}
         <motion.div
           className="absolute top-10 right-10 w-32 h-32 bg-white opacity-10 rounded-full"
           animate={floatingAnimation}
+          transition={{
+            duration: 3,
+            repeat: Infinity,
+            ease: "easeInOut",
+          }}
         />
         <motion.div
           className="absolute bottom-20 left-20 w-24 h-24 bg-white opacity-5 rounded-full"
-          animate={{ ...floatingAnimation, transition: { ...floatingAnimation.transition, delay: 1 } }}
+          animate={floatingAnimation}
+          transition={{
+            duration: 3,
+            repeat: Infinity,
+            ease: "easeInOut",
+            delay: 1,
+          }}
         />
         
         <div className="container mx-auto text-center px-6 relative z-10">
@@ -125,6 +131,7 @@ const Index = () => {
         whileInView="visible"
         viewport={{ once: true, amount: 0.3 }}
         variants={fadeInUp}
+        transition={{ duration: 0.8 }}
       >
         <div className="container mx-auto px-6 max-w-4xl">
           <motion.h2
@@ -229,6 +236,7 @@ const Index = () => {
         whileInView="visible"
         viewport={{ once: true, amount: 0.3 }}
         variants={fadeInUp}
+        transition={{ duration: 0.8 }}
       >
         <div className="container mx-auto px-6 max-w-5xl">
           <motion.h2
@@ -280,6 +288,7 @@ const Index = () => {
         whileInView="visible"
         viewport={{ once: true, amount: 0.3 }}
         variants={fadeInUp}
+        transition={{ duration: 0.8 }}
       >
         <div className="container mx-auto px-6 max-w-4xl">
           <motion.h2
@@ -321,6 +330,7 @@ const Index = () => {
         whileInView="visible"
         viewport={{ once: true, amount: 0.3 }}
         variants={fadeInUp}
+        transition={{ duration: 0.8 }}
       >
         <div className="container mx-auto text-center px-6">
           <motion.h2
@@ -357,6 +367,7 @@ const Index = () => {
         whileInView="visible"
         viewport={{ once: true, amount: 0.3 }}
         variants={fadeInUp}
+        transition={{ duration: 0.8 }}
       >
         <div className="container mx-auto px-6 max-w-3xl text-center">
           <motion.h2
