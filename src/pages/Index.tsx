@@ -1,3 +1,4 @@
+
 import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { useNavigate } from 'react-router-dom';
@@ -20,33 +21,36 @@ const sections = [
 const serviceSlides = [
   {
     title: "FINANCIAL MANAGEMENT",
+    image: "/Images/financal management.png",
     items: [
       "Distribution of maintenance bills, collection of dues and maintaining records of the society on timely basis.",
       "Maintaining bank records of deposits and payments.",
       "Maintaining records of fixed deposits, its certificates & timely renewal of the same.",
       "Maintaining up to date records of day to day income and expenditure of the society.",
-      "Any other specific task as per society’s requirement.",
+      "Any other specific task as per society's requirement.",
     ],
   },
   {
     title: "MAINTENANCE",
+    image: "/Images/maintenence.png",
     items: [
       "Supervising maintenance work as and when required. Updating their progress to the office bearer.",
       "Supervision of society premises on regular intervals, identifying and informing (if any) urgent work to be done to the office bearers of society.",
       "Safe guarding assets of the society given in custody.",
-      "Any other specific task as per society’s requirement.",
+      "Any other specific task as per society's requirement.",
     ],
   },
   {
     title: "ADMINISTRATIVE SERVICES",
+    image: "/Images/administrative service.png",
     items: [
       "Maintaining the records and register of Society as per the bye-laws.",
       "Coordinating with auditors/accountants or local authority as per requirement.",
       "Supervision of work, maintaining of attendance and salary records of employees.",
-      "Maintaining vendor’s records and their details.",
+      "Maintaining vendor's records and their details.",
       "Circulating circular and notice related to society affairs among the members.",
       "Updating and reporting to the office bearer of society about day to day operations at regular intervals or on demand.",
-      "Any other specific task as per society’s requirement.",
+      "Any other specific task as per society's requirement.",
     ],
   },
 ];
@@ -132,10 +136,10 @@ const Index = () => {
           variants={fadeInUp}
         >
           <div className="container mx-auto text-center px-6 flex flex-col items-center">
-            {/* Buildings Image */}
+            {/* Main Image */}
             <img
-              src="/images/main1.jpg"
-              alt="main1"
+              src="/Images/main.png"
+              alt="Professional Society Management"
               className="w-full max-w-2xl mx-auto mb-8 rounded-xl shadow-lg object-cover"
               style={{ maxHeight: 320 }}
             />
@@ -190,13 +194,13 @@ const Index = () => {
             <p className="text-lg leading-relaxed bold mb-4">
               Proficient is an Initiative by young professionals and
               entrepreneurs who have successfully handled cooperative
-              society’s affairs in the position of the office
+              society's affairs in the position of the office
               bearers and the members of the managing committee
               in their respective co-operative societies.
             </p>
             <p className="text-lg leading-relaxed bold mb-4">
               We realized the need for dedicated services that can
-              share the responsibility of management of society’s
+              share the responsibility of management of society's
               records and day by day affairs. Therefore, we developed
               a model and implemented our plan on a pilot project
               basis in order to put an end to the conventional
@@ -404,7 +408,7 @@ const ServiceBranchingCard: React.FC<ServiceBranchingCardProps> = ({ title, item
 };
 
 type ServiceSliderCardProps = {
-  slide: { title: string; items: string[] };
+  slide: { title: string; items: string[]; image: string };
   slideIndex: number;
   totalSlides: number;
   onPrev: () => void;
@@ -444,6 +448,16 @@ const ServiceSliderCard: React.FC<ServiceSliderCardProps> = ({
           &#8594;
         </button>
       </div>
+      
+      {/* Service Image */}
+      <div className="mb-4 flex justify-center">
+        <img
+          src={slide.image}
+          alt={slide.title}
+          className="w-32 h-32 object-contain rounded-lg"
+        />
+      </div>
+      
       <ul className="space-y-2 text-sm mt-2">
         {slide.items.map((item, i) => (
           <li key={i}>{item}</li>
