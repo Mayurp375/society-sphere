@@ -1,9 +1,7 @@
-
 import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { ContactForm } from '@/components/contact/ContactForm';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -58,10 +56,7 @@ const serviceSlides = [
 const Index = () => {
   const navigate = useNavigate();
   const { isAuthenticated } = useAuth();
-  const [isContactOpen, setIsContactOpen] = useState(false);
   const [activeSection, setActiveSection] = useState('hero');
-
-  // Merge open state for all service cards
   const [openServiceIdx, setOpenServiceIdx] = useState<number | null>(null);
   const [serviceSlide, setServiceSlide] = useState(0);
 
@@ -98,10 +93,6 @@ const Index = () => {
     }
   };
 
-  const openContactPopup = () => {
-    setIsContactOpen(true);
-  };
-
   // Animation variants
   const fadeInUp = {
     hidden: { opacity: 0, y: 40 },
@@ -109,242 +100,281 @@ const Index = () => {
   };
 
   return (
-    <div className="min-h-screen bg-background font-sans text-gray-800 flex">
-      {/* Sidebar Navigation (Bubble style) */}
-      <aside className="fixed top-0 left-0 h-full w-20 flex flex-col items-center justify-center gap-6 bg-blue-950 z-30 py-8">
-        {sections.map((sec) => (
-          <button
-            key={sec.id}
-            onClick={() => scrollToSection(sec.id)}
-            className={`w-12 h-12 flex items-center justify-center rounded-full transition-all duration-200 text-base font-semibold shadow-lg border-2 focus:outline-none focus:ring-2 focus:ring-blue-400
-              ${activeSection === sec.id ? 'bg-white text-blue-900 border-blue-800 scale-110' : 'bg-blue-800 text-white border-blue-900 hover:bg-blue-900'}`}
-            aria-label={sec.label}
-          >
-            {sec.label[0]}
-          </button>
-        ))}
-      </aside>
+    <div className="min-h-screen bg-background font-sans text-gray-800 flex flex-col relative">
+      {/* Watermark (behind content) */}
+      <div
+        style={{
+          position: 'fixed',
+          zIndex: 0, // Lower than all content
+          top: 0,
+          left: 0,
+          width: '100vw',
+          height: '100vh',
+          pointerEvents: 'none',
+          userSelect: 'none',
+        }}
+        aria-hidden="true"
+      >
+        <img
+          src="/Images/logo.png"
+          alt="Watermark"
+          style={{
+            position: 'absolute',
+            top: '50%',
+            left: '50%',
+            width: '40vw',
+            minWidth: 320,
+            maxWidth: 600,
+            opacity: 0.12, // Lower opacity for subtlety
+            transform: 'translate(-50%, -50%)',
+            filter: 'blur(1px)',
+          }}
+        />
+      </div>
+
+      {/* Header Navigation (Bubble style) */}
+      <header className="w-full fixed top-0 left-0 z-30 bg-blue-950 flex items-center justify-between py-4 px-4 md:px-12 shadow-md">
+        {/* Logo or brand (optional, can remove if not needed) */}
+        <div className="flex items-center gap-2">
+          <img src="/Images/logo.png" alt="Logo" className="w-10 h-10 rounded-full" />
+          <span className="text-white font-bold text-lg hidden sm:inline">Proficient</span>
+        </div>
+        <nav className="flex gap-4 md:gap-6">
+          {sections.map((sec) => (
+            <button
+              key={sec.id}
+              onClick={() => scrollToSection(sec.id)}
+              className={`px-4 py-2 flex items-center justify-center rounded-full transition-all duration-200 text-base font-semibold shadow-lg border-2 focus:outline-none focus:ring-2 focus:ring-blue-400
+                ${activeSection === sec.id ? 'bg-white text-blue-900 border-blue-800 scale-110' : 'bg-blue-800 text-white border-blue-900 hover:bg-blue-900'}`}
+              aria-label={sec.label}
+            >
+              {sec.label}
+            </button>
+          ))}
+        </nav>
+      </header>
 
       {/* Main Content */}
-      <main className="flex-1 pt-20 md:pt-24 pl-20">
-        {/* Hero Section */}
-        <motion.section
-          id="hero"
-          className="bg-blue-900 text-white py-12 md:py-20"
-          initial="hidden"
-          animate="visible"
-          variants={fadeInUp}
-        >
-          <div className="container mx-auto text-center px-6 flex flex-col items-center">
-            {/* Main Image */}
-            <img
-              src="/Images/main.png"
-              alt="Professional Society Management"
-              className="w-full max-w-2xl mx-auto mb-8 rounded-xl shadow-lg object-cover"
-              style={{ maxHeight: 320 }}
-            />
-            <motion.h1
-              className="text-4xl md:text-5xl font-bold mb-4"
-              initial={{ opacity: 0, y: -30 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.1, duration: 0.7 }}
-            >
-              Professional, Ethical & Efficient Society Management
-            </motion.h1>
-            <motion.p
-              className="text-lg mb-6"
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.2, duration: 0.7 }}
-            >
-              Dedicated solutions for Co-operative Housing Societies
-            </motion.p>
-            <Dialog open={isContactOpen} onOpenChange={setIsContactOpen}>
-              <DialogTrigger asChild>
-                <motion.button
-                  onClick={openContactPopup}
-                  className="bg-white text-blue-900 px-6 py-2 rounded-full font-semibold shadow-lg hover:bg-gray-100 transition-colors"
-                  whileHover={{ scale: 1.05 }}
-                  whileTap={{ scale: 0.97 }}
+      <main className="flex-1 pt-16 relative z-10">
+        <AnimatePresence>
+          {/* Hero Section */}
+          <motion.section
+            id="hero"
+            className="bg-blue-900 text-white py-12 md:py-20"
+            initial="hidden"
+            animate="visible"
+            variants={fadeInUp}
+          >
+            <div className="container mx-auto px-6 flex flex-col md:flex-row items-center justify-center gap-10">
+              {/* Right: Image */}
+              <div className="flex-1 flex justify-center md:justify-end">
+                <img
+                  src="/Images/main.png"
+                  alt="Professional Society Management"
+                  className="rounded-xl shadow-lg object-cover"
+                  style={{ width: '30cm', height: '20cm', maxWidth: '100%', maxHeight: '100%' }}
+                />
+              </div>
+              {/* Left: Text */}
+              <div className="flex-1 flex flex-col items-start md:items-start text-left">
+                <motion.h1
+                  className="text-4xl md:text-5xl font-bold mb-4"
+                  initial={{ opacity: 0, y: -30 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.1, duration: 0.7 }}
                 >
-                  Contact Us
-                </motion.button>
-              </DialogTrigger>
-              <DialogContent className="sm:max-w-md">
-                <DialogHeader>
-                  <DialogTitle>Contact Us</DialogTitle>
-                </DialogHeader>
-                <ContactForm onSuccess={() => setIsContactOpen(false)} />
-              </DialogContent>
-            </Dialog>
-          </div>
-        </motion.section>
-
-        {/* About Us */}
-        <motion.section
-          id="about"
-          className="py-16 bg-gray-100"
-          initial="hidden"
-          whileInView="visible"
-          viewport={{ once: true, amount: 0.2 }}
-          variants={fadeInUp}
-        >
-          <div className="container mx-auto px-6 max-w-4xl">
-            <h2 className="text-3xl font-bold mb-4">About Us</h2>
-            <p className="text-lg leading-relaxed bold mb-4">
-              Proficient is an Initiative by young professionals and
-              entrepreneurs who have successfully handled cooperative
-              society's affairs in the position of the office
-              bearers and the members of the managing committee
-              in their respective co-operative societies.
-            </p>
-            <p className="text-lg leading-relaxed bold mb-4">
-              We realized the need for dedicated services that can
-              share the responsibility of management of society's
-              records and day by day affairs. Therefore, we developed
-              a model and implemented our plan on a pilot project
-              basis in order to put an end to the conventional
-              approach adapted by various housing societies.
-            </p>
-            <p className="text-lg leading-relaxed bold mb-4">
-              The success of the pilot project led to the thought of
-              implementing the same on a larger scale to share the
-              benefit with other housing societies and create
-              employment opportunities for youngsters and
-              deserving candidates.
-            </p>
-            <p className="text-lg leading-relaxed bold mb-4">
-              At Proficient, we ensure professional, ethical and
-              efficient managerial solutions to the co-operative
-              housing societies by designating our professional
-              managers on a full-time, part-time or assignment basis.
-              Our managers will be taking care of day to day
-              operations of society, maintaining documents and the
-              registers as per bye-laws, which will make day to day
-              management of society hassle free.
-            </p>
-          </div>
-        </motion.section>
-
-        {/* Services Offered */}
-        <motion.section
-          id="services"
-          className="py-16"
-          initial="hidden"
-          whileInView="visible"
-          viewport={{ once: true, amount: 0.2 }}
-          variants={fadeInUp}
-        >
-          <div className="container mx-auto px-6">
-            <h2 className="text-3xl font-bold text-center mb-12">Our Services</h2>
-            <div className="flex flex-col items-center">
-              <ServiceSliderCard
-                slide={serviceSlides[serviceSlide]}
-                slideIndex={serviceSlide}
-                totalSlides={serviceSlides.length}
-                onPrev={() => setServiceSlide((prev) => (prev === 0 ? serviceSlides.length - 1 : prev - 1))}
-                onNext={() => setServiceSlide((prev) => (prev === serviceSlides.length - 1 ? 0 : prev + 1))}
-              />
-              <div className="flex gap-2 mt-4">
-                {serviceSlides.map((_, idx) => (
-                  <button
-                    key={idx}
-                    className={`w-3 h-3 rounded-full ${serviceSlide === idx ? 'bg-blue-800' : 'bg-blue-200'}`}
-                    onClick={() => setServiceSlide(idx)}
-                    aria-label={`Go to slide ${idx + 1}`}
-                  />
-                ))}
+                  Professional, <br />
+                  Ethical & Efficient <br />
+                  Society Management
+                </motion.h1>
+                <motion.p
+                  className="text-lg mb-6"
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.2, duration: 0.7 }}
+                >
+                  Dedicated solutions for Co-operative Housing Societies
+                </motion.p>
+                {/* Transparent Contact Form (replaces popup) */}
+                <motion.div
+                  className="w-full max-w-md bg-white/80 backdrop-blur-md rounded-xl shadow-lg p-6 mt-4"
+                  initial={{ opacity: 0, y: 30 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.3, duration: 0.7 }}
+                >
+                  <h3 className="text-2xl font-bold text-blue-900 mb-4">Contact Us</h3>
+                  <ContactForm />
+                </motion.div>
               </div>
             </div>
-          </div>
-        </motion.section>
+          </motion.section>
 
-        {/* Value Proposition */}
-        <motion.section
-          id="value"
-          className="bg-blue-100 py-16"
-          initial="hidden"
-          whileInView="visible"
-          viewport={{ once: true, amount: 0.2 }}
-          variants={fadeInUp}
-        >
-          <div className="container mx-auto px-6 max-w-5xl">
-            <h2 className="text-3xl font-bold mb-6 text-center">WHAT DO WE HAVE TO OFFER?</h2>
-            <ul className="list-disc list-inside space-y-3 text-lg">
-              <li>A trained manager with ethical and professional approach on full time, part time and assignment basis to manage day to day operation of housing society along with maintaining records and register as per bye laws.</li>
-              <li>Panel of Accountants, Auditors and Lawyers for providing required service to housing society.</li>
-              <li>Internal Audit Service for Housing Society.</li>
-              <li>Network of vendors (Plumbers, Electrician, Security agency etc.) for maintenance of housing society.</li>
-            </ul>
-          </div>
-        </motion.section>
+          {/* About Us */}
+          <motion.section
+            id="about"
+            className="py-16 bg-gray-100"
+            initial="hidden"
+            whileInView="visible"
+            viewport={{ once: true, amount: 0.2 }}
+            variants={fadeInUp}
+          >
+            <div className="container mx-auto px-6 max-w-4xl">
+              <h2 className="text-3xl font-bold mb-4">About Us</h2>
+              <p className="text-lg leading-relaxed bold mb-4">
+                Proficient is an Initiative by young professionals and
+                entrepreneurs who have successfully handled cooperative
+                society's affairs in the position of the office
+                bearers and the members of the managing committee
+                in their respective co-operative societies.
+              </p>
+              <p className="text-lg leading-relaxed bold mb-4">
+                We realized the need for dedicated services that can
+                share the responsibility of management of society's
+                records and day by day affairs. Therefore, we developed
+                a model and implemented our plan on a pilot project
+                basis in order to put an end to the conventional
+                approach adapted by various housing societies.
+              </p>
+              <p className="text-lg leading-relaxed bold mb-4">
+                The success of the pilot project led to the thought of
+                implementing the same on a larger scale to share the
+                benefit with other housing societies and create
+                employment opportunities for youngsters and
+                deserving candidates.
+              </p>
+              <p className="text-lg leading-relaxed bold mb-4">
+                At Proficient, we ensure professional, ethical and
+                efficient managerial solutions to the co-operative
+                housing societies by designating our professional
+                managers on a full-time, part-time or assignment basis.
+                Our managers will be taking care of day to day
+                operations of society, maintaining documents and the
+                registers as per bye-laws, which will make day to day
+                management of society hassle free.
+              </p>
+            </div>
+          </motion.section>
 
-        {/* How It Helps */}
-        <motion.section
-          id="help"
-          className="py-16 bg-white"
-          initial="hidden"
-          whileInView="visible"
-          viewport={{ once: true, amount: 0.2 }}
-          variants={fadeInUp}
-        >
-          <div className="container mx-auto px-6 max-w-4xl">
-            <h2 className="text-3xl font-bold mb-6 text-center">HOW IT WILL HELP SOCIETY?</h2>
-            <ul className="list-disc list-inside space-y-3 text-lg">
-              <li>Simplified Management of day to day operation of society with transparency and accuracy.</li>
-              <li>Timely and efficient maintenance of society premises.</li>
-              <li>Up to date and well-maintained documents, records and register of society as per the requirement of bye-laws.</li>
-              <li>Quick and time bound execution of task assigned.</li>
-              <li>Reduced workload of office bearer and managing committee.</li>
-              <li>Happy, satisfied and appreciated managing committee.</li>
-              <li>Healthy social Environment in society.</li>
-            </ul>
-          </div>
-        </motion.section>
+          {/* Services Offered */}
+          <motion.section
+            id="services"
+            className="py-16"
+            initial="hidden"
+            whileInView="visible"
+            viewport={{ once: true, amount: 0.2 }}
+            variants={fadeInUp}
+          >
+            <div className="container mx-auto px-6">
+              <h2 className="text-3xl font-bold text-center mb-12">Our Services</h2>
+              <div className="flex flex-col items-center">
+                <ServiceSliderCard
+                  slide={serviceSlides[serviceSlide]}
+                  slideIndex={serviceSlide}
+                  totalSlides={serviceSlides.length}
+                  onPrev={() => setServiceSlide((prev) => (prev === 0 ? serviceSlides.length - 1 : prev - 1))}
+                  onNext={() => setServiceSlide((prev) => (prev === serviceSlides.length - 1 ? 0 : prev + 1))}
+                />
+                <div className="flex gap-2 mt-4">
+                  {serviceSlides.map((_, idx) => (
+                    <button
+                      key={idx}
+                      className={`w-3 h-3 rounded-full ${serviceSlide === idx ? 'bg-blue-800' : 'bg-blue-200'}`}
+                      onClick={() => setServiceSlide(idx)}
+                      aria-label={`Go to slide ${idx + 1}`}
+                    />
+                  ))}
+                </div>
+              </div>
+            </div>
+          </motion.section>
 
-        {/* Login Section */}
-        <motion.section
-          id="getstarted"
-          className="py-16 bg-blue-50"
-          initial="hidden"
-          whileInView="visible"
-          viewport={{ once: true, amount: 0.2 }}
-          variants={fadeInUp}
-        >
-          <div className="container mx-auto text-center px-6">
-            <h2 className="text-3xl font-bold mb-6">Ready to Get Started?</h2>
-            <p className="text-lg mb-8 max-w-2xl mx-auto">
-              Access our comprehensive society management system
-            </p>
-            <motion.div whileHover={{ scale: 1.05 }}>
-              <Button size="lg" onClick={handleGetStarted} className="px-8 py-3 text-lg">
-                {isAuthenticated ? 'Go to Dashboard' : 'Login to Your Account'}
-              </Button>
-            </motion.div>
-          </div>
-        </motion.section>
+          {/* Value Proposition */}
+          <motion.section
+            id="value"
+            className="bg-blue-100 py-16"
+            initial="hidden"
+            whileInView="visible"
+            viewport={{ once: true, amount: 0.2 }}
+            variants={fadeInUp}
+          >
+            <div className="container mx-auto px-6 max-w-5xl">
+              <h2 className="text-3xl font-bold mb-6 text-center">WHAT DO WE HAVE TO OFFER?</h2>
+              <ul className="list-disc list-inside space-y-3 text-lg">
+                <li>A trained manager with ethical and professional approach on full time, part time and assignment basis to manage day to day operation of housing society along with maintaining records and register as per bye laws.</li>
+                <li>Panel of Accountants, Auditors and Lawyers for providing required service to housing society.</li>
+                <li>Internal Audit Service for Housing Society.</li>
+                <li>Network of vendors (Plumbers, Electrician, Security agency etc.) for maintenance of housing society.</li>
+              </ul>
+            </div>
+          </motion.section>
 
-        {/* Contact Section */}
-        <motion.section
-          id="contact"
-          className="bg-gray-100 py-16"
-          initial="hidden"
-          whileInView="visible"
-          viewport={{ once: true, amount: 0.2 }}
-          variants={fadeInUp}
-        >
-          <div className="container mx-auto px-6 max-w-3xl text-center">
-            <h2 className="text-3xl font-bold mb-4">Get In Touch</h2>
-            <p className="mb-4">201, Dhuri Arcade, Navghar, Vasai (W), Maharashtra - 401202</p>
-            <p className="mb-2">Email: <a href="mailto:proficient.societymanager@gmail.com" className="text-blue-700 hover:underline">proficient.societymanager@gmail.com</a></p>
-            <p className="mb-6">Phone: +91 7843 000 126 / +91 9503 449 862</p>
-          </div>
-        </motion.section>
+          {/* How It Helps */}
+          <motion.section
+            id="help"
+            className="py-16 bg-white"
+            initial="hidden"
+            whileInView="visible"
+            viewport={{ once: true, amount: 0.2 }}
+            variants={fadeInUp}
+          >
+            <div className="container mx-auto px-6 max-w-4xl">
+              <h2 className="text-3xl font-bold mb-6 text-center">HOW IT WILL HELP SOCIETY?</h2>
+              <ul className="list-disc list-inside space-y-3 text-lg">
+                <li>Simplified Management of day to day operation of society with transparency and accuracy.</li>
+                <li>Timely and efficient maintenance of society premises.</li>
+                <li>Up to date and well-maintained documents, records and register of society as per the requirement of bye-laws.</li>
+                <li>Quick and time bound execution of task assigned.</li>
+                <li>Reduced workload of office bearer and managing committee.</li>
+                <li>Happy, satisfied and appreciated managing committee.</li>
+                <li>Healthy social Environment in society.</li>
+              </ul>
+            </div>
+          </motion.section>
 
-        {/* Footer */}
-        <footer className="bg-blue-900 text-white text-center py-4">
-          <p>&copy; 2025 Proficient Manager. All rights reserved.</p>
-        </footer>
+          {/* Login Section */}
+          <motion.section
+            id="getstarted"
+            className="py-16 bg-blue-50"
+            initial="hidden"
+            whileInView="visible"
+            viewport={{ once: true, amount: 0.2 }}
+            variants={fadeInUp}
+          >
+            <div className="container mx-auto text-center px-6">
+              <h2 className="text-3xl font-bold mb-6">Ready to Get Started?</h2>
+              <p className="text-lg mb-8 max-w-2xl mx-auto">
+                Access our comprehensive society management system
+              </p>
+              <motion.div whileHover={{ scale: 1.05 }}>
+                <Button size="lg" onClick={handleGetStarted} className="px-8 py-3 text-lg">
+                  {isAuthenticated ? 'Go to Dashboard' : 'Login to Your Account'}
+                </Button>
+              </motion.div>
+            </div>
+          </motion.section>
+
+          {/* Contact Section */}
+          <motion.section
+            id="contact"
+            className="bg-gray-100 py-16"
+            initial="hidden"
+            whileInView="visible"
+            viewport={{ once: true, amount: 0.2 }}
+            variants={fadeInUp}
+          >
+            <div className="container mx-auto px-6 max-w-3xl text-center">
+              <h2 className="text-3xl font-bold mb-4">Get In Touch</h2>
+              <p className="mb-4">201, Dhuri Arcade, Navghar, Vasai (W), Maharashtra - 401202</p>
+              <p className="mb-2">Email: <a href="mailto:proficient.societymanager@gmail.com" className="text-blue-700 hover:underline">proficient.societymanager@gmail.com</a></p>
+              <p className="mb-6">Phone: +91 7843 000 126 / +91 9503 449 862</p>
+            </div>
+          </motion.section>
+
+          {/* Footer */}
+          <footer className="bg-blue-900 text-white text-center py-4">
+            <p>&copy; 2025 Proficient Manager. All rights reserved.</p>
+          </footer>
+        </AnimatePresence>
       </main>
     </div>
   );
