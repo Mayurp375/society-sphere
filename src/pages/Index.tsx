@@ -4,11 +4,9 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { ContactForm } from '@/components/contact/ContactForm';
+import { motion, AnimatePresence } from 'framer-motion';
 
-// Add Framer Motion for animation
-import { motion } from 'framer-motion';
-
-// Sidebar navigation items
+// Sidebar navigation items (now header nav)
 const sections = [
   { id: 'hero', label: 'Home' },
   { id: 'about', label: 'About Us' },
@@ -19,11 +17,49 @@ const sections = [
   { id: 'contact', label: 'Contact' },
 ];
 
+const serviceSlides = [
+  {
+    title: "FINANCIAL MANAGEMENT",
+    items: [
+      "Distribution of maintenance bills, collection of dues and maintaining records of the society on timely basis.",
+      "Maintaining bank records of deposits and payments.",
+      "Maintaining records of fixed deposits, its certificates & timely renewal of the same.",
+      "Maintaining up to date records of day to day income and expenditure of the society.",
+      "Any other specific task as per society’s requirement.",
+    ],
+  },
+  {
+    title: "MAINTENANCE",
+    items: [
+      "Supervising maintenance work as and when required. Updating their progress to the office bearer.",
+      "Supervision of society premises on regular intervals, identifying and informing (if any) urgent work to be done to the office bearers of society.",
+      "Safe guarding assets of the society given in custody.",
+      "Any other specific task as per society’s requirement.",
+    ],
+  },
+  {
+    title: "ADMINISTRATIVE SERVICES",
+    items: [
+      "Maintaining the records and register of Society as per the bye-laws.",
+      "Coordinating with auditors/accountants or local authority as per requirement.",
+      "Supervision of work, maintaining of attendance and salary records of employees.",
+      "Maintaining vendor’s records and their details.",
+      "Circulating circular and notice related to society affairs among the members.",
+      "Updating and reporting to the office bearer of society about day to day operations at regular intervals or on demand.",
+      "Any other specific task as per society’s requirement.",
+    ],
+  },
+];
+
 const Index = () => {
   const navigate = useNavigate();
   const { isAuthenticated } = useAuth();
   const [isContactOpen, setIsContactOpen] = useState(false);
   const [activeSection, setActiveSection] = useState('hero');
+
+  // Merge open state for all service cards
+  const [openServiceIdx, setOpenServiceIdx] = useState<number | null>(null);
+  const [serviceSlide, setServiceSlide] = useState(0);
 
   // Scroll to section and set active
   const scrollToSection = (sectionId: string) => {
@@ -70,39 +106,39 @@ const Index = () => {
 
   return (
     <div className="min-h-screen bg-background font-sans text-gray-800 flex">
-      {/* Sidebar */}
-      <aside className="hidden md:flex flex-col fixed top-0 left-0 h-full w-56 bg-blue-950 text-white z-30 shadow-lg">
-        <div className="py-8 px-6 text-2xl font-bold tracking-wide border-b border-blue-800">
-          Proficient
-        </div>
-        <nav className="flex-1 flex flex-col gap-2 mt-8">
-          {sections.map((sec) => (
-            <button
-              key={sec.id}
-              onClick={() => scrollToSection(sec.id)}
-              className={`text-left px-6 py-3 rounded-l-full transition-all duration-200 ${
-                activeSection === sec.id
-                  ? 'bg-blue-800 font-semibold shadow'
-                  : 'hover:bg-blue-900'
-              }`}
-            >
-              {sec.label}
-            </button>
-          ))}
-        </nav>
+      {/* Sidebar Navigation (Bubble style) */}
+      <aside className="fixed top-0 left-0 h-full w-20 flex flex-col items-center justify-center gap-6 bg-blue-950 z-30 py-8">
+        {sections.map((sec) => (
+          <button
+            key={sec.id}
+            onClick={() => scrollToSection(sec.id)}
+            className={`w-12 h-12 flex items-center justify-center rounded-full transition-all duration-200 text-base font-semibold shadow-lg border-2 focus:outline-none focus:ring-2 focus:ring-blue-400
+              ${activeSection === sec.id ? 'bg-white text-blue-900 border-blue-800 scale-110' : 'bg-blue-800 text-white border-blue-900 hover:bg-blue-900'}`}
+            aria-label={sec.label}
+          >
+            {sec.label[0]}
+          </button>
+        ))}
       </aside>
 
       {/* Main Content */}
-      <main className="flex-1 ml-0 md:ml-56">
+      <main className="flex-1 pt-20 md:pt-24 pl-20">
         {/* Hero Section */}
         <motion.section
           id="hero"
-          className="bg-blue-900 text-white py-20"
+          className="bg-blue-900 text-white py-12 md:py-20"
           initial="hidden"
           animate="visible"
           variants={fadeInUp}
         >
-          <div className="container mx-auto text-center px-6">
+          <div className="container mx-auto text-center px-6 flex flex-col items-center">
+            {/* Buildings Image */}
+            <img
+              src="/images/main1.jpg"
+              alt="main1"
+              className="w-full max-w-2xl mx-auto mb-8 rounded-xl shadow-lg object-cover"
+              style={{ maxHeight: 320 }}
+            />
             <motion.h1
               className="text-4xl md:text-5xl font-bold mb-4"
               initial={{ opacity: 0, y: -30 }}
@@ -197,52 +233,25 @@ const Index = () => {
         >
           <div className="container mx-auto px-6">
             <h2 className="text-3xl font-bold text-center mb-12">Our Services</h2>
-            <motion.div
-              className="grid md:grid-cols-3 gap-8"
-              initial="hidden"
-              whileInView="visible"
-              viewport={{ once: true, amount: 0.2 }}
-              variants={{
-                hidden: {},
-                visible: {
-                  transition: { staggerChildren: 0.15 },
-                },
-              }}
-            >
-              <motion.div variants={fadeInUp} className="bg-white shadow p-6 rounded-xl">
-                <h3 className="text-xl font-semibold mb-3">FINANCIAL MANAGEMENT</h3>
-                <ul className="list-disc list-inside space-y-2 text-sm">
-                  <li>Distribution of maintenance bills, collection of dues and maintaining records of the society on timely basis.</li>
-                  <li>Maintaining bank records of deposits and payments.</li>
-                  <li>Maintaining records of fixed deposits, its certificates & timely renewal of the same.</li>
-                  <li>Maintaining up to date records of day to day income and expenditure of the society.</li>
-                  <li>Any other specific task as per society’s requirement.</li>
-                </ul>
-              </motion.div>
-
-              <motion.div variants={fadeInUp} className="bg-white shadow p-6 rounded-xl">
-                <h3 className="text-xl font-semibold mb-3">MAINTENANCE</h3>
-                <ul className="list-disc list-inside space-y-2 text-sm">
-                  <li>Supervising maintenance work as and when required. Updating their progress to the office bearer.</li>
-                  <li>Supervision of society premises on regular intervals, identifying and informing (if any) urgent work to be done to the office bearers of society.</li>
-                  <li>Safe guarding assets of the society given in custody.</li>
-                  <li>Any other specific task as per society’s requirement.</li>
-                </ul>
-              </motion.div>
-
-              <motion.div variants={fadeInUp} className="bg-white shadow p-6 rounded-xl">
-                <h3 className="text-xl font-semibold mb-3">ADMINISTRATIVE SERVICES</h3>
-                <ul className="list-disc list-inside space-y-2 text-sm">
-                  <li>Maintaining the records and register of Society as per the bye-laws.</li>
-                  <li>Coordinating with auditors/accountants or local authority as per requirement.</li>
-                  <li>Supervision of work, maintaining of attendance and salary records of employees.</li>
-                  <li>Maintaining vendor’s records and their details.</li>
-                  <li>Circulating circular and notice related to society affairs among the members.</li>
-                  <li>Updating and reporting to the office bearer of society about day to day operations at regular intervals or on demand.</li>
-                  <li>Any other specific task as per society’s requirement.</li>
-                </ul>
-              </motion.div>
-            </motion.div>
+            <div className="flex flex-col items-center">
+              <ServiceSliderCard
+                slide={serviceSlides[serviceSlide]}
+                slideIndex={serviceSlide}
+                totalSlides={serviceSlides.length}
+                onPrev={() => setServiceSlide((prev) => (prev === 0 ? serviceSlides.length - 1 : prev - 1))}
+                onNext={() => setServiceSlide((prev) => (prev === serviceSlides.length - 1 ? 0 : prev + 1))}
+              />
+              <div className="flex gap-2 mt-4">
+                {serviceSlides.map((_, idx) => (
+                  <button
+                    key={idx}
+                    className={`w-3 h-3 rounded-full ${serviceSlide === idx ? 'bg-blue-800' : 'bg-blue-200'}`}
+                    onClick={() => setServiceSlide(idx)}
+                    aria-label={`Go to slide ${idx + 1}`}
+                  />
+                ))}
+              </div>
+            </div>
           </div>
         </motion.section>
 
@@ -334,6 +343,116 @@ const Index = () => {
         </footer>
       </main>
     </div>
+  );
+};
+
+type ServiceBranchingCardProps = {
+  title: string;
+  items: string[];
+  delay?: number;
+  open: boolean;
+  onToggle: () => void;
+};
+
+const ServiceBranchingCard: React.FC<ServiceBranchingCardProps> = ({ title, items, delay = 0, open, onToggle }) => {
+  return (
+    <motion.div
+      className="bg-white shadow p-6 rounded-xl cursor-pointer"
+      initial={{ opacity: 0, y: 40 }}
+      animate={{ opacity: 1, y: 0, transition: { delay, duration: 0.7 } }}
+      whileHover={{ scale: 1.03, boxShadow: "0 8px 32px rgba(0,0,0,0.08)" }}
+      onClick={onToggle}
+      tabIndex={0}
+      onKeyDown={e => { if (e.key === "Enter" || e.key === " ") onToggle(); }}
+      aria-expanded={open}
+      role="button"
+    >
+      <div className="flex items-center justify-between">
+        <h3 className="text-xl font-semibold mb-3">{title}</h3>
+        <motion.span
+          animate={{ rotate: open ? 90 : 0 }}
+          transition={{ type: "spring", stiffness: 300, damping: 20 }}
+          className="ml-2 text-blue-700"
+        >
+          ▶
+        </motion.span>
+      </div>
+      <AnimatePresence>
+        {open && (
+          <motion.ul
+            className="space-y-2 text-sm mt-2"
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={{ duration: 0.3 }}
+          >
+            {items.map((item, i) => (
+              <motion.li
+                key={i}
+                initial={{ opacity: 0, x: 20 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: 0.05 * i }}
+              >
+                {item}
+              </motion.li>
+            ))}
+          </motion.ul>
+        )}
+      </AnimatePresence>
+    </motion.div>
+  );
+};
+
+type ServiceSliderCardProps = {
+  slide: { title: string; items: string[] };
+  slideIndex: number;
+  totalSlides: number;
+  onPrev: () => void;
+  onNext: () => void;
+};
+
+const ServiceSliderCard: React.FC<ServiceSliderCardProps> = ({
+  slide,
+  slideIndex,
+  totalSlides,
+  onPrev,
+  onNext,
+}) => {
+  return (
+    <motion.div
+      className="bg-white shadow p-6 rounded-xl w-full max-w-md relative"
+      key={slide.title}
+      initial={{ opacity: 0, x: 40 }}
+      animate={{ opacity: 1, x: 0 }}
+      exit={{ opacity: 0, x: -40 }}
+      transition={{ duration: 0.5 }}
+    >
+      <div className="flex items-center justify-between mb-3">
+        <button
+          onClick={onPrev}
+          aria-label="Previous"
+          className="text-blue-700 px-2 py-1 rounded-full hover:bg-blue-100 transition-colors"
+        >
+          &#8592;
+        </button>
+        <h3 className="text-xl font-semibold">{slide.title}</h3>
+        <button
+          onClick={onNext}
+          aria-label="Next"
+          className="text-blue-700 px-2 py-1 rounded-full hover:bg-blue-100 transition-colors"
+        >
+          &#8594;
+        </button>
+      </div>
+      <ul className="space-y-2 text-sm mt-2">
+        {slide.items.map((item, i) => (
+          <li key={i}>{item}</li>
+        ))}
+      </ul>
+      <div className="absolute bottom-4 right-4 text-xs text-gray-400">
+        {slideIndex + 1} / {totalSlides}
+      </div>
+    </motion.div>
   );
 };
 
