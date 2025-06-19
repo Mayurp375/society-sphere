@@ -464,22 +464,22 @@ const Index = () => {
                 ].map((item, idx) => (
                   <motion.div
                     key={idx}
-                    className="group relative h-64 sm:h-72 perspective-1000"
+                    className="group relative h-64 sm:h-72 flip-card"
                     initial={{ opacity: 0, y: 20 }}
                     whileInView={{ opacity: 1, y: 0 }}
                     viewport={{ once: true }}
                     transition={{ delay: idx * 0.1 }}
                   >
-                    <div className="relative w-full h-full transform-style-preserve-3d transition-transform duration-700 group-hover:rotate-y-180">
+                    <div className="flip-card-inner relative w-full h-full">
                       {/* Front Side */}
-                      <div className="absolute inset-0 w-full h-full backface-hidden bg-gradient-to-r from-blue-600 to-blue-700 rounded-xl shadow-lg flex items-center justify-center p-6">
+                      <div className="flip-card-front absolute inset-0 w-full h-full bg-gradient-to-r from-blue-600 to-blue-700 rounded-xl shadow-lg flex items-center justify-center p-6">
                         <h3 className="text-lg sm:text-xl font-bold text-white text-center leading-tight">
                           {item.title}
                         </h3>
                       </div>
                       
                       {/* Back Side */}
-                      <div className="absolute inset-0 w-full h-full backface-hidden rotate-y-180 bg-white rounded-xl shadow-lg border border-gray-200 p-6 flex items-center">
+                      <div className="flip-card-back absolute inset-0 w-full h-full bg-white rounded-xl shadow-lg border border-gray-200 p-6 flex items-center">
                         <p className="text-sm sm:text-base text-gray-700 leading-relaxed">
                           {item.detail}
                         </p>
