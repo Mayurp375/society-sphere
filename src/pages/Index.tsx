@@ -295,10 +295,10 @@ const Index = () => {
             </div>
           </motion.section>
 
-          {/* Services Section with Floating Circular Motion */}
+          {/* Services Section - Static Layout */}
           <motion.section 
             id="services" 
-            className="py-20 bg-gray-50 overflow-hidden relative"
+            className="py-20 bg-gray-50"
             initial="hidden" 
             whileInView="visible" 
             viewport={{ once: true, amount: 0.2 }} 
@@ -313,18 +313,15 @@ const Index = () => {
                     key={serviceSlide}
                     initial={{ 
                       opacity: 0, 
-                      x: 100,
-                      rotate: 5
+                      x: 100
                     }}
                     animate={{ 
                       opacity: 1, 
-                      x: 0,
-                      rotate: 0
+                      x: 0
                     }}
                     exit={{ 
                       opacity: 0, 
-                      x: -100,
-                      rotate: -5
+                      x: -100
                     }}
                     transition={{ 
                       duration: 0.8,
@@ -332,51 +329,18 @@ const Index = () => {
                     }}
                     className="absolute w-full max-w-5xl"
                   >
-                    <motion.div
-                      animate={{
-                        y: [0, -20, 0],
-                        rotate: [0, 2, -2, 0]
-                      }}
-                      transition={{
-                        duration: 6,
-                        repeat: Infinity,
-                        ease: "easeInOut"
-                      }}
-                      className="bg-white rounded-3xl shadow-2xl p-8 border border-gray-100"
-                    >
-                      <div className="grid md:grid-cols-2 gap-8 items-center">
+                    <div className="bg-white rounded-3xl shadow-2xl p-8 border border-gray-100 h-[500px]">
+                      <div className="grid md:grid-cols-2 gap-8 items-center h-full">
                         {/* Left: Image */}
-                        <motion.div
-                          className="flex justify-center"
-                          animate={{
-                            scale: [1, 1.05, 1],
-                            rotate: [0, -1, 1, 0]
-                          }}
-                          transition={{
-                            duration: 4,
-                            repeat: Infinity,
-                            ease: "easeInOut"
-                          }}
-                        >
+                        <div className="flex justify-center">
                           <div className="relative">
-                            <motion.div
-                              className="absolute inset-0 bg-blue-200 rounded-full blur-xl opacity-30"
-                              animate={{
-                                scale: [1, 1.2, 1],
-                              }}
-                              transition={{
-                                duration: 3,
-                                repeat: Infinity,
-                                ease: "easeInOut"
-                              }}
-                            />
                             <img 
                               src={serviceSlides[serviceSlide].image} 
                               alt={serviceSlides[serviceSlide].title} 
-                              className="relative w-64 h-64 object-contain rounded-2xl bg-gradient-to-br from-blue-50 to-white p-6 shadow-lg" 
+                              className="w-64 h-64 object-contain rounded-2xl bg-gradient-to-br from-blue-50 to-white p-6 shadow-lg" 
                             />
                           </div>
-                        </motion.div>
+                        </div>
                         
                         {/* Right: Content */}
                         <div className="space-y-6 flex flex-col h-full">
@@ -408,11 +372,9 @@ const Index = () => {
                               </motion.li>
                             ))}
                           </motion.ul>
-                          {/* Make all service boxes the same height */}
-                          <div className="flex-1" />
                         </div>
                       </div>
-                    </motion.div>
+                    </div>
                   </motion.div>
                 </AnimatePresence>
                 
@@ -431,49 +393,6 @@ const Index = () => {
                     />
                   ))}
                 </div>
-                
-                {/* Floating decorative elements */}
-                <motion.div
-                  className="absolute top-10 left-10 w-20 h-20 bg-blue-100 rounded-full opacity-20"
-                  animate={{
-                    x: [0, 30, 0],
-                    y: [0, -30, 0],
-                    rotate: 360
-                  }}
-                  transition={{
-                    duration: 15,
-                    repeat: Infinity,
-                    ease: "linear"
-                  }}
-                />
-                
-                <motion.div
-                  className="absolute top-20 right-20 w-16 h-16 bg-blue-200 rounded-full opacity-20"
-                  animate={{
-                    x: [0, -40, 0],
-                    y: [0, 40, 0],
-                    rotate: -360
-                  }}
-                  transition={{
-                    duration: 12,
-                    repeat: Infinity,
-                    ease: "linear"
-                  }}
-                />
-                
-                <motion.div
-                  className="absolute bottom-20 left-20 w-12 h-12 bg-blue-300 rounded-full opacity-20"
-                  animate={{
-                    x: [0, 20, 0],
-                    y: [0, -20, 0],
-                    rotate: 360
-                  }}
-                  transition={{
-                    duration: 18,
-                    repeat: Infinity,
-                    ease: "linear"
-                  }}
-                />
               </div>
             </div>
           </motion.section>
@@ -492,7 +411,7 @@ const Index = () => {
               
               <div className="grid md:grid-cols-2 gap-8">
                 {[
-                  "A trained manager with ethical and professional approach on full time, part time and assignment basis to manage day to day operation of housing society along with maintaining records and register as per bye laws.",
+                  "A trained manager with ethical and professional approach on full time, part time and assignment basis to manage day to day operation of housing society along with maintaining records and register as per bye-laws.",
                   "Panel of Accountants, Auditors and Lawyers for providing required service to housing society.",
                   "Internal Audit Service for Housing Society.",
                   "Network of vendors (Plumbers, Electrician, Security agency etc.) for maintenance of housing society."
