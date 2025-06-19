@@ -17,16 +17,13 @@ const sections = [{
   label: 'Services'
 }, {
   id: 'value',
-  label: 'Value'
+  label: 'Offered Value'
 }, {
   id: 'help',
   label: 'How It Helps'
 }, {
   id: 'getstarted',
   label: 'Get Started'
-}, {
-  id: 'contact',
-  label: 'Contact'
 }];
 
 const serviceSlides = [{
@@ -40,7 +37,7 @@ const serviceSlides = [{
 }, {
   title: "ADMINISTRATIVE SERVICES",
   image: "/Images/administrative service.png",
-  items: ["Maintaining the records and register of Society as per the bye-laws.", "Coordinating with auditors/accountants or local authority as per requirement.", "Supervision of work, maintaining of attendance and salary records of employees.", "Maintaining vendor's records and their details.", "Circulating circular and notice related to society affairs among the members.", "Updating and reporting to the office bearer of society about day to day operations at regular intervals or on demand.", "Any other specific task as per society's requirement."]
+  items: ["Maintain society records, registers, and vendor details as per bye-laws.", "Coordinate with auditors, accountants, and local authorities as needed.", "Supervise staff and manage their attendance and salary records.", "Circulate notices and updates related to society affairs to members.", "Report society operations to office bearers regularly or on request; handle additional assigned tasks."]
 }];
 
 const Index = () => {
@@ -138,7 +135,7 @@ const Index = () => {
         <div className="container mx-auto flex items-center justify-between py-4 px-6">
           {/* Logo */}
           <div className="flex items-center gap-3">
-            <img src="/Images/logo.png" alt="Logo" className="w-10 h-10 rounded-full" />
+            <img src="/Images/logo.png" alt="Logo" className="w-10 h-10 rounded-full object-cover" />
             <span className="text-white font-bold text-xl hidden sm:inline">Proficient</span>
           </div>
           
@@ -295,7 +292,7 @@ const Index = () => {
             </div>
           </motion.section>
 
-          {/* Services Section - Static Layout */}
+          {/* Services Section - No Box Layout */}
           <motion.section 
             id="services" 
             className="py-20 bg-gray-50"
@@ -306,55 +303,38 @@ const Index = () => {
           >
             <div className="container mx-auto px-6">
               <h2 className="text-4xl font-bold text-center mb-16 text-gray-900">Our Services</h2>
-              
               <div className="relative h-[600px] flex items-center justify-center">
                 <AnimatePresence mode="wait">
                   <motion.div
                     key={serviceSlide}
-                    initial={{ 
-                      opacity: 0, 
-                      x: 100
-                    }}
-                    animate={{ 
-                      opacity: 1, 
-                      x: 0
-                    }}
-                    exit={{ 
-                      opacity: 0, 
-                      x: -100
-                    }}
-                    transition={{ 
-                      duration: 0.8,
-                      ease: "easeInOut"
-                    }}
-                    className="absolute w-full max-w-5xl"
+                    initial={{ opacity: 0, x: 100 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: -100 }}
+                    transition={{ duration: 0.8, ease: "easeInOut" }}
+                    className="absolute w-full max-w-7xl"
                   >
-                    <div className="bg-white rounded-3xl shadow-2xl p-8 border border-gray-100 h-[500px]">
-                      <div className="grid md:grid-cols-2 gap-8 items-center h-full">
+                    <div className="p-0 h-[500px]">
+                      <div className="grid md:grid-cols-2 gap-16 items-center h-full">
                         {/* Left: Image */}
                         <div className="flex justify-center">
-                          <div className="relative">
-                            <img 
-                              src={serviceSlides[serviceSlide].image} 
-                              alt={serviceSlides[serviceSlide].title} 
-                              className="w-64 h-64 object-contain rounded-2xl bg-gradient-to-br from-blue-50 to-white p-6 shadow-lg" 
-                            />
-                          </div>
+                          <img 
+                            src={serviceSlides[serviceSlide].image} 
+                            alt={serviceSlides[serviceSlide].title} 
+                            className="w-[360px] h-[360px] object-contain rounded-2xl bg-gradient-to-br from-blue-50 to-white p-8 shadow-lg" 
+                          />
                         </div>
-                        
                         {/* Right: Content */}
-                        <div className="space-y-6 flex flex-col h-full">
+                        <div className="space-y-8 flex flex-col h-full">
                           <motion.h3 
-                            className="text-3xl font-bold text-gray-900 text-center md:text-left"
+                            className="text-4xl font-bold text-gray-900 text-center md:text-left"
                             initial={{ opacity: 0, y: 20 }}
                             animate={{ opacity: 1, y: 0 }}
                             transition={{ delay: 0.2 }}
                           >
                             {serviceSlides[serviceSlide].title}
                           </motion.h3>
-                          
                           <motion.ul 
-                            className="space-y-4 flex-1"
+                            className="space-y-6 flex-1"
                             initial={{ opacity: 0 }}
                             animate={{ opacity: 1 }}
                             transition={{ delay: 0.4 }}
@@ -362,13 +342,13 @@ const Index = () => {
                             {serviceSlides[serviceSlide].items.map((item, i) => (
                               <motion.li 
                                 key={i} 
-                                className="flex items-start gap-3"
+                                className="flex items-start gap-4"
                                 initial={{ opacity: 0, x: -20 }}
                                 animate={{ opacity: 1, x: 0 }}
                                 transition={{ delay: 0.5 + i * 0.1 }}
                               >
-                                <div className="flex-shrink-0 w-3 h-3 bg-gradient-to-r from-blue-500 to-blue-600 rounded-full mt-2 shadow-sm"></div>
-                                <span className="text-gray-700 leading-relaxed">{item}</span>
+                                <div className="flex-shrink-0 w-4 h-4 bg-gradient-to-r from-blue-500 to-blue-600 rounded-full mt-2 shadow-sm"></div>
+                                <span className="text-xl text-gray-700 leading-relaxed">{item}</span>
                               </motion.li>
                             ))}
                           </motion.ul>
@@ -377,13 +357,12 @@ const Index = () => {
                     </div>
                   </motion.div>
                 </AnimatePresence>
-                
                 {/* Navigation Dots */}
                 <div className="absolute bottom-8 left-1/2 transform -translate-x-1/2 flex gap-3">
                   {serviceSlides.map((_, idx) => (
                     <motion.button
                       key={idx}
-                      className={`w-4 h-4 rounded-full transition-all duration-300 ${
+                      className={`w-5 h-5 rounded-full transition-all duration-300 ${
                         serviceSlide === idx ? 'bg-blue-600 scale-125 shadow-lg' : 'bg-blue-200 hover:bg-blue-300'
                       }`}
                       onClick={() => setServiceSlide(idx)}
@@ -523,7 +502,7 @@ const Index = () => {
           </motion.section>
 
           {/* Footer */}
-          <footer className="bg-gray-950 text-gray-400 text-center py-8">
+          <footer className="bg-gray-950 text-gray-400 text-center py-8 w-full fixed bottom-0 left-0 z-50">
             <div className="container mx-auto px-6">
               <p>&copy; 2025 Proficient Manager. All rights reserved.</p>
             </div>

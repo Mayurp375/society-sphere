@@ -1,4 +1,3 @@
-
 import { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Building2, Info } from 'lucide-react';
@@ -69,10 +68,18 @@ const Login = () => {
   };
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-gradient-to-b from-slate-100 to-slate-200 p-4">
+    <div
+      className="flex min-h-screen flex-col items-center justify-center p-4"
+      style={{
+        backgroundImage: "url('/Images/Bgimage.jpg')",
+        backgroundSize: "cover",
+        backgroundPosition: "center",
+        backgroundRepeat: "no-repeat"
+      }}
+    >
       <div className="mb-8 flex items-center gap-2">
-        <Building2 className="h-8 w-8 text-primary" />
-        <h1 className="text-3xl font-bold text-primary">SocietySphere</h1>
+        <Building2 className="h-8 w-8 text-white text-primary" />
+        <h1 className="text-3xl font-bold text-white text-primary">Proficient Manager</h1>
       </div>
       
       <Card className="w-full max-w-md shadow-lg">
