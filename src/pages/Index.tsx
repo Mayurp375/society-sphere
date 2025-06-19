@@ -464,21 +464,26 @@ const Index = () => {
                 ].map((item, idx) => (
                   <motion.div
                     key={idx}
-                    className="bg-white rounded-xl shadow-lg border border-gray-200 overflow-hidden hover:shadow-xl transition-all duration-300 transform hover:-translate-y-1"
+                    className="group relative h-64 sm:h-72 perspective-1000"
                     initial={{ opacity: 0, y: 20 }}
                     whileInView={{ opacity: 1, y: 0 }}
                     viewport={{ once: true }}
                     transition={{ delay: idx * 0.1 }}
                   >
-                    <div className="bg-gradient-to-r from-blue-600 to-blue-700 p-4 sm:p-6">
-                      <h3 className="text-lg sm:text-xl font-bold text-white text-center leading-tight">
-                        {item.title}
-                      </h3>
-                    </div>
-                    <div className="p-4 sm:p-6">
-                      <p className="text-sm sm:text-base text-gray-700 leading-relaxed">
-                        {item.detail}
-                      </p>
+                    <div className="relative w-full h-full transform-style-preserve-3d transition-transform duration-700 group-hover:rotate-y-180">
+                      {/* Front Side */}
+                      <div className="absolute inset-0 w-full h-full backface-hidden bg-gradient-to-r from-blue-600 to-blue-700 rounded-xl shadow-lg flex items-center justify-center p-6">
+                        <h3 className="text-lg sm:text-xl font-bold text-white text-center leading-tight">
+                          {item.title}
+                        </h3>
+                      </div>
+                      
+                      {/* Back Side */}
+                      <div className="absolute inset-0 w-full h-full backface-hidden rotate-y-180 bg-white rounded-xl shadow-lg border border-gray-200 p-6 flex items-center">
+                        <p className="text-sm sm:text-base text-gray-700 leading-relaxed">
+                          {item.detail}
+                        </p>
+                      </div>
                     </div>
                   </motion.div>
                 ))}
@@ -603,3 +608,21 @@ const Index = () => {
 };
 
 export default Index;
+
+<style jsx>{`
+  .perspective-1000 {
+    perspective: 1000px;
+  }
+  .transform-style-preserve-3d {
+    transform-style: preserve-3d;
+  }
+  .backface-hidden {
+    backface-visibility: hidden;
+  }
+  .rotate-y-180 {
+    transform: rotateY(180deg);
+  }
+  .group:hover .group-hover\\:rotate-y-180 {
+    transform: rotateY(180deg);
+  }
+`}</style>
