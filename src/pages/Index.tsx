@@ -1,4 +1,3 @@
-
 import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { useNavigate } from 'react-router-dom';
@@ -92,6 +91,14 @@ const Index = () => {
       transition: { duration: 0.7 }
     }
   };
+
+  // Auto-advance slides
+  React.useEffect(() => {
+    const interval = setInterval(() => {
+      setServiceSlide(prev => (prev + 1) % serviceSlides.length);
+    }, 4000);
+    return () => clearInterval(interval);
+  }, []);
 
   return (
     <div className="min-h-screen bg-background font-sans text-gray-800 flex flex-col relative">
@@ -288,10 +295,10 @@ const Index = () => {
             </div>
           </motion.section>
 
-          {/* Services Section */}
+          {/* Services Section with Floating Circular Motion */}
           <motion.section 
             id="services" 
-            className="py-20 bg-gray-50"
+            className="py-20 bg-gray-50 overflow-hidden relative"
             initial="hidden" 
             whileInView="visible" 
             viewport={{ once: true, amount: 0.2 }} 
@@ -300,27 +307,171 @@ const Index = () => {
             <div className="container mx-auto px-6">
               <h2 className="text-4xl font-bold text-center mb-16 text-gray-900">Our Services</h2>
               
-              <div className="flex flex-col items-center max-w-4xl mx-auto">
-                <ServiceSliderCard 
-                  slide={serviceSlides[serviceSlide]} 
-                  slideIndex={serviceSlide} 
-                  totalSlides={serviceSlides.length} 
-                  onPrev={() => setServiceSlide(prev => prev === 0 ? serviceSlides.length - 1 : prev - 1)} 
-                  onNext={() => setServiceSlide(prev => prev === serviceSlides.length - 1 ? 0 : prev + 1)} 
-                />
+              <div className="relative h-[600px] flex items-center justify-center">
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={serviceSlide}
+                    initial={{ 
+                      opacity: 0, 
+                      x: 100,
+                      rotate: 5
+                    }}
+                    animate={{ 
+                      opacity: 1, 
+                      x: 0,
+                      rotate: 0
+                    }}
+                    exit={{ 
+                      opacity: 0, 
+                      x: -100,
+                      rotate: -5
+                    }}
+                    transition={{ 
+                      duration: 0.8,
+                      ease: "easeInOut"
+                    }}
+                    className="absolute w-full max-w-5xl"
+                  >
+                    <motion.div
+                      animate={{
+                        y: [0, -20, 0],
+                        rotate: [0, 2, -2, 0]
+                      }}
+                      transition={{
+                        duration: 6,
+                        repeat: Infinity,
+                        ease: "easeInOut"
+                      }}
+                      className="bg-white rounded-3xl shadow-2xl p-8 border border-gray-100"
+                    >
+                      <div className="grid md:grid-cols-2 gap-8 items-center">
+                        {/* Left: Image */}
+                        <motion.div
+                          className="flex justify-center"
+                          animate={{
+                            scale: [1, 1.05, 1],
+                            rotate: [0, -1, 1, 0]
+                          }}
+                          transition={{
+                            duration: 4,
+                            repeat: Infinity,
+                            ease: "easeInOut"
+                          }}
+                        >
+                          <div className="relative">
+                            <motion.div
+                              className="absolute inset-0 bg-blue-200 rounded-full blur-xl opacity-30"
+                              animate={{
+                                scale: [1, 1.2, 1],
+                              }}
+                              transition={{
+                                duration: 3,
+                                repeat: Infinity,
+                                ease: "easeInOut"
+                              }}
+                            />
+                            <img 
+                              src={serviceSlides[serviceSlide].image} 
+                              alt={serviceSlides[serviceSlide].title} 
+                              className="relative w-64 h-64 object-contain rounded-2xl bg-gradient-to-br from-blue-50 to-white p-6 shadow-lg" 
+                            />
+                          </div>
+                        </motion.div>
+                        
+                        {/* Right: Content */}
+                        <div className="space-y-6">
+                          <motion.h3 
+                            className="text-3xl font-bold text-gray-900 text-center md:text-left"
+                            initial={{ opacity: 0, y: 20 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ delay: 0.2 }}
+                          >
+                            {serviceSlides[serviceSlide].title}
+                          </motion.h3>
+                          
+                          <motion.ul 
+                            className="space-y-4"
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            transition={{ delay: 0.4 }}
+                          >
+                            {serviceSlides[serviceSlide].items.map((item, i) => (
+                              <motion.li 
+                                key={i} 
+                                className="flex items-start gap-3"
+                                initial={{ opacity: 0, x: -20 }}
+                                animate={{ opacity: 1, x: 0 }}
+                                transition={{ delay: 0.5 + i * 0.1 }}
+                              >
+                                <div className="flex-shrink-0 w-3 h-3 bg-gradient-to-r from-blue-500 to-blue-600 rounded-full mt-2 shadow-sm"></div>
+                                <span className="text-gray-700 leading-relaxed">{item}</span>
+                              </motion.li>
+                            ))}
+                          </motion.ul>
+                        </div>
+                      </div>
+                    </motion.div>
+                  </motion.div>
+                </AnimatePresence>
                 
-                <div className="flex gap-3 mt-8">
+                {/* Navigation Dots */}
+                <div className="absolute bottom-8 left-1/2 transform -translate-x-1/2 flex gap-3">
                   {serviceSlides.map((_, idx) => (
-                    <button
+                    <motion.button
                       key={idx}
                       className={`w-4 h-4 rounded-full transition-all duration-300 ${
-                        serviceSlide === idx ? 'bg-blue-600 scale-125' : 'bg-blue-200 hover:bg-blue-300'
+                        serviceSlide === idx ? 'bg-blue-600 scale-125 shadow-lg' : 'bg-blue-200 hover:bg-blue-300'
                       }`}
                       onClick={() => setServiceSlide(idx)}
+                      whileHover={{ scale: 1.2 }}
+                      whileTap={{ scale: 0.9 }}
                       aria-label={`Go to slide ${idx + 1}`}
                     />
                   ))}
                 </div>
+                
+                {/* Floating decorative elements */}
+                <motion.div
+                  className="absolute top-10 left-10 w-20 h-20 bg-blue-100 rounded-full opacity-20"
+                  animate={{
+                    x: [0, 30, 0],
+                    y: [0, -30, 0],
+                    rotate: 360
+                  }}
+                  transition={{
+                    duration: 15,
+                    repeat: Infinity,
+                    ease: "linear"
+                  }}
+                />
+                
+                <motion.div
+                  className="absolute top-20 right-20 w-16 h-16 bg-blue-200 rounded-full opacity-20"
+                  animate={{
+                    x: [0, -40, 0],
+                    y: [0, 40, 0],
+                    rotate: -360
+                  }}
+                  transition={{
+                    duration: 12,
+                    repeat: Infinity,
+                    ease: "linear"
+                  }}
+                />
+                
+                <motion.div
+                  className="absolute bottom-20 left-20 w-12 h-12 bg-blue-300 rounded-full opacity-20"
+                  animate={{
+                    x: [0, 20, 0],
+                    y: [0, -20, 0],
+                    rotate: 360
+                  }}
+                  transition={{
+                    duration: 18,
+                    repeat: Infinity,
+                    ease: "linear"
+                  }}
+                />
               </div>
             </div>
           </motion.section>
@@ -459,84 +610,6 @@ const Index = () => {
         </AnimatePresence>
       </main>
     </div>
-  );
-};
-
-// Service Slider Component
-type ServiceSliderCardProps = {
-  slide: {
-    title: string;
-    items: string[];
-    image: string;
-  };
-  slideIndex: number;
-  totalSlides: number;
-  onPrev: () => void;
-  onNext: () => void;
-};
-
-const ServiceSliderCard: React.FC<ServiceSliderCardProps> = ({
-  slide,
-  slideIndex,
-  totalSlides,
-  onPrev,
-  onNext
-}) => {
-  return (
-    <motion.div 
-      className="bg-white rounded-2xl shadow-xl p-8 w-full max-w-2xl mx-auto"
-      key={slide.title}
-      initial={{ opacity: 0, x: 40 }}
-      animate={{ opacity: 1, x: 0 }}
-      exit={{ opacity: 0, x: -40 }}
-      transition={{ duration: 0.5 }}
-    >
-      <div className="flex items-center justify-between mb-6">
-        <button 
-          onClick={onPrev} 
-          aria-label="Previous" 
-          className="text-blue-600 p-3 rounded-full hover:bg-blue-50 transition-colors"
-        >
-          <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-          </svg>
-        </button>
-        
-        <h3 className="text-2xl font-bold text-center text-gray-900 flex-1">{slide.title}</h3>
-        
-        <button 
-          onClick={onNext} 
-          aria-label="Next" 
-          className="text-blue-600 p-3 rounded-full hover:bg-blue-50 transition-colors"
-        >
-          <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-          </svg>
-        </button>
-      </div>
-      
-      {/* Service Image */}
-      <div className="mb-8 flex justify-center">
-        <img 
-          src={slide.image} 
-          alt={slide.title} 
-          className="w-40 h-40 object-contain rounded-lg bg-gray-50 p-4" 
-        />
-      </div>
-      
-      <ul className="space-y-4 text-gray-700">
-        {slide.items.map((item, i) => (
-          <li key={i} className="flex items-start gap-3">
-            <div className="flex-shrink-0 w-2 h-2 bg-blue-600 rounded-full mt-2"></div>
-            <span className="leading-relaxed">{item}</span>
-          </li>
-        ))}
-      </ul>
-      
-      <div className="text-center mt-8 text-sm text-gray-500">
-        {slideIndex + 1} / {totalSlides}
-      </div>
-    </motion.div>
   );
 };
 
