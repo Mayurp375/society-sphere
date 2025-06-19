@@ -1,3 +1,4 @@
+
 import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { useNavigate } from 'react-router-dom';
@@ -126,7 +127,7 @@ const Index = () => {
             width: isMobile ? '60vw' : '40vw',
             minWidth: isMobile ? 200 : 320,
             maxWidth: isMobile ? 400 : 600,
-            opacity: 0.05,
+            opacity: 0.6,
             transform: 'translate(-50%, -50%)',
             filter: 'blur(1px)'
           }} 
