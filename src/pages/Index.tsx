@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { ContactForm } from '@/components/contact/ContactForm';
 import { motion, AnimatePresence } from 'framer-motion';
+import { useIsMobile } from '@/hooks/use-mobile';
 
 // Sidebar navigation items (now header nav)
 const sections = [{
@@ -45,6 +46,8 @@ const Index = () => {
   const { isAuthenticated } = useAuth();
   const [activeSection, setActiveSection] = useState('hero');
   const [serviceSlide, setServiceSlide] = useState(0);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const isMobile = useIsMobile();
 
   // Scroll to section and set active
   const scrollToSection = (sectionId: string) => {
@@ -120,9 +123,9 @@ const Index = () => {
             position: 'absolute',
             top: '50%',
             left: '50%',
-            width: '40vw',
-            minWidth: 320,
-            maxWidth: 600,
+            width: isMobile ? '60vw' : '40vw',
+            minWidth: isMobile ? 200 : 320,
+            maxWidth: isMobile ? 400 : 600,
             opacity: 0.05,
             transform: 'translate(-50%, -50%)',
             filter: 'blur(1px)'
@@ -132,20 +135,20 @@ const Index = () => {
 
       {/* Header Navigation */}
       <header className="w-full fixed top-0 left-0 z-30 bg-blue-950 shadow-lg">
-        <div className="container mx-auto flex items-center justify-between py-4 px-6">
+        <div className="container mx-auto flex items-center justify-between py-3 px-4 sm:py-4 sm:px-6">
           {/* Logo */}
-          <div className="flex items-center gap-3">
-            <img src="/Images/logo.png" alt="Logo" className="w-10 h-10 rounded-full object-cover" />
-            <span className="text-white font-bold text-xl hidden sm:inline">Proficient</span>
+          <div className="flex items-center gap-2 sm:gap-3">
+            <img src="/Images/logo.png" alt="Logo" className="w-8 h-8 sm:w-10 sm:h-10 rounded-full object-cover" />
+            <span className="text-white font-bold text-lg sm:text-xl">Proficient</span>
           </div>
           
-          {/* Navigation */}
-          <nav className="hidden md:flex gap-2">
+          {/* Desktop Navigation */}
+          <nav className="hidden lg:flex gap-2">
             {sections.map(sec => (
               <button
                 key={sec.id}
                 onClick={() => scrollToSection(sec.id)}
-                className={`px-4 py-2 rounded-full transition-all duration-300 text-sm font-semibold border-2 focus:outline-none focus:ring-2 focus:ring-blue-400 ${
+                className={`px-3 py-2 rounded-full transition-all duration-300 text-sm font-semibold border-2 focus:outline-none focus:ring-2 focus:ring-blue-400 ${
                   activeSection === sec.id 
                     ? 'bg-white text-blue-900 border-blue-800 shadow-lg' 
                     : 'bg-transparent text-white border-blue-700 hover:bg-blue-800 hover:border-blue-600'
@@ -158,18 +161,45 @@ const Index = () => {
           </nav>
 
           {/* Mobile menu button */}
-          <div className="md:hidden">
-            <button className="text-white p-2">
+          <div className="lg:hidden">
+            <button 
+              className="text-white p-2"
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            >
               <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
               </svg>
             </button>
           </div>
         </div>
+        
+        {/* Mobile Navigation Menu */}
+        {mobileMenuOpen && (
+          <div className="lg:hidden bg-blue-900 border-t border-blue-800">
+            <nav className="flex flex-col p-4 space-y-2">
+              {sections.map(sec => (
+                <button
+                  key={sec.id}
+                  onClick={() => {
+                    scrollToSection(sec.id);
+                    setMobileMenuOpen(false);
+                  }}
+                  className={`px-4 py-3 rounded-lg transition-all duration-300 text-left font-medium ${
+                    activeSection === sec.id 
+                      ? 'bg-white text-blue-900' 
+                      : 'text-white hover:bg-blue-800'
+                  }`}
+                >
+                  {sec.label}
+                </button>
+              ))}
+            </nav>
+          </div>
+        )}
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 pt-20 relative z-10">
+      <main className="flex-1 pt-16 sm:pt-20 relative z-10">
         <AnimatePresence>
           {/* Hero Section */}
           <motion.section
@@ -189,11 +219,11 @@ const Index = () => {
             <div className="absolute inset-0 bg-black/30 z-10" />
             
             {/* Content */}
-            <div className="relative z-20 w-full max-w-7xl mx-auto px-6 grid md:grid-cols-2 gap-12 items-center">
+            <div className="relative z-20 w-full max-w-7xl mx-auto px-4 sm:px-6 grid lg:grid-cols-2 gap-8 lg:gap-12 items-center">
               {/* Left: Headline */}
-              <div className="text-white space-y-6">
+              <div className="text-white space-y-4 sm:space-y-6 text-center lg:text-left">
                 <motion.h1
-                  className="text-4xl md:text-6xl font-bold leading-tight"
+                  className="text-2xl sm:text-4xl lg:text-6xl font-bold leading-tight"
                   initial={{ opacity: 0, y: -30 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: 0.1, duration: 0.7 }}
@@ -204,7 +234,7 @@ const Index = () => {
                 </motion.h1>
                 
                 <motion.p
-                  className="text-xl md:text-2xl font-light"
+                  className="text-lg sm:text-xl lg:text-2xl font-light"
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: 0.2, duration: 0.7 }}
@@ -218,9 +248,9 @@ const Index = () => {
                 initial={{ opacity: 0, y: 30 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.3, duration: 0.7 }}
-                className="bg-white/95 backdrop-blur-md rounded-2xl shadow-2xl p-8"
+                className="bg-white/95 backdrop-blur-md rounded-2xl shadow-2xl p-6 sm:p-8"
               >
-                <h3 className="text-2xl font-bold text-blue-900 mb-6 text-center">Contact Us</h3>
+                <h3 className="text-xl sm:text-2xl font-bold text-blue-900 mb-4 sm:mb-6 text-center">Contact Us</h3>
                 <ContactForm />
               </motion.div>
             </div>
@@ -229,29 +259,29 @@ const Index = () => {
           {/* About Us Section */}
           <motion.section 
             id="about" 
-            className="py-20 bg-white"
+            className="py-12 sm:py-16 lg:py-20 bg-white"
             initial="hidden" 
             whileInView="visible" 
             viewport={{ once: true, amount: 0.2 }} 
             variants={fadeInUp}
           >
-            <div className="container mx-auto px-6 max-w-6xl">
-              <div className="grid md:grid-cols-2 gap-16 items-center">
+            <div className="container mx-auto px-4 sm:px-6 max-w-6xl">
+              <div className="grid lg:grid-cols-2 gap-8 sm:gap-12 lg:gap-16 items-center">
                 {/* Left: Image */}
-                <div className="order-2 md:order-1">
+                <div className="order-2 lg:order-1">
                   <img
                     src="/Images/main.png"
                     alt="About Us Main"
-                    className="w-full max-w-lg mx-auto rounded-2xl shadow-xl"
+                    className="w-full max-w-md sm:max-w-lg mx-auto rounded-2xl shadow-xl"
                   />
                 </div>
                 
                 {/* Right: Content */}
-                <div className="order-1 md:order-2 space-y-6">
-                  <h2 className="text-4xl font-bold text-gray-900 mb-8">About Us</h2>
+                <div className="order-1 lg:order-2 space-y-4 sm:space-y-6">
+                  <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-gray-900 mb-4 sm:mb-8 text-center lg:text-left">About Us</h2>
                   
-                  <div className="space-y-4 text-gray-700 leading-relaxed">
-                    <p className="text-lg">
+                  <div className="space-y-3 sm:space-y-4 text-gray-700 leading-relaxed text-sm sm:text-base lg:text-lg">
+                    <p>
                       Proficient is an Initiative by young professionals and
                       entrepreneurs who have successfully handled cooperative
                       society's affairs in the position of the office
@@ -259,7 +289,7 @@ const Index = () => {
                       in their respective co-operative societies.
                     </p>
                     
-                    <p className="text-lg">
+                    <p>
                       We realized the need for dedicated services that can
                       share the responsibility of management of society's
                       records and day by day affairs. Therefore, we developed
@@ -268,7 +298,7 @@ const Index = () => {
                       approach adapted by various housing societies.
                     </p>
                     
-                    <p className="text-lg">
+                    <p>
                       The success of the pilot project led to the thought of
                       implementing the same on a larger scale to share the
                       benefit with other housing societies and create
@@ -276,7 +306,7 @@ const Index = () => {
                       deserving candidates.
                     </p>
                     
-                    <p className="text-lg">
+                    <p>
                       At Proficient, we ensure professional, ethical and
                       efficient managerial solutions to the co-operative
                       housing societies by designating our professional
@@ -292,18 +322,18 @@ const Index = () => {
             </div>
           </motion.section>
 
-          {/* Services Section - No Box Layout */}
+          {/* Services Section */}
           <motion.section 
             id="services" 
-            className="py-20 bg-gray-50"
+            className="py-12 sm:py-16 lg:py-20 bg-gray-50"
             initial="hidden" 
             whileInView="visible" 
             viewport={{ once: true, amount: 0.2 }} 
             variants={fadeInUp}
           >
-            <div className="container mx-auto px-6">
-              <h2 className="text-4xl font-bold text-center mb-16 text-gray-900">Our Services</h2>
-              <div className="relative h-[600px] flex items-center justify-center">
+            <div className="container mx-auto px-4 sm:px-6">
+              <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-center mb-8 sm:mb-12 lg:mb-16 text-gray-900">Our Services</h2>
+              <div className="relative min-h-[500px] sm:min-h-[600px] flex items-center justify-center">
                 <AnimatePresence mode="wait">
                   <motion.div
                     key={serviceSlide}
@@ -313,20 +343,20 @@ const Index = () => {
                     transition={{ duration: 0.8, ease: "easeInOut" }}
                     className="absolute w-full max-w-7xl"
                   >
-                    <div className="p-0 h-[500px]">
-                      <div className="grid md:grid-cols-2 gap-16 items-center h-full">
+                    <div className="p-0 min-h-[400px] sm:min-h-[500px]">
+                      <div className="grid lg:grid-cols-2 gap-6 sm:gap-8 lg:gap-16 items-center h-full">
                         {/* Left: Image */}
-                        <div className="flex justify-center">
+                        <div className="flex justify-center order-1 lg:order-1">
                           <img 
                             src={serviceSlides[serviceSlide].image} 
                             alt={serviceSlides[serviceSlide].title} 
-                            className="w-[360px] h-[360px] object-contain rounded-2xl bg-gradient-to-br from-blue-50 to-white p-8 shadow-lg" 
+                            className="w-[280px] h-[280px] sm:w-[320px] sm:h-[320px] lg:w-[360px] lg:h-[360px] object-contain rounded-2xl bg-gradient-to-br from-blue-50 to-white p-6 sm:p-8 shadow-lg" 
                           />
                         </div>
                         {/* Right: Content */}
-                        <div className="space-y-8 flex flex-col h-full">
+                        <div className="space-y-4 sm:space-y-6 lg:space-y-8 flex flex-col h-full order-2 lg:order-2">
                           <motion.h3 
-                            className="text-4xl font-bold text-gray-900 text-center md:text-left"
+                            className="text-xl sm:text-2xl lg:text-4xl font-bold text-gray-900 text-center lg:text-left"
                             initial={{ opacity: 0, y: 20 }}
                             animate={{ opacity: 1, y: 0 }}
                             transition={{ delay: 0.2 }}
@@ -334,7 +364,7 @@ const Index = () => {
                             {serviceSlides[serviceSlide].title}
                           </motion.h3>
                           <motion.ul 
-                            className="space-y-6 flex-1"
+                            className="space-y-3 sm:space-y-4 lg:space-y-6 flex-1"
                             initial={{ opacity: 0 }}
                             animate={{ opacity: 1 }}
                             transition={{ delay: 0.4 }}
@@ -342,13 +372,13 @@ const Index = () => {
                             {serviceSlides[serviceSlide].items.map((item, i) => (
                               <motion.li 
                                 key={i} 
-                                className="flex items-start gap-4"
+                                className="flex items-start gap-3 sm:gap-4"
                                 initial={{ opacity: 0, x: -20 }}
                                 animate={{ opacity: 1, x: 0 }}
                                 transition={{ delay: 0.5 + i * 0.1 }}
                               >
-                                <div className="flex-shrink-0 w-4 h-4 bg-gradient-to-r from-blue-500 to-blue-600 rounded-full mt-2 shadow-sm"></div>
-                                <span className="text-xl text-gray-700 leading-relaxed">{item}</span>
+                                <div className="flex-shrink-0 w-3 h-3 sm:w-4 sm:h-4 bg-gradient-to-r from-blue-500 to-blue-600 rounded-full mt-1.5 sm:mt-2 shadow-sm"></div>
+                                <span className="text-sm sm:text-base lg:text-xl text-gray-700 leading-relaxed">{item}</span>
                               </motion.li>
                             ))}
                           </motion.ul>
@@ -358,11 +388,11 @@ const Index = () => {
                   </motion.div>
                 </AnimatePresence>
                 {/* Navigation Dots */}
-                <div className="absolute bottom-8 left-1/2 transform -translate-x-1/2 flex gap-3">
+                <div className="absolute bottom-4 sm:bottom-8 left-1/2 transform -translate-x-1/2 flex gap-2 sm:gap-3">
                   {serviceSlides.map((_, idx) => (
                     <motion.button
                       key={idx}
-                      className={`w-5 h-5 rounded-full transition-all duration-300 ${
+                      className={`w-4 h-4 sm:w-5 sm:h-5 rounded-full transition-all duration-300 ${
                         serviceSlide === idx ? 'bg-blue-600 scale-125 shadow-lg' : 'bg-blue-200 hover:bg-blue-300'
                       }`}
                       onClick={() => setServiceSlide(idx)}
@@ -379,27 +409,27 @@ const Index = () => {
           {/* Value Proposition Section */}
           <motion.section 
             id="value" 
-            className="py-20 bg-blue-50"
+            className="py-12 sm:py-16 lg:py-20 bg-blue-50"
             initial="hidden" 
             whileInView="visible" 
             viewport={{ once: true, amount: 0.2 }} 
             variants={fadeInUp}
           >
-            <div className="container mx-auto px-6 max-w-6xl">
-              <h2 className="text-4xl font-bold mb-12 text-center text-gray-900">What Do We Have To Offer?</h2>
+            <div className="container mx-auto px-4 sm:px-6 max-w-6xl">
+              <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold mb-6 sm:mb-8 lg:mb-12 text-center text-gray-900">What Do We Have To Offer?</h2>
               
-              <div className="grid md:grid-cols-2 gap-8">
+              <div className="grid sm:grid-cols-2 gap-4 sm:gap-6 lg:gap-8">
                 {[
                   "A trained manager with ethical and professional approach on full time, part time and assignment basis to manage day to day operation of housing society along with maintaining records and register as per bye-laws.",
                   "Panel of Accountants, Auditors and Lawyers for providing required service to housing society.",
                   "Internal Audit Service for Housing Society.",
                   "Network of vendors (Plumbers, Electrician, Security agency etc.) for maintenance of housing society."
                 ].map((item, index) => (
-                  <div key={index} className="flex items-start gap-4 p-6 bg-white rounded-xl shadow-sm">
-                    <div className="flex-shrink-0 w-8 h-8 bg-blue-600 text-white rounded-full flex items-center justify-center font-bold">
+                  <div key={index} className="flex items-start gap-3 sm:gap-4 p-4 sm:p-6 bg-white rounded-xl shadow-sm">
+                    <div className="flex-shrink-0 w-6 h-6 sm:w-8 sm:h-8 bg-blue-600 text-white rounded-full flex items-center justify-center font-bold text-sm sm:text-base">
                       {index + 1}
                     </div>
-                    <p className="text-lg text-gray-700 leading-relaxed">{item}</p>
+                    <p className="text-sm sm:text-base lg:text-lg text-gray-700 leading-relaxed">{item}</p>
                   </div>
                 ))}
               </div>
@@ -409,16 +439,16 @@ const Index = () => {
           {/* How It Helps Section */}
           <motion.section 
             id="help" 
-            className="py-20 bg-white"
+            className="py-12 sm:py-16 lg:py-20 bg-white"
             initial="hidden" 
             whileInView="visible" 
             viewport={{ once: true, amount: 0.2 }} 
             variants={fadeInUp}
           >
-            <div className="container mx-auto px-6 max-w-6xl">
-              <h2 className="text-4xl font-bold mb-12 text-center text-gray-900">How It Will Help Society?</h2>
+            <div className="container mx-auto px-4 sm:px-6 max-w-6xl">
+              <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold mb-6 sm:mb-8 lg:mb-12 text-center text-gray-900">How It Will Help Society?</h2>
               
-              <div className="grid md:grid-cols-2 gap-6">
+              <div className="grid sm:grid-cols-2 gap-4 sm:gap-6">
                 {[
                   "Simplified Management of day to day operation of society with transparency and accuracy.",
                   "Timely and efficient maintenance of society premises.",
@@ -428,9 +458,9 @@ const Index = () => {
                   "Happy, satisfied and appreciated managing committee.",
                   "Healthy social Environment in society."
                 ].map((item, index) => (
-                  <div key={index} className="flex items-start gap-4 p-6 bg-gray-50 rounded-xl">
-                    <div className="flex-shrink-0 w-2 h-2 bg-blue-600 rounded-full mt-3"></div>
-                    <p className="text-lg text-gray-700 leading-relaxed">{item}</p>
+                  <div key={index} className="flex items-start gap-3 sm:gap-4 p-4 sm:p-6 bg-gray-50 rounded-xl">
+                    <div className="flex-shrink-0 w-2 h-2 bg-blue-600 rounded-full mt-2 sm:mt-3"></div>
+                    <p className="text-sm sm:text-base lg:text-lg text-gray-700 leading-relaxed">{item}</p>
                   </div>
                 ))}
               </div>
@@ -440,15 +470,15 @@ const Index = () => {
           {/* Get Started Section */}
           <motion.section 
             id="getstarted" 
-            className="py-20 bg-gradient-to-r from-blue-600 to-blue-800"
+            className="py-12 sm:py-16 lg:py-20 bg-gradient-to-r from-blue-600 to-blue-800"
             initial="hidden" 
             whileInView="visible" 
             viewport={{ once: true, amount: 0.2 }} 
             variants={fadeInUp}
           >
-            <div className="container mx-auto text-center px-6">
-              <h2 className="text-4xl font-bold mb-6 text-white">Ready to Get Started?</h2>
-              <p className="text-xl mb-12 max-w-3xl mx-auto text-blue-100">
+            <div className="container mx-auto text-center px-4 sm:px-6">
+              <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold mb-4 sm:mb-6 text-white">Ready to Get Started?</h2>
+              <p className="text-base sm:text-lg lg:text-xl mb-8 sm:mb-12 max-w-3xl mx-auto text-blue-100">
                 Access our comprehensive society management system and transform how your society operates
               </p>
               
@@ -456,7 +486,7 @@ const Index = () => {
                 <Button 
                   size="lg" 
                   onClick={handleGetStarted} 
-                  className="px-12 py-4 text-lg bg-white text-blue-800 hover:bg-gray-100 font-semibold rounded-full shadow-xl"
+                  className="px-8 sm:px-12 py-3 sm:py-4 text-base sm:text-lg bg-white text-blue-800 hover:bg-gray-100 font-semibold rounded-full shadow-xl"
                 >
                   {isAuthenticated ? 'Go to Dashboard' : 'Login to Your Account'}
                 </Button>
@@ -467,44 +497,44 @@ const Index = () => {
           {/* Contact Section */}
           <motion.section 
             id="contact" 
-            className="py-20 bg-gray-900 text-white"
+            className="py-12 sm:py-16 lg:py-20 bg-gray-900 text-white"
             initial="hidden" 
             whileInView="visible" 
             viewport={{ once: true, amount: 0.2 }} 
             variants={fadeInUp}
           >
-            <div className="container mx-auto px-6 max-w-4xl text-center">
-              <h2 className="text-4xl font-bold mb-12">Get In Touch</h2>
+            <div className="container mx-auto px-4 sm:px-6 max-w-4xl text-center">
+              <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold mb-8 sm:mb-12">Get In Touch</h2>
               
-              <div className="grid md:grid-cols-3 gap-8 mb-8">
+              <div className="grid md:grid-cols-3 gap-6 sm:gap-8 mb-6 sm:mb-8">
                 <div className="space-y-2">
-                  <h3 className="text-xl font-semibold text-blue-300">Address</h3>
-                  <p className="text-gray-300">201, Dhuri Arcade, Navghar, Vasai (W), Maharashtra - 401202</p>
+                  <h3 className="text-lg sm:text-xl font-semibold text-blue-300">Address</h3>
+                  <p className="text-sm sm:text-base text-gray-300">201, Dhuri Arcade, Navghar, Vasai (W), Maharashtra - 401202</p>
                 </div>
                 
                 <div className="space-y-2">
-                  <h3 className="text-xl font-semibold text-blue-300">Email</h3>
+                  <h3 className="text-lg sm:text-xl font-semibold text-blue-300">Email</h3>
                   <a 
                     href="mailto:proficient.societymanager@gmail.com" 
-                    className="text-blue-400 hover:text-blue-300 transition-colors"
+                    className="text-sm sm:text-base text-blue-400 hover:text-blue-300 transition-colors break-all"
                   >
                     proficient.societymanager@gmail.com
                   </a>
                 </div>
                 
                 <div className="space-y-2">
-                  <h3 className="text-xl font-semibold text-blue-300">Phone</h3>
-                  <p className="text-gray-300">+91 7843 000 126</p>
-                  <p className="text-gray-300">+91 9503 449 862</p>
+                  <h3 className="text-lg sm:text-xl font-semibold text-blue-300">Phone</h3>
+                  <p className="text-sm sm:text-base text-gray-300">+91 7843 000 126</p>
+                  <p className="text-sm sm:text-base text-gray-300">+91 9503 449 862</p>
                 </div>
               </div>
             </div>
           </motion.section>
 
           {/* Footer */}
-          <footer className="bg-gray-950 text-gray-400 text-center py-8 w-full fixed bottom-0 left-0 z-50">
-            <div className="container mx-auto px-6">
-              <p>&copy; 2025 Proficient Manager. All rights reserved.</p>
+          <footer className="bg-gray-950 text-gray-400 text-center py-6 sm:py-8 w-full">
+            <div className="container mx-auto px-4 sm:px-6">
+              <p className="text-sm sm:text-base">&copy; 2025 Proficient Manager. All rights reserved.</p>
             </div>
           </footer>
         </AnimatePresence>
