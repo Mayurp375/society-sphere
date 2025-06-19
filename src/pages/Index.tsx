@@ -105,7 +105,6 @@ const Index = () => {
       className="min-h-screen bg-background font-sans text-gray-800 flex flex-col relative"
       style={{
         overflowX: "hidden",
-        // Prevent horizontal scroll
       }}
     >
       {/* Watermark (behind content) */}
@@ -209,7 +208,6 @@ const Index = () => {
         className="flex-1 pt-16 sm:pt-10 relative z-10"
         style={{
           overflowX: "hidden",
-          // Prevent horizontal scroll on main content
         }}
       >
         <AnimatePresence>
@@ -427,11 +425,11 @@ const Index = () => {
             viewport={{ once: true, amount: 0.2 }} 
             variants={fadeInUp}
           >
-            <div className="container mx-auto px-4 sm:px-6 max-w-6xl">
-              <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold mb-6 sm:mb-8 lg:mb-12 text-center text-gray-900">
+            <div className="container mx-auto px-4 sm:px-6 max-w-7xl">
+              <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold mb-8 sm:mb-12 lg:mb-16 text-center text-gray-900">
                 What Do We Have To Offer?
               </h2>
-              <div className="flex flex-col lg:flex-row gap-6 sm:gap-8 lg:gap-10 justify-center items-stretch">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
                 {[
                   {
                     title: "Trained Society Manager",
@@ -446,7 +444,7 @@ const Index = () => {
                   {
                     title: "Internal Audit Services",
                     detail:
-                      "Regular internal audit services to ensure transparency, financial accuracy, and regulatory compliance within the society’s operations.",
+                      "Regular internal audit services to ensure transparency, financial accuracy, and regulatory compliance within the society's operations.",
                   },
                   {
                     title: "Verified Vendor Network",
@@ -466,55 +464,22 @@ const Index = () => {
                 ].map((item, idx) => (
                   <motion.div
                     key={idx}
-                    className="group perspective w-full max-w-xs flex-1"
-                    whileHover={{ scale: 1.6, zIndex: 20 }}
-                    style={{ zIndex: 1 }}
+                    className="bg-white rounded-xl shadow-lg border border-gray-200 overflow-hidden hover:shadow-xl transition-all duration-300 transform hover:-translate-y-1"
+                    initial={{ opacity: 0, y: 20 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true }}
+                    transition={{ delay: idx * 0.1 }}
                   >
-                    <div
-                      className="relative w-full h-48 sm:h-56 lg:h-64 transition-transform duration-500 preserve-3d"
-                      style={{ transformStyle: "preserve-3d" }}
-                    >
-                      {/* Front Side */}
-                      <div className="absolute inset-0 flex items-center justify-center bg-blue-600 text-white rounded-xl shadow-lg text-center px-4 py-6 text-lg font-bold transition-all duration-300 backface-hidden group-hover:rotate-y-180"
-                        style={{
-                          backfaceVisibility: "hidden",
-                          overflow: "hidden",
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "center"
-                        }}>
-                        <span className="block w-full truncate whitespace-normal break-words">{item.title}</span>
-                      </div>
-                      {/* Back Side */}
-                      <div className="absolute inset-0 flex items-center justify-center bg-blue-100 text-blue-900 rounded-xl shadow-lg text-center px-4 py-6 text-base font-medium rotate-y-180 backface-hidden"
-                        style={{
-                          backfaceVisibility: "hidden",
-                          transform: "rotateY(180deg)",
-                          overflow: "auto",
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "center"
-                        }}>
-                        <span className="block w-full text-sm sm:text-base break-words">{item.detail}</span>
-                      </div>
+                    <div className="bg-gradient-to-r from-blue-600 to-blue-700 p-4 sm:p-6">
+                      <h3 className="text-lg sm:text-xl font-bold text-white text-center leading-tight">
+                        {item.title}
+                      </h3>
                     </div>
-                    <style>{`
-                      .perspective {
-                        perspective: 1200px;
-                      }
-                      .preserve-3d {
-                        transform-style: preserve-3d;
-                      }
-                      .backface-hidden {
-                        backface-visibility: hidden;
-                      }
-                      .group:hover .preserve-3d {
-                        transform: rotateY(180deg);
-                      }
-                      .rotate-y-180 {
-                        transform: rotateY(180deg);
-                      }
-                    `}</style>
+                    <div className="p-4 sm:p-6">
+                      <p className="text-sm sm:text-base text-gray-700 leading-relaxed">
+                        {item.detail}
+                      </p>
+                    </div>
                   </motion.div>
                 ))}
               </div>
