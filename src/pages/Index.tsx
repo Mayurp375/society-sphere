@@ -120,7 +120,7 @@ const Index = () => {
         width: '40vw',
         minWidth: 320,
         maxWidth: 600,
-        opacity: 0.12,
+        opacity: 0.70,
         // Lower opacity for subtlety
         transform: 'translate(-50%, -50%)',
         filter: 'blur(1px)'
@@ -146,102 +146,111 @@ const Index = () => {
       <main className="flex-1 pt-16 relative z-10">
         <AnimatePresence>
           {/* Hero Section */}
-          <motion.section id="hero" initial="hidden" animate="visible" variants={fadeInUp} className="text-white py-12 md:py-20 bg-blue-900">
-            <div className="container mx-auto flex flex-col md:flex-row items-center justify-center gap-10 px-0">
-              {/* Right: Image */}
-              <div className="flex-1 flex justify-center md:justify-end">
-                <img src="/Images/main.png" alt="Professional Society Management" className="rounded-xl shadow-lg object-cover" style={{
-                width: '30cm',
-                height: '20cm',
-                maxWidth: '100%',
-                maxHeight: '100%'
-              }} />
-              </div>
-              {/* Left: Text */}
-              <div className="flex-1 flex flex-col items-start md:items-start text-left">
-                <motion.h1 className="text-4xl md:text-5xl font-bold mb-4" initial={{
-                opacity: 0,
-                y: -30
-              }} animate={{
-                opacity: 1,
-                y: 0
-              }} transition={{
-                delay: 0.1,
-                duration: 0.7
-              }}>
-                  Professional, <br />
-                  Ethical & Efficient <br />
-                  Society Management
-                </motion.h1>
-                <motion.p className="text-lg mb-6" initial={{
-                opacity: 0,
-                y: 20
-              }} animate={{
-                opacity: 1,
-                y: 0
-              }} transition={{
-                delay: 0.2,
-                duration: 0.7
-              }}>
-                  Dedicated solutions for Co-operative Housing Societies
-                </motion.p>
-                {/* Transparent Contact Form (replaces popup) */}
-                <motion.div initial={{
-                opacity: 0,
-                y: 30
-              }} animate={{
-                opacity: 1,
-                y: 0
-              }} transition={{
-                delay: 0.3,
-                duration: 0.7
-              }} className="w-full max-w-md bg-white/80 backdrop-blur-md rounded-xl shadow-lg p-6 mt-4 my-0 py-[24px]">
-                  <h3 className="text-2xl font-bold text-blue-900 mb-4">Contact Us</h3>
-                  <ContactForm />
-                </motion.div>
-              </div>
+          <motion.section
+          id="hero"
+          initial="hidden"
+          animate="visible"
+          variants={fadeInUp}
+          className="relative w-full min-h-[400px] flex items-center justify-center py-2 md:py-4"
+        >
+          {/* Full background image */}
+          <img
+            src="/Images/Bgimage.jpg"
+            alt="Professional Society Management"
+            className="absolute inset-0 w-full h-full object-cover z-0"
+            style={{ minHeight: 400 }}
+          />
+          {/* Overlay for readability */}
+          <div className="absolute inset-0 bg-black/20 z-10" />
+          {/* Content on top of image */}
+          <div className="relative z-20 w-full container mx-auto flex flex-col md:flex-row items-center justify-between gap-8 px-2">
+            {/* Left: Headline and Subheadline */}
+            <div className="flex-1 flex flex-col items-start text-left text-white mb-8 md:mb-0">
+              <motion.h1
+                className="text-4xl md:text-5xl font-bold mb-4"
+                initial={{ opacity: 0, y: -30 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.1, duration: 0.7 }}
+              >
+                Offering Professional<br />
+                Ethical and Efficient<br />
+                Management Solutions
+              </motion.h1>
+              <motion.p
+                className="text-lg mb-6"
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.2, duration: 0.7 }}
+              >
+                Dedicated solutions for Co-operative Housing Societies
+              </motion.p>
             </div>
-          </motion.section>
+            {/* Right: Contact Form */}
+            <div className="flex-1 flex flex-col items-center md:items-end justify-center">
+              <motion.div
+                initial={{ opacity: 0, y: 30 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.3, duration: 0.7 }}
+                className="w-full max-w-lg bg-white/90 backdrop-blur-md rounded-xl shadow-lg p-6"
+              >
+                <h3 className="text-2xl font-bold text-blue-900 mb-4">Contact Us</h3>
+                <ContactForm />
+              </motion.div>
+            </div>
+          </div>
+        </motion.section>
 
           {/* About Us */}
-          <motion.section id="about" className="py-16 bg-gray-100" initial="hidden" whileInView="visible" viewport={{
+          <motion.section id="about" className="py-16" initial="hidden" whileInView="visible" viewport={{
           once: true,
-          amount: 0.2
+          amount: 0
         }} variants={fadeInUp}>
-            <div className="container mx-auto px-6 max-w-4xl">
-              <h2 className="text-3xl font-bold mb-4">About Us</h2>
-              <p className="text-lg leading-relaxed bold mb-4">
-                Proficient is an Initiative by young professionals and
-                entrepreneurs who have successfully handled cooperative
-                society's affairs in the position of the office
-                bearers and the members of the managing committee
-                in their respective co-operative societies.
-              </p>
-              <p className="text-lg leading-relaxed bold mb-4">
-                We realized the need for dedicated services that can
-                share the responsibility of management of society's
-                records and day by day affairs. Therefore, we developed
-                a model and implemented our plan on a pilot project
-                basis in order to put an end to the conventional
-                approach adapted by various housing societies.
-              </p>
-              <p className="text-lg leading-relaxed bold mb-4">
-                The success of the pilot project led to the thought of
-                implementing the same on a larger scale to share the
-                benefit with other housing societies and create
-                employment opportunities for youngsters and
-                deserving candidates.
-              </p>
-              <p className="text-lg leading-relaxed bold mb-4">
-                At Proficient, we ensure professional, ethical and
-                efficient managerial solutions to the co-operative
-                housing societies by designating our professional
-                managers on a full-time, part-time or assignment basis.
-                Our managers will be taking care of day to day
-                operations of society, maintaining documents and the
-                registers as per bye-laws, which will make day to day
-                management of society hassle free.
-              </p>
+            <div className="container mx-auto px-6 max-w-4xl flex flex-col md:flex-row items-center justify-center min-h-[400px] gap-10">
+              {/* Left: Image */}
+              <div className="w-full md:w-1/2 flex justify-center">
+                <img
+                  src="/Images/main.png"
+                  alt="About Us Main"
+                  className="w-full max-w-md rounded-xl shadow-lg object-cover"
+                  style={{ maxHeight: 516, minWidth: 400 }}
+                />
+              </div>
+              {/* Right: Text */}
+              <div className="w-full md:w-1/2 flex flex-col justify-center">
+                <h2 className="text-3xl font-bold mb-4">About Us</h2>
+                <p className="text-lg leading-relaxed bold mb-4 text-black">
+                  Proficient is an Initiative by young professionals and
+                  entrepreneurs who have successfully handled cooperative
+                  society's affairs in the position of the office
+                  bearers and the members of the managing committee
+                  in their respective co-operative societies.
+                </p>
+                <p className="text-lg leading-relaxed bold mb-4">
+                  We realized the need for dedicated services that can
+                  share the responsibility of management of society's
+                  records and day by day affairs. Therefore, we developed
+                  a model and implemented our plan on a pilot project
+                  basis in order to put an end to the conventional
+                  approach adapted by various housing societies.
+                </p>
+                <p className="text-lg leading-relaxed bold mb-4">
+                  The success of the pilot project led to the thought of
+                  implementing the same on a larger scale to share the
+                  benefit with other housing societies and create
+                  employment opportunities for youngsters and
+                  deserving candidates.
+                </p>
+                <p className="text-lg leading-relaxed bold mb-4">
+                  At Proficient, we ensure professional, ethical and
+                  efficient managerial solutions to the co-operative
+                  housing societies by designating our professional
+                  managers on a full-time, part-time or assignment basis.
+                  Our managers will be taking care of day to day
+                  operations of society, maintaining documents and the
+                  registers as per bye-laws, which will make day to day
+                  management of society hassle free.
+                </p>
+              </div>
             </div>
           </motion.section>
 
