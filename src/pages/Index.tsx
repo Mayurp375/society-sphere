@@ -1,4 +1,3 @@
-
 import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { useNavigate } from 'react-router-dom';
@@ -102,7 +101,13 @@ const Index = () => {
   }, []);
 
   return (
-    <div className="min-h-screen bg-background font-sans text-gray-800 flex flex-col relative">
+    <div
+      className="min-h-screen bg-background font-sans text-gray-800 flex flex-col relative"
+      style={{
+        overflowX: "hidden",
+        // Prevent horizontal scroll
+      }}
+    >
       {/* Watermark (behind content) */}
       <div 
         style={{
@@ -200,7 +205,13 @@ const Index = () => {
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 pt-16 sm:pt-20 relative z-10">
+      <main
+        className="flex-1 pt-16 sm:pt-10 relative z-10"
+        style={{
+          overflowX: "hidden",
+          // Prevent horizontal scroll on main content
+        }}
+      >
         <AnimatePresence>
           {/* Hero Section */}
           <motion.section
@@ -260,7 +271,7 @@ const Index = () => {
           {/* About Us Section */}
           <motion.section 
             id="about" 
-            className="py-12 sm:py-16 lg:py-20 bg-white"
+            className="py-12 sm:py-16 lg:py-20"
             initial="hidden" 
             whileInView="visible" 
             viewport={{ once: true, amount: 0.2 }} 
@@ -326,7 +337,7 @@ const Index = () => {
           {/* Services Section */}
           <motion.section 
             id="services" 
-            className="py-12 sm:py-16 lg:py-20 bg-gray-50"
+            className="py-12 sm:py-16 lg:py-20"
             initial="hidden" 
             whileInView="visible" 
             viewport={{ once: true, amount: 0.2 }} 
@@ -410,28 +421,101 @@ const Index = () => {
           {/* Value Proposition Section */}
           <motion.section 
             id="value" 
-            className="py-12 sm:py-16 lg:py-20 bg-blue-50"
+            className="py-12 sm:py-16 lg:py-20"
             initial="hidden" 
             whileInView="visible" 
             viewport={{ once: true, amount: 0.2 }} 
             variants={fadeInUp}
           >
             <div className="container mx-auto px-4 sm:px-6 max-w-6xl">
-              <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold mb-6 sm:mb-8 lg:mb-12 text-center text-gray-900">What Do We Have To Offer?</h2>
-              
-              <div className="grid sm:grid-cols-2 gap-4 sm:gap-6 lg:gap-8">
+              <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold mb-6 sm:mb-8 lg:mb-12 text-center text-gray-900">
+                What Do We Have To Offer?
+              </h2>
+              <div className="flex flex-col lg:flex-row gap-6 sm:gap-8 lg:gap-10 justify-center items-stretch">
                 {[
-                  "A trained manager with ethical and professional approach on full time, part time and assignment basis to manage day to day operation of housing society along with maintaining records and register as per bye-laws.",
-                  "Panel of Accountants, Auditors and Lawyers for providing required service to housing society.",
-                  "Internal Audit Service for Housing Society.",
-                  "Network of vendors (Plumbers, Electrician, Security agency etc.) for maintenance of housing society."
-                ].map((item, index) => (
-                  <div key={index} className="flex items-start gap-3 sm:gap-4 p-4 sm:p-6 bg-white rounded-xl shadow-sm">
-                    <div className="flex-shrink-0 w-6 h-6 sm:w-8 sm:h-8 bg-blue-600 text-white rounded-full flex items-center justify-center font-bold text-sm sm:text-base">
-                      {index + 1}
+                  {
+                    title: "Trained Society Manager",
+                    detail:
+                      "A trained manager with an ethical and professional approach available on a full-time, part-time, or assignment basis to oversee day-to-day operations of the housing society and ensure compliance with record-keeping as per the society bye-laws.",
+                  },
+                  {
+                    title: "Professional Advisory Panel",
+                    detail:
+                      "A panel of qualified Accountants, Auditors, and Legal Experts to provide financial, compliance, and legal services as required by the housing society.",
+                  },
+                  {
+                    title: "Internal Audit Services",
+                    detail:
+                      "Regular internal audit services to ensure transparency, financial accuracy, and regulatory compliance within the society’s operations.",
+                  },
+                  {
+                    title: "Verified Vendor Network",
+                    detail:
+                      "A reliable and verified network of vendors, including plumbers, electricians, security agencies, and housekeeping staff, to maintain society infrastructure and services efficiently.",
+                  },
+                  {
+                    title: "Technology Integration",
+                    detail:
+                      "Implementation of digital tools and platforms for billing, communication, complaint management, and documentation to streamline society management processes.",
+                  },
+                  {
+                    title: "Compliance & Liaison Support",
+                    detail:
+                      "Assistance in filing statutory reports, liaising with government/local authorities, and ensuring adherence to applicable housing and cooperative society regulations.",
+                  }
+                ].map((item, idx) => (
+                  <motion.div
+                    key={idx}
+                    className="group perspective w-full max-w-xs flex-1"
+                    whileHover={{ scale: 1.6, zIndex: 20 }}
+                    style={{ zIndex: 1 }}
+                  >
+                    <div
+                      className="relative w-full h-48 sm:h-56 lg:h-64 transition-transform duration-500 preserve-3d"
+                      style={{ transformStyle: "preserve-3d" }}
+                    >
+                      {/* Front Side */}
+                      <div className="absolute inset-0 flex items-center justify-center bg-blue-600 text-white rounded-xl shadow-lg text-center px-4 py-6 text-lg font-bold transition-all duration-300 backface-hidden group-hover:rotate-y-180"
+                        style={{
+                          backfaceVisibility: "hidden",
+                          overflow: "hidden",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center"
+                        }}>
+                        <span className="block w-full truncate whitespace-normal break-words">{item.title}</span>
+                      </div>
+                      {/* Back Side */}
+                      <div className="absolute inset-0 flex items-center justify-center bg-blue-100 text-blue-900 rounded-xl shadow-lg text-center px-4 py-6 text-base font-medium rotate-y-180 backface-hidden"
+                        style={{
+                          backfaceVisibility: "hidden",
+                          transform: "rotateY(180deg)",
+                          overflow: "auto",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center"
+                        }}>
+                        <span className="block w-full text-sm sm:text-base break-words">{item.detail}</span>
+                      </div>
                     </div>
-                    <p className="text-sm sm:text-base lg:text-lg text-gray-700 leading-relaxed">{item}</p>
-                  </div>
+                    <style>{`
+                      .perspective {
+                        perspective: 1200px;
+                      }
+                      .preserve-3d {
+                        transform-style: preserve-3d;
+                      }
+                      .backface-hidden {
+                        backface-visibility: hidden;
+                      }
+                      .group:hover .preserve-3d {
+                        transform: rotateY(180deg);
+                      }
+                      .rotate-y-180 {
+                        transform: rotateY(180deg);
+                      }
+                    `}</style>
+                  </motion.div>
                 ))}
               </div>
             </div>
@@ -440,7 +524,7 @@ const Index = () => {
           {/* How It Helps Section */}
           <motion.section 
             id="help" 
-            className="py-12 sm:py-16 lg:py-20 bg-white"
+            className="py-12 sm:py-16 lg:py-20"
             initial="hidden" 
             whileInView="visible" 
             viewport={{ once: true, amount: 0.2 }} 
@@ -533,7 +617,16 @@ const Index = () => {
           </motion.section>
 
           {/* Footer */}
-          <footer className="bg-gray-950 text-gray-400 text-center py-6 sm:py-8 w-full">
+          <footer
+            className="bg-gray-950 text-gray-400 text-center py-6 sm:py-8 w-full"
+            style={{
+              position: "relative",
+              left: 0,
+              bottom: 0,
+              width: "100%",
+              zIndex: 50,
+            }}
+          >
             <div className="container mx-auto px-4 sm:px-6">
               <p className="text-sm sm:text-base">&copy; 2025 Proficient Manager. All rights reserved.</p>
             </div>
