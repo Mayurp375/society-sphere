@@ -379,7 +379,7 @@ const Index = () => {
                         </motion.div>
                         
                         {/* Right: Content */}
-                        <div className="space-y-6">
+                        <div className="space-y-6 flex flex-col h-full">
                           <motion.h3 
                             className="text-3xl font-bold text-gray-900 text-center md:text-left"
                             initial={{ opacity: 0, y: 20 }}
@@ -390,7 +390,7 @@ const Index = () => {
                           </motion.h3>
                           
                           <motion.ul 
-                            className="space-y-4"
+                            className="space-y-4 flex-1"
                             initial={{ opacity: 0 }}
                             animate={{ opacity: 1 }}
                             transition={{ delay: 0.4 }}
@@ -408,6 +408,8 @@ const Index = () => {
                               </motion.li>
                             ))}
                           </motion.ul>
+                          {/* Make all service boxes the same height */}
+                          <div className="flex-1" />
                         </div>
                       </div>
                     </motion.div>
