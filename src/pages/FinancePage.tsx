@@ -1,7 +1,9 @@
+
 import { useState, useEffect } from 'react';
 import { BriefcaseBusiness, Plus, IndianRupee, Filter } from 'lucide-react';
 import PageLayout from '@/components/layout/PageLayout';
 import { useAuth } from '@/contexts/AuthContext';
+import { useSociety } from '@/contexts/SocietyContext';
 import { UserRole } from '@/lib/types';
 import { supabase } from '@/integrations/supabase/client';
 import { Transaction as BaseTransaction } from '@/lib/database.types';
@@ -35,7 +37,7 @@ const transactionSchema = z.object({
   reference_number: z.string().optional(),
   payment_method: z.string().optional(),
   member_id: z.string().optional(),
-  status: z.string().optional(), // <-- Add status field
+  status: z.string().optional(),
 });
 
 type TransactionFormValues = z.infer<typeof transactionSchema>;
@@ -51,7 +53,7 @@ type FinanceInOut = {
   payment_method: string | null;
   reference_number: string | null;
   society_id: string;
-  status?: string | null; // <-- Add status
+  status?: string | null;
 };
 
 // Define a type for society member data
@@ -65,10 +67,10 @@ type SocietyMember = {
 
 const FinancePage = () => {
   const { user } = useAuth();
+  const { selectedSocietyId } = useSociety();
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [filter, setFilter] = useState<'all' | 'income' | 'expense'>('all');
-  const [selectedSociety, setSelectedSociety] = useState<string | null>(null);
   const [societies, setSocieties] = useState<{ id: string, name: string }[]>([]);
   const [openTransactionDialog, setOpenTransactionDialog] = useState(false);
   const [activeTab, setActiveTab] = useState<'transactions' | 'reports'>('transactions');
@@ -96,7 +98,7 @@ const FinancePage = () => {
       reference_number: '',
       payment_method: '',
       member_id: '',
-      status: 'Paid', // Default to Paid
+      status: 'Paid',
     }
   });
 
@@ -184,24 +186,19 @@ const FinancePage = () => {
   useEffect(() => {
     if (societiesData) {
       setSocieties(societiesData);
-      
-      // Automatically select the first society if available
-      if (societiesData.length > 0 && !selectedSociety) {
-        setSelectedSociety(societiesData[0].id);
-      }
     }
-  }, [societiesData, selectedSociety]);
+  }, [societiesData]);
 
   // Fetch society members when society is selected
   const { data: membersData } = useQuery({
-    queryKey: ['members', selectedSociety],
+    queryKey: ['members', selectedSocietyId],
     queryFn: async () => {
-      if (!selectedSociety) return [];
+      if (!selectedSocietyId) return [];
       
       const { data, error } = await supabase
         .from('society_members')
         .select('id, flat_number, wing_building_no, flat_owner_name, tenant_name')
-        .eq('society_id', selectedSociety)
+        .eq('society_id', selectedSocietyId)
         .order('flat_number');
         
       if (error) {
@@ -212,7 +209,7 @@ const FinancePage = () => {
       
       return data || [];
     },
-    enabled: !!selectedSociety,
+    enabled: !!selectedSocietyId,
   });
 
   useEffect(() => {
@@ -221,18 +218,17 @@ const FinancePage = () => {
     }
   }, [membersData]);
 
-  // Fetch maintenance outstanding amount
+  // Fetch maintenance outstanding amount - Fixed query without status column
   const { data: maintenanceOutstandingData } = useQuery({
-    queryKey: ['maintenance-outstanding', selectedSociety],
+    queryKey: ['maintenance-outstanding', selectedSocietyId],
     queryFn: async () => {
-      if (!selectedSociety) return 0;
+      if (!selectedSocietyId) return 0;
       
       const { data, error } = await supabase
         .from('maintenance_bills')
         .select('amount')
-        .eq('society_id', selectedSociety)
-        .lt('due_date', new Date().toISOString().split('T')[0])
-        .or('status.is.null,status.neq.paid');
+        .eq('society_id', selectedSocietyId)
+        .lt('due_date', new Date().toISOString().split('T')[0]);
         
       if (error) {
         console.error('Error fetching maintenance outstanding:', error);
@@ -241,7 +237,7 @@ const FinancePage = () => {
       
       return (data || []).reduce((sum, bill) => sum + (bill.amount || 0), 0);
     },
-    enabled: !!selectedSociety,
+    enabled: !!selectedSocietyId,
   });
 
   useEffect(() => {
@@ -256,18 +252,17 @@ const FinancePage = () => {
     isLoading: transactionLoading,
     refetch: refetchTransactions
   } = useQuery({
-    queryKey: ['transactions', selectedSociety, filter],
+    queryKey: ['transactions', selectedSocietyId, filter],
     queryFn: async () => {
-      if (!selectedSociety) return [];
+      if (!selectedSocietyId) return [];
       
       try {
         let query = supabase
           .from('finance_in_out') 
           .select('*') 
-          .eq('society_id', selectedSociety);
+          .eq('society_id', selectedSocietyId);
 
         if (filter === 'income' || filter === 'expense') {
-          // Use category field to determine transaction type
           if (filter === 'income') {
             query = query.in('category', incomeCategories);
           } else {
@@ -287,7 +282,6 @@ const FinancePage = () => {
 
         // Map the finance_in_out data to the Transaction type
         const mappedTransactions = (data || []).map((item: FinanceInOut) => {
-          // Determine if it's income or expense based on the category
           const transactionType = incomeCategories.includes(item.category || '') ? 'income' as const : 'expense' as const;
           return {
             id: item.id.toString(),
@@ -301,7 +295,7 @@ const FinancePage = () => {
             society_id: item.society_id,
             created_at: item.created_at,
             created_by: user?.id || '',
-            status: item.status || (transactionType === 'expense' ? 'Paid' : undefined), // fallback for old data
+            status: item.status || (transactionType === 'expense' ? 'Paid' : undefined),
           };
         });
         return mappedTransactions;
@@ -311,7 +305,7 @@ const FinancePage = () => {
         return [];
       }
     },
-    enabled: !!selectedSociety,
+    enabled: !!selectedSocietyId,
   });
 
   useEffect(() => {
@@ -329,27 +323,26 @@ const FinancePage = () => {
     .reduce((sum, transaction) => sum + transaction.amount, 0) + maintenanceOutstanding;
 
   const onSubmit = async (values: TransactionFormValues) => {
-    if (!selectedSociety || !user) {
+    if (!selectedSocietyId || !user) {
       toast({ variant: "destructive", title: "You must select a society first" });
       return;
     }
 
     try {
-      // Determine if it's income or expense based on the form type
       const isIncome = values.type === 'income';
       
       const newTransaction: any = {
-        society_id: selectedSociety,
+        society_id: selectedSocietyId,
         amount: values.amount,
         description: values.description,
         category: values.category,
-        date: values.transaction_date, // Use date field instead of transaction_date
+        date: values.transaction_date,
         reference_number: values.reference_number || null,
         payment_method: values.payment_method || null,
       };
 
       if (!isIncome) {
-        newTransaction.status = values.status || 'Paid'; // Only for expense
+        newTransaction.status = values.status || 'Paid';
       }
 
       console.log('Submitting transaction:', newTransaction);
@@ -367,8 +360,6 @@ const FinancePage = () => {
       toast({ title: "Transaction added successfully" });
       form.reset();
       setOpenTransactionDialog(false);
-
-      // Refresh transaction data
       refetchTransactions();
     } catch (error: any) {
       console.error('Unexpected error adding transaction:', error);
@@ -392,6 +383,21 @@ const FinancePage = () => {
     }
   };
 
+  // Show loading or no society selected message
+  if (!selectedSocietyId) {
+    return (
+      <PageLayout title="Finance" icon={<BriefcaseBusiness className="h-6 w-6" />}>
+        <div className="flex flex-col items-center justify-center h-64 text-center">
+          <BriefcaseBusiness className="h-12 w-12 text-muted-foreground mb-4" />
+          <h3 className="text-lg font-medium text-muted-foreground mb-2">No Society Selected</h3>
+          <p className="text-sm text-muted-foreground">
+            Please select a society from the header to view financial information.
+          </p>
+        </div>
+      </PageLayout>
+    );
+  }
+
   return (
     <PageLayout title="Finance" icon={<BriefcaseBusiness className="h-6 w-6" />}>
       <div className="space-y-6">
@@ -410,259 +416,203 @@ const FinancePage = () => {
             </div>
           </div>
 
-          {societies.length > 0 && activeTab === 'transactions' && (
-            <div className="flex flex-wrap gap-2 w-full sm:w-auto">
-              <Select
-                value={selectedSociety || ''}
-                onValueChange={setSelectedSociety}
+          {activeTab === 'transactions' && canAddTransactions && (
+            <Dialog open={openTransactionDialog} onOpenChange={setOpenTransactionDialog}>
+              <DialogTrigger asChild>
+                <Button onClick={() => setOpenTransactionDialog(true)}>
+                  <Plus className="h-4 w-4 mr-2" /> Add New Transaction
+                </Button>
+              </DialogTrigger>
+              <DialogContent
+                className="sm:max-w-[500px]"
+                aria-describedby="add-transaction-description"
               >
-                <SelectTrigger className="w-full sm:w-[200px]">
-                  <SelectValue placeholder="Select Society" />
-                </SelectTrigger>
-                <SelectContent>
-                  {societies.map((society) => (
-                    <SelectItem key={society.id} value={society.id}>
-                      {society.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                <DialogHeader>
+                  <DialogTitle>Add Transaction</DialogTitle>
+                  <p id="add-transaction-description" className="text-sm text-muted-foreground">
+                    Fill in the details below to add a new transaction.
+                  </p>
+                </DialogHeader>
 
-              {canAddTransactions && (
-                <Dialog open={openTransactionDialog} onOpenChange={setOpenTransactionDialog}>
-                  <DialogTrigger asChild>
-                    <Button onClick={() => setOpenTransactionDialog(true)}>
-                      <Plus className="h-4 w-4 mr-2" /> Add New Transaction
-                    </Button>
-                  </DialogTrigger>
-                  <DialogContent
-                    className="sm:max-w-[500px]"
-                    aria-describedby="add-transaction-description"
-                  >
-                    <DialogHeader>
-                      <DialogTitle>Add Transaction</DialogTitle>
-                      <p id="add-transaction-description" className="text-sm text-muted-foreground">
-                        Fill in the details below to add a new transaction.
-                      </p>
-                    </DialogHeader>
+                <Form {...form}>
+                  <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                    <FormField
+                      control={form.control}
+                      name="type"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Transaction Type</FormLabel>
+                          <Select
+                            onValueChange={value => {
+                              field.onChange(value);
+                              if (value === 'income') form.setValue('status', undefined);
+                              else form.setValue('status', 'Paid');
+                            }}
+                            defaultValue={field.value}
+                          >
+                            <FormControl>
+                              <SelectTrigger>
+                                <SelectValue placeholder="Select transaction type" />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              <SelectItem value="income">Income</SelectItem>
+                              <SelectItem value="expense">Expense</SelectItem>
+                            </SelectContent>
+                          </Select>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
 
-                    <Form {...form}>
-                      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                        <FormField
-                          control={form.control}
-                          name="type"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>Transaction Type</FormLabel>
-                              <Select
-                                onValueChange={value => {
-                                  field.onChange(value);
-                                  // Reset status to Paid when switching to income
-                                  if (value === 'income') form.setValue('status', undefined);
-                                  else form.setValue('status', 'Paid');
-                                }}
-                                defaultValue={field.value}
-                              >
-                                <FormControl>
-                                  <SelectTrigger>
-                                    <SelectValue placeholder="Select transaction type" />
-                                  </SelectTrigger>
-                                </FormControl>
-                                <SelectContent>
-                                  <SelectItem value="income">Income</SelectItem>
-                                  <SelectItem value="expense">Expense</SelectItem>
-                                </SelectContent>
-                              </Select>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
+                    <FormField
+                      control={form.control}
+                      name="amount"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Amount (₹)</FormLabel>
+                          <FormControl>
+                            <Input type="number" step="0.01" min="0" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
 
-                        <FormField
-                          control={form.control}
-                          name="amount"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>Amount (₹)</FormLabel>
+                    <FormField
+                      control={form.control}
+                      name="category"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Category</FormLabel>
+                          <Select
+                            onValueChange={field.onChange}
+                            defaultValue={field.value}
+                          >
+                            <FormControl>
+                              <SelectTrigger>
+                                <SelectValue placeholder="Select category" />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              {(form.getValues('type') === 'income' ? incomeCategories : expenseCategories).map((category) => (
+                                <SelectItem key={category} value={category}>
+                                  {category}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+
+                    <FormField
+                      control={form.control}
+                      name="description"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Description</FormLabel>
+                          <FormControl>
+                            <Textarea {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+
+                    <FormField
+                      control={form.control}
+                      name="transaction_date"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Date</FormLabel>
+                          <FormControl>
+                            <Input
+                              type="date"
+                              {...field}
+                              max={format(new Date(), 'yyyy-MM-dd')}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+
+                    <FormField
+                      control={form.control}
+                      name="payment_method"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Payment Method</FormLabel>
+                          <Select
+                            onValueChange={field.onChange}
+                            defaultValue={field.value}
+                          >
+                            <FormControl>
+                              <SelectTrigger>
+                                <SelectValue placeholder="Select payment method" />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              {paymentMethodOptions.map((method) => (
+                                <SelectItem key={method} value={method}>
+                                  {method}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+
+                    <FormField
+                      control={form.control}
+                      name="reference_number"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Reference Number</FormLabel>
+                          <FormControl>
+                            <Input {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+
+                    {form.watch('type') === 'expense' && (
+                      <FormField
+                        control={form.control}
+                        name="status"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Status</FormLabel>
+                            <Select
+                              onValueChange={field.onChange}
+                              value={field.value}
+                            >
                               <FormControl>
-                                <Input type="number" step="0.01" min="0" {...field} />
+                                <SelectTrigger>
+                                  <SelectValue placeholder="Select status" />
+                                </SelectTrigger>
                               </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-
-                        <FormField
-                          control={form.control}
-                          name="category"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>Category</FormLabel>
-                              <Select
-                                onValueChange={field.onChange}
-                                defaultValue={field.value}
-                              >
-                                <FormControl>
-                                  <SelectTrigger>
-                                    <SelectValue placeholder="Select category" />
-                                  </SelectTrigger>
-                                </FormControl>
-                                <SelectContent>
-                                  {(form.getValues('type') === 'income' ? incomeCategories : expenseCategories).map((category) => (
-                                    <SelectItem key={category} value={category}>
-                                      {category}
-                                    </SelectItem>
-                                  ))}
-                                </SelectContent>
-                              </Select>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-
-                        {/* {form.getValues('type') === 'income' && (
-                          <FormField
-                            control={form.control}
-                            name="member_id"
-                            render={({ field }) => (
-                              <FormItem>
-                                <FormLabel>Member</FormLabel>
-                                <Select
-                                  onValueChange={field.onChange}
-                                  value={field.value}
-                                >
-                                  <FormControl>
-                                    <SelectTrigger>
-                                      <SelectValue placeholder="Select member" />
-                                    </SelectTrigger>
-                                  </FormControl>
-                                  <SelectContent>
-                                    {members.length === 0 ? (
-                                      <SelectItem value="no-members" disabled>No members found</SelectItem>
-                                    ) : (
-                                      members.map((member) => (
-                                        <SelectItem key={member.id} value={member.id}>
-                                          {(member.flat_owner_name || member.tenant_name || "Unknown")} - {member.wing_building_no ? `${member.wing_building_no}-` : ''}{member.flat_number}
-                                        </SelectItem>
-                                      ))
-                                    }
-                                  </SelectContent>
-                                </Select>
-                                <FormMessage />
-                              </FormItem>
-                            )}
-                          />
-                        )} */}
-
-                        <FormField
-                          control={form.control}
-                          name="description"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>Description</FormLabel>
-                              <FormControl>
-                                <Textarea {...field} />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-
-                        <FormField
-                          control={form.control}
-                          name="transaction_date"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>Date</FormLabel>
-                              <FormControl>
-                                <Input
-                                  type="date"
-                                  {...field}
-                                  max={format(new Date(), 'yyyy-MM-dd')}
-                                />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-
-                        <FormField
-                          control={form.control}
-                          name="payment_method"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>Payment Method</FormLabel>
-                              <Select
-                                onValueChange={field.onChange}
-                                defaultValue={field.value}
-                              >
-                                <FormControl>
-                                  <SelectTrigger>
-                                    <SelectValue placeholder="Select payment method" />
-                                  </SelectTrigger>
-                                </FormControl>
-                                <SelectContent>
-                                  {paymentMethodOptions.map((method) => (
-                                    <SelectItem key={method} value={method}>
-                                      {method}
-                                    </SelectItem>
-                                  ))}
-                                </SelectContent>
-                              </Select>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-
-                        <FormField
-                          control={form.control}
-                          name="reference_number"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>Reference Number</FormLabel>
-                              <FormControl>
-                                <Input {...field} />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-
-                        {/* Show Paid/Unpaid only for expense */}
-                        {form.watch('type') === 'expense' && (
-                          <FormField
-                            control={form.control}
-                            name="status"
-                            render={({ field }) => (
-                              <FormItem>
-                                <FormLabel>Status</FormLabel>
-                                <Select
-                                  onValueChange={field.onChange}
-                                  value={field.value}
-                                >
-                                  <FormControl>
-                                    <SelectTrigger>
-                                      <SelectValue placeholder="Select status" />
-                                    </SelectTrigger>
-                                  </FormControl>
-                                  <SelectContent>
-                                    <SelectItem value="Paid">Paid</SelectItem>
-                                    <SelectItem value="Unpaid">Unpaid</SelectItem>
-                                  </SelectContent>
-                                </Select>
-                                <FormMessage />
-                              </FormItem>
-                            )}
-                          />
+                              <SelectContent>
+                                <SelectItem value="Paid">Paid</SelectItem>
+                                <SelectItem value="Unpaid">Unpaid</SelectItem>
+                              </SelectContent>
+                            </Select>
+                            <FormMessage />
+                          </FormItem>
                         )}
+                      />
+                    )}
 
-                        <Button type="submit" className="w-full">Add Transaction</Button>
-                      </form>
-                    </Form>
-                  </DialogContent>
-                </Dialog>
-              )}
-            </div>
+                    <Button type="submit" className="w-full">Add Transaction</Button>
+                  </form>
+                </Form>
+              </DialogContent>
+            </Dialog>
           )}
         </div>
 
@@ -780,8 +730,8 @@ const FinancePage = () => {
           <TabsContent value="reports">
             <ReportsSection
               societies={societies}
-              selectedSociety={selectedSociety}
-              onSocietyChange={setSelectedSociety}
+              selectedSociety={selectedSocietyId}
+              onSocietyChange={() => {}} // Society selection is handled by the header context
             />
           </TabsContent>
         </Tabs>
