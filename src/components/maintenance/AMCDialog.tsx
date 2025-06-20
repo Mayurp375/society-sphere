@@ -5,7 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { format } from 'date-fns';
-import { toast } from 'sonner';
+import { useToast } from '@/hooks/use-toast';
 import { Calendar } from '@/components/ui/calendar';
 import { Button } from '@/components/ui/button';
 import {
@@ -79,6 +79,7 @@ type AMCFormValues = z.infer<typeof amcFormSchema>;
 
 const AMCDialog: React.FC<AMCDialogProps> = ({ open, onOpenChange, societyId, onSuccess }) => {
   const { user } = useAuth();
+  const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const defaultValues: Partial<AMCFormValues> = {
@@ -118,16 +119,24 @@ const AMCDialog: React.FC<AMCDialogProps> = ({ open, onOpenChange, societyId, on
         contact_email: data.contact_email || null,
         created_by: user.id,
         document_url: data.document_url || null,
+        updated_at: new Date().toISOString(),
       };
       
       await addAnnualMaintenanceContract(amcData);
-      toast.success('AMC added successfully');
+      toast({
+        title: 'Success',
+        description: 'AMC added successfully',
+      });
       onSuccess();
       onOpenChange(false);
       form.reset(defaultValues);
     } catch (error) {
       console.error('Error adding AMC:', error);
-      toast.error('Failed to add AMC');
+      toast({
+        title: 'Error',
+        description: 'Failed to add AMC',
+        variant: 'destructive',
+      });
     } finally {
       setIsSubmitting(false);
     }

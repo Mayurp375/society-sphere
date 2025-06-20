@@ -327,38 +327,19 @@ export async function getExpiringAMCs(days: number = 15): Promise<AnnualMaintena
   }
 }
 
-export async function addAnnualMaintenanceContract(amc: Omit<AnnualMaintenanceContract, 'id' | 'created_at'>): DatabaseResult<AnnualMaintenanceContract> {
-  try {
-    const { data, error } = await supabase
-      .from('annual_maintenance_contracts')
-      .insert({
-        society_id: amc.society_id,
-        vendor_name: amc.vendor_name,
-        service_type: amc.service_type,
-        description: amc.description,
-        start_date: amc.start_date,
-        end_date: amc.end_date,
-        contract_value: amc.contract_value,
-        payment_terms: amc.payment_terms,
-        status: amc.status,
-        contact_person: amc.contact_person,
-        contact_phone: amc.contact_phone,
-        contact_email: amc.contact_email,
-        created_by: amc.created_by,
-        document_url: amc.document_url
-      })
-      .select();
-      
-    if (error) {
-      console.error('Error adding AMC:', error);
-      throw error;
-    }
-    
-    return data[0] as AnnualMaintenanceContract;
-  } catch (error) {
-    console.error('Error in addAnnualMaintenanceContract:', error);
+export async function addAnnualMaintenanceContract(contractData: Omit<AnnualMaintenanceContract, 'id' | 'created_at'>) {
+  const { data, error } = await supabase
+    .from('annual_maintenance_contracts')
+    .insert(contractData)
+    .select()
+    .single();
+
+  if (error) {
+    console.error('Error adding AMC:', error);
     throw error;
   }
+
+  return data;
 }
 
 export async function updateAnnualMaintenanceContract(id: string, updateData: Partial<AnnualMaintenanceContract>): DatabaseResult<AnnualMaintenanceContract> {
