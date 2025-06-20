@@ -72,6 +72,8 @@ import {
   type SocietyBankAccount 
 } from '@/lib/database-operations-bank';
 import BankAccountDialog from '@/components/societies/BankAccountDialog';
+import ChargesDialog from '@/components/societies/ChargesDialog';
+import AddChargeCategoryDialog from '@/components/societies/AddChargeCategoryDialog';
 import { supabase } from '@/integrations/supabase/client';
 
 interface SocietyFormValues {
@@ -128,6 +130,9 @@ const SocietiesPage = () => {
     fine_charge: 0,
     outstanding_charge: 0,
   });
+  const [isChargesDialogOpen, setIsChargesDialogOpen] = useState(false);
+  const [isAddCategoryDialogOpen, setIsAddCategoryDialogOpen] = useState(false);
+  const [isChargesLoading, setIsChargesLoading] = useState(false);
 
   const { user } = useAuth();
 
@@ -316,6 +321,38 @@ const SocietiesPage = () => {
     return manager ? manager.name : 'Unknown Manager';
   };
 
+  const handleChargesSave = async (charges: SocietyCharges) => {
+    setIsChargesLoading(true);
+    try {
+      setSocietyCharges(charges);
+      toast.success('Charges updated successfully');
+      setIsChargesDialogOpen(false);
+    } catch (error) {
+      console.error('Error updating charges:', error);
+      toast.error('Failed to update charges');
+    } finally {
+      setIsChargesLoading(false);
+    }
+  };
+
+  const handleAddChargeCategory = async (categoryName: string, amount: number) => {
+    setIsChargesLoading(true);
+    try {
+      const key = categoryName.trim().toLowerCase().replace(/\s+/g, "_");
+      setSocietyCharges(prev => ({
+        ...prev,
+        [key]: amount
+      }));
+      toast.success(`Added charge category: ${categoryName}`);
+      setIsAddCategoryDialogOpen(false);
+    } catch (error) {
+      console.error('Error adding charge category:', error);
+      toast.error('Failed to add charge category');
+    } finally {
+      setIsChargesLoading(false);
+    }
+  };
+
   useEffect(() => {
     fetchSocieties();
     fetchManagers();
@@ -404,7 +441,7 @@ const SocietiesPage = () => {
 
         {/* Society Charges Section */}
         {selectedSociety && (
-          <Card>
+          <Card className="h-[5.67cm] w-[15.24cm]">
             <CardHeader>
               <div className="flex items-center justify-between">
                 <div>
@@ -414,24 +451,15 @@ const SocietiesPage = () => {
                   </CardDescription>
                 </div>
                 <div className="flex gap-2">
-                  <Button variant="outline">
+                  <Button 
+                    variant="outline"
+                    onClick={() => setIsChargesDialogOpen(true)}
+                  >
                     Edit Charges
                   </Button>
-                  {/* Add Charges Category Button */}
                   <Button
                     variant="default"
-                    onClick={() => {
-                      // Simple prompt for demonstration, replace with dialog for production
-                      const newCategory = prompt("Enter new charge category name:");
-                      if (newCategory && newCategory.trim()) {
-                        setSocietyCharges((prev) => ({
-                          ...prev,
-                          [newCategory.trim().toLowerCase().replace(/\s+/g, "_")]: 0
-                        }));
-                        // Optionally, show a toast
-                        toast.success(`Added new charge category: ${newCategory}`);
-                      }
-                    }}
+                    onClick={() => setIsAddCategoryDialogOpen(true)}
                   >
                     + Add Charges Category
                   </Button>
@@ -440,7 +468,6 @@ const SocietiesPage = () => {
             </CardHeader>
             <CardContent>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {/* Render all charge categories dynamically */}
                 {Object.entries(societyCharges).map(([key, value]) => (
                   <div key={key} className="p-4 border rounded-lg">
                     <h4 className="font-medium text-sm text-muted-foreground">
@@ -604,6 +631,23 @@ const SocietiesPage = () => {
         isLoading={isBankAccountLoading}
         existingAccount={selectedBankAccount}
         accountCount={bankAccounts.length}
+      />
+
+      {/* Charges Dialog */}
+      <ChargesDialog
+        isOpen={isChargesDialogOpen}
+        onClose={() => setIsChargesDialogOpen(false)}
+        charges={societyCharges}
+        onSave={handleChargesSave}
+        isLoading={isChargesLoading}
+      />
+
+      {/* Add Charge Category Dialog */}
+      <AddChargeCategoryDialog
+        isOpen={isAddCategoryDialogOpen}
+        onClose={() => setIsAddCategoryDialogOpen(false)}
+        onAdd={handleAddChargeCategory}
+        isLoading={isChargesLoading}
       />
     </PageLayout>
   );
