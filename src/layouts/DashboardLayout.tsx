@@ -1,5 +1,4 @@
-
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useLocation, Navigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/lib/types';
@@ -26,6 +25,7 @@ import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { cn } from '@/lib/utils';
 import NotificationDropdown from '@/components/notifications/NotificationDropdown';
+import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
 
 interface DashboardLayoutProps {
   children: React.ReactNode;
@@ -42,8 +42,23 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
   const { user, logout } = useAuth();
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const location = useLocation();
-  
-  const toggleSidebar = () => setIsSidebarOpen(!isSidebarOpen);
+
+  // Societies dropdown state
+  const [societies, setSocieties] = useState<{ id: string; name: string }[]>([]);
+  const [selectedSocietyId, setSelectedSocietyId] = useState<string>("");
+
+  useEffect(() => {
+    // Fetch societies from the same API as Societies Management page
+    fetch('/api/societies')
+      .then(res => res.json())
+      .then(data => {
+        setSocieties(data || []);
+        if (data && data.length > 0 && !selectedSocietyId) {
+          setSelectedSocietyId(data[0].id);
+        }
+      })
+      .catch(() => setSocieties([]));
+  }, []);
 
   // Navigation items with role-based access
   const navItems: NavItem[] = [
@@ -163,6 +178,10 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
     }
   }
 
+  function toggleSidebar() {
+    setIsSidebarOpen(prev => !prev);
+  }
+
   return (
     <div className="flex h-screen overflow-hidden">
       {/* Sidebar */}
@@ -240,7 +259,22 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
           >
             <Menu className="h-5 w-5" />
           </Button>
-          
+          {/* Society Selection Dropdown from Societies Management */}
+          <div className="flex items-center ml-2">
+            <Select
+              value={selectedSocietyId}
+              onValueChange={setSelectedSocietyId}
+            >
+              <SelectTrigger className="w-48">
+                <SelectValue placeholder="Select Society" />
+              </SelectTrigger>
+              <SelectContent>
+                {societies.map(soc => (
+                  <SelectItem key={soc.id} value={soc.id}>{soc.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
           <div className="ml-auto flex items-center space-x-4">
             <NotificationDropdown />
             
