@@ -1,14 +1,12 @@
-
 import React, { useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
-import { SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar';
+import { SidebarProvider } from '@/components/ui/sidebar';
 import AppSidebar from '@/components/navigation/AppSidebar';
 import { useLocation } from 'react-router-dom';
 import NotificationDropdown from '@/components/notifications/NotificationDropdown';
 import ClockInOutButton from '@/components/timesheet/ClockInOutButton';
 import { UserRole } from '@/lib/types';
 import { ThemeProvider } from '@/components/providers/ThemeProvider';
-import SocietySelector from '@/components/layout/SocietySelector';
 
 export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user } = useAuth();
@@ -52,9 +50,8 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
           <AppSidebar />
           <div className="flex-1 w-full overflow-y-auto">
             <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b bg-background px-4 md:px-6">
-              <div className="flex items-center gap-4">
-                <SidebarTrigger />
-                <SocietySelector />
+              <div className="flex items-center">
+                {/* Sidebar toggle button moved from DashboardLayout */}
               </div>
               <div className="flex items-center gap-4">
                 {isManager && <ClockInOutButton onSuccess={() => {}} compact={true} />}
