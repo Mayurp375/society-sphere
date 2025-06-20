@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react';
-import { Building, Plus, Edit, Trash, CreditCard, FilePlus, Calculator } from 'lucide-react';
+import { Building, Plus, Edit, Trash, CreditCard, FilePlus, Calculator, Landmark } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/lib/types';
 import PageLayout from '@/components/layout/PageLayout';
 import { Button } from '@/components/ui/button';
+import BankAccountDialog from '@/components/societies/BankAccountDialog';
 import {
   Dialog,
   DialogContent,
@@ -80,6 +81,7 @@ const SocietiesPage = () => {
   const [isChargesDialogOpen, setIsChargesDialogOpen] = useState(false);
   const [isAddColumnDialogOpen, setIsAddColumnDialogOpen] = useState(false);
   const [isManageColumnsDialogOpen, setIsManageColumnsDialogOpen] = useState(false);
+  const [isBankAccountDialogOpen, setIsBankAccountDialogOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [societies, setSocieties] = useState<Society[]>([]);
   const [managers, setManagers] = useState<{ id: string; name: string }[]>([]);
@@ -89,6 +91,8 @@ const SocietiesPage = () => {
   const [newColumnName, setNewColumnName] = useState('');
   const [dynamicColumns, setDynamicColumns] = useState<DynamicChargeColumn[]>([]);
   const [dynamicColumnValues, setDynamicColumnValues] = useState<Record<string, Record<string, number>>>({});
+  const [bankAccounts, setBankAccounts] = useState<any[]>([]);
+  const [selectedBankAccount, setSelectedBankAccount] = useState<any>(null);
   const [isDataFetched, setIsDataFetched] = useState(false); // New state for data fetch status
 
   const isAdmin = user?.role === UserRole.ADMIN;
@@ -244,24 +248,40 @@ const SocietiesPage = () => {
     }
   };
 
+  const fetchBankAccounts = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('society_bank_accounts')
+        .select('*');
+      
+      if (error) throw error;
+      
+      setBankAccounts(data || []);
+    } catch (error: any) {
+      console.error('Error fetching bank accounts:', error);
+    }
+  };
+
   useEffect(() => {
     const fetchData = async () => {
       setIsLoading(true);
-      setIsDataFetched(false); // Set to false before fetching data
+      setIsDataFetched(false);
       try {
         if (isAdmin && adminBranchId !== null) {
           await fetchSocieties();
           await fetchSocietyCharges();
           await fetchManagers();
+          await fetchBankAccounts();
         } else if (!isAdmin) {
           await fetchSocieties();
           await fetchSocietyCharges();
+          await fetchBankAccounts();
         }
       } catch (error) {
         console.error('Error fetching data:', error);
       } finally {
         setIsLoading(false);
-        setIsDataFetched(true); // Set to true after data is fetched
+        setIsDataFetched(true);
       }
     };
 
@@ -512,6 +532,54 @@ const SocietiesPage = () => {
     setIsManageColumnsDialogOpen(true);
   };
 
+  const handleBankAccount = (society: Society) => {
+    setSelectedSociety(society);
+    const existingAccount = bankAccounts.find(
+      (account) => account.society_id === society.id
+    );
+    setSelectedBankAccount(existingAccount);
+    setIsBankAccountDialogOpen(true);
+  };
+
+  const onBankAccountSave = async (values: any) => {
+    if (!selectedSociety) return;
+    
+    try {
+      setIsLoading(true);
+      
+      const accountData = {
+        society_id: selectedSociety.id,
+        ...values,
+      };
+      
+      if (selectedBankAccount) {
+        const { error } = await supabase
+          .from('society_bank_accounts')
+          .update(accountData)
+          .eq('id', selectedBankAccount.id);
+        
+        if (error) throw error;
+        
+        toast.success('Bank account updated successfully');
+      } else {
+        const { error } = await supabase
+          .from('society_bank_accounts')
+          .insert(accountData);
+        
+        if (error) throw error;
+        
+        toast.success('Bank account added successfully');
+      }
+      
+      fetchBankAccounts();
+    } catch (error: any) {
+      console.error('Error saving bank account:', error);
+      toast.error(error.message || 'Failed to save bank account');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   return (
     <PageLayout title="Societies" icon={<Building className="h-6 w-6" />}>
       {!isDataFetched ? ( // Show a loading indicator until data is fetched
@@ -591,6 +659,9 @@ const SocietiesPage = () => {
                               <Button variant="ghost" size="sm" className="text-blue-600 hover:text-blue-800" onClick={() => handleCharges(society)}>
                                 <CreditCard className="h-4 w-4" />
                               </Button>
+                              <Button variant="ghost" size="sm" className="text-green-600 hover:text-green-800" onClick={() => handleBankAccount(society)}>
+                                <Landmark className="h-4 w-4" />
+                              </Button>
                             </div>
                           </td>
                         )}
@@ -603,84 +674,113 @@ const SocietiesPage = () => {
           </div>
 
           {societies.length > 0 && (
-            <div className="bg-card rounded-lg border p-6">
-              <div className="flex justify-between items-center mb-4">
-                <h3 className="font-medium">Society Charges</h3>
-                <div className="flex space-x-2">
-                  <Button 
-                    variant="outline" 
-                    size="sm"
-                    onClick={() => setIsAddColumnDialogOpen(true)}
-                  >
-                    <FilePlus className="h-4 w-4 mr-2" />
-                    Add Column
-                  </Button>
-                  {dynamicColumns.length > 0 && (
-                    <Button 
-                      variant="outline" 
-                      size="sm"
-                      onClick={handleManageColumns}
-                    >
-                      <Calculator className="h-4 w-4 mr-2" />
-                      Manage Columns
-                    </Button>
-                  )}
+            <>
+              <div className="bg-card rounded-lg border p-6">
+                <h3 className="font-medium mb-4">Society Charges</h3>
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Society</TableHead>
+                        {/* <TableHead>Maintenance</TableHead> */}
+                        <TableHead>Rate per sq.ft</TableHead>
+                        <TableHead>Stilt Charges</TableHead>
+                        <TableHead>Parking Charges</TableHead>
+                        <TableHead>Fine Charges</TableHead>
+                        <TableHead>Outstanding</TableHead>
+                        {dynamicColumns.map((column) => (
+                          <TableHead key={`dynamic-column-${column.id}`}>
+                            {column.name}
+                          </TableHead>
+                        ))}
+                        {isAdmin && <TableHead>Actions</TableHead>}
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {societies.map((society) => {
+                        const charges = societyCharges.find(c => c.society_id === society.id) || {};
+                        return (
+                          <TableRow key={`charges-${society.id}`}>
+                            <TableCell>{society.name}</TableCell>
+                            {/* <TableCell>₹{charges.maintenance_charge || 0}</TableCell> */}
+                            <TableCell>₹{charges.sqft_rate || 0}/sq.ft</TableCell>
+                            <TableCell>₹{charges.stilt_charge || 0}</TableCell>
+                            <TableCell>₹{charges.parking_charge || 0}</TableCell>
+                            <TableCell>₹{charges.fine_charge || 0}</TableCell>
+                            <TableCell>₹{charges.outstanding_charge || 0}</TableCell>
+                            {dynamicColumns.map((column) => (
+                              <TableCell key={`${society.id}-${column.id}`}>
+                                ₹{dynamicColumnValues[society.id]?.[column.id] || 0}
+                              </TableCell>
+                            ))}
+                            {isAdmin && (
+                              <TableCell>
+                                <Button 
+                                  variant="outline" 
+                                  size="sm"
+                                  onClick={() => handleCharges(society)}
+                                >
+                                  Update
+                                </Button>
+                              </TableCell>
+                            )}
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
                 </div>
               </div>
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Society</TableHead>
-                      {/* <TableHead>Maintenance</TableHead> */}
-                      <TableHead>Rate per sq.ft</TableHead>
-                      <TableHead>Stilt Charges</TableHead>
-                      <TableHead>Parking Charges</TableHead>
-                      <TableHead>Fine Charges</TableHead>
-                      <TableHead>Outstanding</TableHead>
-                      {dynamicColumns.map((column) => (
-                        <TableHead key={`dynamic-column-${column.id}`}>
-                          {column.name}
-                        </TableHead>
-                      ))}
-                      {isAdmin && <TableHead>Actions</TableHead>}
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {societies.map((society) => {
-                      const charges = societyCharges.find(c => c.society_id === society.id) || {};
-                      return (
-                        <TableRow key={`charges-${society.id}`}>
-                          <TableCell>{society.name}</TableCell>
-                          {/* <TableCell>₹{charges.maintenance_charge || 0}</TableCell> */}
-                          <TableCell>₹{charges.sqft_rate || 0}/sq.ft</TableCell>
-                          <TableCell>₹{charges.stilt_charge || 0}</TableCell>
-                          <TableCell>₹{charges.parking_charge || 0}</TableCell>
-                          <TableCell>₹{charges.fine_charge || 0}</TableCell>
-                          <TableCell>₹{charges.outstanding_charge || 0}</TableCell>
-                          {dynamicColumns.map((column) => (
-                            <TableCell key={`${society.id}-${column.id}`}>
-                              ₹{dynamicColumnValues[society.id]?.[column.id] || 0}
-                            </TableCell>
-                          ))}
-                          {isAdmin && (
-                            <TableCell>
-                              <Button 
-                                variant="outline" 
-                                size="sm"
-                                onClick={() => handleCharges(society)}
-                              >
-                                Update
-                              </Button>
-                            </TableCell>
-                          )}
-                        </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
+              
+              <div className="bg-card rounded-lg border p-6">
+                <h3 className="font-medium mb-4">Bank Account Details</h3>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b">
+                        <th className="text-left py-2 font-medium">Society</th>
+                        <th className="text-left py-2 font-medium">Bank Name</th>
+                        <th className="text-left py-2 font-medium">Account Holder</th>
+                        <th className="text-left py-2 font-medium">Account Number</th>
+                        <th className="text-left py-2 font-medium">IFSC Code</th>
+                        <th className="text-left py-2 font-medium">Account Type</th>
+                        {isAdmin && <th className="text-left py-2 font-medium">Actions</th>}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {societies.map((society) => {
+                        const bankAccount = bankAccounts.find(acc => acc.society_id === society.id);
+                        return (
+                          <tr key={`bank-${society.id}`} className="border-b last:border-0 hover:bg-muted/50">
+                            <td className="py-3">{society.name}</td>
+                            <td className="py-3">{bankAccount?.bank_name || '-'}</td>
+                            <td className="py-3">{bankAccount?.account_holder_name || '-'}</td>
+                            <td className="py-3">{bankAccount?.account_number || '-'}</td>
+                            <td className="py-3">{bankAccount?.ifsc_code || '-'}</td>
+                            <td className="py-3">
+                              {bankAccount?.account_type ? (
+                                <span className="capitalize">{bankAccount.account_type}</span>
+                              ) : '-'}
+                            </td>
+                            {isAdmin && (
+                              <td className="py-3">
+                                <Button 
+                                  variant="outline" 
+                                  size="sm"
+                                  onClick={() => handleBankAccount(society)}
+                                >
+                                  {bankAccount ? 'Update' : 'Add'}
+                                </Button>
+                              </td>
+                            )}
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
               </div>
-            </div>
+            </>
           )}
         </div>
       )}
@@ -1128,6 +1228,15 @@ const SocietiesPage = () => {
           </div>
         </DialogContent>
       </Dialog>
+
+      <BankAccountDialog
+        isOpen={isBankAccountDialogOpen}
+        onClose={() => setIsBankAccountDialogOpen(false)}
+        society={selectedSociety}
+        onSave={onBankAccountSave}
+        isLoading={isLoading}
+        existingAccount={selectedBankAccount}
+      />
     </PageLayout>
   );
 };
