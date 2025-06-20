@@ -362,7 +362,7 @@ const SocietiesPage = () => {
 
   return (
     <PageLayout title="Societies Management">
-      <div className="space-y-10 sm:space-y-14 lg:space-y-16">
+      <div className="space-y-4 sm:space-y-6 lg:space-y-8">
         <Card>
           <CardHeader>
             <div className="flex items-center justify-between">
@@ -433,9 +433,34 @@ const SocietiesPage = () => {
           </CardContent>
         </Card>
 
+        {/* Select Society Filter */}
+        <div className="flex flex-col sm:flex-row items-center gap-2">
+          <label htmlFor="select-society" className="font-semibold text-gray-700">
+            Select Society:
+          </label>
+          <Select
+            value={selectedSociety?.id || ""}
+            onValueChange={val => {
+              const found = societies.find(s => s.id === val);
+              setSelectedSociety(found || null);
+            }}
+          >
+            <SelectTrigger id="select-society" className="w-64">
+              <SelectValue placeholder="Choose a society" />
+            </SelectTrigger>
+            <SelectContent>
+              {societies.map(society => (
+                <SelectItem key={society.id} value={society.id}>
+                  {society.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
         {/* Society Charges Section */}
         {selectedSociety && (
-          <Card className="h-[5.67cm] w-[15.24cm]">
+          <Card>
             <CardHeader>
               <div className="flex items-center justify-between">
                 <div>
@@ -461,7 +486,12 @@ const SocietiesPage = () => {
               </div>
             </CardHeader>
             <CardContent>
-              <div className="grid grid-cols-7 gap-4 max-h-96 overflow-y-auto">
+              <div
+                className="grid gap-4"
+                style={{
+                  gridTemplateColumns: `repeat(auto-fit, minmax(220px, 1fr))`
+                }}
+              >
                 {Object.entries(societyCharges).map(([key, value]) => (
                   <div key={key} className="p-4 border rounded-lg">
                     <h4 className="font-medium text-sm text-muted-foreground">
