@@ -25,6 +25,7 @@ import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { cn } from '@/lib/utils';
 import NotificationDropdown from '@/components/notifications/NotificationDropdown';
+import { supabase } from '@/integrations/supabase/client';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
 
 interface DashboardLayoutProps {
@@ -47,18 +48,33 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
   const [societies, setSocieties] = useState<{ id: string; name: string }[]>([]);
   const [selectedSocietyId, setSelectedSocietyId] = useState<string>("");
 
+  // Fetch societies based on user role (admin: all, manager: assigned)
   useEffect(() => {
-    // Fetch societies from the same API as Societies Management page
-    fetch('/api/societies')
-      .then(res => res.json())
-      .then(data => {
-        setSocieties(data || []);
-        if (data && data.length > 0 && !selectedSocietyId) {
-          setSelectedSocietyId(data[0].id);
-        }
-      })
-      .catch(() => setSocieties([]));
-  }, []);
+    async function fetchSocietiesForUser() {
+      if (!user) return setSocieties([]);
+      let data: { id: string; name: string }[] = [];
+      if (user.role === UserRole.SUPER_ADMIN || user.role === UserRole.ADMIN) {
+        // Admins: fetch all societies
+        const { data: allSocieties, error } = await supabase
+          .from('societies')
+          .select('id, name');
+        if (!error && allSocieties) data = allSocieties;
+      } else if (user.role === UserRole.MANAGER) {
+        // Managers: fetch only assigned societies
+        const { data: managerSocieties, error } = await supabase
+          .from('societies')
+          .select('id, name')
+          .eq('manager_id', user.id);
+        if (!error && managerSocieties) data = managerSocieties;
+      }
+      setSocieties(data || []);
+      if (data && data.length > 0 && !selectedSocietyId) {
+        setSelectedSocietyId(data[0].id);
+      }
+    }
+    fetchSocietiesForUser();
+    // eslint-disable-next-line
+  }, [user]);
 
   // Navigation items with role-based access
   const navItems: NavItem[] = [
@@ -259,25 +275,26 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
           >
             <Menu className="h-5 w-5" />
           </Button>
-          {/* Society Selection Dropdown from Societies Management */}
-          <div className="flex items-center ml-2">
-            <Select
-              value={selectedSocietyId}
-              onValueChange={setSelectedSocietyId}
-            >
-              <SelectTrigger className="w-48">
-                <SelectValue placeholder="Select Society" />
-              </SelectTrigger>
-              <SelectContent>
-                {societies.map(soc => (
-                  <SelectItem key={soc.id} value={soc.id}>{soc.name}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          {/* Society Selection Dropdown for Admins/Managers */}
+          {(user?.role === UserRole.SUPER_ADMIN || user?.role === UserRole.ADMIN || user?.role === UserRole.MANAGER) && (
+            <div className="flex items-center ml-2">
+              <Select
+                value={selectedSocietyId}
+                onValueChange={setSelectedSocietyId}
+              >
+                <SelectTrigger className="w-48">
+                  <SelectValue placeholder="Select Society" />
+                </SelectTrigger>
+                <SelectContent>
+                  {societies.map(soc => (
+                    <SelectItem key={soc.id} value={soc.id}>{soc.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
           <div className="ml-auto flex items-center space-x-4">
             <NotificationDropdown />
-            
             <div className="flex items-center space-x-2">
               <span className="text-sm font-medium">
                 {user?.name} ({user?.role})
@@ -285,7 +302,6 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
             </div>
           </div>
         </header>
-        
         {/* Page content */}
         <main className="flex-1 overflow-y-auto p-4 md:p-6">
           {children}
