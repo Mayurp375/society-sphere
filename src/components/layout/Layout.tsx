@@ -44,6 +44,9 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
   // Check if the user is a Manager to display ClockInOutButton
   const isManager = user?.role === UserRole.MANAGER;
   
+  // Check if we're on the Events page
+  const isEventsPage = location.pathname === '/events';
+  
   return (
     <ThemeProvider>
       <SidebarProvider defaultOpen={window.innerWidth >= 768} open={sidebarOpen} onOpenChange={setSidebarOpen}>
@@ -52,10 +55,12 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
           <div className="flex-1 w-full overflow-y-auto">
             <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b bg-background px-4 md:px-6">
               <div className="flex items-center gap-4">
-                {/* Society Selection will be added here next to sidebar button */}
-                <div className="text-sm font-medium text-muted-foreground">
-                  Society Selection (To be implemented)
-                </div>
+                {/* Society Selection - only show on Events page */}
+                {isEventsPage && (
+                  <div className="text-sm font-medium text-muted-foreground">
+                    Society Selection (To be implemented)
+                  </div>
+                )}
               </div>
               <div className="flex items-center gap-4">
                 {isManager && <ClockInOutButton onSuccess={() => {}} compact={true} />}
