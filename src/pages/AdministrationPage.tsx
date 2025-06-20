@@ -1,42 +1,36 @@
+
 import { Settings } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import PageLayout from '@/components/layout/PageLayout';
 import LedgerReportSection from '@/components/finance/LedgerReportSection';
 import { useAuth } from '@/contexts/AuthContext';
+import { useSociety } from '@/contexts/SocietyContext';
 import { getEventsTable, getSocietiesTable, supabase } from '@/integrations/supabase/client';
 import { UserRole } from '@/lib/types';
 
 const AdministrationPage = () => {
   const { user } = useAuth();
+  const { selectedSocietyId } = useSociety();
   const navigate = useNavigate();
   const [upcomingEvents, setUpcomingEvents] = useState([]);
   const isAdminOrManager = user?.role === 'ADMIN' || user?.role === 'MANAGER';
 
-  // Fetch upcoming events
+  // Fetch upcoming events based on selected society
   useEffect(() => {
     const fetchUpcomingEvents = async () => {
+      if (!selectedSocietyId) {
+        setUpcomingEvents([]);
+        return;
+      }
+
       try {
         let query = getEventsTable()
           .select('*')
+          .eq('society_id', selectedSocietyId)
           .gte('start_date', new Date().toISOString())
           .order('start_date', { ascending: true })
           .limit(3);
-        
-        // Apply filtering based on user role and permissions
-        if (user?.societyId) {
-          query = query.eq('society_id', user.societyId);
-        } else if (user?.role === 'MANAGER') {
-          // For managers, we need to get their societies first
-          const { data: societies } = await getSocietiesTable()
-            .select('id, name')
-            .eq('manager_id', user.id)
-            .eq('status', 'active');
-          
-          if (societies && societies.length > 0) {
-            query = query.in('society_id', societies.map(s => s.id));
-          }
-        }
         
         const { data, error } = await query;
         
@@ -48,7 +42,7 @@ const AdministrationPage = () => {
     };
     
     fetchUpcomingEvents();
-  }, [user]);
+  }, [selectedSocietyId]);
 
   // Add this function for role-based society selection
   const fetchSocietiesByRole = async (user) => {
@@ -93,6 +87,23 @@ const AdministrationPage = () => {
       minute: '2-digit'
     });
   };
+
+  // Show message when no society is selected
+  if (!selectedSocietyId) {
+    return (
+      <PageLayout title="Administration" icon={<Settings className="h-6 w-6" />}>
+        <div className="flex items-center justify-center h-64">
+          <div className="text-center">
+            <Settings className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+            <h3 className="text-lg font-medium text-muted-foreground mb-2">No Society Selected</h3>
+            <p className="text-sm text-muted-foreground">
+              Please select a society from the header dropdown to view administration content.
+            </p>
+          </div>
+        </div>
+      </PageLayout>
+    );
+  }
 
   return (
     <PageLayout title="Administration" icon={<Settings className="h-6 w-6" />}>
