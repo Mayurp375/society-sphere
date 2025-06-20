@@ -84,7 +84,7 @@ interface SocietyFormValues {
   branch_id?: number | null;
 }
 
-// Change SocietyCharges to be a flexible record type to match the dialogs
+// Use Record<string, number> for flexible charge categories
 type SocietyCharges = Record<string, number>;
 
 interface Manager {
@@ -364,11 +364,21 @@ const SocietiesPage = () => {
         throw fetchError;
       }
       
+      // Only update the predefined columns that exist in the database
+      const allowedCharges = {
+        maintenance_charge: charges.maintenance_charge || 0,
+        parking_charge: charges.parking_charge || 0,
+        sqft_rate: charges.sqft_rate || 0,
+        stilt_charge: charges.stilt_charge || 0,
+        fine_charge: charges.fine_charge || 0,
+        outstanding_charge: charges.outstanding_charge || 0,
+      };
+      
       if (existingCharges) {
         // Update existing charges
         const { error: updateError } = await supabase
           .from('society_charges')
-          .update(charges)
+          .update(allowedCharges)
           .eq('society_id', selectedSociety.id);
           
         if (updateError) throw updateError;
@@ -378,13 +388,13 @@ const SocietiesPage = () => {
           .from('society_charges')
           .insert({
             society_id: selectedSociety.id,
-            ...charges
+            ...allowedCharges
           });
           
         if (insertError) throw insertError;
       }
       
-      setSocietyCharges(charges);
+      setSocietyCharges(allowedCharges);
       toast.success('Charges updated successfully');
       setIsChargesDialogOpen(false);
     } catch (error) {
@@ -400,7 +410,25 @@ const SocietiesPage = () => {
 
     setIsChargesLoading(true);
     try {
+      // Convert category name to a key format
       const key = categoryName.trim().toLowerCase().replace(/\s+/g, "_");
+      
+      // Define the allowed charge categories that exist in the database schema
+      const allowedCategories = [
+        'maintenance_charge',
+        'parking_charge', 
+        'sqft_rate',
+        'stilt_charge',
+        'fine_charge',
+        'outstanding_charge'
+      ];
+      
+      // Check if the category key matches any allowed category
+      if (!allowedCategories.includes(key)) {
+        toast.error(`Category "${categoryName}" is not supported. Allowed categories are: ${allowedCategories.map(cat => cat.replace(/_/g, ' ')).join(', ')}`);
+        return;
+      }
+      
       const newCharges = {
         ...societyCharges,
         [key]: amount
@@ -417,11 +445,21 @@ const SocietiesPage = () => {
         throw fetchError;
       }
       
+      // Only update the allowed columns
+      const allowedCharges = {
+        maintenance_charge: newCharges.maintenance_charge || 0,
+        parking_charge: newCharges.parking_charge || 0,
+        sqft_rate: newCharges.sqft_rate || 0,
+        stilt_charge: newCharges.stilt_charge || 0,
+        fine_charge: newCharges.fine_charge || 0,
+        outstanding_charge: newCharges.outstanding_charge || 0,
+      };
+      
       if (existingCharges) {
         // Update existing charges
         const { error: updateError } = await supabase
           .from('society_charges')
-          .update(newCharges)
+          .update(allowedCharges)
           .eq('society_id', selectedSociety.id);
           
         if (updateError) throw updateError;
@@ -431,14 +469,14 @@ const SocietiesPage = () => {
           .from('society_charges')
           .insert({
             society_id: selectedSociety.id,
-            ...newCharges
+            ...allowedCharges
           });
           
         if (insertError) throw insertError;
       }
       
       setSocietyCharges(newCharges);
-      toast.success(`Added charge category: ${categoryName}`);
+      toast.success(`Updated charge category: ${categoryName}`);
       setIsAddCategoryDialogOpen(false);
     } catch (error) {
       console.error('Error adding charge category:', error);
