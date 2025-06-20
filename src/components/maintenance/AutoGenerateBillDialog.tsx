@@ -12,8 +12,9 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
-import { Calendar, Calculator } from 'lucide-react';
+import { Calculator } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
+import type { CheckedState } from '@radix-ui/react-checkbox';
 
 interface AutoGenerateBillDialogProps {
   open: boolean;
@@ -42,7 +43,6 @@ export default function AutoGenerateBillDialog({
   const [billDate, setBillDate] = useState(lastDayOfMonth.toISOString().split('T')[0]);
   const [dueDate, setDueDate] = useState(nextMonthLastDay.toISOString().split('T')[0]);
   const [billPrefix, setBillPrefix] = useState('MB');
-  const [enableMonthlyGeneration, setEnableMonthlyGeneration] = useState(false);
   const [scheduleMonthly, setScheduleMonthly] = useState(false);
 
   const generateBills = async () => {
@@ -90,7 +90,8 @@ export default function AutoGenerateBillDialog({
         let customChargesTotal = 0;
         if (societyCharges.custom_charges && typeof societyCharges.custom_charges === 'object') {
           customChargesTotal = Object.values(societyCharges.custom_charges).reduce((sum: number, value: any) => {
-            return sum + (typeof value === 'number' ? value : 0);
+            const numValue = typeof value === 'number' ? value : (typeof value === 'string' ? parseFloat(value) : 0);
+            return sum + (isNaN(numValue) ? 0 : numValue);
           }, 0);
         }
 
@@ -140,11 +141,12 @@ export default function AutoGenerateBillDialog({
         // Add custom charges as separate bills
         if (societyCharges.custom_charges && typeof societyCharges.custom_charges === 'object') {
           Object.entries(societyCharges.custom_charges).forEach(([key, value]) => {
-            if (typeof value === 'number' && value > 0) {
+            const numValue = typeof value === 'number' ? value : (typeof value === 'string' ? parseFloat(value) : 0);
+            if (!isNaN(numValue) && numValue > 0) {
               billCategories.push({
                 category: key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()),
                 particulars: `Custom charge: ${key.replace(/_/g, ' ')}`,
-                amount: value
+                amount: numValue
               });
             }
           });
@@ -233,6 +235,10 @@ export default function AutoGenerateBillDialog({
     }
   };
 
+  const handleScheduleMonthlyChange = (checked: CheckedState) => {
+    setScheduleMonthly(checked === true);
+  };
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[500px]">
@@ -279,7 +285,7 @@ export default function AutoGenerateBillDialog({
             <Checkbox
               id="scheduleMonthly"
               checked={scheduleMonthly}
-              onCheckedChange={setScheduleMonthly}
+              onCheckedChange={handleScheduleMonthlyChange}
             />
             <Label htmlFor="scheduleMonthly" className="text-sm">
               Enable automatic monthly bill generation on the last day of each month
