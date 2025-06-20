@@ -1,9 +1,8 @@
 
-import React from 'react';
+import React, { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { toast } from 'sonner';
 import {
   Dialog,
   DialogContent,
@@ -30,6 +29,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Society } from '@/lib/database.types';
+import { SocietyBankAccount } from '@/lib/database-operations-bank';
 
 const bankAccountSchema = z.object({
   bank_name: z.string().min(2, { message: "Bank name must be at least 2 characters" }),
@@ -46,7 +46,8 @@ interface BankAccountDialogProps {
   society: Society | null;
   onSave: (data: z.infer<typeof bankAccountSchema>) => Promise<void>;
   isLoading: boolean;
-  existingAccount?: any;
+  existingAccount?: SocietyBankAccount | null;
+  accountCount: number;
 }
 
 const BankAccountDialog: React.FC<BankAccountDialogProps> = ({
@@ -55,19 +56,42 @@ const BankAccountDialog: React.FC<BankAccountDialogProps> = ({
   society,
   onSave,
   isLoading,
-  existingAccount
+  existingAccount,
+  accountCount
 }) => {
   const form = useForm<z.infer<typeof bankAccountSchema>>({
     resolver: zodResolver(bankAccountSchema),
     defaultValues: {
-      bank_name: existingAccount?.bank_name || '',
-      account_number: existingAccount?.account_number || '',
-      account_holder_name: existingAccount?.account_holder_name || '',
-      ifsc_code: existingAccount?.ifsc_code || '',
-      account_type: existingAccount?.account_type || 'current',
-      branch_name: existingAccount?.branch_name || '',
+      bank_name: '',
+      account_number: '',
+      account_holder_name: '',
+      ifsc_code: '',
+      account_type: 'current',
+      branch_name: '',
     },
   });
+
+  useEffect(() => {
+    if (existingAccount) {
+      form.reset({
+        bank_name: existingAccount.bank_name,
+        account_number: existingAccount.account_number,
+        account_holder_name: existingAccount.account_holder_name,
+        ifsc_code: existingAccount.ifsc_code,
+        account_type: existingAccount.account_type,
+        branch_name: existingAccount.branch_name,
+      });
+    } else {
+      form.reset({
+        bank_name: '',
+        account_number: '',
+        account_holder_name: '',
+        ifsc_code: '',
+        account_type: 'current',
+        branch_name: '',
+      });
+    }
+  }, [existingAccount, form]);
 
   const onSubmit = async (values: z.infer<typeof bankAccountSchema>) => {
     try {
@@ -79,123 +103,139 @@ const BankAccountDialog: React.FC<BankAccountDialogProps> = ({
     }
   };
 
+  const canAddMore = !existingAccount && accountCount >= 4;
+
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-md max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>
             {existingAccount ? 'Edit' : 'Add'} Bank Account Details
           </DialogTitle>
           <DialogDescription>
             {society ? `Manage bank account for ${society.name}` : 'Manage bank account details'}
+            {!existingAccount && (
+              <span className="block mt-1 text-sm">
+                ({accountCount}/4 accounts added)
+              </span>
+            )}
           </DialogDescription>
         </DialogHeader>
-        
-        <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 py-4">
-            <FormField
-              control={form.control}
-              name="bank_name"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Bank Name</FormLabel>
-                  <FormControl>
-                    <Input {...field} placeholder="Enter bank name" />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            
-            <FormField
-              control={form.control}
-              name="account_holder_name"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Account Holder Name</FormLabel>
-                  <FormControl>
-                    <Input {...field} placeholder="Enter account holder name" />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            
-            <FormField
-              control={form.control}
-              name="account_number"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Account Number</FormLabel>
-                  <FormControl>
-                    <Input {...field} placeholder="Enter account number" />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            
-            <FormField
-              control={form.control}
-              name="ifsc_code"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>IFSC Code</FormLabel>
-                  <FormControl>
-                    <Input {...field} placeholder="Enter IFSC code" />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            
-            <FormField
-              control={form.control}
-              name="account_type"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Account Type</FormLabel>
-                  <Select value={field.value} onValueChange={field.onChange}>
+
+        {canAddMore ? (
+          <div className="py-4 text-center">
+            <p className="text-red-600">Maximum 4 bank accounts allowed per society</p>
+            <Button variant="outline" onClick={onClose} className="mt-4">
+              Close
+            </Button>
+          </div>
+        ) : (
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 py-4">
+              <FormField
+                control={form.control}
+                name="bank_name"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Bank Name</FormLabel>
                     <FormControl>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select account type" />
-                      </SelectTrigger>
+                      <Input {...field} placeholder="Enter bank name" />
                     </FormControl>
-                    <SelectContent>
-                      <SelectItem value="current">Current</SelectItem>
-                      <SelectItem value="savings">Savings</SelectItem>
-                      <SelectItem value="fd">Fixed Deposit</SelectItem>
-                    </SelectContent>
-                  </Select>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            
-            <FormField
-              control={form.control}
-              name="branch_name"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Branch Name</FormLabel>
-                  <FormControl>
-                    <Input {...field} placeholder="Enter branch name" />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            
-            <DialogFooter className="pt-4">
-              <Button variant="outline" type="button" onClick={onClose} disabled={isLoading}>
-                Cancel
-              </Button>
-              <Button type="submit" disabled={isLoading}>
-                {isLoading ? 'Saving...' : 'Save Account'}
-              </Button>
-            </DialogFooter>
-          </form>
-        </Form>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              
+              <FormField
+                control={form.control}
+                name="account_holder_name"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Account Holder Name</FormLabel>
+                    <FormControl>
+                      <Input {...field} placeholder="Enter account holder name" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              
+              <FormField
+                control={form.control}
+                name="account_number"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Account Number</FormLabel>
+                    <FormControl>
+                      <Input {...field} placeholder="Enter account number" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              
+              <FormField
+                control={form.control}
+                name="ifsc_code"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>IFSC Code</FormLabel>
+                    <FormControl>
+                      <Input {...field} placeholder="Enter IFSC code" maxLength={11} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              
+              <FormField
+                control={form.control}
+                name="account_type"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Account Type</FormLabel>
+                    <Select value={field.value} onValueChange={field.onChange}>
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select account type" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="current">Current</SelectItem>
+                        <SelectItem value="savings">Savings</SelectItem>
+                        <SelectItem value="fd">Fixed Deposit</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              
+              <FormField
+                control={form.control}
+                name="branch_name"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Branch Name</FormLabel>
+                    <FormControl>
+                      <Input {...field} placeholder="Enter branch name" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              
+              <DialogFooter className="pt-4">
+                <Button variant="outline" type="button" onClick={onClose} disabled={isLoading}>
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={isLoading}>
+                  {isLoading ? 'Saving...' : existingAccount ? 'Update Account' : 'Save Account'}
+                </Button>
+              </DialogFooter>
+            </form>
+          </Form>
+        )}
       </DialogContent>
     </Dialog>
   );

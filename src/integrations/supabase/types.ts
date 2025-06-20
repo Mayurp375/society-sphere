@@ -1002,6 +1002,45 @@ export type Database = {
           },
         ]
       }
+      society_bank_accounts: {
+        Row: {
+          account_holder_name: string
+          account_number: string
+          account_type: string
+          bank_name: string
+          branch_name: string
+          created_at: string
+          id: string
+          ifsc_code: string
+          society_id: string
+          updated_at: string
+        }
+        Insert: {
+          account_holder_name: string
+          account_number: string
+          account_type: string
+          bank_name: string
+          branch_name: string
+          created_at?: string
+          id?: string
+          ifsc_code: string
+          society_id: string
+          updated_at?: string
+        }
+        Update: {
+          account_holder_name?: string
+          account_number?: string
+          account_type?: string
+          bank_name?: string
+          branch_name?: string
+          created_at?: string
+          id?: string
+          ifsc_code?: string
+          society_id?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       society_charges: {
         Row: {
           created_at: string | null
