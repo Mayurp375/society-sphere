@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { toast } from 'sonner';
-import { Plus, CreditCard } from 'lucide-react';
+import { Plus, CreditCard, Loader } from 'lucide-react';
 
 import { Society, SocietyMember } from '@/lib/database.types';
 import {
@@ -12,10 +12,10 @@ import {
   addSocietyMember,
   updateSocietyMember,
   deleteSocietyMember,
-} from '@/lib/database-operations';
+} from '@/lib/database-operations-societies';
 import { useAuth } from '@/contexts/AuthContext';
 
-import { PageLayout } from '@/components/layout/PageLayout';
+import PageLayout from '@/components/layout/PageLayout';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -62,11 +62,9 @@ import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Calendar } from "@/components/ui/calendar"
-import { CalendarIcon } from "@radix-ui/react-icons"
 import { cn } from "@/lib/utils"
 import { format } from "date-fns"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { DatePicker } from "@/components/ui/date-picker"
 import {
   Command,
   CommandEmpty,
@@ -99,9 +97,7 @@ import {
   DrawerTrigger,
 } from "@/components/ui/drawer"
 import { Separator } from "@/components/ui/separator"
-import { ReloadIcon, Copy, CopyCheckIcon } from "lucide-react"
-import { useToast } from "@/components/ui/use-toast"
-import { useClipboard } from "@/hooks/use-clipboard"
+import { Copy, CopyCheck } from "lucide-react"
 import { Skeleton } from "@/components/ui/skeleton"
 
 import BankAccountList from '@/components/societies/BankAccountList';
@@ -487,7 +483,7 @@ const SocietiesPage = () => {
   }, [selectedSociety]);
 
   return (
-    <PageLayout title="Societies Management" description="Manage societies, members, and bank accounts">
+    <PageLayout title="Societies Management">
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
@@ -514,7 +510,7 @@ const SocietiesPage = () => {
                   <TableCell>{society.name}</TableCell>
                   <TableCell>{society.address}</TableCell>
                   <TableCell>
-                    <Badge variant={society.status === 'active' ? 'success' : 'destructive'}>
+                    <Badge variant={society.status === 'active' ? 'default' : 'destructive'}>
                       {society.status}
                     </Badge>
                   </TableCell>
@@ -589,7 +585,7 @@ const SocietiesPage = () => {
                     <TableCell>{member.flat_number}</TableCell>
                     <TableCell>{member.phone}</TableCell>
                     <TableCell>
-                      <Badge variant={member.status === 'active' ? 'success' : 'destructive'}>
+                      <Badge variant={member.status === 'active' ? 'default' : 'destructive'}>
                         {member.status}
                       </Badge>
                     </TableCell>
@@ -729,7 +725,7 @@ const SocietiesPage = () => {
                   {isSocietyLoading ? (
                     <>
                       Saving...
-                      <ReloadIcon className="ml-2 h-4 w-4 animate-spin" />
+                      <Loader className="ml-2 h-4 w-4 animate-spin" />
                     </>
                   ) : (
                     selectedSociety ? 'Update Society' : 'Save Society'
@@ -934,7 +930,7 @@ const SocietiesPage = () => {
                   {isSocietyMemberLoading ? (
                     <>
                       Saving...
-                      <ReloadIcon className="ml-2 h-4 w-4 animate-spin" />
+                      <Loader className="ml-2 h-4 w-4 animate-spin" />
                     </>
                   ) : (
                     selectedSocietyMember ? 'Update Member' : 'Save Member'
