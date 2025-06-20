@@ -510,10 +510,9 @@ const Index = () => {
                   "Up to date and well-maintained documents, records and register of society as per the requirement of bye-laws.",
                   "Quick and time bound execution of task assigned.",
                   "Reduced workload of office bearer and managing committee.",
-                  "Happy, satisfied and appreciated managing committee.",
-                  "Healthy social Environment in society."
+                  "A happy, satisfied, and appreciated managing committee fostering a healthy social environment within the society."
                 ].map((item, index) => (
-                  <div key={index} className="flex items-start gap-3 sm:gap-4 p-4 sm:p-6 bg-gray-50 rounded-xl">
+                  <div key={index} className="flex items-start gap-3 sm:gap-4 p-4 sm:p-6 bg-blue-100 rounded-xl">
                     <div className="flex-shrink-0 w-2 h-2 bg-blue-600 rounded-full mt-2 sm:mt-3"></div>
                     <p className="text-sm sm:text-base lg:text-lg text-gray-700 leading-relaxed">{item}</p>
                   </div>
@@ -609,20 +608,3 @@ const Index = () => {
 
 export default Index;
 
-<style jsx>{`
-  .perspective-1000 {
-    perspective: 1000px;
-  }
-  .transform-style-preserve-3d {
-    transform-style: preserve-3d;
-  }
-  .backface-hidden {
-    backface-visibility: hidden;
-  }
-  .rotate-y-180 {
-    transform: rotateY(180deg);
-  }
-  .group:hover .group-hover\\:rotate-y-180 {
-    transform: rotateY(180deg);
-  }
-`}</style>
