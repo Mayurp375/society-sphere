@@ -1,4 +1,3 @@
-
 import React, { useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { SidebarProvider } from '@/components/ui/sidebar';
@@ -44,8 +43,10 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
   // Check if the user is a Manager to display ClockInOutButton
   const isManager = user?.role === UserRole.MANAGER;
   
-  // Check if we're on the Events page
+  // Check if we're on the Events or Maintenance page
   const isEventsPage = location.pathname === '/events';
+  const isMaintenancePage = location.pathname === '/maintenance';
+  const showSocietySelection = isEventsPage || isMaintenancePage;
   
   return (
     <ThemeProvider>
@@ -55,8 +56,8 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
           <div className="flex-1 w-full overflow-y-auto">
             <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b bg-background px-4 md:px-6">
               <div className="flex items-center gap-4">
-                {/* Society Selection - only show on Events page */}
-                {isEventsPage && (
+                {/* Society Selection - show on Events and Maintenance pages */}
+                {showSocietySelection && (
                   <div className="text-sm font-medium text-muted-foreground">
                     Society Selection (To be implemented)
                   </div>
