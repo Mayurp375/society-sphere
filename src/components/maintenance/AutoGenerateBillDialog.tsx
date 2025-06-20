@@ -45,6 +45,17 @@ export default function AutoGenerateBillDialog({
   const [billPrefix, setBillPrefix] = useState('MB');
   const [scheduleMonthly, setScheduleMonthly] = useState(false);
 
+  const parseCustomChargesValue = (value: unknown): number => {
+    if (typeof value === 'number') {
+      return isNaN(value) ? 0 : value;
+    }
+    if (typeof value === 'string') {
+      const parsed = parseFloat(value);
+      return isNaN(parsed) ? 0 : parsed;
+    }
+    return 0;
+  };
+
   const generateBills = async () => {
     if (!user || !societyId) return;
 
@@ -89,9 +100,9 @@ export default function AutoGenerateBillDialog({
         // Add custom charges from the society_charges custom_charges field
         let customChargesTotal = 0;
         if (societyCharges.custom_charges && typeof societyCharges.custom_charges === 'object') {
-          customChargesTotal = Object.values(societyCharges.custom_charges).reduce((sum: number, value: any) => {
-            const numValue = typeof value === 'number' ? value : (typeof value === 'string' ? parseFloat(value) : 0);
-            return sum + (isNaN(numValue) ? 0 : numValue);
+          const customCharges = societyCharges.custom_charges as Record<string, unknown>;
+          customChargesTotal = Object.values(customCharges).reduce((sum: number, value: unknown) => {
+            return sum + parseCustomChargesValue(value);
           }, 0);
         }
 
@@ -140,9 +151,10 @@ export default function AutoGenerateBillDialog({
 
         // Add custom charges as separate bills
         if (societyCharges.custom_charges && typeof societyCharges.custom_charges === 'object') {
-          Object.entries(societyCharges.custom_charges).forEach(([key, value]) => {
-            const numValue = typeof value === 'number' ? value : (typeof value === 'string' ? parseFloat(value) : 0);
-            if (!isNaN(numValue) && numValue > 0) {
+          const customCharges = societyCharges.custom_charges as Record<string, unknown>;
+          Object.entries(customCharges).forEach(([key, value]) => {
+            const numValue = parseCustomChargesValue(value);
+            if (numValue > 0) {
               billCategories.push({
                 category: key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()),
                 particulars: `Custom charge: ${key.replace(/_/g, ' ')}`,
