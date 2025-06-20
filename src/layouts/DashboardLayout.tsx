@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from 'react';
 import { Link, useLocation, Navigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
@@ -48,17 +49,38 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
   const [selectedSocietyId, setSelectedSocietyId] = useState<string>("");
 
   useEffect(() => {
-    // Fetch societies from the same API as Societies Management page
-    fetch('/api/societies')
-      .then(res => res.json())
-      .then(data => {
+    // Fetch societies based on user role and access
+    const fetchSocieties = async () => {
+      try {
+        let url = '/api/societies';
+        
+        // Filter societies based on user role
+        if (user?.role === UserRole.ADMIN) {
+          // Admins can see societies in their branch
+          url = `/api/societies?branch_id=${user.branchId}`;
+        } else if (user?.role === UserRole.MANAGER) {
+          // Managers can see only assigned societies
+          url = `/api/societies?manager_id=${user.id}`;
+        }
+        
+        const response = await fetch(url);
+        const data = await response.json();
+        
         setSocieties(data || []);
         if (data && data.length > 0 && !selectedSocietyId) {
           setSelectedSocietyId(data[0].id);
         }
-      })
-      .catch(() => setSocieties([]));
-  }, []);
+      } catch (error) {
+        console.error('Error fetching societies:', error);
+        setSocieties([]);
+      }
+    };
+
+    // Only fetch societies for Admin and Manager roles
+    if (user && (user.role === UserRole.ADMIN || user.role === UserRole.MANAGER)) {
+      fetchSocieties();
+    }
+  }, [user, selectedSocietyId]);
 
   // Navigation items with role-based access
   const navItems: NavItem[] = [
@@ -182,6 +204,9 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
     setIsSidebarOpen(prev => !prev);
   }
 
+  // Check if user should see society selector
+  const shouldShowSocietySelector = user && (user.role === UserRole.ADMIN || user.role === UserRole.MANAGER);
+
   return (
     <div className="flex h-screen overflow-hidden">
       {/* Sidebar */}
@@ -259,22 +284,28 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
           >
             <Menu className="h-5 w-5" />
           </Button>
-          {/* Society Selection Dropdown from Societies Management */}
-          <div className="flex items-center ml-2">
-            <Select
-              value={selectedSocietyId}
-              onValueChange={setSelectedSocietyId}
-            >
-              <SelectTrigger className="w-48">
-                <SelectValue placeholder="Select Society" />
-              </SelectTrigger>
-              <SelectContent>
-                {societies.map(soc => (
-                  <SelectItem key={soc.id} value={soc.id}>{soc.name}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          
+          {/* Society Selection Dropdown - Only for Admin and Manager */}
+          {shouldShowSocietySelector && societies.length > 0 && (
+            <div className="flex items-center ml-2">
+              <Select
+                value={selectedSocietyId}
+                onValueChange={setSelectedSocietyId}
+              >
+                <SelectTrigger className="w-48">
+                  <SelectValue placeholder="Select Society" />
+                </SelectTrigger>
+                <SelectContent>
+                  {societies.map(society => (
+                    <SelectItem key={society.id} value={society.id}>
+                      {society.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+          
           <div className="ml-auto flex items-center space-x-4">
             <NotificationDropdown />
             
