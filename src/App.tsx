@@ -1,3 +1,4 @@
+
 import React, { useEffect, useState } from 'react';
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as SonnerToaster } from "@/components/ui/sonner";
@@ -57,9 +58,9 @@ const App = () => {
   return (
     <React.StrictMode>
       <QueryClientProvider client={queryClient}>
-        <AuthProvider>
-          <SocietyProvider>
-            <Router>
+        <Router>
+          <AuthProvider>
+            <SocietyProvider>
               <TooltipProvider>
                 <Toaster />
                 <SonnerToaster />
@@ -235,9 +236,9 @@ const App = () => {
                   )}
                 </Routes>
               </TooltipProvider>
-            </Router>
-          </SocietyProvider>
-        </AuthProvider>
+            </SocietyProvider>
+          </AuthProvider>
+        </Router>
       </QueryClientProvider>
     </React.StrictMode>
   );
