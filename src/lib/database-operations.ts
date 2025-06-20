@@ -331,8 +331,6 @@ export async function addAnnualMaintenanceContract(contractData: Omit<AnnualMain
   try {
     console.log('Adding AMC contract with data:', contractData);
     
-    // Remove the foreign key constraint issue by not referencing created_by as a foreign key
-    // We'll store the user ID but not enforce a foreign key constraint
     const { data, error } = await supabase
       .from('annual_maintenance_contracts')
       .insert(contractData)
