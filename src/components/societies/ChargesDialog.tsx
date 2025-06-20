@@ -53,9 +53,20 @@ const ChargesDialog = ({ isOpen, onClose, charges, onSave, isLoading }: ChargesD
   };
 
   const formatLabel = (key: string) => {
+    if (key === 'interest_rate') {
+      return 'Interest Rate (%)';
+    }
     return key
       .replace(/_/g, " ")
       .replace(/\b\w/g, (l) => l.toUpperCase());
+  };
+
+  const getInputType = (key: string) => {
+    return key === 'interest_rate' ? 'number' : 'number';
+  };
+
+  const getPlaceholder = (key: string) => {
+    return key === 'interest_rate' ? '0.00' : '0.00';
   };
 
   return (
@@ -80,8 +91,10 @@ const ChargesDialog = ({ isOpen, onClose, charges, onSave, isLoading }: ChargesD
                       <FormLabel>{formatLabel(key)}</FormLabel>
                       <FormControl>
                         <Input
-                          type="number"
-                          placeholder="0.00"
+                          type={getInputType(key)}
+                          placeholder={getPlaceholder(key)}
+                          step="0.01"
+                          min="0"
                           {...field}
                           onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
                         />

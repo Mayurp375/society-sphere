@@ -1047,6 +1047,7 @@ export type Database = {
           custom_charges: Json | null
           fine_charge: number | null
           id: string
+          interest_rate: number | null
           maintenance_charge: number | null
           outstanding_charge: number | null
           parking_charge: number | null
@@ -1060,6 +1061,7 @@ export type Database = {
           custom_charges?: Json | null
           fine_charge?: number | null
           id?: string
+          interest_rate?: number | null
           maintenance_charge?: number | null
           outstanding_charge?: number | null
           parking_charge?: number | null
@@ -1073,6 +1075,7 @@ export type Database = {
           custom_charges?: Json | null
           fine_charge?: number | null
           id?: string
+          interest_rate?: number | null
           maintenance_charge?: number | null
           outstanding_charge?: number | null
           parking_charge?: number | null

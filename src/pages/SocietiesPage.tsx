@@ -202,6 +202,7 @@ const SocietiesPage = () => {
           stilt_charge: 0,
           fine_charge: 0,
           outstanding_charge: 0,
+          interest_rate: 0,
         });
       }
     } catch (error) {
@@ -372,7 +373,7 @@ const SocietiesPage = () => {
       }
       
       // Separate predefined and custom charges
-      const predefinedKeys = ['maintenance_charge', 'parking_charge', 'sqft_rate', 'stilt_charge', 'fine_charge', 'outstanding_charge'];
+      const predefinedKeys = ['maintenance_charge', 'parking_charge', 'sqft_rate', 'stilt_charge', 'fine_charge', 'outstanding_charge', 'interest_rate'];
       const predefinedCharges: Record<string, number> = {};
       const customCharges: Record<string, number> = {};
       
@@ -451,7 +452,7 @@ const SocietiesPage = () => {
       }
       
       // Separate predefined and custom charges
-      const predefinedKeys = ['maintenance_charge', 'parking_charge', 'sqft_rate', 'stilt_charge', 'fine_charge', 'outstanding_charge'];
+      const predefinedKeys = ['maintenance_charge', 'parking_charge', 'sqft_rate', 'stilt_charge', 'fine_charge', 'outstanding_charge', 'interest_rate'];
       const predefinedCharges: Record<string, number> = {};
       const customCharges: Record<string, number> = {};
       
@@ -646,11 +647,16 @@ const SocietiesPage = () => {
                 {Object.entries(societyCharges).map(([key, value]) => (
                   <div key={key} className="p-4 border rounded-lg h-24 w-40 flex flex-col justify-between">
                     <h4 className="font-medium text-sm text-muted-foreground">
-                      {key
-                        .replace(/_/g, " ")
-                        .replace(/\b\w/g, (l) => l.toUpperCase())}
+                      {key === 'interest_rate' 
+                        ? 'Interest Rate (%)'
+                        : key
+                          .replace(/_/g, " ")
+                          .replace(/\b\w/g, (l) => l.toUpperCase())
+                      }
                     </h4>
-                    <p className="text-xl font-bold">₹{value}</p>
+                    <p className="text-xl font-bold">
+                      {key === 'interest_rate' ? `${value}%` : `₹${value}`}
+                    </p>
                   </div>
                 ))}
               </div>
