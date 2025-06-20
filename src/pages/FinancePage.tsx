@@ -73,6 +73,7 @@ const FinancePage = () => {
   const [openTransactionDialog, setOpenTransactionDialog] = useState(false);
   const [activeTab, setActiveTab] = useState<'transactions' | 'reports'>('transactions');
   const [members, setMembers] = useState<SocietyMember[]>([]);
+  const [maintenanceOutstanding, setMaintenanceOutstanding] = useState(0);
 
   const totalIncome = transactions
     .filter(t => t.type === 'income')
@@ -142,7 +143,7 @@ const FinancePage = () => {
             user.role === UserRole.MEMBER ||
             user.role === UserRole.COMMITTEE ||
             user.role === UserRole.SCT ||
-            user.role === UserRole.TENANT // <-- Allow TENANT same as MEMBER
+            user.role === UserRole.TENANT
           ) {
             if (user.societyId) {
               query = query.eq('id', user.societyId);
@@ -220,6 +221,35 @@ const FinancePage = () => {
     }
   }, [membersData]);
 
+  // Fetch maintenance outstanding amount
+  const { data: maintenanceOutstandingData } = useQuery({
+    queryKey: ['maintenance-outstanding', selectedSociety],
+    queryFn: async () => {
+      if (!selectedSociety) return 0;
+      
+      const { data, error } = await supabase
+        .from('maintenance_bills')
+        .select('amount')
+        .eq('society_id', selectedSociety)
+        .lt('due_date', new Date().toISOString().split('T')[0])
+        .or('status.is.null,status.neq.paid');
+        
+      if (error) {
+        console.error('Error fetching maintenance outstanding:', error);
+        return 0;
+      }
+      
+      return (data || []).reduce((sum, bill) => sum + (bill.amount || 0), 0);
+    },
+    enabled: !!selectedSociety,
+  });
+
+  useEffect(() => {
+    if (maintenanceOutstandingData !== undefined) {
+      setMaintenanceOutstanding(maintenanceOutstandingData);
+    }
+  }, [maintenanceOutstandingData]);
+
   // Fetch transactions using React Query
   const { 
     data: transactionData, 
@@ -293,10 +323,10 @@ const FinancePage = () => {
     }
   }, [transactionData, transactionLoading]);
 
-  // Outstanding Amount: sum of all unpaid expenses
+  // Outstanding Amount: sum of all unpaid expenses + maintenance outstanding
   const outstandingAmount = transactions
     .filter(t => t.type === 'expense' && t.status === 'Unpaid')
-    .reduce((sum, transaction) => sum + transaction.amount, 0);
+    .reduce((sum, transaction) => sum + transaction.amount, 0) + maintenanceOutstanding;
 
   const onSubmit = async (values: TransactionFormValues) => {
     if (!selectedSociety || !user) {
@@ -351,14 +381,14 @@ const FinancePage = () => {
     UserRole.ADMIN,
     UserRole.MANAGER,
     UserRole.SCT,
-    UserRole.TENANT // <-- Allow TENANT same as MEMBER
+    UserRole.TENANT
   ].includes(user.role);
 
   const renderFormattedDate = (date: string) => {
     try {
-      return format(new Date(date), 'dd-MMM-yy'); // Format date as DD-MMM-YY
+      return format(new Date(date), 'dd-MMM-yy');
     } catch {
-      return date; // Fallback to raw date if formatting fails
+      return date;
     }
   };
 
@@ -407,7 +437,7 @@ const FinancePage = () => {
                   </DialogTrigger>
                   <DialogContent
                     className="sm:max-w-[500px]"
-                    aria-describedby="add-transaction-description" // Added aria-describedby
+                    aria-describedby="add-transaction-description"
                   >
                     <DialogHeader>
                       <DialogTitle>Add Transaction</DialogTitle>
@@ -671,6 +701,9 @@ const FinancePage = () => {
                     outstandingAmount.toFixed(2)
                   )}
                 </div>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Finance: ₹{(outstandingAmount - maintenanceOutstanding).toFixed(2)} | Maintenance: ₹{maintenanceOutstanding.toFixed(2)}
+                </p>
               </div>
               <div className="bg-card rounded-lg border p-6">
                 <h3 className="font-medium mb-2">Balance</h3>

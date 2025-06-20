@@ -1,3 +1,4 @@
+
 import { useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
@@ -55,11 +56,75 @@ export default function AutoGenerateBillDialog({
     return 0;
   };
 
+  const calculateInterestForOverdueBills = async () => {
+    try {
+      // Get society charges for interest rate
+      const { data: societyCharges, error: chargesError } = await supabase
+        .from('society_charges')
+        .select('interest_rate')
+        .eq('society_id', societyId)
+        .single();
+
+      if (chargesError || !societyCharges) {
+        console.error('Failed to fetch society charges:', chargesError);
+        return;
+      }
+
+      const interestRate = societyCharges.interest_rate || 0;
+      if (interestRate === 0) return;
+
+      // Get overdue maintenance bills (past due date and status not paid)
+      const { data: overdueBills, error: billsError } = await supabase
+        .from('maintenance_bills')
+        .select('*')
+        .eq('society_id', societyId)
+        .lt('due_date', new Date().toISOString().split('T')[0])
+        .or('status.is.null,status.neq.paid');
+
+      if (billsError || !overdueBills) {
+        console.error('Failed to fetch overdue bills:', billsError);
+        return;
+      }
+
+      // Calculate interest for each overdue bill
+      for (const bill of overdueBills) {
+        const dueDate = new Date(bill.due_date);
+        const today = new Date();
+        const daysOverdue = Math.floor((today.getTime() - dueDate.getTime()) / (1000 * 60 * 60 * 24));
+        
+        if (daysOverdue > 0) {
+          const dailyInterestRate = interestRate / 365 / 100; // Convert annual percentage to daily decimal
+          const interestAmount = bill.amount * dailyInterestRate * daysOverdue;
+
+          // Create interest bill
+          await supabase.from('maintenance_bills').insert({
+            society_id: societyId,
+            flat_number: bill.flat_number,
+            bill_number: `${bill.bill_number}-INT`,
+            amount: interestAmount,
+            bill_date: new Date().toISOString().split('T')[0],
+            due_date: new Date(Date.now() + 15 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+            category: 'Interest Charge',
+            particulars: `Interest on overdue amount (${daysOverdue} days @ ${interestRate}% p.a.)`,
+            description: `Interest charge for overdue bill ${bill.bill_number}`,
+            created_by: user?.id || '',
+            status: 'pending'
+          });
+        }
+      }
+    } catch (error) {
+      console.error('Error calculating interest:', error);
+    }
+  };
+
   const generateBills = async () => {
     if (!user || !societyId) return;
 
     setIsGenerating(true);
     try {
+      // Calculate interest for existing overdue bills first
+      await calculateInterestForOverdueBills();
+
       // Fetch society charges
       const { data: societyCharges, error: chargesError } = await supabase
         .from('society_charges')
@@ -77,6 +142,7 @@ export default function AutoGenerateBillDialog({
 
       const billsToInsert = [];
       let billCounter = 1;
+      let totalMonthlyAmount = 0;
 
       // Generate bills for each member
       for (const member of members) {
@@ -106,6 +172,7 @@ export default function AutoGenerateBillDialog({
         }
 
         const totalAmount = baseMaintenanceCharge + parkingCharge + stiltCharge + fineCharge + outstandingCharge + customChargesTotal;
+        totalMonthlyAmount += totalAmount;
 
         // Create separate bills for different categories
         const billCategories = [
@@ -198,6 +265,32 @@ export default function AutoGenerateBillDialog({
         throw new Error('Failed to generate bills: ' + insertError.message);
       }
 
+      // Create finance transaction for total monthly maintenance
+      const financeDueDate = new Date(billDate);
+      financeDueDate.setDate(financeDueDate.getDate() + 15); // Add 15 days
+
+      const { error: financeError } = await supabase
+        .from('finance_in_out')
+        .insert({
+          society_id: societyId,
+          amount: totalMonthlyAmount,
+          description: `Monthly Maintenance Bills - ${new Date(billDate).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}`,
+          category: 'Maintenance Charges',
+          date: billDate,
+          payment_method: 'Multiple',
+          reference_number: `${billPrefix}-${new Date(billDate).getFullYear()}-${String(new Date(billDate).getMonth() + 1).padStart(2, '0')}`,
+          status: 'Unpaid'
+        });
+
+      if (financeError) {
+        console.error('Failed to create finance transaction:', financeError);
+        toast({
+          title: 'Warning',
+          description: 'Bills generated but finance transaction could not be created.',
+          variant: 'destructive',
+        });
+      }
+
       // If monthly generation is enabled, set up the schedule
       if (scheduleMonthly) {
         const { error: scheduleError } = await supabase
@@ -222,13 +315,13 @@ export default function AutoGenerateBillDialog({
         } else {
           toast({
             title: 'Success',
-            description: `Generated ${billsToInsert.length} maintenance bills successfully and enabled monthly auto-generation`,
+            description: `Generated ${billsToInsert.length} maintenance bills, created finance transaction (₹${totalMonthlyAmount.toFixed(2)}), and enabled monthly auto-generation`,
           });
         }
       } else {
         toast({
           title: 'Success',
-          description: `Generated ${billsToInsert.length} maintenance bills successfully`,
+          description: `Generated ${billsToInsert.length} maintenance bills and created finance transaction (₹${totalMonthlyAmount.toFixed(2)})`,
         });
       }
 
@@ -312,9 +405,13 @@ export default function AutoGenerateBillDialog({
               <li>• Outstanding amounts (if any)</li>
               <li>• Fines/penalties (if configured)</li>
               <li>• Custom charge categories (if any)</li>
+              <li>• Interest charges for overdue bills</li>
             </ul>
             <p className="text-sm text-muted-foreground mt-2">
               Total active members: {members.filter(m => m.status === 'active').length}
+            </p>
+            <p className="text-sm text-blue-600 mt-2">
+              💰 A finance transaction will be created for the total monthly amount with 15-day payment terms
             </p>
             {scheduleMonthly && (
               <p className="text-sm text-blue-600 mt-2">
