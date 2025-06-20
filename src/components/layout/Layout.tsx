@@ -43,11 +43,6 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
   // Check if the user is a Manager to display ClockInOutButton
   const isManager = user?.role === UserRole.MANAGER;
   
-  // Check if we're on the Events or Maintenance page
-  const isEventsPage = location.pathname === '/events';
-  const isMaintenancePage = location.pathname === '/maintenance';
-  const showSocietySelection = isEventsPage || isMaintenancePage;
-  
   return (
     <ThemeProvider>
       <SidebarProvider defaultOpen={window.innerWidth >= 768} open={sidebarOpen} onOpenChange={setSidebarOpen}>
@@ -55,13 +50,8 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
           <AppSidebar />
           <div className="flex-1 w-full overflow-y-auto">
             <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b bg-background px-4 md:px-6">
-              <div className="flex items-center gap-4">
-                {/* Society Selection - show on Events and Maintenance pages */}
-                {showSocietySelection && (
-                  <div className="text-sm font-medium text-muted-foreground">
-                    Society Selection (To be implemented)
-                  </div>
-                )}
+              <div className="flex items-center">
+                {/* Sidebar toggle button moved from DashboardLayout */}
               </div>
               <div className="flex items-center gap-4">
                 {isManager && <ClockInOutButton onSuccess={() => {}} compact={true} />}
