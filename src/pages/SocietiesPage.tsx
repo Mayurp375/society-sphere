@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from 'react';
 import { toast } from 'sonner';
 import { Plus, CreditCard, Loader } from 'lucide-react';
@@ -72,6 +73,7 @@ import {
   type SocietyBankAccount 
 } from '@/lib/database-operations-bank';
 import BankAccountDialog from '@/components/societies/BankAccountDialog';
+import { supabase } from '@/integrations/supabase/client';
 
 interface SocietyFormValues {
   name: string;
@@ -88,6 +90,12 @@ interface SocietyCharges {
   stilt_charge: number;
   fine_charge: number;
   outstanding_charge: number;
+}
+
+interface Manager {
+  id: string;
+  name: string;
+  email: string;
 }
 
 const societySchema = z.object({
@@ -112,6 +120,7 @@ const SocietiesPage = () => {
   const [isBankAccountDialogOpen, setIsBankAccountDialogOpen] = useState(false);
   const [isBankAccountLoading, setIsBankAccountLoading] = useState(false);
   const [loadingBankAccounts, setLoadingBankAccounts] = useState(false);
+  const [managers, setManagers] = useState<Manager[]>([]);
   const [societyCharges, setSocietyCharges] = useState<SocietyCharges>({
     maintenance_charge: 0,
     parking_charge: 0,
@@ -144,6 +153,24 @@ const SocietiesPage = () => {
       toast.error('Failed to load societies');
     } finally {
       setIsSocietyLoading(false);
+    }
+  };
+
+  const fetchManagers = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('auth_users')
+        .select('id, name, email')
+        .eq('role', 'MANAGER');
+      
+      if (error) {
+        console.error('Error fetching managers:', error);
+        return;
+      }
+      
+      setManagers(data || []);
+    } catch (error) {
+      console.error('Error fetching managers:', error);
     }
   };
 
@@ -284,8 +311,15 @@ const SocietiesPage = () => {
     setIsBankAccountDialogOpen(true);
   };
 
+  const getManagerName = (managerId: string | null) => {
+    if (!managerId) return 'No Manager';
+    const manager = managers.find(m => m.id === managerId);
+    return manager ? manager.name : 'Unknown Manager';
+  };
+
   useEffect(() => {
     fetchSocieties();
+    fetchManagers();
   }, []);
 
   useEffect(() => {
@@ -315,6 +349,7 @@ const SocietiesPage = () => {
                 <TableRow>
                   <TableHead>Name</TableHead>
                   <TableHead>Address</TableHead>
+                  <TableHead>Manager</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
@@ -324,6 +359,7 @@ const SocietiesPage = () => {
                   <TableRow key={society.id} onClick={() => setSelectedSociety(society)} className="cursor-pointer hover:bg-muted">
                     <TableCell>{society.name}</TableCell>
                     <TableCell>{society.address}</TableCell>
+                    <TableCell>{getManagerName(society.manager_id)}</TableCell>
                     <TableCell>
                       <Badge variant={society.status === 'active' ? 'default' : 'destructive'}>
                         {society.status}
@@ -490,6 +526,31 @@ const SocietiesPage = () => {
                     <FormControl>
                       <Textarea placeholder="Society Address" {...field} />
                     </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={societyForm.control}
+                name="manager_id"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Manager</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value || ""}>
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select a manager" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="">No Manager</SelectItem>
+                        {managers.map((manager) => (
+                          <SelectItem key={manager.id} value={manager.id}>
+                            {manager.name} ({manager.email})
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                     <FormMessage />
                   </FormItem>
                 )}
