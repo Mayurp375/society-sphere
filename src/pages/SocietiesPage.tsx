@@ -114,6 +114,8 @@ interface SocietyFormValues {
   name: string;
   address: string;
   status: string;
+  manager_id?: string | null;
+  branch_id?: number | null;
 }
 
 interface SocietyMemberFormValues {
@@ -140,6 +142,8 @@ const societySchema = z.object({
     message: "Address must be at least 10 characters.",
   }),
   status: z.enum(['active', 'inactive']),
+  manager_id: z.string().nullable().optional(),
+  branch_id: z.number().nullable().optional(),
 })
 
 const societyMemberSchema = z.object({
@@ -208,6 +212,8 @@ const SocietiesPage = () => {
       name: "",
       address: "",
       status: "active",
+      manager_id: null,
+      branch_id: null,
     },
   })
 
@@ -261,13 +267,21 @@ const SocietiesPage = () => {
   const handleSocietySave = async (formData: SocietyFormValues) => {
     setIsSocietyLoading(true);
     try {
+      const societyData = {
+        name: formData.name,
+        address: formData.address,
+        status: formData.status,
+        manager_id: formData.manager_id || null,
+        branch_id: formData.branch_id || null,
+      };
+
       if (selectedSociety) {
         // Update existing society
-        await updateSociety(selectedSociety.id, formData);
+        await updateSociety(selectedSociety.id, societyData);
         toast.success('Society updated successfully');
       } else {
         // Add new society
-        await addSociety(formData);
+        await addSociety(societyData);
         toast.success('Society added successfully');
       }
       await fetchSocieties();
@@ -287,6 +301,8 @@ const SocietiesPage = () => {
       name: society.name,
       address: society.address,
       status: society.status,
+      manager_id: society.manager_id,
+      branch_id: society.branch_id,
     });
     setIsDialogOpen(true);
   };
@@ -313,6 +329,8 @@ const SocietiesPage = () => {
       name: "",
       address: "",
       status: "active",
+      manager_id: null,
+      branch_id: null,
     });
     setIsDialogOpen(true);
   };
@@ -322,16 +340,19 @@ const SocietiesPage = () => {
 
     setIsSocietyMemberLoading(true);
     try {
+      const memberData = {
+        ...formData,
+        society_id: selectedSociety.id,
+        user_id: null, // Add the required user_id field
+      };
+
       if (selectedSocietyMember) {
         // Update existing member
         await updateSocietyMember(selectedSocietyMember.id, formData);
         toast.success('Member updated successfully');
       } else {
         // Add new member
-        await addSocietyMember({
-          ...formData,
-          society_id: selectedSociety.id,
-        });
+        await addSocietyMember(memberData);
         toast.success('Member added successfully');
       }
       await fetchMembers(selectedSociety.id);
@@ -854,7 +875,7 @@ const SocietiesPage = () => {
                   <FormItem>
                     <FormLabel>Flat Area (sqft)</FormLabel>
                     <FormControl>
-                      <Input placeholder="Flat Area (sqft)" type="number" {...field} />
+                      <Input placeholder="Flat Area (sqft)" type="number" {...field} onChange={(e) => field.onChange(Number(e.target.value))} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -867,7 +888,7 @@ const SocietiesPage = () => {
                   <FormItem>
                     <FormLabel>Four Wheelers</FormLabel>
                     <FormControl>
-                      <Input placeholder="Four Wheelers" type="number" {...field} />
+                      <Input placeholder="Four Wheelers" type="number" {...field} onChange={(e) => field.onChange(Number(e.target.value))} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -880,7 +901,7 @@ const SocietiesPage = () => {
                   <FormItem>
                     <FormLabel>Two Wheelers</FormLabel>
                     <FormControl>
-                      <Input placeholder="Two Wheelers" type="number" {...field} />
+                      <Input placeholder="Two Wheelers" type="number" {...field} onChange={(e) => field.onChange(Number(e.target.value))} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -893,7 +914,7 @@ const SocietiesPage = () => {
                     <FormItem>
                       <FormLabel>Maintenance Charge</FormLabel>
                       <FormControl>
-                        <Input placeholder="Maintenance Charge" type="number" {...field} />
+                        <Input placeholder="Maintenance Charge" type="number" {...field} onChange={(e) => field.onChange(Number(e.target.value))} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -906,7 +927,7 @@ const SocietiesPage = () => {
                     <FormItem>
                       <FormLabel>Parking Charges</FormLabel>
                       <FormControl>
-                        <Input placeholder="Parking Charges" type="number" {...field} />
+                        <Input placeholder="Parking Charges" type="number" {...field} onChange={(e) => field.onChange(Number(e.target.value))} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -919,7 +940,7 @@ const SocietiesPage = () => {
                     <FormItem>
                       <FormLabel>Outstanding Amount</FormLabel>
                       <FormControl>
-                        <Input placeholder="Outstanding Amount" type="number" {...field} />
+                        <Input placeholder="Outstanding Amount" type="number" {...field} onChange={(e) => field.onChange(Number(e.target.value))} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
