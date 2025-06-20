@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { toast } from 'sonner';
 import { Plus, CreditCard, Loader } from 'lucide-react';
@@ -299,155 +298,164 @@ const SocietiesPage = () => {
 
   return (
     <PageLayout title="Societies Management">
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <CardTitle>Societies</CardTitle>
-            <Button onClick={handleAddSociety} disabled={isSocietyLoading}>
-              Add Society
-            </Button>
-          </div>
-          <CardDescription>Manage societies and their details</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Name</TableHead>
-                <TableHead>Address</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {societies.map((society) => (
-                <TableRow key={society.id} onClick={() => setSelectedSociety(society)} className="cursor-pointer hover:bg-muted">
-                  <TableCell>{society.name}</TableCell>
-                  <TableCell>{society.address}</TableCell>
-                  <TableCell>
-                    <Badge variant={society.status === 'active' ? 'default' : 'destructive'}>
-                      {society.status}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <Button variant="ghost" size="sm" onClick={(e) => {
-                      e.stopPropagation();
-                      handleSocietyEdit(society);
-                    }}>
-                      Edit
-                    </Button>
-                    <AlertDialog>
-                      <AlertDialogTrigger asChild>
-                        <Button variant="ghost" size="sm" className="text-red-600 hover:text-red-700" onClick={(e) => {
-                          e.stopPropagation();
-                          setSelectedSociety(society);
-                        }}>
-                          Delete
-                        </Button>
-                      </AlertDialogTrigger>
-                      <AlertDialogContent>
-                        <AlertDialogHeader>
-                          <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
-                          <AlertDialogDescription>
-                            This action cannot be undone. This will permanently delete the society
-                            and remove all its data.
-                          </AlertDialogDescription>
-                        </AlertDialogHeader>
-                        <AlertDialogFooter>
-                          <AlertDialogCancel>Cancel</AlertDialogCancel>
-                          <AlertDialogAction onClick={handleSocietyDelete}>Continue</AlertDialogAction>
-                        </AlertDialogFooter>
-                      </AlertDialogContent>
-                    </AlertDialog>
-                  </TableCell>
+      <div className="space-y-10 sm:space-y-14 lg:space-y-16">
+        <Card>
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <CardTitle>Societies</CardTitle>
+              <Button onClick={handleAddSociety} disabled={isSocietyLoading}>
+                Add Society
+              </Button>
+            </div>
+            <CardDescription>Manage societies and their details</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Name</TableHead>
+                  <TableHead>Address</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
-
-      {/* Society Charges Section */}
-      {selectedSociety && (
-        <Card>
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <div>
-                <CardTitle>Society Charges</CardTitle>
-                <CardDescription>
-                  Manage charges for {selectedSociety.name}
-                </CardDescription>
-              </div>
-              <Button variant="outline">
-                Edit Charges
-              </Button>
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              <div className="p-4 border rounded-lg">
-                <h4 className="font-medium text-sm text-muted-foreground">Maintenance Charge</h4>
-                <p className="text-2xl font-bold">₹{societyCharges.maintenance_charge}</p>
-              </div>
-              <div className="p-4 border rounded-lg">
-                <h4 className="font-medium text-sm text-muted-foreground">Parking Charge</h4>
-                <p className="text-2xl font-bold">₹{societyCharges.parking_charge}</p>
-              </div>
-              <div className="p-4 border rounded-lg">
-                <h4 className="font-medium text-sm text-muted-foreground">Rate per Sq Ft</h4>
-                <p className="text-2xl font-bold">₹{societyCharges.sqft_rate}</p>
-              </div>
-              <div className="p-4 border rounded-lg">
-                <h4 className="font-medium text-sm text-muted-foreground">Stilt Charge</h4>
-                <p className="text-2xl font-bold">₹{societyCharges.stilt_charge}</p>
-              </div>
-              <div className="p-4 border rounded-lg">
-                <h4 className="font-medium text-sm text-muted-foreground">Fine Charge</h4>
-                <p className="text-2xl font-bold">₹{societyCharges.fine_charge}</p>
-              </div>
-              <div className="p-4 border rounded-lg">
-                <h4 className="font-medium text-sm text-muted-foreground">Outstanding Charge</h4>
-                <p className="text-2xl font-bold">₹{societyCharges.outstanding_charge}</p>
-              </div>
-            </div>
+              </TableHeader>
+              <TableBody>
+                {societies.map((society) => (
+                  <TableRow key={society.id} onClick={() => setSelectedSociety(society)} className="cursor-pointer hover:bg-muted">
+                    <TableCell>{society.name}</TableCell>
+                    <TableCell>{society.address}</TableCell>
+                    <TableCell>
+                      <Badge variant={society.status === 'active' ? 'default' : 'destructive'}>
+                        {society.status}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Button variant="ghost" size="sm" onClick={(e) => {
+                        e.stopPropagation();
+                        handleSocietyEdit(society);
+                      }}>
+                        Edit
+                      </Button>
+                      <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                          <Button variant="ghost" size="sm" className="text-red-600 hover:text-red-700" onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedSociety(society);
+                          }}>
+                            Delete
+                          </Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent>
+                          <AlertDialogHeader>
+                            <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                            <AlertDialogDescription>
+                              This action cannot be undone. This will permanently delete the society
+                              and remove all its data.
+                            </AlertDialogDescription>
+                          </AlertDialogHeader>
+                          <AlertDialogFooter>
+                            <AlertDialogCancel>Cancel</AlertDialogCancel>
+                            <AlertDialogAction onClick={handleSocietyDelete}>Continue</AlertDialogAction>
+                          </AlertDialogFooter>
+                        </AlertDialogContent>
+                      </AlertDialog>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
           </CardContent>
         </Card>
-      )}
 
-      {/* Bank Account Details Section */}
-      {selectedSociety && (
-        <Card>
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <div>
-                <CardTitle className="flex items-center gap-2">
-                  <CreditCard className="h-5 w-5" />
-                  Bank Account Details
-                </CardTitle>
-                <CardDescription>
-                  Manage bank accounts for {selectedSociety.name}
-                </CardDescription>
+        {/* Society Charges Section */}
+        {selectedSociety && (
+          <Card>
+            <CardHeader>
+              <div className="flex items-center justify-between">
+                <div>
+                  <CardTitle>Society Charges</CardTitle>
+                  <CardDescription>
+                    Manage charges for {selectedSociety.name}
+                  </CardDescription>
+                </div>
+                <div className="flex gap-2">
+                  <Button variant="outline">
+                    Edit Charges
+                  </Button>
+                  {/* Add Charges Category Button */}
+                  <Button
+                    variant="default"
+                    onClick={() => {
+                      // Simple prompt for demonstration, replace with dialog for production
+                      const newCategory = prompt("Enter new charge category name:");
+                      if (newCategory && newCategory.trim()) {
+                        setSocietyCharges((prev) => ({
+                          ...prev,
+                          [newCategory.trim().toLowerCase().replace(/\s+/g, "_")]: 0
+                        }));
+                        // Optionally, show a toast
+                        toast.success(`Added new charge category: ${newCategory}`);
+                      }
+                    }}
+                  >
+                    + Add Charges Category
+                  </Button>
+                </div>
               </div>
-              <Button 
-                onClick={handleAddBankAccount}
-                disabled={bankAccounts.length >= 4}
-                className="flex items-center gap-2"
-              >
-                <Plus className="h-4 w-4" />
-                Add Account
-              </Button>
-            </div>
-          </CardHeader>
-          <CardContent>
-            <BankAccountList
-              accounts={bankAccounts}
-              onEdit={handleBankAccountEdit}
-              onDelete={handleBankAccountDelete}
-              isLoading={loadingBankAccounts}
-            />
-          </CardContent>
-        </Card>
-      )}
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {/* Render all charge categories dynamically */}
+                {Object.entries(societyCharges).map(([key, value]) => (
+                  <div key={key} className="p-4 border rounded-lg">
+                    <h4 className="font-medium text-sm text-muted-foreground">
+                      {key
+                        .replace(/_/g, " ")
+                        .replace(/\b\w/g, (l) => l.toUpperCase())}
+                    </h4>
+                    <p className="text-2xl font-bold">₹{value}</p>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Bank Account Details Section */}
+        {selectedSociety && (
+          <Card>
+            <CardHeader>
+              <div className="flex items-center justify-between">
+                <div>
+                  <CardTitle className="flex items-center gap-2">
+                    <CreditCard className="h-5 w-5" />
+                    Bank Account Details
+                  </CardTitle>
+                  <CardDescription>
+                    Manage bank accounts for {selectedSociety.name}
+                  </CardDescription>
+                </div>
+                <Button 
+                  onClick={handleAddBankAccount}
+                  disabled={bankAccounts.length >= 4}
+                  className="flex items-center gap-2"
+                >
+                  <Plus className="h-4 w-4" />
+                  Add Account
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent>
+              <BankAccountList
+                accounts={bankAccounts}
+                onEdit={handleBankAccountEdit}
+                onDelete={handleBankAccountDelete}
+                isLoading={loadingBankAccounts}
+              />
+            </CardContent>
+          </Card>
+        )}
+      </div>
 
       {/* Society Dialog */}
       <Dialog open={isDialogOpen} onOpenChange={() => setIsDialogOpen(false)}>
