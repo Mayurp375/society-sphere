@@ -100,7 +100,7 @@ export default function AutoGenerateBillDialog({
         let customChargesTotal = 0;
         if (societyCharges.custom_charges && typeof societyCharges.custom_charges === 'object') {
           const customCharges = societyCharges.custom_charges as Record<string, unknown>;
-          customChargesTotal = Object.values(customCharges).reduce((sum, value) => {
+          customChargesTotal = Object.values(customCharges).reduce((sum: number, value: unknown): number => {
             return sum + parseCustomChargesValue(value);
           }, 0);
         }
