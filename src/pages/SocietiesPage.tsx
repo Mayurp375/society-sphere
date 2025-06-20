@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { toast } from 'sonner';
 import { Plus, CreditCard, Loader } from 'lucide-react';
@@ -181,7 +180,7 @@ const SocietiesPage = () => {
         name: formData.name,
         address: formData.address,
         status: formData.status,
-        manager_id: formData.manager_id || null,
+        manager_id: formData.manager_id === 'none' ? null : formData.manager_id || null,
         branch_id: formData.branch_id || null,
       };
 
@@ -211,7 +210,7 @@ const SocietiesPage = () => {
       name: society.name,
       address: society.address,
       status: society.status,
-      manager_id: society.manager_id,
+      manager_id: society.manager_id || 'none',
       branch_id: society.branch_id,
     });
     setIsDialogOpen(true);
@@ -238,7 +237,7 @@ const SocietiesPage = () => {
       name: "",
       address: "",
       status: "active",
-      manager_id: null,
+      manager_id: 'none',
       branch_id: null,
     });
     setIsDialogOpen(true);
@@ -536,14 +535,14 @@ const SocietiesPage = () => {
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Manager</FormLabel>
-                    <Select onValueChange={field.onChange} value={field.value || ""}>
+                    <Select onValueChange={field.onChange} value={field.value || "none"}>
                       <FormControl>
                         <SelectTrigger>
                           <SelectValue placeholder="Select a manager" />
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        <SelectItem value="">No Manager</SelectItem>
+                        <SelectItem value="none">No Manager</SelectItem>
                         {managers.map((manager) => (
                           <SelectItem key={manager.id} value={manager.id}>
                             {manager.name} ({manager.email})
