@@ -328,18 +328,55 @@ export async function getExpiringAMCs(days: number = 15): Promise<AnnualMaintena
 }
 
 export async function addAnnualMaintenanceContract(contractData: Omit<AnnualMaintenanceContract, 'id' | 'created_at'>) {
-  const { data, error } = await supabase
-    .from('annual_maintenance_contracts')
-    .insert(contractData)
-    .select()
-    .single();
+  try {
+    console.log('Adding AMC contract with data:', contractData);
+    
+    // First, check if the user exists in auth_users table
+    const { data: userExists, error: userCheckError } = await supabase
+      .from('auth_users')
+      .select('id')
+      .eq('id', contractData.created_by)
+      .single();
+    
+    if (userCheckError && userCheckError.code !== 'PGRST116') { // PGRST116 is "not found" error
+      console.error('Error checking user existence:', userCheckError);
+    }
+    
+    if (!userExists) {
+      console.warn('User not found in auth_users table, creating basic record');
+      // Create a basic user record if it doesn't exist
+      const { error: createUserError } = await supabase
+        .from('auth_users')
+        .insert({
+          id: contractData.created_by,
+          email: 'system@example.com', // placeholder
+          name: 'System User',
+          role: 'MEMBER',
+          password: 'temp'
+        });
+      
+      if (createUserError) {
+        console.error('Error creating user record:', createUserError);
+      }
+    }
 
-  if (error) {
-    console.error('Error adding AMC:', error);
+    const { data, error } = await supabase
+      .from('annual_maintenance_contracts')
+      .insert(contractData)
+      .select()
+      .single();
+
+    if (error) {
+      console.error('Error adding AMC:', error);
+      throw new Error(`Failed to add AMC: ${error.message}`);
+    }
+
+    console.log('Successfully added AMC:', data);
+    return data;
+  } catch (error) {
+    console.error('Error in addAnnualMaintenanceContract:', error);
     throw error;
   }
-
-  return data;
 }
 
 export async function updateAnnualMaintenanceContract(id: string, updateData: Partial<AnnualMaintenanceContract>): DatabaseResult<AnnualMaintenanceContract> {

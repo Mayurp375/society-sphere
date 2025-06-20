@@ -100,10 +100,29 @@ const AMCDialog: React.FC<AMCDialogProps> = ({ open, onOpenChange, societyId, on
   });
 
   async function onSubmit(data: AMCFormValues) {
-    if (!user) return;
+    if (!user?.id) {
+      toast({
+        title: 'Error',
+        description: 'User not authenticated',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    if (!societyId) {
+      toast({
+        title: 'Error',
+        description: 'Society not selected',
+        variant: 'destructive',
+      });
+      return;
+    }
     
     setIsSubmitting(true);
     try {
+      console.log('Submitting AMC with user ID:', user.id);
+      console.log('Society ID:', societyId);
+      
       const amcData: Omit<AnnualMaintenanceContract, 'id' | 'created_at'> = {
         society_id: societyId,
         vendor_name: data.vendor_name,
@@ -122,6 +141,8 @@ const AMCDialog: React.FC<AMCDialogProps> = ({ open, onOpenChange, societyId, on
         updated_at: new Date().toISOString(),
       };
       
+      console.log('AMC data to submit:', amcData);
+      
       await addAnnualMaintenanceContract(amcData);
       toast({
         title: 'Success',
@@ -134,7 +155,7 @@ const AMCDialog: React.FC<AMCDialogProps> = ({ open, onOpenChange, societyId, on
       console.error('Error adding AMC:', error);
       toast({
         title: 'Error',
-        description: 'Failed to add AMC',
+        description: `Failed to add AMC: ${error instanceof Error ? error.message : 'Unknown error'}`,
         variant: 'destructive',
       });
     } finally {
@@ -398,7 +419,7 @@ const AMCDialog: React.FC<AMCDialogProps> = ({ open, onOpenChange, societyId, on
             <DialogFooter>
               <Button 
                 type="submit" 
-                disabled={isSubmitting}
+                disabled={isSubmitting || !user?.id || !societyId}
               >
                 {isSubmitting ? 'Adding...' : 'Add AMC Vendor'}
               </Button>
