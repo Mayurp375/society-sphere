@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { Calendar, Calculator } from 'lucide-react';
+import { Checkbox } from '@/components/ui/checkbox';
 
 interface AutoGenerateBillDialogProps {
   open: boolean;
@@ -32,11 +33,17 @@ export default function AutoGenerateBillDialog({
   const { user } = useAuth();
   const { toast } = useToast();
   const [isGenerating, setIsGenerating] = useState(false);
-  const [billDate, setBillDate] = useState(new Date().toISOString().split('T')[0]);
-  const [dueDate, setDueDate] = useState(
-    new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]
-  );
+  
+  // Get current date and set defaults
+  const today = new Date();
+  const lastDayOfMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0);
+  const nextMonthLastDay = new Date(today.getFullYear(), today.getMonth() + 2, 0);
+  
+  const [billDate, setBillDate] = useState(lastDayOfMonth.toISOString().split('T')[0]);
+  const [dueDate, setDueDate] = useState(nextMonthLastDay.toISOString().split('T')[0]);
   const [billPrefix, setBillPrefix] = useState('MB');
+  const [enableMonthlyGeneration, setEnableMonthlyGeneration] = useState(false);
+  const [scheduleMonthly, setScheduleMonthly] = useState(false);
 
   const generateBills = async () => {
     if (!user || !societyId) return;
@@ -65,7 +72,7 @@ export default function AutoGenerateBillDialog({
       for (const member of members) {
         if (member.status !== 'active') continue;
 
-        const billNumber = `${billPrefix}-${new Date().getFullYear()}-${String(billCounter).padStart(4, '0')}`;
+        const billNumber = `${billPrefix}-${new Date(billDate).getFullYear()}-${String(billCounter).padStart(4, '0')}`;
         
         // Calculate maintenance charge based on flat area and sqft rate
         const flatArea = member.flat_area_sqft || 0;
@@ -79,7 +86,15 @@ export default function AutoGenerateBillDialog({
         const fineCharge = societyCharges.fine_charge || 0;
         const outstandingCharge = member.outstanding ? (societyCharges.outstanding_charge || 0) : 0;
 
-        const totalAmount = baseMaintenanceCharge + parkingCharge + stiltCharge + fineCharge + outstandingCharge;
+        // Add custom charges from the society_charges custom_charges field
+        let customChargesTotal = 0;
+        if (societyCharges.custom_charges && typeof societyCharges.custom_charges === 'object') {
+          customChargesTotal = Object.values(societyCharges.custom_charges).reduce((sum: number, value: any) => {
+            return sum + (typeof value === 'number' ? value : 0);
+          }, 0);
+        }
+
+        const totalAmount = baseMaintenanceCharge + parkingCharge + stiltCharge + fineCharge + outstandingCharge + customChargesTotal;
 
         // Create separate bills for different categories
         const billCategories = [
@@ -122,6 +137,19 @@ export default function AutoGenerateBillDialog({
           });
         }
 
+        // Add custom charges as separate bills
+        if (societyCharges.custom_charges && typeof societyCharges.custom_charges === 'object') {
+          Object.entries(societyCharges.custom_charges).forEach(([key, value]) => {
+            if (typeof value === 'number' && value > 0) {
+              billCategories.push({
+                category: key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()),
+                particulars: `Custom charge: ${key.replace(/_/g, ' ')}`,
+                amount: value
+              });
+            }
+          });
+        }
+
         // Create bills for each category
         for (const billCategory of billCategories) {
           if (billCategory.amount > 0) {
@@ -157,10 +185,39 @@ export default function AutoGenerateBillDialog({
         throw new Error('Failed to generate bills: ' + insertError.message);
       }
 
-      toast({
-        title: 'Success',
-        description: `Generated ${billsToInsert.length} maintenance bills successfully`,
-      });
+      // If monthly generation is enabled, set up the schedule
+      if (scheduleMonthly) {
+        const { error: scheduleError } = await supabase
+          .from('society_charges')
+          .update({
+            custom_charges: {
+              ...societyCharges.custom_charges,
+              monthly_auto_generation: true,
+              bill_prefix: billPrefix,
+              last_generation_date: billDate
+            }
+          })
+          .eq('society_id', societyId);
+
+        if (scheduleError) {
+          console.error('Failed to save monthly schedule:', scheduleError);
+          toast({
+            title: 'Warning',
+            description: 'Bills generated successfully, but monthly schedule could not be saved.',
+            variant: 'destructive',
+          });
+        } else {
+          toast({
+            title: 'Success',
+            description: `Generated ${billsToInsert.length} maintenance bills successfully and enabled monthly auto-generation`,
+          });
+        }
+      } else {
+        toast({
+          title: 'Success',
+          description: `Generated ${billsToInsert.length} maintenance bills successfully`,
+        });
+      }
 
       onSuccess?.();
       onOpenChange(false);
@@ -218,6 +275,17 @@ export default function AutoGenerateBillDialog({
             />
           </div>
 
+          <div className="flex items-center space-x-2">
+            <Checkbox
+              id="scheduleMonthly"
+              checked={scheduleMonthly}
+              onCheckedChange={setScheduleMonthly}
+            />
+            <Label htmlFor="scheduleMonthly" className="text-sm">
+              Enable automatic monthly bill generation on the last day of each month
+            </Label>
+          </div>
+
           <div className="bg-muted p-4 rounded-lg">
             <h4 className="font-medium mb-2">Bills will be generated for:</h4>
             <ul className="text-sm space-y-1">
@@ -226,10 +294,16 @@ export default function AutoGenerateBillDialog({
               <li>• Stilt parking (if applicable)</li>
               <li>• Outstanding amounts (if any)</li>
               <li>• Fines/penalties (if configured)</li>
+              <li>• Custom charge categories (if any)</li>
             </ul>
             <p className="text-sm text-muted-foreground mt-2">
-              Total members: {members.filter(m => m.status === 'active').length}
+              Total active members: {members.filter(m => m.status === 'active').length}
             </p>
+            {scheduleMonthly && (
+              <p className="text-sm text-blue-600 mt-2">
+                ⏰ Bills will be automatically generated on the last day of each month
+              </p>
+            )}
           </div>
 
           <div className="flex justify-end gap-3">
