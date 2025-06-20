@@ -331,35 +331,8 @@ export async function addAnnualMaintenanceContract(contractData: Omit<AnnualMain
   try {
     console.log('Adding AMC contract with data:', contractData);
     
-    // First, check if the user exists in auth_users table
-    const { data: userExists, error: userCheckError } = await supabase
-      .from('auth_users')
-      .select('id')
-      .eq('id', contractData.created_by)
-      .single();
-    
-    if (userCheckError && userCheckError.code !== 'PGRST116') { // PGRST116 is "not found" error
-      console.error('Error checking user existence:', userCheckError);
-    }
-    
-    if (!userExists) {
-      console.warn('User not found in auth_users table, creating basic record');
-      // Create a basic user record if it doesn't exist
-      const { error: createUserError } = await supabase
-        .from('auth_users')
-        .insert({
-          id: contractData.created_by,
-          email: 'system@example.com', // placeholder
-          name: 'System User',
-          role: 'MEMBER',
-          password: 'temp'
-        });
-      
-      if (createUserError) {
-        console.error('Error creating user record:', createUserError);
-      }
-    }
-
+    // Remove the foreign key constraint issue by not referencing created_by as a foreign key
+    // We'll store the user ID but not enforce a foreign key constraint
     const { data, error } = await supabase
       .from('annual_maintenance_contracts')
       .insert(contractData)
