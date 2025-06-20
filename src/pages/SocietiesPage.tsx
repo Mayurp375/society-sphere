@@ -1,17 +1,14 @@
+
 import React, { useState, useEffect } from 'react';
 import { toast } from 'sonner';
 import { Plus, CreditCard, Loader } from 'lucide-react';
 
-import { Society, SocietyMember } from '@/lib/database.types';
+import { Society } from '@/lib/database.types';
 import {
   getSocieties,
-  getSocietyMembers,
   addSociety,
   updateSociety,
   deleteSociety,
-  addSocietyMember,
-  updateSocietyMember,
-  deleteSocietyMember,
 } from '@/lib/database-operations-societies';
 import { useAuth } from '@/contexts/AuthContext';
 
@@ -22,9 +19,7 @@ import { Input } from '@/components/ui/input';
 import {
   Table,
   TableBody,
-  TableCaption,
   TableCell,
-  TableFooter,
   TableHead,
   TableHeader,
   TableRow,
@@ -42,7 +37,6 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
   DialogFooter,
 } from "@/components/ui/dialog"
 import { useForm } from 'react-hook-form';
@@ -57,24 +51,7 @@ import {
   FormMessage,
 } from "@/components/ui/form"
 import { Textarea } from "@/components/ui/textarea"
-import { Switch } from "@/components/ui/switch"
-import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
-import { Checkbox } from "@/components/ui/checkbox"
-import { Calendar } from "@/components/ui/calendar"
-import { cn } from "@/lib/utils"
-import { format } from "date-fns"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-  CommandSeparator,
-} from "@/components/ui/command"
-import { ScrollArea } from "@/components/ui/scroll-area"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -86,19 +63,6 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
-import {
-  Drawer,
-  DrawerClose,
-  DrawerContent,
-  DrawerDescription,
-  DrawerFooter,
-  DrawerHeader,
-  DrawerTitle,
-  DrawerTrigger,
-} from "@/components/ui/drawer"
-import { Separator } from "@/components/ui/separator"
-import { Copy, CopyCheck } from "lucide-react"
-import { Skeleton } from "@/components/ui/skeleton"
 
 import BankAccountList from '@/components/societies/BankAccountList';
 import { 
@@ -118,20 +82,13 @@ interface SocietyFormValues {
   branch_id?: number | null;
 }
 
-interface SocietyMemberFormValues {
-  flat_number: string;
-  phone: string;
-  status: string;
-  email: string;
-  flat_owner_name: string;
-  wing_building_no: string;
-  flat_type: string;
-  flat_area_sqft: number;
-  four_wheelers: number;
-  two_wheelers: number;
+interface SocietyCharges {
   maintenance_charge: number;
-  parking_charges: number;
-  outstanding: number;
+  parking_charge: number;
+  sqft_rate: number;
+  stilt_charge: number;
+  fine_charge: number;
+  outstanding_charge: number;
 }
 
 const societySchema = z.object({
@@ -146,63 +103,24 @@ const societySchema = z.object({
   branch_id: z.number().nullable().optional(),
 })
 
-const societyMemberSchema = z.object({
-  flat_number: z.string().min(1, {
-    message: "Flat number must be at least 1 character.",
-  }),
-  phone: z.string().min(10, {
-    message: "Phone number must be at least 10 characters.",
-  }),
-  status: z.enum(['active', 'inactive']),
-  email: z.string().email({
-    message: "Invalid email address.",
-  }),
-  flat_owner_name: z.string().min(2, {
-    message: "Flat owner name must be at least 2 characters.",
-  }),
-  wing_building_no: z.string().min(1, {
-    message: "Wing/Building number must be at least 1 character.",
-  }),
-  flat_type: z.string().min(2, {
-    message: "Flat type must be at least 2 characters.",
-  }),
-  flat_area_sqft: z.number().min(1, {
-    message: "Flat area must be at least 1 sqft.",
-  }),
-  four_wheelers: z.number().min(0, {
-    message: "Four wheelers must be at least 0.",
-  }),
-  two_wheelers: z.number().min(0, {
-    message: "Two wheelers must be at least 0.",
-  }),
-  maintenance_charge: z.number().min(0, {
-    message: "Maintenance charge must be at least 0.",
-  }),
-  parking_charges: z.number().min(0, {
-    message: "Parking charges must be at least 0.",
-  }),
-  outstanding: z.number().min(0, {
-    message: "Outstanding amount must be at least 0.",
-  }),
-})
-
 const SocietiesPage = () => {
   const [societies, setSocieties] = useState<Society[]>([]);
   const [selectedSociety, setSelectedSociety] = useState<Society | null>(null);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isSocietyLoading, setIsSocietyLoading] = useState(false);
-  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
-  const [isSocietyMemberDialogOpen, setIsSocietyMemberDialogOpen] = useState(false);
-  const [isSocietyMemberLoading, setIsSocietyMemberLoading] = useState(false);
-  const [selectedSocietyMember, setSelectedSocietyMember] = useState<SocietyMember | null>(null);
-  const [isDeleteSocietyMemberDialogOpen, setIsDeleteSocietyMemberDialogOpen] = useState(false);
-  const [members, setMembers] = useState<SocietyMember[]>([]);
-  const [loadingMembers, setLoadingMembers] = useState(false);
   const [bankAccounts, setBankAccounts] = useState<SocietyBankAccount[]>([]);
   const [selectedBankAccount, setSelectedBankAccount] = useState<SocietyBankAccount | null>(null);
   const [isBankAccountDialogOpen, setIsBankAccountDialogOpen] = useState(false);
   const [isBankAccountLoading, setIsBankAccountLoading] = useState(false);
   const [loadingBankAccounts, setLoadingBankAccounts] = useState(false);
+  const [societyCharges, setSocietyCharges] = useState<SocietyCharges>({
+    maintenance_charge: 0,
+    parking_charge: 0,
+    sqft_rate: 0,
+    stilt_charge: 0,
+    fine_charge: 0,
+    outstanding_charge: 0,
+  });
 
   const { user } = useAuth();
 
@@ -217,25 +135,6 @@ const SocietiesPage = () => {
     },
   })
 
-  const societyMemberForm = useForm<SocietyMemberFormValues>({
-    resolver: zodResolver(societyMemberSchema),
-    defaultValues: {
-      flat_number: "",
-      phone: "",
-      status: "active",
-      email: "",
-      flat_owner_name: "",
-      wing_building_no: "",
-      flat_type: "",
-      flat_area_sqft: 0,
-      four_wheelers: 0,
-      two_wheelers: 0,
-      maintenance_charge: 0,
-      parking_charges: 0,
-      outstanding: 0,
-    },
-  })
-
   const fetchSocieties = async () => {
     setIsSocietyLoading(true);
     try {
@@ -246,21 +145,6 @@ const SocietiesPage = () => {
       toast.error('Failed to load societies');
     } finally {
       setIsSocietyLoading(false);
-    }
-  };
-
-  const fetchMembers = async (societyId: string) => {
-    if (!societyId) return;
-
-    setLoadingMembers(true);
-    try {
-      const members = await getSocietyMembers(societyId);
-      setMembers(members);
-    } catch (error) {
-      console.error('Error fetching members:', error);
-      toast.error('Failed to load members');
-    } finally {
-      setLoadingMembers(false);
     }
   };
 
@@ -318,7 +202,6 @@ const SocietiesPage = () => {
       console.error('Error deleting society:', error);
       toast.error('Failed to delete society');
     } finally {
-      setIsDeleteDialogOpen(false);
       setSelectedSociety(null);
     }
   };
@@ -333,93 +216,6 @@ const SocietiesPage = () => {
       branch_id: null,
     });
     setIsDialogOpen(true);
-  };
-
-  const handleSocietyMemberSave = async (formData: SocietyMemberFormValues) => {
-    if (!selectedSociety) return;
-
-    setIsSocietyMemberLoading(true);
-    try {
-      const memberData = {
-        ...formData,
-        society_id: selectedSociety.id,
-        user_id: null, // Add the required user_id field
-      };
-
-      if (selectedSocietyMember) {
-        // Update existing member
-        await updateSocietyMember(selectedSocietyMember.id, formData);
-        toast.success('Member updated successfully');
-      } else {
-        // Add new member
-        await addSocietyMember(memberData);
-        toast.success('Member added successfully');
-      }
-      await fetchMembers(selectedSociety.id);
-      setIsSocietyMemberDialogOpen(false);
-      setSelectedSocietyMember(null);
-    } catch (error) {
-      console.error('Error saving member:', error);
-      toast.error('Failed to save member');
-    } finally {
-      setIsSocietyMemberLoading(false);
-    }
-  };
-
-  const handleSocietyMemberEdit = (member: SocietyMember) => {
-    setSelectedSocietyMember(member);
-    societyMemberForm.reset({
-      flat_number: member.flat_number,
-      phone: member.phone,
-      status: member.status,
-      email: member.email || '',
-      flat_owner_name: member.flat_owner_name || '',
-      wing_building_no: member.wing_building_no || '',
-      flat_type: member.flat_type || '',
-      flat_area_sqft: member.flat_area_sqft || 0,
-      four_wheelers: member.four_wheelers || 0,
-      two_wheelers: member.two_wheelers || 0,
-      maintenance_charge: member.maintenance_charge || 0,
-      parking_charges: member.parking_charges || 0,
-      outstanding: member.outstanding || 0,
-    });
-    setIsSocietyMemberDialogOpen(true);
-  };
-
-  const handleSocietyMemberDelete = async () => {
-    if (!selectedSocietyMember) return;
-
-    try {
-      await deleteSocietyMember(selectedSocietyMember.id);
-      toast.success('Member deleted successfully');
-      await fetchMembers(selectedSociety.id);
-    } catch (error) {
-      console.error('Error deleting member:', error);
-      toast.error('Failed to delete member');
-    } finally {
-      setIsDeleteSocietyMemberDialogOpen(false);
-      setSelectedSocietyMember(null);
-    }
-  };
-
-  const handleAddSocietyMember = () => {
-    setSelectedSocietyMember(null);
-    societyMemberForm.reset({
-      flat_number: "",
-      phone: "",
-      status: "active",
-      email: "",
-      flat_owner_name: "",
-      wing_building_no: "",
-      flat_type: "",
-      flat_area_sqft: 0,
-      four_wheelers: 0,
-      two_wheelers: 0,
-      maintenance_charge: 0,
-      parking_charges: 0,
-      outstanding: 0,
-    });
-    setIsSocietyMemberDialogOpen(true);
   };
 
   const fetchBankAccounts = async (societyId: string) => {
@@ -495,10 +291,8 @@ const SocietiesPage = () => {
 
   useEffect(() => {
     if (selectedSociety) {
-      fetchMembers(selectedSociety.id);
       fetchBankAccounts(selectedSociety.id);
     } else {
-      setMembers([]);
       setBankAccounts([]);
     }
   }, [selectedSociety]);
@@ -547,7 +341,6 @@ const SocietiesPage = () => {
                         <Button variant="ghost" size="sm" className="text-red-600 hover:text-red-700" onClick={(e) => {
                           e.stopPropagation();
                           setSelectedSociety(society);
-                          setIsDeleteDialogOpen(true);
                         }}>
                           Delete
                         </Button>
@@ -574,76 +367,49 @@ const SocietiesPage = () => {
         </CardContent>
       </Card>
 
-      {/* Society Member Management Section */}
+      {/* Society Charges Section */}
       {selectedSociety && (
         <Card>
           <CardHeader>
             <div className="flex items-center justify-between">
               <div>
-                <CardTitle>Members of {selectedSociety.name}</CardTitle>
-                <CardDescription>Manage members of the selected society</CardDescription>
+                <CardTitle>Society Charges</CardTitle>
+                <CardDescription>
+                  Manage charges for {selectedSociety.name}
+                </CardDescription>
               </div>
-              <Button onClick={handleAddSocietyMember} disabled={loadingMembers}>
-                Add Member
+              <Button variant="outline">
+                Edit Charges
               </Button>
             </div>
           </CardHeader>
           <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Flat Number</TableHead>
-                  <TableHead>Phone</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Email</TableHead>
-                  <TableHead>Flat Owner Name</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {members.map((member) => (
-                  <TableRow key={member.id}>
-                    <TableCell>{member.flat_number}</TableCell>
-                    <TableCell>{member.phone}</TableCell>
-                    <TableCell>
-                      <Badge variant={member.status === 'active' ? 'default' : 'destructive'}>
-                        {member.status}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>{member.email}</TableCell>
-                    <TableCell>{member.flat_owner_name}</TableCell>
-                    <TableCell className="text-right">
-                      <Button variant="ghost" size="sm" onClick={() => handleSocietyMemberEdit(member)}>
-                        Edit
-                      </Button>
-                      <AlertDialog>
-                        <AlertDialogTrigger asChild>
-                          <Button variant="ghost" size="sm" className="text-red-600 hover:text-red-700" onClick={() => {
-                            setSelectedSocietyMember(member);
-                            setIsDeleteSocietyMemberDialogOpen(true);
-                          }}>
-                            Delete
-                          </Button>
-                        </AlertDialogTrigger>
-                        <AlertDialogContent>
-                          <AlertDialogHeader>
-                            <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
-                            <AlertDialogDescription>
-                              This action cannot be undone. This will permanently delete the member
-                              and remove all its data.
-                            </AlertDialogDescription>
-                          </AlertDialogHeader>
-                          <AlertDialogFooter>
-                            <AlertDialogCancel>Cancel</AlertDialogCancel>
-                            <AlertDialogAction onClick={handleSocietyMemberDelete}>Continue</AlertDialogAction>
-                          </AlertDialogFooter>
-                        </AlertDialogContent>
-                      </AlertDialog>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div className="p-4 border rounded-lg">
+                <h4 className="font-medium text-sm text-muted-foreground">Maintenance Charge</h4>
+                <p className="text-2xl font-bold">₹{societyCharges.maintenance_charge}</p>
+              </div>
+              <div className="p-4 border rounded-lg">
+                <h4 className="font-medium text-sm text-muted-foreground">Parking Charge</h4>
+                <p className="text-2xl font-bold">₹{societyCharges.parking_charge}</p>
+              </div>
+              <div className="p-4 border rounded-lg">
+                <h4 className="font-medium text-sm text-muted-foreground">Rate per Sq Ft</h4>
+                <p className="text-2xl font-bold">₹{societyCharges.sqft_rate}</p>
+              </div>
+              <div className="p-4 border rounded-lg">
+                <h4 className="font-medium text-sm text-muted-foreground">Stilt Charge</h4>
+                <p className="text-2xl font-bold">₹{societyCharges.stilt_charge}</p>
+              </div>
+              <div className="p-4 border rounded-lg">
+                <h4 className="font-medium text-sm text-muted-foreground">Fine Charge</h4>
+                <p className="text-2xl font-bold">₹{societyCharges.fine_charge}</p>
+              </div>
+              <div className="p-4 border rounded-lg">
+                <h4 className="font-medium text-sm text-muted-foreground">Outstanding Charge</h4>
+                <p className="text-2xl font-bold">₹{societyCharges.outstanding_charge}</p>
+              </div>
+            </div>
           </CardContent>
         </Card>
       )}
@@ -750,211 +516,6 @@ const SocietiesPage = () => {
                     </>
                   ) : (
                     selectedSociety ? 'Update Society' : 'Save Society'
-                  )}
-                </Button>
-              </DialogFooter>
-            </form>
-          </Form>
-        </DialogContent>
-      </Dialog>
-
-      {/* Society Member Dialog */}
-      <Dialog open={isSocietyMemberDialogOpen} onOpenChange={() => setIsSocietyMemberDialogOpen(false)}>
-        <DialogContent className="sm:max-w-[425px]">
-          <DialogHeader>
-            <DialogTitle>{selectedSocietyMember ? 'Edit Member' : 'Add Member'}</DialogTitle>
-            <DialogDescription>
-              {selectedSocietyMember ? 'Edit the member details' : 'Create a new member'}
-            </DialogDescription>
-          </DialogHeader>
-          <Form {...societyMemberForm}>
-            <form onSubmit={societyMemberForm.handleSubmit(handleSocietyMemberSave)} className="space-y-4">
-              <FormField
-                control={societyMemberForm.control}
-                name="flat_number"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Flat Number</FormLabel>
-                    <FormControl>
-                      <Input placeholder="Flat Number" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={societyMemberForm.control}
-                name="phone"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Phone</FormLabel>
-                    <FormControl>
-                      <Input placeholder="Phone" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={societyMemberForm.control}
-                name="status"
-                render={({ field }) => (
-                  <FormItem className="space-y-3">
-                    <FormLabel>Status</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select a status" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value="active">Active</SelectItem>
-                        <SelectItem value="inactive">Inactive</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={societyMemberForm.control}
-                name="email"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Email</FormLabel>
-                    <FormControl>
-                      <Input placeholder="Email" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={societyMemberForm.control}
-                name="flat_owner_name"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Flat Owner Name</FormLabel>
-                    <FormControl>
-                      <Input placeholder="Flat Owner Name" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={societyMemberForm.control}
-                name="wing_building_no"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Wing/Building Number</FormLabel>
-                    <FormControl>
-                      <Input placeholder="Wing/Building Number" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={societyMemberForm.control}
-                name="flat_type"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Flat Type</FormLabel>
-                    <FormControl>
-                      <Input placeholder="Flat Type" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={societyMemberForm.control}
-                name="flat_area_sqft"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Flat Area (sqft)</FormLabel>
-                    <FormControl>
-                      <Input placeholder="Flat Area (sqft)" type="number" {...field} onChange={(e) => field.onChange(Number(e.target.value))} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={societyMemberForm.control}
-                name="four_wheelers"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Four Wheelers</FormLabel>
-                    <FormControl>
-                      <Input placeholder="Four Wheelers" type="number" {...field} onChange={(e) => field.onChange(Number(e.target.value))} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={societyMemberForm.control}
-                name="two_wheelers"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Two Wheelers</FormLabel>
-                    <FormControl>
-                      <Input placeholder="Two Wheelers" type="number" {...field} onChange={(e) => field.onChange(Number(e.target.value))} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-                />
-                <FormField
-                  control={societyMemberForm.control}
-                  name="maintenance_charge"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Maintenance Charge</FormLabel>
-                      <FormControl>
-                        <Input placeholder="Maintenance Charge" type="number" {...field} onChange={(e) => field.onChange(Number(e.target.value))} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={societyMemberForm.control}
-                  name="parking_charges"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Parking Charges</FormLabel>
-                      <FormControl>
-                        <Input placeholder="Parking Charges" type="number" {...field} onChange={(e) => field.onChange(Number(e.target.value))} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={societyMemberForm.control}
-                  name="outstanding"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Outstanding Amount</FormLabel>
-                      <FormControl>
-                        <Input placeholder="Outstanding Amount" type="number" {...field} onChange={(e) => field.onChange(Number(e.target.value))} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              <DialogFooter>
-                <Button type="submit" disabled={isSocietyMemberLoading}>
-                  {isSocietyMemberLoading ? (
-                    <>
-                      Saving...
-                      <Loader className="ml-2 h-4 w-4 animate-spin" />
-                    </>
-                  ) : (
-                    selectedSocietyMember ? 'Update Member' : 'Save Member'
                   )}
                 </Button>
               </DialogFooter>
