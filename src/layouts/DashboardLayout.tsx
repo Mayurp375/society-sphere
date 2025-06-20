@@ -1,6 +1,8 @@
+
 import { useState, useEffect } from 'react';
 import { Link, useLocation, Navigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
+import { useSociety } from '@/contexts/SocietyContext';
 import { UserRole } from '@/lib/types';
 import { 
   Building2, 
@@ -41,12 +43,12 @@ interface NavItem {
 
 const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
   const { user, logout } = useAuth();
+  const { selectedSocietyId, setSelectedSocietyId } = useSociety();
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const location = useLocation();
 
   // Societies dropdown state
   const [societies, setSocieties] = useState<{ id: string; name: string }[]>([]);
-  const [selectedSocietyId, setSelectedSocietyId] = useState<string>("");
 
   // Fetch societies based on user role (admin: all, manager: assigned)
   useEffect(() => {

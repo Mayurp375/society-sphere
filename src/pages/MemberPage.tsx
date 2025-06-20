@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { UserPlus, Edit2, Trash2, Search, Plus, Upload, Info } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { useSociety } from '@/contexts/SocietyContext';
 import { UserRole } from '@/lib/types';
 import { supabase } from '@/integrations/supabase/client';
 import { normalizeSocietyMember, getSocietyMemberFields, ExtendedSocietyMember } from '@/integrations/supabase/utils';
@@ -65,9 +66,9 @@ const formSchema = z.object({
 
 const MemberPage = () => {
   const { user } = useAuth();
+  const { selectedSocietyId } = useSociety();
   const [members, setMembers] = useState<ExtendedSocietyMember[]>([]);
   const [societies, setSocieties] = useState<Society[]>([]);
-  const [selectedSocietyId, setSelectedSocietyId] = useState<string>('');
   const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedMember, setSelectedMember] = useState<ExtendedSocietyMember | null>(null);
@@ -102,7 +103,7 @@ const MemberPage = () => {
             user.role === UserRole.MEMBER ||
             user.role === UserRole.COMMITTEE ||
             user.role === UserRole.SCT ||
-            user.role === UserRole.TENANT // <-- Allow TENANT same as MEMBER
+            user.role === UserRole.TENANT
           ) {
             if (user.societyId) {
               query = query.eq('id', user.societyId);
@@ -126,12 +127,6 @@ const MemberPage = () => {
 
         if (data && data.length > 0) {
           setSocieties(data);
-
-          if (user?.societyId) {
-            setSelectedSocietyId(user.societyId);
-          } else if (data.length > 0) {
-            setSelectedSocietyId(data[0].id);
-          }
         }
       } catch (error) {
         console.error("Error in fetchSocieties:", error);
@@ -150,8 +145,7 @@ const MemberPage = () => {
       try {
         const { data, error } = await supabase
           .from('society_members')
-          .select(`*,auth_users (name, email, phone)
-          `)
+          .select(`*,auth_users (name, email, phone)`)
           .eq('society_id', selectedSocietyId)
           .order('created_at', { ascending: false });
 
@@ -190,11 +184,6 @@ const MemberPage = () => {
 
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleDateString();
-  };
-
-  const handleSocietyChange = (value: string) => {
-    setSelectedSocietyId(value);
-    form.setValue('society_id', value);
   };
 
   const handleViewMemberDetails = (member: ExtendedSocietyMember) => {
@@ -482,7 +471,7 @@ const MemberPage = () => {
   const isSocietySelectDisabled = user?.role === UserRole.MEMBER ||
     user?.role === UserRole.COMMITTEE ||
     user?.role === UserRole.SCT ||
-    user?.role === UserRole.TENANT; // <-- Disable for TENANT as well
+    user?.role === UserRole.TENANT;
 
   return (
     <PageLayout title="Society Members" icon={<UserPlus className="h-6 w-6" />}>
@@ -499,23 +488,6 @@ const MemberPage = () => {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <Select
-              value={selectedSocietyId}
-              onValueChange={handleSocietyChange}
-              disabled={isSocietySelectDisabled}
-            >
-              <SelectTrigger className="w-[200px]">
-                <SelectValue placeholder="Select Society" />
-              </SelectTrigger>
-              <SelectContent>
-                {societies.map((society) => (
-                  <SelectItem key={society.id} value={society.id}>
-                    {society.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
             <Button
               variant="outline"
               onClick={() => setIsAddMemberDialogOpen(true)}

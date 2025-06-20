@@ -1,12 +1,11 @@
-
 import React, { useEffect, useState } from 'react';
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as SonnerToaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
 import { AuthProvider } from "./contexts/AuthContext";
-import { SystemRulesProvider } from "./contexts/SystemRulesContext";
+import { SocietyProvider } from "./contexts/SocietyContext";
 import { UserRole } from "./lib/types";
 import ProtectedRoute from "./components/ProtectedRoute";
 import MobileLayout from "./layouts/MobileLayout";
@@ -58,10 +57,10 @@ const App = () => {
   return (
     <React.StrictMode>
       <QueryClientProvider client={queryClient}>
-        <BrowserRouter>
-          <TooltipProvider>
-            <AuthProvider>
-              <SystemRulesProvider>
+        <AuthProvider>
+          <SocietyProvider>
+            <Router>
+              <TooltipProvider>
                 <Toaster />
                 <SonnerToaster />
                 <Routes>
@@ -235,10 +234,10 @@ const App = () => {
                     </>
                   )}
                 </Routes>
-              </SystemRulesProvider>
-            </AuthProvider>
-          </TooltipProvider>
-        </BrowserRouter>
+              </TooltipProvider>
+            </Router>
+          </SocietyProvider>
+        </AuthProvider>
       </QueryClientProvider>
     </React.StrictMode>
   );
