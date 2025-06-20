@@ -23,22 +23,21 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Loader } from 'lucide-react';
 
-interface SocietyCharges {
-  [key: string]: number;
-}
+// Use a flexible type that matches what SocietiesPage expects
+type SocietyChargesRecord = Record<string, number>;
 
 interface ChargesDialogProps {
   isOpen: boolean;
   onClose: () => void;
-  charges: SocietyCharges;
-  onSave: (charges: SocietyCharges) => void;
+  charges: SocietyChargesRecord;
+  onSave: (charges: SocietyChargesRecord) => Promise<void>;
   isLoading: boolean;
 }
 
 const chargesSchema = z.record(z.string(), z.number().min(0, "Amount must be positive"));
 
 const ChargesDialog = ({ isOpen, onClose, charges, onSave, isLoading }: ChargesDialogProps) => {
-  const form = useForm<SocietyCharges>({
+  const form = useForm<SocietyChargesRecord>({
     resolver: zodResolver(chargesSchema),
     defaultValues: charges,
   });
@@ -49,8 +48,8 @@ const ChargesDialog = ({ isOpen, onClose, charges, onSave, isLoading }: ChargesD
     }
   }, [isOpen, charges, form]);
 
-  const handleSubmit = (data: SocietyCharges) => {
-    onSave(data);
+  const handleSubmit = async (data: SocietyChargesRecord) => {
+    await onSave(data);
   };
 
   const formatLabel = (key: string) => {

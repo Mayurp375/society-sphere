@@ -26,7 +26,7 @@ import { Loader } from 'lucide-react';
 interface AddChargeCategoryDialogProps {
   isOpen: boolean;
   onClose: () => void;
-  onAdd: (categoryName: string, amount: number) => void;
+  onAdd: (categoryName: string, amount: number) => Promise<void>;
   isLoading: boolean;
 }
 
@@ -46,8 +46,8 @@ const AddChargeCategoryDialog = ({ isOpen, onClose, onAdd, isLoading }: AddCharg
     },
   });
 
-  const handleSubmit = (data: CategoryForm) => {
-    onAdd(data.categoryName, data.amount);
+  const handleSubmit = async (data: CategoryForm) => {
+    await onAdd(data.categoryName, data.amount);
     form.reset();
   };
 

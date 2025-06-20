@@ -78,20 +78,14 @@ import { supabase } from '@/integrations/supabase/client';
 
 interface SocietyFormValues {
   name: string;
-  address: string;
+  address: string;  
   status: string;
   manager_id?: string | null;
   branch_id?: number | null;
 }
 
-interface SocietyCharges {
-  maintenance_charge: number;
-  parking_charge: number;
-  sqft_rate: number;
-  stilt_charge: number;
-  fine_charge: number;
-  outstanding_charge: number;
-}
+// Change SocietyCharges to be a flexible record type to match the dialogs
+type SocietyCharges = Record<string, number>;
 
 interface Manager {
   id: string;
