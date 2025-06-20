@@ -1540,6 +1540,63 @@ export type Database = {
           },
         ]
       }
+      vendor_services: {
+        Row: {
+          actual_cost: number | null
+          contact_person: string | null
+          contact_phone: string | null
+          created_at: string
+          created_by: string
+          description: string
+          estimated_cost: number | null
+          id: string
+          notes: string | null
+          service_type: string
+          society_id: string
+          status: string
+          updated_at: string
+          vendor_name: string
+          visit_date: string
+          visit_time: string | null
+        }
+        Insert: {
+          actual_cost?: number | null
+          contact_person?: string | null
+          contact_phone?: string | null
+          created_at?: string
+          created_by: string
+          description: string
+          estimated_cost?: number | null
+          id?: string
+          notes?: string | null
+          service_type: string
+          society_id: string
+          status?: string
+          updated_at?: string
+          vendor_name: string
+          visit_date: string
+          visit_time?: string | null
+        }
+        Update: {
+          actual_cost?: number | null
+          contact_person?: string | null
+          contact_phone?: string | null
+          created_at?: string
+          created_by?: string
+          description?: string
+          estimated_cost?: number | null
+          id?: string
+          notes?: string | null
+          service_type?: string
+          society_id?: string
+          status?: string
+          updated_at?: string
+          vendor_name?: string
+          visit_date?: string
+          visit_time?: string | null
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never

@@ -1,5 +1,5 @@
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -29,6 +29,14 @@ interface VendorServiceDialogProps {
   onSuccess?: () => void;
 }
 
+interface AMCVendor {
+  id: string;
+  vendor_name: string;
+  service_type: string;
+  contact_person: string | null;
+  contact_phone: string | null;
+}
+
 export default function VendorServiceDialog({
   open,
   onOpenChange,
@@ -38,6 +46,7 @@ export default function VendorServiceDialog({
   const { user } = useAuth();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
+  const [amcVendors, setAmcVendors] = useState<AMCVendor[]>([]);
   
   const [formData, setFormData] = useState({
     vendor_name: '',
@@ -52,6 +61,41 @@ export default function VendorServiceDialog({
     actual_cost: '',
     notes: ''
   });
+
+  // Fetch AMC vendors when dialog opens
+  useEffect(() => {
+    if (open && societyId) {
+      fetchAMCVendors();
+    }
+  }, [open, societyId]);
+
+  const fetchAMCVendors = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('annual_maintenance_contracts')
+        .select('id, vendor_name, service_type, contact_person, contact_phone')
+        .eq('society_id', societyId)
+        .eq('status', 'active');
+
+      if (error) throw error;
+      setAmcVendors(data || []);
+    } catch (error) {
+      console.error('Error fetching AMC vendors:', error);
+    }
+  };
+
+  const handleVendorSelect = (vendorName: string) => {
+    const selectedVendor = amcVendors.find(v => v.vendor_name === vendorName);
+    if (selectedVendor) {
+      setFormData(prev => ({
+        ...prev,
+        vendor_name: vendorName,
+        service_type: selectedVendor.service_type,
+        contact_person: selectedVendor.contact_person || '',
+        contact_phone: selectedVendor.contact_phone || ''
+      }));
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -127,12 +171,18 @@ export default function VendorServiceDialog({
           <div className="grid grid-cols-2 gap-4">
             <div>
               <Label htmlFor="vendor_name">Vendor Name</Label>
-              <Input
-                id="vendor_name"
-                value={formData.vendor_name}
-                onChange={(e) => setFormData(prev => ({ ...prev, vendor_name: e.target.value }))}
-                required
-              />
+              <Select value={formData.vendor_name} onValueChange={handleVendorSelect}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select vendor from AMC" />
+                </SelectTrigger>
+                <SelectContent>
+                  {amcVendors.map((vendor) => (
+                    <SelectItem key={vendor.id} value={vendor.vendor_name}>
+                      {vendor.vendor_name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <div>
               <Label htmlFor="service_type">Service Type</Label>
@@ -140,7 +190,7 @@ export default function VendorServiceDialog({
                 id="service_type"
                 value={formData.service_type}
                 onChange={(e) => setFormData(prev => ({ ...prev, service_type: e.target.value }))}
-                placeholder="e.g., Plumbing, Electrical, Cleaning"
+                placeholder="Auto-filled from AMC"
                 required
               />
             </div>
@@ -201,6 +251,7 @@ export default function VendorServiceDialog({
                 id="contact_person"
                 value={formData.contact_person}
                 onChange={(e) => setFormData(prev => ({ ...prev, contact_person: e.target.value }))}
+                placeholder="Auto-filled from AMC"
               />
             </div>
             <div>
@@ -209,6 +260,7 @@ export default function VendorServiceDialog({
                 id="contact_phone"
                 value={formData.contact_phone}
                 onChange={(e) => setFormData(prev => ({ ...prev, contact_phone: e.target.value }))}
+                placeholder="Auto-filled from AMC"
               />
             </div>
           </div>
