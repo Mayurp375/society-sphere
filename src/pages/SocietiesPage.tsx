@@ -116,14 +116,7 @@ const SocietiesPage = () => {
   const [isBankAccountLoading, setIsBankAccountLoading] = useState(false);
   const [loadingBankAccounts, setLoadingBankAccounts] = useState(false);
   const [managers, setManagers] = useState<Manager[]>([]);
-  const [societyCharges, setSocietyCharges] = useState<SocietyCharges>({
-    maintenance_charge: 0,
-    parking_charge: 0,
-    sqft_rate: 0,
-    stilt_charge: 0,
-    fine_charge: 0,
-    outstanding_charge: 0,
-  });
+  const [societyCharges, setSocietyCharges] = useState<SocietyCharges>({});
   const [isChargesDialogOpen, setIsChargesDialogOpen] = useState(false);
   const [isAddCategoryDialogOpen, setIsAddCategoryDialogOpen] = useState(false);
   const [isChargesLoading, setIsChargesLoading] = useState(false);
@@ -169,6 +162,46 @@ const SocietiesPage = () => {
       setManagers(data || []);
     } catch (error) {
       console.error('Error fetching managers:', error);
+    }
+  };
+
+  const fetchSocietyCharges = async (societyId: string) => {
+    if (!societyId) return;
+    
+    setIsChargesLoading(true);
+    try {
+      const { data, error } = await supabase
+        .from('society_charges')
+        .select('*')
+        .eq('society_id', societyId)
+        .single();
+      
+      if (error && error.code !== 'PGRST116') { // PGRST116 is "no rows returned"
+        console.error('Error fetching society charges:', error);
+        toast.error('Failed to load society charges');
+        return;
+      }
+      
+      if (data) {
+        // Extract only the charge fields (exclude id, society_id, created_at, updated_at)
+        const { id, society_id, created_at, updated_at, ...charges } = data;
+        setSocietyCharges(charges || {});
+      } else {
+        // Set default charges if no data exists
+        setSocietyCharges({
+          maintenance_charge: 0,
+          parking_charge: 0,
+          sqft_rate: 0,
+          stilt_charge: 0,
+          fine_charge: 0,
+          outstanding_charge: 0,
+        });
+      }
+    } catch (error) {
+      console.error('Error fetching society charges:', error);
+      toast.error('Failed to load society charges');
+    } finally {
+      setIsChargesLoading(false);
     }
   };
 
@@ -316,8 +349,41 @@ const SocietiesPage = () => {
   };
 
   const handleChargesSave = async (charges: SocietyCharges) => {
+    if (!selectedSociety) return;
+
     setIsChargesLoading(true);
     try {
+      // Check if society charges exist
+      const { data: existingCharges, error: fetchError } = await supabase
+        .from('society_charges')
+        .select('id')
+        .eq('society_id', selectedSociety.id)
+        .single();
+      
+      if (fetchError && fetchError.code !== 'PGRST116') {
+        throw fetchError;
+      }
+      
+      if (existingCharges) {
+        // Update existing charges
+        const { error: updateError } = await supabase
+          .from('society_charges')
+          .update(charges)
+          .eq('society_id', selectedSociety.id);
+          
+        if (updateError) throw updateError;
+      } else {
+        // Insert new charges
+        const { error: insertError } = await supabase
+          .from('society_charges')
+          .insert({
+            society_id: selectedSociety.id,
+            ...charges
+          });
+          
+        if (insertError) throw insertError;
+      }
+      
       setSocietyCharges(charges);
       toast.success('Charges updated successfully');
       setIsChargesDialogOpen(false);
@@ -330,13 +396,48 @@ const SocietiesPage = () => {
   };
 
   const handleAddChargeCategory = async (categoryName: string, amount: number) => {
+    if (!selectedSociety) return;
+
     setIsChargesLoading(true);
     try {
       const key = categoryName.trim().toLowerCase().replace(/\s+/g, "_");
-      setSocietyCharges(prev => ({
-        ...prev,
+      const newCharges = {
+        ...societyCharges,
         [key]: amount
-      }));
+      };
+      
+      // Check if society charges exist
+      const { data: existingCharges, error: fetchError } = await supabase
+        .from('society_charges')
+        .select('id')
+        .eq('society_id', selectedSociety.id)
+        .single();
+      
+      if (fetchError && fetchError.code !== 'PGRST116') {
+        throw fetchError;
+      }
+      
+      if (existingCharges) {
+        // Update existing charges
+        const { error: updateError } = await supabase
+          .from('society_charges')
+          .update(newCharges)
+          .eq('society_id', selectedSociety.id);
+          
+        if (updateError) throw updateError;
+      } else {
+        // Insert new charges
+        const { error: insertError } = await supabase
+          .from('society_charges')
+          .insert({
+            society_id: selectedSociety.id,
+            ...newCharges
+          });
+          
+        if (insertError) throw insertError;
+      }
+      
+      setSocietyCharges(newCharges);
       toast.success(`Added charge category: ${categoryName}`);
       setIsAddCategoryDialogOpen(false);
     } catch (error) {
@@ -355,8 +456,10 @@ const SocietiesPage = () => {
   useEffect(() => {
     if (selectedSociety) {
       fetchBankAccounts(selectedSociety.id);
+      fetchSocietyCharges(selectedSociety.id);
     } else {
       setBankAccounts([]);
+      setSocietyCharges({});
     }
   }, [selectedSociety]);
 
@@ -473,12 +576,14 @@ const SocietiesPage = () => {
                   <Button 
                     variant="outline"
                     onClick={() => setIsChargesDialogOpen(true)}
+                    disabled={isChargesLoading}
                   >
-                    Edit Charges
+                    {isChargesLoading ? <Loader className="h-4 w-4 animate-spin" /> : 'Edit Charges'}
                   </Button>
                   <Button
                     variant="default"
                     onClick={() => setIsAddCategoryDialogOpen(true)}
+                    disabled={isChargesLoading}
                   >
                     + Add Charges Category
                   </Button>
@@ -486,20 +591,15 @@ const SocietiesPage = () => {
               </div>
             </CardHeader>
             <CardContent>
-              <div
-                className="grid gap-4"
-                style={{
-                  gridTemplateColumns: `repeat(auto-fit, minmax(220px, 1fr))`
-                }}
-              >
+              <div className="grid grid-cols-7 gap-4">
                 {Object.entries(societyCharges).map(([key, value]) => (
-                  <div key={key} className="p-4 border rounded-lg">
+                  <div key={key} className="p-4 border rounded-lg h-24 w-40 flex flex-col justify-between">
                     <h4 className="font-medium text-sm text-muted-foreground">
                       {key
                         .replace(/_/g, " ")
                         .replace(/\b\w/g, (l) => l.toUpperCase())}
                     </h4>
-                    <p className="text-2xl font-bold">₹{value}</p>
+                    <p className="text-xl font-bold">₹{value}</p>
                   </div>
                 ))}
               </div>
