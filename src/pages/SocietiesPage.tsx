@@ -183,9 +183,16 @@ const SocietiesPage = () => {
       }
       
       if (data) {
-        // Extract only the charge fields (exclude id, society_id, created_at, updated_at)
-        const { id, society_id, created_at, updated_at, ...charges } = data;
-        setSocietyCharges(charges || {});
+        // Extract the predefined charge fields and custom charges
+        const { id, society_id, created_at, updated_at, custom_charges, ...predefinedCharges } = data;
+        
+        // Combine predefined charges with custom charges
+        const allCharges = {
+          ...predefinedCharges,
+          ...(custom_charges || {})
+        };
+        
+        setSocietyCharges(allCharges);
       } else {
         // Set default charges if no data exists
         setSocietyCharges({
@@ -364,21 +371,29 @@ const SocietiesPage = () => {
         throw fetchError;
       }
       
-      // Only update the predefined columns that exist in the database
-      const allowedCharges = {
-        maintenance_charge: charges.maintenance_charge || 0,
-        parking_charge: charges.parking_charge || 0,
-        sqft_rate: charges.sqft_rate || 0,
-        stilt_charge: charges.stilt_charge || 0,
-        fine_charge: charges.fine_charge || 0,
-        outstanding_charge: charges.outstanding_charge || 0,
+      // Separate predefined and custom charges
+      const predefinedKeys = ['maintenance_charge', 'parking_charge', 'sqft_rate', 'stilt_charge', 'fine_charge', 'outstanding_charge'];
+      const predefinedCharges: Record<string, number> = {};
+      const customCharges: Record<string, number> = {};
+      
+      Object.entries(charges).forEach(([key, value]) => {
+        if (predefinedKeys.includes(key)) {
+          predefinedCharges[key] = value || 0;
+        } else {
+          customCharges[key] = value || 0;
+        }
+      });
+      
+      const updateData = {
+        ...predefinedCharges,
+        custom_charges: customCharges
       };
       
       if (existingCharges) {
         // Update existing charges
         const { error: updateError } = await supabase
           .from('society_charges')
-          .update(allowedCharges)
+          .update(updateData)
           .eq('society_id', selectedSociety.id);
           
         if (updateError) throw updateError;
@@ -388,13 +403,13 @@ const SocietiesPage = () => {
           .from('society_charges')
           .insert({
             society_id: selectedSociety.id,
-            ...allowedCharges
+            ...updateData
           });
           
         if (insertError) throw insertError;
       }
       
-      setSocietyCharges(allowedCharges);
+      setSocietyCharges(charges);
       toast.success('Charges updated successfully');
       setIsChargesDialogOpen(false);
     } catch (error) {
@@ -413,19 +428,9 @@ const SocietiesPage = () => {
       // Convert category name to a key format
       const key = categoryName.trim().toLowerCase().replace(/\s+/g, "_");
       
-      // Define the allowed charge categories that exist in the database schema
-      const allowedCategories = [
-        'maintenance_charge',
-        'parking_charge', 
-        'sqft_rate',
-        'stilt_charge',
-        'fine_charge',
-        'outstanding_charge'
-      ];
-      
-      // Check if the category key matches any allowed category
-      if (!allowedCategories.includes(key)) {
-        toast.error(`Category "${categoryName}" is not supported. Allowed categories are: ${allowedCategories.map(cat => cat.replace(/_/g, ' ')).join(', ')}`);
+      // Check if category already exists
+      if (societyCharges.hasOwnProperty(key)) {
+        toast.error(`Category "${categoryName}" already exists. Please use "Edit Charges" to modify it.`);
         return;
       }
       
@@ -437,7 +442,7 @@ const SocietiesPage = () => {
       // Check if society charges exist
       const { data: existingCharges, error: fetchError } = await supabase
         .from('society_charges')
-        .select('id')
+        .select('id, custom_charges')
         .eq('society_id', selectedSociety.id)
         .single();
       
@@ -445,21 +450,29 @@ const SocietiesPage = () => {
         throw fetchError;
       }
       
-      // Only update the allowed columns
-      const allowedCharges = {
-        maintenance_charge: newCharges.maintenance_charge || 0,
-        parking_charge: newCharges.parking_charge || 0,
-        sqft_rate: newCharges.sqft_rate || 0,
-        stilt_charge: newCharges.stilt_charge || 0,
-        fine_charge: newCharges.fine_charge || 0,
-        outstanding_charge: newCharges.outstanding_charge || 0,
+      // Separate predefined and custom charges
+      const predefinedKeys = ['maintenance_charge', 'parking_charge', 'sqft_rate', 'stilt_charge', 'fine_charge', 'outstanding_charge'];
+      const predefinedCharges: Record<string, number> = {};
+      const customCharges: Record<string, number> = {};
+      
+      Object.entries(newCharges).forEach(([chargeKey, value]) => {
+        if (predefinedKeys.includes(chargeKey)) {
+          predefinedCharges[chargeKey] = value || 0;
+        } else {
+          customCharges[chargeKey] = value || 0;
+        }
+      });
+      
+      const updateData = {
+        ...predefinedCharges,
+        custom_charges: customCharges
       };
       
       if (existingCharges) {
         // Update existing charges
         const { error: updateError } = await supabase
           .from('society_charges')
-          .update(allowedCharges)
+          .update(updateData)
           .eq('society_id', selectedSociety.id);
           
         if (updateError) throw updateError;
@@ -469,14 +482,14 @@ const SocietiesPage = () => {
           .from('society_charges')
           .insert({
             society_id: selectedSociety.id,
-            ...allowedCharges
+            ...updateData
           });
           
         if (insertError) throw insertError;
       }
       
       setSocietyCharges(newCharges);
-      toast.success(`Updated charge category: ${categoryName}`);
+      toast.success(`Added charge category: ${categoryName}`);
       setIsAddCategoryDialogOpen(false);
     } catch (error) {
       console.error('Error adding charge category:', error);

@@ -1044,6 +1044,7 @@ export type Database = {
       society_charges: {
         Row: {
           created_at: string | null
+          custom_charges: Json | null
           fine_charge: number | null
           id: string
           maintenance_charge: number | null
@@ -1056,6 +1057,7 @@ export type Database = {
         }
         Insert: {
           created_at?: string | null
+          custom_charges?: Json | null
           fine_charge?: number | null
           id?: string
           maintenance_charge?: number | null
@@ -1068,6 +1070,7 @@ export type Database = {
         }
         Update: {
           created_at?: string | null
+          custom_charges?: Json | null
           fine_charge?: number | null
           id?: string
           maintenance_charge?: number | null
