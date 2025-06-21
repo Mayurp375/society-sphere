@@ -75,6 +75,7 @@ import {
 import BankAccountDialog from '@/components/societies/BankAccountDialog';
 import ChargesDialog from '@/components/societies/ChargesDialog';
 import AddChargeCategoryDialog from '@/components/societies/AddChargeCategoryDialog';
+import SocietyChargesTable from '@/components/societies/SocietyChargesTable';
 import { supabase } from '@/integrations/supabase/client';
 
 interface SocietyFormValues {
@@ -663,18 +664,16 @@ const SocietiesPage = () => {
               </div>
             </CardHeader>
             <CardContent>
-              <div className="grid grid-cols-7 gap-4">
-                {Object.entries(societyCharges).map(([key, value]) => (
-                  <div key={key} className="p-4 border rounded-lg h-24 w-40 flex flex-col justify-between">
-                    <h4 className="font-medium text-sm text-muted-foreground">
-                      {getChargeLabel(key)}
-                    </h4>
-                    <p className="text-xl font-bold">
-                      {getChargeDisplayValue(key, value)}
-                    </p>
-                  </div>
-                ))}
-              </div>
+              {Object.keys(societyCharges).length > 0 ? (
+                <SocietyChargesTable 
+                  charges={societyCharges} 
+                  chargePatterns={chargePatterns} 
+                />
+              ) : (
+                <div className="text-center py-8 text-muted-foreground">
+                  No charges configured for this society.
+                </div>
+              )}
             </CardContent>
           </Card>
         )}
