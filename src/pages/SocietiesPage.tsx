@@ -87,6 +87,7 @@ interface SocietyFormValues {
 
 // Use Record<string, number> for flexible charge categories
 type SocietyCharges = Record<string, number>;
+type ChargePatterns = Record<string, boolean>;
 
 interface Manager {
   id: string;
@@ -118,6 +119,7 @@ const SocietiesPage = () => {
   const [loadingBankAccounts, setLoadingBankAccounts] = useState(false);
   const [managers, setManagers] = useState<Manager[]>([]);
   const [societyCharges, setSocietyCharges] = useState<SocietyCharges>({});
+  const [chargePatterns, setChargePatterns] = useState<ChargePatterns>({});
   const [isChargesDialogOpen, setIsChargesDialogOpen] = useState(false);
   const [isAddCategoryDialogOpen, setIsAddCategoryDialogOpen] = useState(false);
   const [isChargesLoading, setIsChargesLoading] = useState(false);
@@ -186,7 +188,7 @@ const SocietiesPage = () => {
       
       if (data) {
         // Extract the predefined charge fields and custom charges
-        const { id, society_id, created_at, updated_at, custom_charges, ...predefinedCharges } = data;
+        const { id, society_id, created_at, updated_at, custom_charges, charge_patterns, ...predefinedCharges } = data;
         
         // Combine predefined charges with custom charges
         const allCharges = {
@@ -195,6 +197,7 @@ const SocietiesPage = () => {
         };
         
         setSocietyCharges(allCharges);
+        setChargePatterns(charge_patterns || {});
       } else {
         // Set default charges if no data exists
         setSocietyCharges({
@@ -205,7 +208,10 @@ const SocietiesPage = () => {
           fine_charge: 0,
           outstanding_charge: 0,
           interest_rate: 0,
+          sinking_charge: 0,
+          repairing_charge: 0,
         });
+        setChargePatterns({});
       }
     } catch (error) {
       console.error('Error fetching society charges:', error);
@@ -360,7 +366,33 @@ const SocietiesPage = () => {
     return manager ? manager.name : 'Unknown Manager';
   };
 
-  const handleChargesSave = async (charges: SocietyCharges) => {
+  const getChargeDisplayValue = (key: string, value: number) => {
+    if (key === 'interest_rate') {
+      return `${value}%`;
+    }
+    const isPerSqft = chargePatterns[key];
+    if (isPerSqft) {
+      return `₹${value}/sq.ft`;
+    }
+    return `₹${value}`;
+  };
+
+  const getChargeLabel = (key: string) => {
+    if (key === 'interest_rate') {
+      return 'Interest Rate (%)';
+    }
+    const isPerSqft = chargePatterns[key];
+    const baseLabel = key
+      .replace(/_/g, " ")
+      .replace(/\b\w/g, (l) => l.toUpperCase());
+    
+    if (isPerSqft && ['maintenance_charge', 'sinking_charge', 'repairing_charge'].includes(key)) {
+      return `${baseLabel} (per sq.ft)`;
+    }
+    return baseLabel;
+  };
+
+  const handleChargesSave = async (charges: SocietyCharges, patterns: ChargePatterns) => {
     const currentSociety = societies.find(s => s.id === selectedSocietyId);
     if (!currentSociety) return;
 
@@ -378,7 +410,7 @@ const SocietiesPage = () => {
       }
       
       // Separate predefined and custom charges
-      const predefinedKeys = ['maintenance_charge', 'parking_charge', 'sqft_rate', 'stilt_charge', 'fine_charge', 'outstanding_charge', 'interest_rate'];
+      const predefinedKeys = ['maintenance_charge', 'parking_charge', 'sqft_rate', 'stilt_charge', 'fine_charge', 'outstanding_charge', 'interest_rate', 'sinking_charge', 'repairing_charge'];
       const predefinedCharges: Record<string, number> = {};
       const customCharges: Record<string, number> = {};
       
@@ -392,7 +424,8 @@ const SocietiesPage = () => {
       
       const updateData = {
         ...predefinedCharges,
-        custom_charges: customCharges
+        custom_charges: customCharges,
+        charge_patterns: patterns
       };
       
       if (existingCharges) {
@@ -416,6 +449,7 @@ const SocietiesPage = () => {
       }
       
       setSocietyCharges(charges);
+      setChargePatterns(patterns);
       toast.success('Charges updated successfully');
       setIsChargesDialogOpen(false);
     } catch (error) {
@@ -449,7 +483,7 @@ const SocietiesPage = () => {
       // Check if society charges exist
       const { data: existingCharges, error: fetchError } = await supabase
         .from('society_charges')
-        .select('id, custom_charges')
+        .select('id, custom_charges, charge_patterns')
         .eq('society_id', currentSociety.id)
         .single();
       
@@ -458,7 +492,7 @@ const SocietiesPage = () => {
       }
       
       // Separate predefined and custom charges
-      const predefinedKeys = ['maintenance_charge', 'parking_charge', 'sqft_rate', 'stilt_charge', 'fine_charge', 'outstanding_charge', 'interest_rate'];
+      const predefinedKeys = ['maintenance_charge', 'parking_charge', 'sqft_rate', 'stilt_charge', 'fine_charge', 'outstanding_charge', 'interest_rate', 'sinking_charge', 'repairing_charge'];
       const predefinedCharges: Record<string, number> = {};
       const customCharges: Record<string, number> = {};
       
@@ -472,7 +506,8 @@ const SocietiesPage = () => {
       
       const updateData = {
         ...predefinedCharges,
-        custom_charges: customCharges
+        custom_charges: customCharges,
+        charge_patterns: existingCharges?.charge_patterns || chargePatterns
       };
       
       if (existingCharges) {
@@ -632,15 +667,10 @@ const SocietiesPage = () => {
                 {Object.entries(societyCharges).map(([key, value]) => (
                   <div key={key} className="p-4 border rounded-lg h-24 w-40 flex flex-col justify-between">
                     <h4 className="font-medium text-sm text-muted-foreground">
-                      {key === 'interest_rate' 
-                        ? 'Interest Rate (%)'
-                        : key
-                          .replace(/_/g, " ")
-                          .replace(/\b\w/g, (l) => l.toUpperCase())
-                      }
+                      {getChargeLabel(key)}
                     </h4>
                     <p className="text-xl font-bold">
-                      {key === 'interest_rate' ? `${value}%` : `₹${value}`}
+                      {getChargeDisplayValue(key, value)}
                     </p>
                   </div>
                 ))}
@@ -804,6 +834,7 @@ const SocietiesPage = () => {
         isOpen={isChargesDialogOpen}
         onClose={() => setIsChargesDialogOpen(false)}
         charges={societyCharges}
+        chargePatterns={chargePatterns}
         onSave={handleChargesSave}
         isLoading={isChargesLoading}
       />
