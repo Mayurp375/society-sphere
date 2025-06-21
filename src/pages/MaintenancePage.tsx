@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Wrench, Calendar, Building2, Plus, Trash2, Calculator, UserCheck } from 'lucide-react';
@@ -167,27 +166,6 @@ const MaintenancePage = () => {
             <p className="text-muted-foreground">
               Manage maintenance requests and annual maintenance contracts for your society
             </p>
-          </div>
-        </div>
-        
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="bg-card rounded-lg border p-6">
-            <h3 className="font-medium mb-2">Pending Requests</h3>
-            <div className="text-3xl font-bold text-primary">
-              {maintenanceRequests?.filter(r => r.status === 'pending').length || 0}
-            </div>
-          </div>
-          <div className="bg-card rounded-lg border p-6">
-            <h3 className="font-medium mb-2">In Progress</h3>
-            <div className="text-3xl font-bold text-amber-500">
-              {maintenanceRequests?.filter(r => r.status === 'in_progress').length || 0}
-            </div>
-          </div>
-          <div className="bg-card rounded-lg border p-6">
-            <h3 className="font-medium mb-2">Completed</h3>
-            <div className="text-3xl font-bold text-green-500">
-              {maintenanceRequests?.filter(r => r.status === 'completed').length || 0}
-            </div>
           </div>
         </div>
         
