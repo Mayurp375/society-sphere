@@ -10,6 +10,7 @@ import {
   deleteSociety,
 } from '@/lib/database-operations-societies';
 import { useAuth } from '@/contexts/AuthContext';
+import { useSociety } from '@/contexts/SocietyContext';
 
 import PageLayout from '@/components/layout/PageLayout';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -122,6 +123,7 @@ const SocietiesPage = () => {
   const [isChargesLoading, setIsChargesLoading] = useState(false);
 
   const { user } = useAuth();
+  const { selectedSocietyId } = useSociety();
 
   const societyForm = useForm<SocietyFormValues>({
     resolver: zodResolver(societySchema),
@@ -299,7 +301,8 @@ const SocietiesPage = () => {
   };
 
   const handleBankAccountSave = async (formData: any) => {
-    if (!selectedSociety) return;
+    const currentSociety = societies.find(s => s.id === selectedSocietyId);
+    if (!currentSociety) return;
 
     setIsBankAccountLoading(true);
     try {
@@ -311,12 +314,12 @@ const SocietiesPage = () => {
         // Add new account
         await addSocietyBankAccount({
           ...formData,
-          society_id: selectedSociety.id,
+          society_id: currentSociety.id,
         });
         toast.success('Bank account added successfully');
       }
       
-      await fetchBankAccounts(selectedSociety.id);
+      await fetchBankAccounts(currentSociety.id);
       setIsBankAccountDialogOpen(false);
       setSelectedBankAccount(null);
     } catch (error) {
@@ -333,12 +336,13 @@ const SocietiesPage = () => {
   };
 
   const handleBankAccountDelete = async (accountId: string) => {
-    if (!selectedSociety) return;
+    const currentSociety = societies.find(s => s.id === selectedSocietyId);
+    if (!currentSociety) return;
 
     try {
       await deleteSocietyBankAccount(accountId);
       toast.success('Bank account deleted successfully');
-      await fetchBankAccounts(selectedSociety.id);
+      await fetchBankAccounts(currentSociety.id);
     } catch (error) {
       console.error('Error deleting bank account:', error);
       toast.error('Failed to delete bank account');
@@ -357,7 +361,8 @@ const SocietiesPage = () => {
   };
 
   const handleChargesSave = async (charges: SocietyCharges) => {
-    if (!selectedSociety) return;
+    const currentSociety = societies.find(s => s.id === selectedSocietyId);
+    if (!currentSociety) return;
 
     setIsChargesLoading(true);
     try {
@@ -365,7 +370,7 @@ const SocietiesPage = () => {
       const { data: existingCharges, error: fetchError } = await supabase
         .from('society_charges')
         .select('id')
-        .eq('society_id', selectedSociety.id)
+        .eq('society_id', currentSociety.id)
         .single();
       
       if (fetchError && fetchError.code !== 'PGRST116') {
@@ -395,7 +400,7 @@ const SocietiesPage = () => {
         const { error: updateError } = await supabase
           .from('society_charges')
           .update(updateData)
-          .eq('society_id', selectedSociety.id);
+          .eq('society_id', currentSociety.id);
           
         if (updateError) throw updateError;
       } else {
@@ -403,7 +408,7 @@ const SocietiesPage = () => {
         const { error: insertError } = await supabase
           .from('society_charges')
           .insert({
-            society_id: selectedSociety.id,
+            society_id: currentSociety.id,
             ...updateData
           });
           
@@ -422,7 +427,8 @@ const SocietiesPage = () => {
   };
 
   const handleAddChargeCategory = async (categoryName: string, amount: number) => {
-    if (!selectedSociety) return;
+    const currentSociety = societies.find(s => s.id === selectedSocietyId);
+    if (!currentSociety) return;
 
     setIsChargesLoading(true);
     try {
@@ -444,7 +450,7 @@ const SocietiesPage = () => {
       const { data: existingCharges, error: fetchError } = await supabase
         .from('society_charges')
         .select('id, custom_charges')
-        .eq('society_id', selectedSociety.id)
+        .eq('society_id', currentSociety.id)
         .single();
       
       if (fetchError && fetchError.code !== 'PGRST116') {
@@ -474,7 +480,7 @@ const SocietiesPage = () => {
         const { error: updateError } = await supabase
           .from('society_charges')
           .update(updateData)
-          .eq('society_id', selectedSociety.id);
+          .eq('society_id', currentSociety.id);
           
         if (updateError) throw updateError;
       } else {
@@ -482,7 +488,7 @@ const SocietiesPage = () => {
         const { error: insertError } = await supabase
           .from('society_charges')
           .insert({
-            society_id: selectedSociety.id,
+            society_id: currentSociety.id,
             ...updateData
           });
           
@@ -505,15 +511,19 @@ const SocietiesPage = () => {
     fetchManagers();
   }, []);
 
+  // Use selectedSocietyId from context instead of local state
   useEffect(() => {
-    if (selectedSociety) {
-      fetchBankAccounts(selectedSociety.id);
-      fetchSocietyCharges(selectedSociety.id);
+    if (selectedSocietyId) {
+      fetchBankAccounts(selectedSocietyId);
+      fetchSocietyCharges(selectedSocietyId);
     } else {
       setBankAccounts([]);
       setSocietyCharges({});
     }
-  }, [selectedSociety]);
+  }, [selectedSocietyId]);
+
+  // Get current society from selectedSocietyId
+  const currentSociety = societies.find(s => s.id === selectedSocietyId);
 
   return (
     <PageLayout title="Societies Management">
@@ -541,7 +551,7 @@ const SocietiesPage = () => {
               </TableHeader>
               <TableBody>
                 {societies.map((society) => (
-                  <TableRow key={society.id} onClick={() => setSelectedSociety(society)} className="cursor-pointer hover:bg-muted">
+                  <TableRow key={society.id} className="cursor-pointer hover:bg-muted">
                     <TableCell>{society.name}</TableCell>
                     <TableCell>{society.address}</TableCell>
                     <TableCell>{getManagerName(society.manager_id)}</TableCell>
@@ -588,40 +598,15 @@ const SocietiesPage = () => {
           </CardContent>
         </Card>
 
-        {/* Select Society Filter */}
-        <div className="flex flex-col sm:flex-row items-center gap-2">
-          <label htmlFor="select-society" className="font-semibold text-gray-700">
-            Select Society:
-          </label>
-          <Select
-            value={selectedSociety?.id || ""}
-            onValueChange={val => {
-              const found = societies.find(s => s.id === val);
-              setSelectedSociety(found || null);
-            }}
-          >
-            <SelectTrigger id="select-society" className="w-64">
-              <SelectValue placeholder="Choose a society" />
-            </SelectTrigger>
-            <SelectContent>
-              {societies.map(society => (
-                <SelectItem key={society.id} value={society.id}>
-                  {society.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
         {/* Society Charges Section */}
-        {selectedSociety && (
+        {currentSociety && (
           <Card>
             <CardHeader>
               <div className="flex items-center justify-between">
                 <div>
                   <CardTitle>Society Charges</CardTitle>
                   <CardDescription>
-                    Manage charges for {selectedSociety.name}
+                    Manage charges for {currentSociety.name}
                   </CardDescription>
                 </div>
                 <div className="flex gap-2">
@@ -665,7 +650,7 @@ const SocietiesPage = () => {
         )}
 
         {/* Bank Account Details Section */}
-        {selectedSociety && (
+        {currentSociety && (
           <Card>
             <CardHeader>
               <div className="flex items-center justify-between">
@@ -675,7 +660,7 @@ const SocietiesPage = () => {
                     Bank Account Details
                   </CardTitle>
                   <CardDescription>
-                    Manage bank accounts for {selectedSociety.name}
+                    Manage bank accounts for {currentSociety.name}
                   </CardDescription>
                 </div>
                 <Button 
@@ -807,7 +792,7 @@ const SocietiesPage = () => {
           setIsBankAccountDialogOpen(false);
           setSelectedBankAccount(null);
         }}
-        society={selectedSociety}
+        society={currentSociety}
         onSave={handleBankAccountSave}
         isLoading={isBankAccountLoading}
         existingAccount={selectedBankAccount}
