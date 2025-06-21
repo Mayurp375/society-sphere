@@ -1049,6 +1049,7 @@ export type Database = {
       }
       society_charges: {
         Row: {
+          charge_patterns: Json | null
           created_at: string | null
           custom_charges: Json | null
           fine_charge: number | null
@@ -1057,12 +1058,15 @@ export type Database = {
           maintenance_charge: number | null
           outstanding_charge: number | null
           parking_charge: number | null
+          repairing_charge: number | null
+          sinking_charge: number | null
           society_id: string
           sqft_rate: number | null
           stilt_charge: number | null
           updated_at: string | null
         }
         Insert: {
+          charge_patterns?: Json | null
           created_at?: string | null
           custom_charges?: Json | null
           fine_charge?: number | null
@@ -1071,12 +1075,15 @@ export type Database = {
           maintenance_charge?: number | null
           outstanding_charge?: number | null
           parking_charge?: number | null
+          repairing_charge?: number | null
+          sinking_charge?: number | null
           society_id: string
           sqft_rate?: number | null
           stilt_charge?: number | null
           updated_at?: string | null
         }
         Update: {
+          charge_patterns?: Json | null
           created_at?: string | null
           custom_charges?: Json | null
           fine_charge?: number | null
@@ -1085,6 +1092,8 @@ export type Database = {
           maintenance_charge?: number | null
           outstanding_charge?: number | null
           parking_charge?: number | null
+          repairing_charge?: number | null
+          sinking_charge?: number | null
           society_id?: string
           sqft_rate?: number | null
           stilt_charge?: number | null
