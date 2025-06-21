@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Edit, Trash2 } from 'lucide-react';
+import { Edit, Trash2, Eye } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { format } from 'date-fns';
 import { Button } from '@/components/ui/button';
@@ -14,6 +14,7 @@ import {
 import { supabase } from '@/integrations/supabase/client';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { openBillPDF } from '@/lib/pdf-generator';
 
 interface MaintenanceBill {
   id: string;
@@ -99,6 +100,48 @@ export default function MaintenanceBillsTable({
     }
   };
 
+  // Handler for PDF preview
+  const handlePreviewBill = async (bill: MaintenanceBill) => {
+    try {
+      // Fetch society information
+      const { data: societyData } = await supabase
+        .from('societies')
+        .select('name, address')
+        .eq('id', societyId)
+        .single();
+
+      // Fetch member information if flat-specific bill
+      let memberData = null;
+      if (bill.flat_number) {
+        const { data } = await supabase
+          .from('society_members')
+          .select('flat_number, wing_building_no, flat_owner_name, tenant_name, member_type')
+          .eq('society_id', societyId)
+          .eq('flat_number', bill.flat_number)
+          .single();
+        memberData = data;
+      }
+
+      const societyInfo = {
+        name: societyData?.name || 'Society Name',
+        address: societyData?.address || 'Society Address'
+      };
+
+      const memberInfo = memberData ? {
+        flat_number: memberData.flat_number,
+        wing_building_no: memberData.wing_building_no,
+        owner_name: memberData.flat_owner_name,
+        tenant_name: memberData.tenant_name,
+        member_type: memberData.member_type
+      } : undefined;
+
+      await openBillPDF(bill, societyInfo, memberInfo);
+    } catch (error) {
+      console.error('Error generating PDF:', error);
+      alert('Failed to generate PDF preview');
+    }
+  };
+
   // Handler for edit save
   const handleEditSave = async () => {
     if (!editBill) return;
@@ -179,7 +222,14 @@ export default function MaintenanceBillsTable({
         <TableBody>
           {bills.map((bill) => (
             <TableRow key={bill.id}>
-              <TableCell>{bill.bill_number}</TableCell>
+              <TableCell>
+                <button
+                  onClick={() => handlePreviewBill(bill)}
+                  className="text-blue-600 hover:text-blue-800 hover:underline cursor-pointer"
+                >
+                  {bill.bill_number}
+                </button>
+              </TableCell>
               <TableCell>{format(new Date(bill.bill_date), 'dd/MM/yyyy')}</TableCell>
               <TableCell>{format(new Date(bill.due_date), 'dd/MM/yyyy')}</TableCell>
               {!flatNumber && <TableCell>{bill.flat_number || 'Society'}</TableCell>}
@@ -188,6 +238,14 @@ export default function MaintenanceBillsTable({
               <TableCell>₹{bill.amount}</TableCell>
               <TableCell>{bill.description || '-'}</TableCell>
               <TableCell className="flex gap-2">
+                <Button 
+                  variant="outline" 
+                  size="icon" 
+                  onClick={() => handlePreviewBill(bill)}
+                  title="Preview PDF"
+                >
+                  <Eye className="h-4 w-4" />
+                </Button>
                 <Button variant="outline" size="icon" onClick={() => handleEditOpen(bill)}>
                   <Edit className="h-4 w-4" />
                 </Button>
