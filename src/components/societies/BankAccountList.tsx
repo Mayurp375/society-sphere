@@ -1,6 +1,6 @@
 
 import React from 'react';
-import { Pencil, Trash2, CreditCard } from 'lucide-react';
+import { Pencil, Trash2, CreditCard, QrCode, Smartphone } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -123,6 +123,35 @@ const BankAccountList: React.FC<BankAccountListProps> = ({
                 <p className="text-gray-600">Branch</p>
                 <p className="font-medium">{account.branch_name}</p>
               </div>
+              
+              {account.upi_id && (
+                <div>
+                  <p className="text-gray-600 flex items-center gap-1">
+                    <Smartphone className="h-3 w-3" />
+                    UPI ID
+                  </p>
+                  <p className="font-medium font-mono">{account.upi_id}</p>
+                </div>
+              )}
+              
+              {account.barcode_image && (
+                <div>
+                  <p className="text-gray-600 flex items-center gap-1">
+                    <QrCode className="h-3 w-3" />
+                    QR Code
+                  </p>
+                  <div className="mt-2">
+                    <img 
+                      src={account.barcode_image} 
+                      alt="QR Code" 
+                      className="w-20 h-20 object-contain border rounded"
+                      onError={(e) => {
+                        e.currentTarget.style.display = 'none';
+                      }}
+                    />
+                  </div>
+                </div>
+              )}
             </div>
           </CardContent>
         </Card>

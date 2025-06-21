@@ -314,6 +314,50 @@ export interface Database {
         Insert: Omit<Attendance, 'id' | 'created_at'>;
         Update: Partial<Omit<Attendance, 'id' | 'created_at'>>;
       };
+      
+      society_bank_accounts: {
+        Row: {
+          id: string;
+          society_id: string;
+          bank_name: string;
+          account_number: string;
+          account_holder_name: string;
+          ifsc_code: string;
+          account_type: 'savings' | 'current' | 'fd';
+          branch_name: string;
+          barcode_image?: string;
+          upi_id?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Insert: Omit<{
+          id: string;
+          society_id: string;
+          bank_name: string;
+          account_number: string;
+          account_holder_name: string;
+          ifsc_code: string;
+          account_type: 'savings' | 'current' | 'fd';
+          branch_name: string;
+          barcode_image?: string;
+          upi_id?: string;
+          created_at?: string;
+          updated_at?: string;
+        }, 'id' | 'created_at' | 'updated_at'>;
+        Update: Partial<Omit<{
+          id: string;
+          society_id: string;
+          bank_name: string;
+          account_number: string;
+          account_holder_name: string;
+          ifsc_code: string;
+          account_type: 'savings' | 'current' | 'fd';
+          branch_name: string;
+          barcode_image?: string;
+          upi_id?: string;
+          created_at?: string;
+          updated_at?: string;
+        }, 'id' | 'created_at' | 'updated_at'>>;
     };
   };
 }

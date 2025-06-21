@@ -38,6 +38,8 @@ const bankAccountSchema = z.object({
   ifsc_code: z.string().min(11, { message: "IFSC code must be 11 characters" }).max(11),
   account_type: z.enum(['savings', 'current', 'fd'], { required_error: "Please select account type" }),
   branch_name: z.string().min(2, { message: "Branch name is required" }),
+  barcode_image: z.string().optional(),
+  upi_id: z.string().optional(),
 });
 
 interface BankAccountDialogProps {
@@ -68,6 +70,8 @@ const BankAccountDialog: React.FC<BankAccountDialogProps> = ({
       ifsc_code: '',
       account_type: 'current',
       branch_name: '',
+      barcode_image: '',
+      upi_id: '',
     },
   });
 
@@ -80,6 +84,8 @@ const BankAccountDialog: React.FC<BankAccountDialogProps> = ({
         ifsc_code: existingAccount.ifsc_code,
         account_type: existingAccount.account_type,
         branch_name: existingAccount.branch_name,
+        barcode_image: existingAccount.barcode_image || '',
+        upi_id: existingAccount.upi_id || '',
       });
     } else {
       form.reset({
@@ -89,6 +95,8 @@ const BankAccountDialog: React.FC<BankAccountDialogProps> = ({
         ifsc_code: '',
         account_type: 'current',
         branch_name: '',
+        barcode_image: '',
+        upi_id: '',
       });
     }
   }, [existingAccount, form]);
@@ -219,6 +227,34 @@ const BankAccountDialog: React.FC<BankAccountDialogProps> = ({
                     <FormLabel>Branch Name</FormLabel>
                     <FormControl>
                       <Input {...field} placeholder="Enter branch name" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="upi_id"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>UPI ID</FormLabel>
+                    <FormControl>
+                      <Input {...field} placeholder="Enter UPI ID (e.g., user@paytm)" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="barcode_image"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Barcode Image URL</FormLabel>
+                    <FormControl>
+                      <Input {...field} placeholder="Enter barcode image URL" />
                     </FormControl>
                     <FormMessage />
                   </FormItem>

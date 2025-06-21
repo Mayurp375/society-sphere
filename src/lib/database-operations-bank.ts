@@ -10,6 +10,8 @@ export interface SocietyBankAccount {
   ifsc_code: string;
   account_type: 'savings' | 'current' | 'fd';
   branch_name: string;
+  barcode_image?: string;
+  upi_id?: string;
   created_at?: string;
   updated_at?: string;
 }

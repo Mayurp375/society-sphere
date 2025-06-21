@@ -1008,36 +1008,42 @@ export type Database = {
           account_number: string
           account_type: string
           bank_name: string
+          barcode_image: string | null
           branch_name: string
           created_at: string
           id: string
           ifsc_code: string
           society_id: string
           updated_at: string
+          upi_id: string | null
         }
         Insert: {
           account_holder_name: string
           account_number: string
           account_type: string
           bank_name: string
+          barcode_image?: string | null
           branch_name: string
           created_at?: string
           id?: string
           ifsc_code: string
           society_id: string
           updated_at?: string
+          upi_id?: string | null
         }
         Update: {
           account_holder_name?: string
           account_number?: string
           account_type?: string
           bank_name?: string
+          barcode_image?: string | null
           branch_name?: string
           created_at?: string
           id?: string
           ifsc_code?: string
           society_id?: string
           updated_at?: string
+          upi_id?: string | null
         }
         Relationships: []
       }
