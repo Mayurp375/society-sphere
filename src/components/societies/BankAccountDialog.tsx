@@ -1,5 +1,5 @@
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -30,6 +30,7 @@ import {
 } from '@/components/ui/select';
 import { Society } from '@/lib/database.types';
 import { SocietyBankAccount } from '@/lib/database-operations-bank';
+import { Upload } from 'lucide-react';
 
 const bankAccountSchema = z.object({
   bank_name: z.string().min(2, { message: "Bank name must be at least 2 characters" }),
@@ -61,6 +62,9 @@ const BankAccountDialog: React.FC<BankAccountDialogProps> = ({
   existingAccount,
   accountCount
 }) => {
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [filePreview, setFilePreview] = useState<string>('');
+
   const form = useForm<z.infer<typeof bankAccountSchema>>({
     resolver: zodResolver(bankAccountSchema),
     defaultValues: {
@@ -87,6 +91,10 @@ const BankAccountDialog: React.FC<BankAccountDialogProps> = ({
         barcode_image: existingAccount.barcode_image || '',
         upi_id: existingAccount.upi_id || '',
       });
+      
+      if (existingAccount.barcode_image) {
+        setFilePreview(existingAccount.barcode_image);
+      }
     } else {
       form.reset({
         bank_name: '',
@@ -98,13 +106,33 @@ const BankAccountDialog: React.FC<BankAccountDialogProps> = ({
         barcode_image: '',
         upi_id: '',
       });
+      setSelectedFile(null);
+      setFilePreview('');
     }
   }, [existingAccount, form]);
+
+  const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      setSelectedFile(file);
+      
+      // Create preview URL for the selected file
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const result = e.target?.result as string;
+        setFilePreview(result);
+        form.setValue('barcode_image', result);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
 
   const onSubmit = async (values: z.infer<typeof bankAccountSchema>) => {
     try {
       await onSave(values);
       form.reset();
+      setSelectedFile(null);
+      setFilePreview('');
       onClose();
     } catch (error) {
       console.error('Error saving bank account:', error);
@@ -252,9 +280,47 @@ const BankAccountDialog: React.FC<BankAccountDialogProps> = ({
                 name="barcode_image"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Barcode Image URL</FormLabel>
+                    <FormLabel>Barcode/QR Code Image</FormLabel>
                     <FormControl>
-                      <Input {...field} placeholder="Enter barcode image URL" />
+                      <div className="space-y-2">
+                        <div className="flex items-center gap-2">
+                          <Input
+                            type="file"
+                            accept="image/*"
+                            onChange={handleFileSelect}
+                            className="hidden"
+                            id="barcode-file-input"
+                          />
+                          <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => document.getElementById('barcode-file-input')?.click()}
+                            className="flex items-center gap-2"
+                          >
+                            <Upload className="h-4 w-4" />
+                            Browse Image
+                          </Button>
+                          <span className="text-sm text-muted-foreground">
+                            {selectedFile?.name || 'No file selected'}
+                          </span>
+                        </div>
+                        
+                        {filePreview && (
+                          <div className="mt-2">
+                            <img 
+                              src={filePreview} 
+                              alt="Barcode preview" 
+                              className="max-w-32 max-h-32 object-contain border rounded"
+                            />
+                          </div>
+                        )}
+                        
+                        <Input
+                          {...field}
+                          placeholder="Or enter image URL directly"
+                          className="mt-2"
+                        />
+                      </div>
                     </FormControl>
                     <FormMessage />
                   </FormItem>
