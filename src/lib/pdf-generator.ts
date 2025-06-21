@@ -37,9 +37,9 @@ export const generateMaintenanceBillPDF = (
 ) => {
   const doc = new jsPDF();
   
-  // Set up colors
-  const primaryColor = [41, 128, 185]; // Blue
-  const secondaryColor = [52, 73, 94]; // Dark gray
+  // Set up colors as RGB tuples
+  const primaryColor: [number, number, number] = [41, 128, 185]; // Blue
+  const secondaryColor: [number, number, number] = [52, 73, 94]; // Dark gray
   
   // Header
   doc.setFillColor(...primaryColor);
