@@ -1,4 +1,5 @@
-import { useState } from 'react';
+
+import { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
@@ -28,7 +29,7 @@ export interface MaintenanceBillDialogProps {
   onOpenChange: (open: boolean) => void;
   societyId: string;
   members: SocietyMember[];
-  flatNumber?: string; // Added flatNumber as an optional property
+  flatNumber?: string;
   onSuccess: () => void;
 }
 
@@ -39,6 +40,13 @@ interface FormData {
   billDate: string;
   dueDate: string;
   description: string;
+}
+
+interface ExistingBill {
+  id: string;
+  bill_number: string;
+  flat_number: string;
+  wing_building_no?: string;
 }
 
 const categoryOptions = [
@@ -64,6 +72,7 @@ export default function MaintenanceBillDialog({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<string>('');
   const [selectedParticular, setSelectedParticular] = useState<string>('');
+  const [existingBills, setExistingBills] = useState<ExistingBill[]>([]);
 
   const form = useForm<FormData>({
     defaultValues: {
@@ -75,6 +84,45 @@ export default function MaintenanceBillDialog({
       description: '',
     }
   });
+
+  // Fetch existing bills when dialog opens
+  useEffect(() => {
+    if (open && societyId) {
+      fetchExistingBills();
+    }
+  }, [open, societyId]);
+
+  const fetchExistingBills = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('maintenance_bills')
+        .select('id, bill_number, flat_number')
+        .eq('society_id', societyId)
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
+
+      if (data) {
+        // Get wing info for each bill by matching with members
+        const billsWithWing = data.map(bill => {
+          const member = members.find(m => m.flat_number === bill.flat_number);
+          return {
+            ...bill,
+            wing_building_no: member?.wing_building_no || ''
+          };
+        });
+        setExistingBills(billsWithWing);
+      }
+    } catch (error) {
+      console.error('Error fetching existing bills:', error);
+    }
+  };
+
+  const formatBillDisplayText = (bill: ExistingBill) => {
+    const wingPart = bill.wing_building_no ? ` - ${bill.wing_building_no}` : '';
+    const flatPart = bill.flat_number ? ` - ${bill.flat_number}` : '';
+    return `${bill.bill_number}${flatPart}${wingPart}`;
+  };
 
   const onSubmit = async (data: FormData) => {
     if (!user) return;
@@ -135,10 +183,31 @@ export default function MaintenanceBillDialog({
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Bill Number</FormLabel>
-                  <FormControl>
-                    <Input {...field} />
-                  </FormControl>
+                  <Select 
+                    value={field.value} 
+                    onValueChange={field.onChange}
+                  >
+                    <FormControl>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select existing bill or enter new" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      {existingBills.map((bill) => (
+                        <SelectItem key={bill.id} value={bill.bill_number}>
+                          {formatBillDisplayText(bill)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                   <FormMessage />
+                  <div className="mt-2">
+                    <Input 
+                      placeholder="Or enter new bill number"
+                      value={field.value}
+                      onChange={field.onChange}
+                    />
+                  </div>
                 </FormItem>
               )}
             />
