@@ -73,7 +73,6 @@ import {
   type SocietyBankAccount 
 } from '@/lib/database-operations-bank';
 import BankAccountDialog from '@/components/societies/BankAccountDialog';
-import ChargesDialog from '@/components/societies/ChargesDialog';
 import AddChargeCategoryDialog from '@/components/societies/AddChargeCategoryDialog';
 import SocietyChargesTable from '@/components/societies/SocietyChargesTable';
 import { supabase } from '@/integrations/supabase/client';
@@ -452,7 +451,6 @@ const SocietiesPage = () => {
       setSocietyCharges(charges);
       setChargePatterns(patterns);
       toast.success('Charges updated successfully');
-      setIsChargesDialogOpen(false);
     } catch (error) {
       console.error('Error updating charges:', error);
       toast.error('Failed to update charges');
@@ -646,13 +644,6 @@ const SocietiesPage = () => {
                   </CardDescription>
                 </div>
                 <div className="flex gap-2">
-                  <Button 
-                    variant="outline"
-                    onClick={() => setIsChargesDialogOpen(true)}
-                    disabled={isChargesLoading}
-                  >
-                    {isChargesLoading ? <Loader className="h-4 w-4 animate-spin" /> : 'Edit Charges'}
-                  </Button>
                   <Button
                     variant="default"
                     onClick={() => setIsAddCategoryDialogOpen(true)}
@@ -667,7 +658,9 @@ const SocietiesPage = () => {
               {Object.keys(societyCharges).length > 0 ? (
                 <SocietyChargesTable 
                   charges={societyCharges} 
-                  chargePatterns={chargePatterns} 
+                  chargePatterns={chargePatterns}
+                  onSave={handleChargesSave}
+                  isLoading={isChargesLoading}
                 />
               ) : (
                 <div className="text-center py-8 text-muted-foreground">
@@ -826,16 +819,6 @@ const SocietiesPage = () => {
         isLoading={isBankAccountLoading}
         existingAccount={selectedBankAccount}
         accountCount={bankAccounts.length}
-      />
-
-      {/* Charges Dialog */}
-      <ChargesDialog
-        isOpen={isChargesDialogOpen}
-        onClose={() => setIsChargesDialogOpen(false)}
-        charges={societyCharges}
-        chargePatterns={chargePatterns}
-        onSave={handleChargesSave}
-        isLoading={isChargesLoading}
       />
 
       {/* Add Charge Category Dialog */}
