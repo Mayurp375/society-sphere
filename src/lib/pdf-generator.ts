@@ -21,7 +21,6 @@ interface SocietyInfo {
   name: string;
   address: string;
   qr_url?: string;
-  interestRate?: number;
 }
 
 interface MemberInfo {
@@ -54,6 +53,13 @@ export const generateMaintenanceBillPDF = async (
     .select('bank_name, account_number, ifsc_code, barcode_image, upi_id')
     .eq('society_id', bill.society_id)
     .eq('is_primary', true)
+    .single();
+
+  // Fetch society charges to get the interest rate
+  const { data: societyCharges } = await supabase
+    .from('society_charges')
+    .select('interest_rate')
+    .eq('society_id', bill.society_id)
     .single();
 
   // Set up colors as RGB tuples
@@ -292,10 +298,13 @@ export const generateMaintenanceBillPDF = async (
   const accountNumber = primaryBankAccount?.account_number || '000010100090361';
   const ifscCode = primaryBankAccount?.ifsc_code || 'TDCC0000001';
   
+  // Use society charges interest rate or fallback to 21%
+  const interestRate = societyCharges?.interest_rate || 21;
+  
   const notes = [
     `1. PAYMENT TO BE MADE IN FAVOUR OF ${societyInfo.name.toUpperCase()} & A/c PAYEE ONLY.`,
     '2. Payment must be made on or before due date & month. No post dated cheque are accepted.',
-    `3. Interest @${societyInfo.interestRate ?? 21}% p.a. will be charged on delayed payment.`,
+    `3. Interest @${interestRate}% p.a. will be charged on delayed payment.`,
     '4. Members are requested to write their name, wing, flat, bill no. date on the reverse of the chq.',
     '5. Receipt will be issued only after realization of cheque.',
     '6. For any query contact society office.',
@@ -347,7 +356,10 @@ export const generateMaintenanceBillPDF = async (
   // Receipt details
   doc.text(`Receipt No : ${bill.bill_number}`, 13, finalY);
   finalY += 10;
-  doc.text(`Received with thanks from ${memberName}`, 13, finalY);
+  const memberName2 = memberInfo?.member_type === 'tenant' 
+    ? `Shri. ${memberInfo.tenant_name || 'N/A'}` 
+    : `Shri. ${memberInfo?.owner_name || 'N/A'}`;
+  doc.text(`Received with thanks from ${memberName2}`, 13, finalY);
   finalY += 7;
   doc.text(`Flat No: ${flatDisplay}`, 13, finalY);
   doc.text('Previous Payment Details', 130, finalY);
