@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
@@ -98,40 +99,105 @@ export default function GenerateBillDialog({
     }
   }, [open, year]);
 
-  const generateBills = async () => {
+  // Load existing settings when dialog opens
+  useEffect(() => {
+    if (open && societyId) {
+      loadExistingSettings();
+    }
+  }, [open, societyId]);
+
+  const loadExistingSettings = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('bill_generation_settings')
+        .select('*')
+        .eq('society_id', societyId)
+        .eq('is_active', true)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .single();
+
+      if (error && error.code !== 'PGRST116') {
+        console.error('Error loading settings:', error);
+        return;
+      }
+
+      if (data) {
+        setBillingHead(data.billing_head || '');
+        setCategory(data.category || 'Normal');
+        setPeriod(data.period || '');
+        setYear(data.year || '2025');
+        setBillingDate(data.billing_date || '');
+        setCreditTerms(data.credit_terms || '1 week');
+        setCustomDueDate(data.custom_due_date || '');
+        setGracePeriod(data.grace_period?.toString() || '0');
+        setStartDate(data.start_date || '');
+        setEndDate(data.end_date || '');
+        setPrefix(data.prefix || 'BILL');
+        setSuffix(data.suffix || 'BILL');
+        setCounter(data.counter?.toString() || '10001');
+        setTreatmentOfInterest(data.treatment_of_interest || '');
+      }
+    } catch (error) {
+      console.error('Error loading settings:', error);
+    }
+  };
+
+  const saveBillSettings = async () => {
     if (!user || !societyId) return;
 
     setIsGenerating(true);
     try {
-      // Here you would implement the bill generation logic
-      // This is a placeholder for the actual implementation
-      
+      // Deactivate existing settings for this society
+      await supabase
+        .from('bill_generation_settings')
+        .update({ is_active: false })
+        .eq('society_id', societyId);
+
+      // Save new settings
+      const { data, error } = await supabase
+        .from('bill_generation_settings')
+        .insert({
+          society_id: societyId,
+          billing_head: billingHead,
+          category: category,
+          period: period,
+          year: year,
+          billing_date: billingDate,
+          credit_terms: creditTerms,
+          custom_due_date: customDueDate || null,
+          grace_period: parseInt(gracePeriod) || 0,
+          start_date: startDate,
+          end_date: endDate,
+          prefix: prefix,
+          suffix: suffix,
+          counter: parseInt(counter) || 10001,
+          treatment_of_interest: treatmentOfInterest,
+          created_by: user.id,
+          is_active: true
+        })
+        .select()
+        .single();
+
+      if (error) {
+        throw error;
+      }
+
+      console.log('Bill settings saved successfully:', data);
+
       toast({
         title: 'Success',
-        description: 'Bill generation settings saved successfully',
+        description: 'Bill generation settings saved successfully. These settings will be used as a template for automatic bill generation.',
       });
 
       onSuccess?.();
       onOpenChange(false);
       
       // Reset form
-      setBillingHead('');
-      setCategory('Normal');
-      setPeriod('');
-      setYear('2025');
-      setBillingDate('');
-      setCreditTerms('1 week');
-      setCustomDueDate('');
-      setGracePeriod('0');
-      setStartDate('');
-      setEndDate('');
-      setPrefix('BILL');
-      setSuffix('BILL');
-      setCounter('10001');
-      setTreatmentOfInterest('');
+      resetForm();
       
     } catch (error: any) {
-      console.error('Error generating bills:', error);
+      console.error('Error saving bill settings:', error);
       toast({
         title: 'Error',
         description: error.message || 'Failed to save bill generation settings',
@@ -140,6 +206,23 @@ export default function GenerateBillDialog({
     } finally {
       setIsGenerating(false);
     }
+  };
+
+  const resetForm = () => {
+    setBillingHead('');
+    setCategory('Normal');
+    setPeriod('');
+    setYear('2025');
+    setBillingDate('');
+    setCreditTerms('1 week');
+    setCustomDueDate('');
+    setGracePeriod('0');
+    setStartDate('');
+    setEndDate('');
+    setPrefix('BILL');
+    setSuffix('BILL');
+    setCounter('10001');
+    setTreatmentOfInterest('');
   };
 
   return (
@@ -167,6 +250,8 @@ export default function GenerateBillDialog({
                     <SelectItem value="maintenance">Maintenance</SelectItem>
                     <SelectItem value="parking">Parking</SelectItem>
                     <SelectItem value="utilities">Utilities</SelectItem>
+                    <SelectItem value="repair">Repair & Maintenance</SelectItem>
+                    <SelectItem value="sinking">Sinking Fund</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -372,10 +457,10 @@ export default function GenerateBillDialog({
               Cancel
             </Button>
             <Button 
-              onClick={generateBills}
-              disabled={isGenerating || !billingHead || !billingDate || !startDate || !endDate}
+              onClick={saveBillSettings}
+              disabled={isGenerating || !billingHead || !billingDate || !startDate || !endDate || !treatmentOfInterest}
             >
-              {isGenerating ? 'Generating...' : 'Generate Bills'}
+              {isGenerating ? 'Saving Settings...' : 'Save Bill Settings'}
             </Button>
           </div>
         </div>

@@ -257,6 +257,75 @@ export type Database = {
           },
         ]
       }
+      bill_generation_settings: {
+        Row: {
+          billing_date: string
+          billing_head: string
+          category: string
+          counter: number
+          created_at: string | null
+          created_by: string
+          credit_terms: string
+          custom_due_date: string | null
+          end_date: string
+          grace_period: number | null
+          id: string
+          is_active: boolean | null
+          period: string
+          prefix: string | null
+          society_id: string
+          start_date: string
+          suffix: string | null
+          treatment_of_interest: string
+          updated_at: string | null
+          year: string
+        }
+        Insert: {
+          billing_date: string
+          billing_head: string
+          category?: string
+          counter?: number
+          created_at?: string | null
+          created_by: string
+          credit_terms?: string
+          custom_due_date?: string | null
+          end_date: string
+          grace_period?: number | null
+          id?: string
+          is_active?: boolean | null
+          period: string
+          prefix?: string | null
+          society_id: string
+          start_date: string
+          suffix?: string | null
+          treatment_of_interest: string
+          updated_at?: string | null
+          year: string
+        }
+        Update: {
+          billing_date?: string
+          billing_head?: string
+          category?: string
+          counter?: number
+          created_at?: string | null
+          created_by?: string
+          credit_terms?: string
+          custom_due_date?: string | null
+          end_date?: string
+          grace_period?: number | null
+          id?: string
+          is_active?: boolean | null
+          period?: string
+          prefix?: string | null
+          society_id?: string
+          start_date?: string
+          suffix?: string | null
+          treatment_of_interest?: string
+          updated_at?: string | null
+          year?: string
+        }
+        Relationships: []
+      }
       branches: {
         Row: {
           client_name: string
