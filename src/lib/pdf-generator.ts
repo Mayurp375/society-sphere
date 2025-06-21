@@ -38,138 +38,307 @@ export const generateMaintenanceBillPDF = (
   const doc = new jsPDF();
   
   // Set up colors as RGB tuples
-  const primaryColor: [number, number, number] = [41, 128, 185]; // Blue
-  const secondaryColor: [number, number, number] = [52, 73, 94]; // Dark gray
+  const primaryColor: [number, number, number] = [0, 0, 0]; // Black
+  const borderColor: [number, number, number] = [0, 0, 0]; // Black
   
-  // Header
-  doc.setFillColor(...primaryColor);
-  doc.rect(0, 0, 210, 30, 'F');
+  let yPosition = 20;
   
-  doc.setTextColor(255, 255, 255);
-  doc.setFontSize(20);
+  // Header section with border
+  doc.setDrawColor(...borderColor);
+  doc.setLineWidth(1);
+  doc.rect(10, 10, 190, 50);
+  
+  // QR Code placeholder (left side)
+  doc.rect(15, 15, 25, 25);
+  doc.setFontSize(8);
+  doc.text('QR', 25, 30, { align: 'center' });
+  
+  // Society name and details (center)
+  doc.setFontSize(16);
   doc.setFont('helvetica', 'bold');
-  doc.text('MAINTENANCE BILL', 105, 20, { align: 'center' });
-  
-  // Reset text color
-  doc.setTextColor(0, 0, 0);
-  
-  // Society Information
-  doc.setFontSize(14);
-  doc.setFont('helvetica', 'bold');
-  doc.text(societyInfo.name, 20, 45);
+  doc.text(societyInfo.name.toUpperCase(), 105, 25, { align: 'center' });
   
   doc.setFontSize(10);
   doc.setFont('helvetica', 'normal');
-  doc.text(societyInfo.address, 20, 52);
+  doc.text(`Registration No : ${bill.society_id}`, 105, 32, { align: 'center' });
+  doc.text(societyInfo.address, 105, 38, { align: 'center' });
   
-  // Bill Information Box
-  doc.setDrawColor(...secondaryColor);
-  doc.setLineWidth(0.5);
-  doc.rect(20, 60, 170, 35);
+  yPosition = 70;
   
-  // Bill details in two columns
-  doc.setFontSize(10);
-  doc.setFont('helvetica', 'bold');
-  
-  // Left column
-  doc.text('Bill Number:', 25, 70);
-  doc.text('Bill Date:', 25, 77);
-  doc.text('Due Date:', 25, 84);
-  doc.text('Status:', 25, 91);
-  
-  // Right column values
-  doc.setFont('helvetica', 'normal');
-  doc.text(bill.bill_number, 60, 70);
-  doc.text(format(new Date(bill.bill_date), 'dd/MM/yyyy'), 60, 77);
-  doc.text(format(new Date(bill.due_date), 'dd/MM/yyyy'), 60, 84);
-  doc.text(bill.status.toUpperCase(), 60, 91);
-  
-  // Member information (if applicable)
-  if (memberInfo && bill.flat_number) {
-    doc.setFont('helvetica', 'bold');
-    doc.text('Flat Number:', 110, 70);
-    doc.text('Member Type:', 110, 77);
-    doc.text('Owner/Tenant:', 110, 84);
-    
-    doc.setFont('helvetica', 'normal');
-    const flatDisplay = memberInfo.wing_building_no 
-      ? `${memberInfo.wing_building_no}-${memberInfo.flat_number}`
-      : memberInfo.flat_number;
-    doc.text(flatDisplay, 145, 70);
-    doc.text(memberInfo.member_type || 'N/A', 145, 77);
-    const ownerTenant = memberInfo.member_type === 'tenant' 
-      ? memberInfo.tenant_name || 'N/A'
-      : memberInfo.owner_name || 'N/A';
-    doc.text(ownerTenant, 145, 84);
-  }
-  
-  // Bill Details Table
-  let yPosition = 110;
+  // Maintenance Bill Invoice header
+  doc.setDrawColor(...borderColor);
+  doc.rect(10, yPosition, 190, 15);
+  doc.setFillColor(240, 240, 240);
+  doc.rect(10, yPosition, 190, 15, 'F');
   
   doc.setFontSize(12);
   doc.setFont('helvetica', 'bold');
-  doc.text('Bill Details', 20, yPosition);
+  doc.text('MAINTENANCE BILL INVOICE', 105, yPosition + 10, { align: 'center' });
   
-  yPosition += 10;
+  yPosition += 20;
   
-  // Create table data
-  const tableData = [];
+  // Member and bill details section
+  doc.setDrawColor(...borderColor);
+  doc.rect(10, yPosition, 190, 40);
   
-  // Add main bill item
-  tableData.push([
-    '1',
-    bill.category || 'Maintenance Charge',
-    bill.particulars || bill.description || 'Maintenance Services',
-    '1',
-    `₹${bill.amount.toFixed(2)}`,
-    `₹${bill.amount.toFixed(2)}`
-  ]);
+  // Left column - Member details
+  doc.setFontSize(10);
+  doc.setFont('helvetica', 'normal');
+  const memberName = memberInfo?.member_type === 'tenant' 
+    ? `Shri. ${memberInfo.tenant_name || 'N/A'}` 
+    : `Shri. ${memberInfo.owner_name || 'N/A'}`;
   
-  // Create table
+  doc.text(`MEMBER NAME : ${memberName}`, 15, yPosition + 8);
+  
+  const flatDisplay = memberInfo?.wing_building_no 
+    ? `${memberInfo.wing_building_no}-${memberInfo.flat_number}`
+    : memberInfo?.flat_number || 'N/A';
+  doc.text(`FLAT NO. : ${flatDisplay}`, 15, yPosition + 16);
+  doc.text(`MOBILE NO. : N/A`, 15, yPosition + 24);
+  doc.text(`E-MAIL :`, 15, yPosition + 32);
+  
+  // Right column - Invoice details
+  doc.text(`INVOICE DATE : ${format(new Date(bill.bill_date), 'dd-MM-yyyy')}`, 130, yPosition + 8);
+  doc.text(`INVOICE NO. : ${bill.bill_number}`, 130, yPosition + 16);
+  doc.text(`DUE DATE : ${format(new Date(bill.due_date), 'dd-MM-yyyy')}`, 130, yPosition + 24);
+  
+  yPosition += 50;
+  
+  // Bill period section
+  doc.setDrawColor(...borderColor);
+  doc.rect(10, yPosition, 190, 12);
+  doc.setFillColor(240, 240, 240);
+  doc.rect(10, yPosition, 190, 12, 'F');
+  
+  doc.setFont('helvetica', 'bold');
+  doc.text(`Bill Period : ${format(new Date(bill.bill_date), 'dd-MM-yyyy')} to ${format(new Date(bill.due_date), 'dd-MM-yyyy')}`, 15, yPosition + 8);
+  doc.text(`No. of Days : 30`, 170, yPosition + 8);
+  
+  yPosition += 20;
+  
+  // Bill details table
+  const tableData = [
+    ['Sinking Fund', '', '500.00'],
+    ['Building Repair Fund', '', '200.00'],
+    ['Maintenance & Service Charges', '', '545.00'],
+    ['Water Charges', '', '50.00'],
+    ['Insurance Charges', '', '25.00'],
+    ['Parking Charges', '', '0.00'],
+    ['Electricity Charges', '', '0.00'],
+    ['Sub-Letting Charges', '', '0.00'],
+  ];
+  
+  // Add custom bill amount as the main charge
+  if (bill.category && bill.particulars) {
+    tableData[2] = [bill.category, bill.particulars, bill.amount.toFixed(2)];
+  }
+  
   (doc as any).autoTable({
     startY: yPosition,
-    head: [['S.No', 'Category', 'Particulars', 'Qty', 'Rate', 'Amount']],
+    head: [['Description', '', 'Amount (INR)']],
     body: tableData,
-    theme: 'striped',
+    theme: 'grid',
     headStyles: {
-      fillColor: primaryColor,
-      textColor: 255,
+      fillColor: [240, 240, 240],
+      textColor: [0, 0, 0],
       fontSize: 10,
-      fontStyle: 'bold'
+      fontStyle: 'bold',
+      halign: 'center'
     },
     bodyStyles: {
-      fontSize: 9
+      fontSize: 9,
+      textColor: [0, 0, 0]
     },
     columnStyles: {
-      0: { cellWidth: 15, halign: 'center' },
-      1: { cellWidth: 35 },
-      2: { cellWidth: 50 },
-      3: { cellWidth: 15, halign: 'center' },
-      4: { cellWidth: 25, halign: 'right' },
-      5: { cellWidth: 25, halign: 'right' }
+      0: { cellWidth: 120, halign: 'left' },
+      1: { cellWidth: 40, halign: 'center' },
+      2: { cellWidth: 30, halign: 'right' }
+    },
+    styles: {
+      lineColor: [0, 0, 0],
+      lineWidth: 0.5
     }
   });
   
-  // Total section
-  const finalY = (doc as any).lastAutoTable.finalY + 10;
+  const tableEndY = (doc as any).lastAutoTable.finalY;
   
-  doc.setDrawColor(...secondaryColor);
-  doc.rect(140, finalY, 50, 20);
+  // Current bill amount row
+  (doc as any).autoTable({
+    startY: tableEndY,
+    body: [['Current Bill Amount (INR)', '', bill.amount.toFixed(2)]],
+    theme: 'grid',
+    bodyStyles: {
+      fontSize: 10,
+      fontStyle: 'bold',
+      fillColor: [240, 240, 240]
+    },
+    columnStyles: {
+      0: { cellWidth: 120, halign: 'left' },
+      1: { cellWidth: 40, halign: 'center' },
+      2: { cellWidth: 30, halign: 'right' }
+    },
+    styles: {
+      lineColor: [0, 0, 0],
+      lineWidth: 0.5
+    }
+  });
+  
+  const currentBillEndY = (doc as any).lastAutoTable.finalY;
+  
+  // Additional charges
+  const additionalCharges = [
+    ['Previous Outstanding', '', '2,612.00'],
+    ['Interest Amount Brought Forward', '', '93.00'],
+    ['Cheque Dishonour Charges (INR)', '', '0.00'],
+    ['INTEREST @ 21% on the Principal Amount', '', '54.00']
+  ];
+  
+  (doc as any).autoTable({
+    startY: currentBillEndY,
+    body: additionalCharges,
+    theme: 'grid',
+    bodyStyles: {
+      fontSize: 9,
+      textColor: [0, 0, 0]
+    },
+    columnStyles: {
+      0: { cellWidth: 120, halign: 'left' },
+      1: { cellWidth: 40, halign: 'center' },
+      2: { cellWidth: 30, halign: 'right' }
+    },
+    styles: {
+      lineColor: [0, 0, 0],
+      lineWidth: 0.5
+    }
+  });
+  
+  const additionalEndY = (doc as any).lastAutoTable.finalY;
+  
+  // Payable amount
+  const totalAmount = bill.amount + 2612 + 93 + 54; // Including additional charges
+  (doc as any).autoTable({
+    startY: additionalEndY,
+    body: [['Payable Amount (INR)', '', totalAmount.toFixed(2)]],
+    theme: 'grid',
+    bodyStyles: {
+      fontSize: 11,
+      fontStyle: 'bold',
+      fillColor: [220, 220, 220]
+    },
+    columnStyles: {
+      0: { cellWidth: 120, halign: 'left' },
+      1: { cellWidth: 40, halign: 'center' },
+      2: { cellWidth: 30, halign: 'right' }
+    },
+    styles: {
+      lineColor: [0, 0, 0],
+      lineWidth: 0.5
+    }
+  });
+  
+  let finalY = (doc as any).lastAutoTable.finalY + 10;
+  
+  // Amount in words
+  doc.setFontSize(10);
+  doc.setFont('helvetica', 'bold');
+  doc.text('Amount in words : Three Thousand Three Hundred Seventy Nine Rupees Only', 15, finalY);
+  
+  finalY += 10;
+  
+  // Notes section
+  doc.setFont('helvetica', 'bold');
+  doc.text('NOTE:', 15, finalY);
+  
+  const notes = [
+    '1. PAYMENT TO BE MADE IN FAVOUR OF DEWAN SADAN CO-OP. HOUSING SOCIETY LTD. & A/c PAYEE ONLY.',
+    '2. Payment must be made on or before due date & month. No post dated cheque are accepted.',
+    '3. Interest @21% p.a. will be charged on delayed payment.',
+    '4. Members are requested to write their name, wing, flat, bill no. date on the reverse of the chq.',
+    '5. Receipt will be issued only after realization of cheque.',
+    '6. For any query contact society office.',
+    '7. BANK NAME : THE THANE DISTRICT CENTRAL CO-OP. BANK LTD. VASAI ROAD (W) BRANCH',
+    '8. BANK A/C NO. : 000010100090361',
+    '9. BANK IFSC CODE : TDCC0000001'
+  ];
+  
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  
+  notes.forEach((note, index) => {
+    finalY += 5;
+    doc.text(note, 15, finalY);
+  });
+  
+  // Receipt section
+  finalY += 20;
+  
+  // Receipt header
+  doc.setDrawColor(...borderColor);
+  doc.rect(10, finalY, 190, 15);
+  doc.setFillColor(240, 240, 240);
+  doc.rect(10, finalY, 190, 15, 'F');
   
   doc.setFontSize(12);
   doc.setFont('helvetica', 'bold');
-  doc.text('Total Amount:', 145, finalY + 8);
-  doc.text(`₹${bill.amount.toFixed(2)}`, 145, finalY + 15);
+  doc.text('RECEIPT', 105, finalY + 10, { align: 'center' });
   
-  // Footer
-  const footerY = finalY + 40;
-  doc.setFontSize(8);
+  finalY += 20;
+  
+  // Receipt society details
+  doc.setFontSize(14);
+  doc.text(societyInfo.name.toUpperCase(), 105, finalY, { align: 'center' });
+  finalY += 7;
+  doc.setFontSize(10);
   doc.setFont('helvetica', 'normal');
-  doc.text('Thank you for your payment!', 20, footerY);
-  doc.text(`Generated on: ${format(new Date(), 'dd/MM/yyyy HH:mm')}`, 20, footerY + 5);
+  doc.text(`Registration No : ${bill.society_id}`, 105, finalY, { align: 'center' });
+  finalY += 5;
+  doc.text(societyInfo.address, 105, finalY, { align: 'center' });
   
-  // Payment instructions
-  doc.text('Please pay before the due date to avoid late fees.', 20, footerY + 15);
+  finalY += 15;
+  
+  // Receipt details
+  doc.text(`Receipt No : ${bill.bill_number}`, 15, finalY);
+  finalY += 10;
+  doc.text(`Received with thanks from ${memberName}`, 15, finalY);
+  finalY += 7;
+  doc.text(`Flat No: ${flatDisplay}`, 15, finalY);
+  doc.text('Previous Payment Details', 130, finalY);
+  
+  finalY += 10;
+  
+  // Payment details table
+  (doc as any).autoTable({
+    startY: finalY,
+    head: [['Cheque Number', 'Date', 'Voucher Type', 'Amount']],
+    body: [['', '', '', '']],
+    theme: 'grid',
+    headStyles: {
+      fillColor: [240, 240, 240],
+      textColor: [0, 0, 0],
+      fontSize: 9,
+      fontStyle: 'bold'
+    },
+    bodyStyles: {
+      fontSize: 9,
+      minCellHeight: 8
+    },
+    columnStyles: {
+      0: { cellWidth: 47.5 },
+      1: { cellWidth: 47.5 },
+      2: { cellWidth: 47.5 },
+      3: { cellWidth: 47.5 }
+    },
+    styles: {
+      lineColor: [0, 0, 0],
+      lineWidth: 0.5
+    }
+  });
+  
+  const receiptEndY = (doc as any).lastAutoTable.finalY + 10;
+  
+  doc.setFontSize(10);
+  doc.setFont('helvetica', 'bold');
+  doc.text(societyInfo.name.toUpperCase(), 150, receiptEndY, { align: 'center' });
   
   return doc;
 };
