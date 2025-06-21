@@ -1,5 +1,4 @@
-
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -14,6 +13,8 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { Settings } from 'lucide-react';
+import dayjs from 'dayjs';
+import { useSociety } from '@/contexts/SocietyContext';
 
 interface GenerateBillDialogProps {
   open: boolean;
@@ -30,6 +31,9 @@ export default function GenerateBillDialog({
 }: GenerateBillDialogProps) {
   const { user } = useAuth();
   const { toast } = useToast();
+  const societyContext = useSociety?.();
+  const selectedSocietyId = societyContext?.selectedSocietyId ?? '';
+  const societies = societyContext?.societies ?? [];
   const [isGenerating, setIsGenerating] = useState(false);
   
   // Form state
@@ -47,6 +51,52 @@ export default function GenerateBillDialog({
   const [suffix, setSuffix] = useState('BILL');
   const [counter, setCounter] = useState('10001');
   const [treatmentOfInterest, setTreatmentOfInterest] = useState('');
+
+  // Helper to get today's date in yyyy-mm-dd
+  const todayStr = dayjs().format('YYYY-MM-DD');
+
+  // When period or year changes, set startDate to first of month
+  useEffect(() => {
+    if (period && year) {
+      const monthIndex = [
+        'January', 'February', 'March', 'April', 'May', 'June',
+        'July', 'August', 'September', 'October', 'November', 'December'
+      ].indexOf(period);
+      if (monthIndex !== -1) {
+        const firstDay = dayjs(`${year}-${String(monthIndex + 1).padStart(2, '0')}-01`).format('YYYY-MM-DD');
+        setStartDate(firstDay);
+      }
+    }
+  }, [period, year]);
+
+  // If creditTerms is not custom, clear and disable customDueDate
+  useEffect(() => {
+    if (creditTerms !== 'custom') {
+      setCustomDueDate('');
+    }
+  }, [creditTerms]);
+
+  // Set prefix to initials of selected society name when dialog opens or society changes
+  useEffect(() => {
+    if (open && societies && selectedSocietyId) {
+      const society = societies.find((s: any) => s.id === selectedSocietyId);
+      if (society && society.name) {
+        const initials = society.name
+          .split(' ')
+          .filter((w: string) => w.length > 0)
+          .map((w: string) => w[0].toUpperCase())
+          .join('');
+        setPrefix(initials);
+      }
+    }
+  }, [open, selectedSocietyId, societies]);
+
+  // Set suffix to the current year when dialog opens or year changes
+  useEffect(() => {
+    if (open && year) {
+      setSuffix(year);
+    }
+  }, [open, year]);
 
   const generateBills = async () => {
     if (!user || !societyId) return;
@@ -203,6 +253,7 @@ export default function GenerateBillDialog({
                   value={customDueDate}
                   onChange={(e) => setCustomDueDate(e.target.value)}
                   placeholder="dd----yyyy"
+                  readOnly={creditTerms !== 'custom'}
                 />
               </div>
               
@@ -270,9 +321,12 @@ export default function GenerateBillDialog({
                 <Label htmlFor="counter">Counter*</Label>
                 <Input
                   id="counter"
+                  type="number"
                   value={counter}
                   onChange={(e) => setCounter(e.target.value)}
                   placeholder="10001"
+                  min={1}
+                  max={10000}
                 />
               </div>
               

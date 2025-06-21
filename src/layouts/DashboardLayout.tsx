@@ -42,7 +42,7 @@ interface NavItem {
 
 const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
   const { user, logout } = useAuth();
-  const { selectedSocietyId, setSelectedSocietyId } = useSociety();
+  const { selectedSocietyId, setSelectedSocietyId, societies, setSocieties } = useSociety();
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const location = useLocation();
 
@@ -54,9 +54,6 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
     }
   // eslint-disable-next-line
   }, []);
-
-  // Societies dropdown state
-  const [societies, setSocieties] = useState<{ id: string; name: string }[]>([]);
 
   // Fetch societies based on user role (admin: all, manager: assigned)
   useEffect(() => {
