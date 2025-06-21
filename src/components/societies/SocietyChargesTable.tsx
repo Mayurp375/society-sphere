@@ -105,6 +105,11 @@ const SocietyChargesTable = ({ charges, chargePatterns, onSave, isLoading }: Soc
     setIsEditing(true);
   };
 
+  // Filter out outstanding_charge and sqft_rate from the charges
+  const filteredCharges = Object.entries(editedCharges).filter(([key]) => 
+    key !== 'outstanding_charge' && key !== 'sqft_rate'
+  );
+
   return (
     <div className="space-y-4">
       <div className="flex justify-between items-center">
@@ -137,7 +142,7 @@ const SocietyChargesTable = ({ charges, chargePatterns, onSave, isLoading }: Soc
           </TableRow>
         </TableHeader>
         <TableBody>
-          {Object.entries(editedCharges).map(([key, value]) => (
+          {filteredCharges.map(([key, value]) => (
             <TableRow key={key}>
               <TableCell className="font-medium">
                 {formatLabel(key)}
