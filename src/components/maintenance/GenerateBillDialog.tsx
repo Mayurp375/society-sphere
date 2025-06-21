@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
@@ -247,11 +246,7 @@ export default function GenerateBillDialog({
                     <SelectValue placeholder="--Select--" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="maintenance">Maintenance</SelectItem>
-                    <SelectItem value="parking">Parking</SelectItem>
-                    <SelectItem value="utilities">Utilities</SelectItem>
-                    <SelectItem value="repair">Repair & Maintenance</SelectItem>
-                    <SelectItem value="sinking">Sinking Fund</SelectItem>
+                    <SelectItem value="maintenance_bill">Maintenance Bill</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -329,18 +324,18 @@ export default function GenerateBillDialog({
                   </SelectContent>
                 </Select>
               </div>
-              
-              <div>
-                <Label htmlFor="customDueDate">Custom Due Date</Label>
-                <Input
-                  id="customDueDate"
-                  type="date"
-                  value={customDueDate}
-                  onChange={(e) => setCustomDueDate(e.target.value)}
-                  placeholder="dd----yyyy"
-                  readOnly={creditTerms !== 'custom'}
-                />
-              </div>
+              {creditTerms === 'custom' && (
+                <div>
+                  <Label htmlFor="customDueDate">Custom Due Date</Label>
+                  <Input
+                    id="customDueDate"
+                    type="date"
+                    value={customDueDate}
+                    onChange={(e) => setCustomDueDate(e.target.value)}
+                    placeholder="dd----yyyy"
+                  />
+                </div>
+              )}
               
               <div>
                 <Label htmlFor="gracePeriod">Grace Period (No. of Days)</Label>
