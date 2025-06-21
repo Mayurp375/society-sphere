@@ -1,6 +1,6 @@
 
 import jsPDF from 'jspdf';
-import 'jspdf-autotable';
+import autoTable from 'jspdf-autotable';
 import { format } from 'date-fns';
 
 interface MaintenanceBill {
@@ -86,7 +86,7 @@ export const generateMaintenanceBillPDF = (
   doc.setFont('helvetica', 'normal');
   const memberName = memberInfo?.member_type === 'tenant' 
     ? `Shri. ${memberInfo.tenant_name || 'N/A'}` 
-    : `Shri. ${memberInfo.owner_name || 'N/A'}`;
+    : `Shri. ${memberInfo?.owner_name || 'N/A'}`;
   
   doc.text(`MEMBER NAME : ${memberName}`, 15, yPosition + 8);
   
@@ -133,7 +133,7 @@ export const generateMaintenanceBillPDF = (
     tableData[2] = [bill.category, bill.particulars, bill.amount.toFixed(2)];
   }
   
-  (doc as any).autoTable({
+  autoTable(doc, {
     startY: yPosition,
     head: [['Description', '', 'Amount (INR)']],
     body: tableData,
@@ -163,7 +163,7 @@ export const generateMaintenanceBillPDF = (
   const tableEndY = (doc as any).lastAutoTable.finalY;
   
   // Current bill amount row
-  (doc as any).autoTable({
+  autoTable(doc, {
     startY: tableEndY,
     body: [['Current Bill Amount (INR)', '', bill.amount.toFixed(2)]],
     theme: 'grid',
@@ -193,7 +193,7 @@ export const generateMaintenanceBillPDF = (
     ['INTEREST @ 21% on the Principal Amount', '', '54.00']
   ];
   
-  (doc as any).autoTable({
+  autoTable(doc, {
     startY: currentBillEndY,
     body: additionalCharges,
     theme: 'grid',
@@ -216,7 +216,7 @@ export const generateMaintenanceBillPDF = (
   
   // Payable amount
   const totalAmount = bill.amount + 2612 + 93 + 54; // Including additional charges
-  (doc as any).autoTable({
+  autoTable(doc, {
     startY: additionalEndY,
     body: [['Payable Amount (INR)', '', totalAmount.toFixed(2)]],
     theme: 'grid',
@@ -307,7 +307,7 @@ export const generateMaintenanceBillPDF = (
   finalY += 10;
   
   // Payment details table
-  (doc as any).autoTable({
+  autoTable(doc, {
     startY: finalY,
     head: [['Cheque Number', 'Date', 'Voucher Type', 'Amount']],
     body: [['', '', '', '']],
