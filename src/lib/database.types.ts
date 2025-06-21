@@ -1,3 +1,4 @@
+
 export interface Society {
   id: string;
   name: string;
@@ -358,6 +359,7 @@ export interface Database {
           created_at?: string;
           updated_at?: string;
         }, 'id' | 'created_at' | 'updated_at'>>;
+      };
     };
   };
 }
