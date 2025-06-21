@@ -1,3 +1,4 @@
+
 import React, { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -27,6 +28,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Society } from '@/lib/database.types';
 import { SocietyBankAccount } from '@/lib/database-operations-bank';
 import { Upload } from 'lucide-react';
@@ -91,7 +93,7 @@ const BankAccountDialog: React.FC<BankAccountDialogProps> = ({
         branch_name: existingAccount.branch_name,
         barcode_image: existingAccount.barcode_image || '',
         upi_id: existingAccount.upi_id || '',
-        // is_primary: !!existingAccount.is_primary, // Removed because property does not exist
+        is_primary: existingAccount.is_primary || false,
       });
       
       if (existingAccount.barcode_image) {
@@ -107,6 +109,7 @@ const BankAccountDialog: React.FC<BankAccountDialogProps> = ({
         branch_name: '',
         barcode_image: '',
         upi_id: '',
+        is_primary: false,
       });
       setSelectedFile(null);
       setFilePreview('');
@@ -289,7 +292,20 @@ const BankAccountDialog: React.FC<BankAccountDialogProps> = ({
                           <Input
                             type="file"
                             accept="image/*"
-                            onChange={handleFileSelect}
+                            onChange={(event) => {
+                              const file = event.target.files?.[0];
+                              if (file) {
+                                setSelectedFile(file);
+                                
+                                const reader = new FileReader();
+                                reader.onload = (e) => {
+                                  const result = e.target?.result as string;
+                                  setFilePreview(result);
+                                  form.setValue('barcode_image', result);
+                                };
+                                reader.readAsDataURL(file);
+                              }
+                            }}
                             className="hidden"
                             id="barcode-file-input"
                           />
@@ -335,14 +351,16 @@ const BankAccountDialog: React.FC<BankAccountDialogProps> = ({
                 render={({ field }) => (
                   <FormItem className="flex items-center space-x-2">
                     <FormControl>
-                      <input
-                        type="checkbox"
+                      <Checkbox
                         checked={field.value}
-                        onChange={e => field.onChange(e.target.checked)}
+                        onCheckedChange={field.onChange}
                         id="is_primary"
                       />
                     </FormControl>
-                    <FormLabel htmlFor="is_primary" className="mb-0 cursor-pointer">Set Primary Account</FormLabel>
+                    <FormLabel htmlFor="is_primary" className="mb-0 cursor-pointer">
+                      Set as Primary Account
+                    </FormLabel>
+                    <FormMessage />
                   </FormItem>
                 )}
               />

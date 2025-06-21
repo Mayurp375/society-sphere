@@ -12,6 +12,7 @@ export interface SocietyBankAccount {
   branch_name: string;
   barcode_image?: string;
   upi_id?: string;
+  is_primary?: boolean;
   created_at?: string;
   updated_at?: string;
 }
@@ -54,6 +55,9 @@ export async function addSocietyBankAccount(bankAccount: Omit<SocietyBankAccount
         ifsc_code: bankAccount.ifsc_code,
         account_type: bankAccount.account_type,
         branch_name: bankAccount.branch_name,
+        barcode_image: bankAccount.barcode_image,
+        upi_id: bankAccount.upi_id,
+        is_primary: bankAccount.is_primary || false,
       })
       .select()
       .single();

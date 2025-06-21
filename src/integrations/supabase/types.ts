@@ -1082,6 +1082,7 @@ export type Database = {
           created_at: string
           id: string
           ifsc_code: string
+          is_primary: boolean | null
           society_id: string
           updated_at: string
           upi_id: string | null
@@ -1096,6 +1097,7 @@ export type Database = {
           created_at?: string
           id?: string
           ifsc_code: string
+          is_primary?: boolean | null
           society_id: string
           updated_at?: string
           upi_id?: string | null
@@ -1110,6 +1112,7 @@ export type Database = {
           created_at?: string
           id?: string
           ifsc_code?: string
+          is_primary?: boolean | null
           society_id?: string
           updated_at?: string
           upi_id?: string | null
