@@ -1,0 +1,331 @@
+
+import { useState } from 'react';
+import { useAuth } from '@/contexts/AuthContext';
+import { supabase } from '@/integrations/supabase/client';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useToast } from '@/hooks/use-toast';
+import { Settings } from 'lucide-react';
+
+interface GenerateBillDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  societyId: string;
+  onSuccess?: () => void;
+}
+
+export default function GenerateBillDialog({
+  open,
+  onOpenChange,
+  societyId,
+  onSuccess
+}: GenerateBillDialogProps) {
+  const { user } = useAuth();
+  const { toast } = useToast();
+  const [isGenerating, setIsGenerating] = useState(false);
+  
+  // Form state
+  const [billingHead, setBillingHead] = useState('');
+  const [category, setCategory] = useState('Normal');
+  const [period, setPeriod] = useState('');
+  const [year, setYear] = useState('2025');
+  const [billingDate, setBillingDate] = useState('');
+  const [creditTerms, setCreditTerms] = useState('1 week');
+  const [customDueDate, setCustomDueDate] = useState('');
+  const [gracePeriod, setGracePeriod] = useState('0');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+  const [prefix, setPrefix] = useState('BILL');
+  const [suffix, setSuffix] = useState('BILL');
+  const [counter, setCounter] = useState('10001');
+  const [treatmentOfInterest, setTreatmentOfInterest] = useState('');
+
+  const generateBills = async () => {
+    if (!user || !societyId) return;
+
+    setIsGenerating(true);
+    try {
+      // Here you would implement the bill generation logic
+      // This is a placeholder for the actual implementation
+      
+      toast({
+        title: 'Success',
+        description: 'Bill generation settings saved successfully',
+      });
+
+      onSuccess?.();
+      onOpenChange(false);
+      
+      // Reset form
+      setBillingHead('');
+      setCategory('Normal');
+      setPeriod('');
+      setYear('2025');
+      setBillingDate('');
+      setCreditTerms('1 week');
+      setCustomDueDate('');
+      setGracePeriod('0');
+      setStartDate('');
+      setEndDate('');
+      setPrefix('BILL');
+      setSuffix('BILL');
+      setCounter('10001');
+      setTreatmentOfInterest('');
+      
+    } catch (error: any) {
+      console.error('Error generating bills:', error);
+      toast({
+        title: 'Error',
+        description: error.message || 'Failed to save bill generation settings',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-[900px] max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <Settings className="h-5 w-5" />
+            Generate Bill Settings
+          </DialogTitle>
+        </DialogHeader>
+
+        <div className="space-y-6">
+          {/* Billing Details Section */}
+          <div>
+            <h3 className="text-lg font-semibold mb-4 border-b pb-2">Billing Details</h3>
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+              <div>
+                <Label htmlFor="billingHead">Billing Head*</Label>
+                <Select value={billingHead} onValueChange={setBillingHead}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="--Select--" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="maintenance">Maintenance</SelectItem>
+                    <SelectItem value="parking">Parking</SelectItem>
+                    <SelectItem value="utilities">Utilities</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              
+              <div>
+                <Label htmlFor="category">Category*</Label>
+                <Select value={category} onValueChange={setCategory}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Normal">Normal</SelectItem>
+                    <SelectItem value="Urgent">Urgent</SelectItem>
+                    <SelectItem value="Overdue">Overdue</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              
+              <div>
+                <Label htmlFor="period">Period*</Label>
+                <Select value={period} onValueChange={setPeriod}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="--Select--" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="January">January</SelectItem>
+                    <SelectItem value="February">February</SelectItem>
+                    <SelectItem value="March">March</SelectItem>
+                    <SelectItem value="April">April</SelectItem>
+                    <SelectItem value="May">May</SelectItem>
+                    <SelectItem value="June">June</SelectItem>
+                    <SelectItem value="July">July</SelectItem>
+                    <SelectItem value="August">August</SelectItem>
+                    <SelectItem value="September">September</SelectItem>
+                    <SelectItem value="October">October</SelectItem>
+                    <SelectItem value="November">November</SelectItem>
+                    <SelectItem value="December">December</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              
+              <div>
+                <Label htmlFor="year">Year*</Label>
+                <Input
+                  id="year"
+                  type="number"
+                  value={year}
+                  onChange={(e) => setYear(e.target.value)}
+                />
+              </div>
+            </div>
+            
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mt-4">
+              <div>
+                <Label htmlFor="billingDate">Billing Date*</Label>
+                <Input
+                  id="billingDate"
+                  type="date"
+                  value={billingDate}
+                  onChange={(e) => setBillingDate(e.target.value)}
+                />
+              </div>
+              
+              <div>
+                <Label htmlFor="creditTerms">Credit Terms*</Label>
+                <Select value={creditTerms} onValueChange={setCreditTerms}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="1 week">1 week</SelectItem>
+                    <SelectItem value="2 weeks">2 weeks</SelectItem>
+                    <SelectItem value="1 month">1 month</SelectItem>
+                    <SelectItem value="custom">Custom</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              
+              <div>
+                <Label htmlFor="customDueDate">Custom Due Date</Label>
+                <Input
+                  id="customDueDate"
+                  type="date"
+                  value={customDueDate}
+                  onChange={(e) => setCustomDueDate(e.target.value)}
+                  placeholder="dd----yyyy"
+                />
+              </div>
+              
+              <div>
+                <Label htmlFor="gracePeriod">Grace Period (No. of Days)</Label>
+                <Input
+                  id="gracePeriod"
+                  type="number"
+                  value={gracePeriod}
+                  onChange={(e) => setGracePeriod(e.target.value)}
+                />
+              </div>
+            </div>
+            
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+              <div>
+                <Label htmlFor="startDate">Start Date*</Label>
+                <Input
+                  id="startDate"
+                  type="date"
+                  value={startDate}
+                  onChange={(e) => setStartDate(e.target.value)}
+                  placeholder="dd----yyyy"
+                />
+              </div>
+              
+              <div>
+                <Label htmlFor="endDate">End Date*</Label>
+                <Input
+                  id="endDate"
+                  type="date"
+                  value={endDate}
+                  onChange={(e) => setEndDate(e.target.value)}
+                  placeholder="dd----yyyy"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Billing Series Section */}
+          <div>
+            <h3 className="text-lg font-semibold mb-4 border-b pb-2">Billing Series</h3>
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+              <div>
+                <Label htmlFor="prefix">Prefix</Label>
+                <Input
+                  id="prefix"
+                  value={prefix}
+                  onChange={(e) => setPrefix(e.target.value)}
+                  placeholder="BILL"
+                />
+              </div>
+              
+              <div>
+                <Label htmlFor="suffix">Suffix</Label>
+                <Input
+                  id="suffix"
+                  value={suffix}
+                  onChange={(e) => setSuffix(e.target.value)}
+                  placeholder="BILL"
+                />
+              </div>
+              
+              <div>
+                <Label htmlFor="counter">Counter*</Label>
+                <Input
+                  id="counter"
+                  value={counter}
+                  onChange={(e) => setCounter(e.target.value)}
+                  placeholder="10001"
+                />
+              </div>
+              
+              <div>
+                <Label htmlFor="billNumber">Bill Number</Label>
+                <Input
+                  id="billNumber"
+                  value={`${prefix}${counter}${suffix}`}
+                  readOnly
+                  className="bg-gray-100"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Miscellaneous Section */}
+          <div>
+            <h3 className="text-lg font-semibold mb-4 border-b pb-2">Miscellaneous</h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <Label htmlFor="treatmentOfInterest">Treatment of Interest/DPC*</Label>
+                <Select value={treatmentOfInterest} onValueChange={setTreatmentOfInterest}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="--Select--" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="include">Include in Bill</SelectItem>
+                    <SelectItem value="separate">Generate Separate Bill</SelectItem>
+                    <SelectItem value="none">No Interest</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-3 pt-4 border-t">
+            <Button 
+              type="button" 
+              variant="outline" 
+              onClick={() => onOpenChange(false)}
+              disabled={isGenerating}
+            >
+              Cancel
+            </Button>
+            <Button 
+              onClick={generateBills}
+              disabled={isGenerating || !billingHead || !billingDate || !startDate || !endDate}
+            >
+              {isGenerating ? 'Generating...' : 'Generate Bills'}
+            </Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
