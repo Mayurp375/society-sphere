@@ -1,4 +1,3 @@
-
 import React, { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -41,6 +40,7 @@ const bankAccountSchema = z.object({
   branch_name: z.string().min(2, { message: "Branch name is required" }),
   barcode_image: z.string().optional(),
   upi_id: z.string().optional(),
+  is_primary: z.boolean().optional(),
 });
 
 interface BankAccountDialogProps {
@@ -76,6 +76,7 @@ const BankAccountDialog: React.FC<BankAccountDialogProps> = ({
       branch_name: '',
       barcode_image: '',
       upi_id: '',
+      is_primary: false,
     },
   });
 
@@ -90,6 +91,7 @@ const BankAccountDialog: React.FC<BankAccountDialogProps> = ({
         branch_name: existingAccount.branch_name,
         barcode_image: existingAccount.barcode_image || '',
         upi_id: existingAccount.upi_id || '',
+        // is_primary: !!existingAccount.is_primary, // Removed because property does not exist
       });
       
       if (existingAccount.barcode_image) {
@@ -327,6 +329,24 @@ const BankAccountDialog: React.FC<BankAccountDialogProps> = ({
                 )}
               />
               
+              <FormField
+                control={form.control}
+                name="is_primary"
+                render={({ field }) => (
+                  <FormItem className="flex items-center space-x-2">
+                    <FormControl>
+                      <input
+                        type="checkbox"
+                        checked={field.value}
+                        onChange={e => field.onChange(e.target.checked)}
+                        id="is_primary"
+                      />
+                    </FormControl>
+                    <FormLabel htmlFor="is_primary" className="mb-0 cursor-pointer">Set Primary Account</FormLabel>
+                  </FormItem>
+                )}
+              />
+
               <DialogFooter className="pt-4">
                 <Button variant="outline" type="button" onClick={onClose} disabled={isLoading}>
                   Cancel

@@ -1,4 +1,3 @@
-
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { format } from 'date-fns';
@@ -20,6 +19,7 @@ interface MaintenanceBill {
 interface SocietyInfo {
   name: string;
   address: string;
+  qr_url?: string;
 }
 
 interface MemberInfo {
@@ -30,7 +30,7 @@ interface MemberInfo {
   member_type?: string;
 }
 
-export const generateMaintenanceBillPDF = (
+export const generateMaintenanceBillPDF = async (
   bill: MaintenanceBill,
   societyInfo: SocietyInfo,
   memberInfo?: MemberInfo
@@ -50,8 +50,18 @@ export const generateMaintenanceBillPDF = (
   
   // QR Code placeholder (left side)
   doc.rect(15, 15, 25, 25);
-  doc.setFontSize(8);
-  doc.text('QR', 25, 30, { align: 'center' });
+  if (societyInfo.qr_url) {
+    try {
+      const imgData = await getImageBase64(societyInfo.qr_url);
+      doc.addImage(imgData, 'PNG', 15, 15, 25, 25);
+    } catch (e) {
+      doc.setFontSize(8);
+      doc.text('QR', 25, 30, { align: 'center' });
+    }
+  } else {
+    doc.setFontSize(8);
+    doc.text('QR', 25, 30, { align: 'center' });
+  }
   
   // Society name and details (center)
   doc.setFontSize(16);
@@ -135,7 +145,7 @@ export const generateMaintenanceBillPDF = (
   
   autoTable(doc, {
     startY: yPosition,
-    head: [['Description', '', 'Amount (INR)']],
+    head: [['Description', 'Particular', 'Amount (INR)']],
     body: tableData,
     theme: 'grid',
     headStyles: {
@@ -343,12 +353,27 @@ export const generateMaintenanceBillPDF = (
   return doc;
 };
 
+// Helper to fetch image and convert to base64
+async function getImageBase64(url: string): Promise<string> {
+  const response = await fetch(url);
+  const blob = await response.blob();
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      if (typeof reader.result === 'string') resolve(reader.result);
+      else reject('Failed to convert image');
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
+  });
+}
+
 export const openBillPDF = async (
   bill: MaintenanceBill,
   societyInfo: SocietyInfo,
   memberInfo?: MemberInfo
 ) => {
-  const pdf = generateMaintenanceBillPDF(bill, societyInfo, memberInfo);
+  const pdf = await generateMaintenanceBillPDF(bill, societyInfo, memberInfo);
   const pdfBlob = pdf.output('blob');
   const pdfUrl = URL.createObjectURL(pdfBlob);
   window.open(pdfUrl, '_blank');
