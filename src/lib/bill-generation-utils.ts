@@ -46,6 +46,15 @@ export interface SocietyCharges {
   sqft_rate: number;
   stilt_charge: number;
   custom_charges?: Record<string, number>;
+  charge_patterns?: Record<string, boolean>;
+}
+
+export interface BillLineItem {
+  description: string;
+  amount: number;
+  calculation_method: 'fixed' | 'per_sqft';
+  base_rate?: number;
+  area?: number;
 }
 
 export const getBillGenerationSettings = async (societyId: string): Promise<BillGenerationSettings | null> => {
@@ -131,59 +140,124 @@ export const calculateDueDate = (billingDate: string, creditTerms: string, custo
   }
 };
 
-export const calculateBillAmount = (
+export const calculateCombinedBillAmount = (
   member: SocietyMember,
-  societyCharges: SocietyCharges,
-  billingHead: string
-): number => {
-  let amount = 0;
+  societyCharges: SocietyCharges
+): { totalAmount: number; lineItems: BillLineItem[] } => {
+  const lineItems: BillLineItem[] = [];
+  let totalAmount = 0;
 
-  switch (billingHead) {
-    case 'maintenance':
-      // Use member-specific maintenance charge if available, otherwise use society default
-      amount = member.maintenance_charge || societyCharges.maintenance_charge || 0;
-      
-      // Add area-based calculation if sqft rate is set
-      if (societyCharges.sqft_rate && member.flat_area_sqft) {
-        amount += societyCharges.sqft_rate * member.flat_area_sqft;
-      }
-      break;
-      
-    case 'parking':
-      amount = member.parking_charges || societyCharges.parking_charge || 0;
-      break;
-      
-    case 'utilities':
-      // Add utility charges from custom charges
-      if (societyCharges.custom_charges) {
-        Object.entries(societyCharges.custom_charges).forEach(([key, value]) => {
-          if (key.toLowerCase().includes('utility') || key.toLowerCase().includes('electricity')) {
-            amount += value;
-          }
-        });
-      }
-      break;
-      
-    case 'repair':
-      amount = societyCharges.repairing_charge || 0;
-      break;
-      
-    case 'sinking':
-      amount = societyCharges.sinking_charge || 0;
-      break;
-      
-    default:
-      amount = societyCharges.maintenance_charge || 0;
+  const flatArea = member.flat_area_sqft || 0;
+  const chargePatterns = societyCharges.charge_patterns || {};
+
+  // Maintenance Charge
+  if (societyCharges.maintenance_charge > 0) {
+    const isPerSqft = chargePatterns.maintenance_charge;
+    const amount = isPerSqft ? societyCharges.maintenance_charge * flatArea : societyCharges.maintenance_charge;
+    
+    lineItems.push({
+      description: `Maintenance Charge${isPerSqft ? ` (${flatArea} sq.ft @ ₹${societyCharges.maintenance_charge}/sq.ft)` : ''}`,
+      amount,
+      calculation_method: isPerSqft ? 'per_sqft' : 'fixed',
+      base_rate: societyCharges.maintenance_charge,
+      area: isPerSqft ? flatArea : undefined
+    });
+    totalAmount += amount;
   }
 
-  return amount;
+  // Parking Charge
+  if (societyCharges.parking_charge > 0) {
+    const isPerSqft = chargePatterns.parking_charge;
+    const amount = isPerSqft ? societyCharges.parking_charge * flatArea : societyCharges.parking_charge;
+    
+    lineItems.push({
+      description: `Parking Charge${isPerSqft ? ` (${flatArea} sq.ft @ ₹${societyCharges.parking_charge}/sq.ft)` : ''}`,
+      amount,
+      calculation_method: isPerSqft ? 'per_sqft' : 'fixed',
+      base_rate: societyCharges.parking_charge,
+      area: isPerSqft ? flatArea : undefined
+    });
+    totalAmount += amount;
+  }
+
+  // Sinking Fund
+  if (societyCharges.sinking_charge > 0) {
+    const isPerSqft = chargePatterns.sinking_charge;
+    const amount = isPerSqft ? societyCharges.sinking_charge * flatArea : societyCharges.sinking_charge;
+    
+    lineItems.push({
+      description: `Sinking Fund${isPerSqft ? ` (${flatArea} sq.ft @ ₹${societyCharges.sinking_charge}/sq.ft)` : ''}`,
+      amount,
+      calculation_method: isPerSqft ? 'per_sqft' : 'fixed',
+      base_rate: societyCharges.sinking_charge,
+      area: isPerSqft ? flatArea : undefined
+    });
+    totalAmount += amount;
+  }
+
+  // Repairing Charge
+  if (societyCharges.repairing_charge > 0) {
+    const isPerSqft = chargePatterns.repairing_charge;
+    const amount = isPerSqft ? societyCharges.repairing_charge * flatArea : societyCharges.repairing_charge;
+    
+    lineItems.push({
+      description: `Repair & Maintenance${isPerSqft ? ` (${flatArea} sq.ft @ ₹${societyCharges.repairing_charge}/sq.ft)` : ''}`,
+      amount,
+      calculation_method: isPerSqft ? 'per_sqft' : 'fixed',
+      base_rate: societyCharges.repairing_charge,
+      area: isPerSqft ? flatArea : undefined
+    });
+    totalAmount += amount;
+  }
+
+  // Fine Charge
+  if (societyCharges.fine_charge > 0) {
+    const isPerSqft = chargePatterns.fine_charge;
+    const amount = isPerSqft ? societyCharges.fine_charge * flatArea : societyCharges.fine_charge;
+    
+    lineItems.push({
+      description: `Fine/Penalty${isPerSqft ? ` (${flatArea} sq.ft @ ₹${societyCharges.fine_charge}/sq.ft)` : ''}`,
+      amount,
+      calculation_method: isPerSqft ? 'per_sqft' : 'fixed',
+      base_rate: societyCharges.fine_charge,
+      area: isPerSqft ? flatArea : undefined
+    });
+    totalAmount += amount;
+  }
+
+  // Custom Charges
+  if (societyCharges.custom_charges) {
+    Object.entries(societyCharges.custom_charges).forEach(([key, value]) => {
+      if (typeof value === 'number' && value > 0) {
+        const isPerSqft = chargePatterns[key];
+        const amount = isPerSqft ? value * flatArea : value;
+        const displayName = key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+        
+        lineItems.push({
+          description: `${displayName}${isPerSqft ? ` (${flatArea} sq.ft @ ₹${value}/sq.ft)` : ''}`,
+          amount,
+          calculation_method: isPerSqft ? 'per_sqft' : 'fixed',
+          base_rate: value,
+          area: isPerSqft ? flatArea : undefined
+        });
+        totalAmount += amount;
+      }
+    });
+  }
+
+  return { totalAmount, lineItems };
 };
 
 export const generateBillNumber = (settings: BillGenerationSettings, currentCounter: number): string => {
-  return `${settings.prefix}${currentCounter}${settings.suffix}`;
+  return `${settings.prefix}${currentCounter.toString().padStart(4, '0')}${settings.suffix}`;
 };
 
-export const generateAutomaticBills = async (
+export const createCombinedBillDescription = (lineItems: BillLineItem[], period: string, year: string): string => {
+  const descriptions = lineItems.map(item => `• ${item.description}: ₹${item.amount.toFixed(2)}`);
+  return `Combined Maintenance Bill for ${period} ${year}\n\nCharges Breakdown:\n${descriptions.join('\n')}`;
+};
+
+export const generateCombinedMaintenanceBills = async (
   societyId: string,
   userId: string,
   onProgress?: (current: number, total: number) => void
@@ -211,15 +285,16 @@ export const generateAutomaticBills = async (
     let currentCounter = settings.counter;
     let billsGenerated = 0;
 
-    // Generate bills for each member
+    // Generate combined bills for each member
     for (let i = 0; i < members.length; i++) {
       const member = members[i];
       onProgress?.(i + 1, members.length);
 
-      const amount = calculateBillAmount(member, societyCharges, settings.billing_head);
+      const { totalAmount, lineItems } = calculateCombinedBillAmount(member, societyCharges);
       
-      if (amount > 0) {
+      if (totalAmount > 0) {
         const billNumber = generateBillNumber(settings, currentCounter);
+        const description = createCombinedBillDescription(lineItems, settings.period, settings.year);
         
         const { error } = await supabase
           .from('maintenance_bills')
@@ -229,10 +304,10 @@ export const generateAutomaticBills = async (
             bill_number: billNumber,
             bill_date: settings.billing_date,
             due_date: dueDate,
-            amount: amount,
-            category: settings.category,
-            particulars: `${settings.billing_head.charAt(0).toUpperCase() + settings.billing_head.slice(1)} charges for ${settings.period} ${settings.year}`,
-            description: `Auto-generated ${settings.billing_head} bill for Flat ${member.wing_building_no ? member.wing_building_no + '-' : ''}${member.flat_number}`,
+            amount: totalAmount,
+            category: 'Combined Maintenance',
+            particulars: `Combined maintenance charges for ${settings.period} ${settings.year}`,
+            description: description,
             created_by: userId
           });
 
@@ -253,16 +328,39 @@ export const generateAutomaticBills = async (
 
     return { 
       success: true, 
-      message: `Successfully generated ${billsGenerated} bills for ${settings.period} ${settings.year}`, 
+      message: `Successfully generated ${billsGenerated} combined maintenance bills for ${settings.period} ${settings.year}`, 
       billsGenerated 
     };
 
   } catch (error) {
-    console.error('Error in automatic bill generation:', error);
+    console.error('Error in combined maintenance bill generation:', error);
     return { 
       success: false, 
-      message: 'Failed to generate bills automatically', 
+      message: 'Failed to generate combined maintenance bills', 
       billsGenerated: 0 
     };
+  }
+};
+
+// Schedule monthly auto-generation (this would typically be called by a cron job or scheduler)
+export const scheduleMonthlyBillGeneration = async (societyId: string): Promise<void> => {
+  const today = new Date();
+  const isLastDayOfMonth = today.getDate() === new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
+  
+  if (isLastDayOfMonth) {
+    // Check if bills for this month have already been generated
+    const monthKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
+    
+    const { data: existingBills } = await supabase
+      .from('maintenance_bills')
+      .select('id')
+      .eq('society_id', societyId)
+      .ilike('particulars', `%${monthKey}%`)
+      .limit(1);
+    
+    if (!existingBills || existingBills.length === 0) {
+      // Generate bills for this month
+      await generateCombinedMaintenanceBills(societyId, 'system-auto');
+    }
   }
 };

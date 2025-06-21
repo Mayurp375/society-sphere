@@ -170,7 +170,7 @@ const MaintenancePage = () => {
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="flex-1">
             <p className="text-muted-foreground">
-              Manage maintenance requests and annual maintenance contracts for your society
+              Manage maintenance requests and generate combined maintenance bills for your society
             </p>
           </div>
           <div className="flex gap-2">
@@ -180,7 +180,7 @@ const MaintenancePage = () => {
               variant="outline"
             >
               <Calculator className="mr-2 h-4 w-4" />
-              Auto Generate
+              Auto Generate Combined Bills
             </Button>
             <Button 
               onClick={() => setIsGenerateBillDialogOpen(true)}
@@ -188,7 +188,7 @@ const MaintenancePage = () => {
               variant="default"
             >
               <Settings className="mr-2 h-4 w-4" />
-              Generate Bill Settings
+              Bill Generation Settings
             </Button>
           </div>
         </div>
@@ -211,7 +211,7 @@ const MaintenancePage = () => {
           
           <TabsContent value="bills" className="mt-6">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 gap-4">
-              <h2 className="text-xl font-semibold">All Maintenance Bills</h2>
+              <h2 className="text-xl font-semibold">Combined Maintenance Bills</h2>
               
               <div className="flex flex-wrap gap-3 items-center">
                 <Select 
@@ -241,12 +241,12 @@ const MaintenancePage = () => {
                   variant="default"
                 >
                   <Calculator className="mr-2 h-4 w-4" />
-                  Auto Generate Bills
+                  Generate Combined Bills
                 </Button>
                 
-                <Button onClick={() => setIsBillDialogOpen(true)}>
+                <Button onClick={() => setIsBillDialogOpen(true)} variant="outline">
                   <Plus className="mr-2 h-4 w-4" />
-                  Add Society Bill
+                  Add Individual Bill
                 </Button>
                 
                 <Button 

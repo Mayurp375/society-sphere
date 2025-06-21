@@ -9,9 +9,11 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
-import { Calculator, CheckCircle } from 'lucide-react';
+import { Calculator, CheckCircle, FileText } from 'lucide-react';
 import { Progress } from '@/components/ui/progress';
-import { generateAutomaticBills, getBillGenerationSettings } from '@/lib/bill-generation-utils';
+import { generateCombinedMaintenanceBills, getBillGenerationSettings } from '@/lib/bill-generation-utils';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Label } from '@/components/ui/label';
 
 interface AutoBillGenerationDialogProps {
   open: boolean;
@@ -34,6 +36,7 @@ export default function AutoBillGenerationDialog({
   const [currentMember, setCurrentMember] = useState(0);
   const [generationComplete, setGenerationComplete] = useState(false);
   const [billsGenerated, setBillsGenerated] = useState(0);
+  const [includeAdditionalBills, setIncludeAdditionalBills] = useState(false);
 
   const handleGenerateBills = async () => {
     if (!user || !societyId) return;
@@ -43,7 +46,7 @@ export default function AutoBillGenerationDialog({
     if (!settings) {
       toast({
         title: 'No Settings Found',
-        description: 'Please configure bill generation settings first using the "Generate Bill" button.',
+        description: 'Please configure bill generation settings first using the "Generate Bill Settings" button.',
         variant: 'destructive',
       });
       return;
@@ -55,7 +58,7 @@ export default function AutoBillGenerationDialog({
     setBillsGenerated(0);
 
     try {
-      const result = await generateAutomaticBills(
+      const result = await generateCombinedMaintenanceBills(
         societyId,
         user.id,
         (current, total) => {
@@ -107,31 +110,61 @@ export default function AutoBillGenerationDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="sm:max-w-[500px]">
+      <DialogContent className="sm:max-w-[600px]">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Calculator className="h-5 w-5" />
-            Automatic Bill Generation
+            Auto Generate Combined Maintenance Bills
           </DialogTitle>
         </DialogHeader>
 
         <div className="space-y-6">
           {!isGenerating && !generationComplete && (
-            <div className="text-center space-y-4">
+            <div className="space-y-4">
               <div className="p-6 bg-blue-50 rounded-lg">
                 <Calculator className="h-12 w-12 text-blue-600 mx-auto mb-4" />
-                <h3 className="text-lg font-medium text-blue-900 mb-2">
-                  Generate Bills Automatically
+                <h3 className="text-lg font-medium text-blue-900 mb-2 text-center">
+                  Generate Combined Maintenance Bills
                 </h3>
-                <p className="text-blue-700 text-sm">
-                  This will generate maintenance bills for all active members based on your saved bill generation settings and society charges.
+                <p className="text-blue-700 text-sm text-center">
+                  This will generate comprehensive maintenance bills combining all charge categories for each flat.
                 </p>
               </div>
               
-              <div className="text-sm text-gray-600 space-y-2">
-                <p>• Bills will be generated using your saved settings</p>
-                <p>• Member-specific charges will be applied where available</p>
-                <p>• Bill numbers will be auto-generated with your chosen series</p>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-3">
+                  <h4 className="font-medium text-sm">Included Charges:</h4>
+                  <div className="text-xs text-gray-600 space-y-1">
+                    <p>• Maintenance charges (per sq.ft or fixed)</p>
+                    <p>• Parking charges (per sq.ft or fixed)</p>
+                    <p>• Sinking fund (per sq.ft or fixed)</p>
+                    <p>• Repair & maintenance (per sq.ft or fixed)</p>
+                    <p>• Fine/penalty charges (per sq.ft or fixed)</p>
+                    <p>• All custom charges (per sq.ft or fixed)</p>
+                  </div>
+                </div>
+                
+                <div className="space-y-3">
+                  <h4 className="font-medium text-sm">Bill Features:</h4>
+                  <div className="text-xs text-gray-600 space-y-1">
+                    <p>• Combined single bill per flat</p>
+                    <p>• Detailed breakdown of all charges</p>
+                    <p>• Auto-calculated based on flat area</p>
+                    <p>• Uses saved bill generation settings</p>
+                    <p>• Sequential bill numbering</p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center space-x-2 p-4 bg-gray-50 rounded-lg">
+                <Checkbox
+                  id="includeAdditional"
+                  checked={includeAdditionalBills}
+                  onCheckedChange={(checked) => setIncludeAdditionalBills(checked === true)}
+                />
+                <Label htmlFor="includeAdditional" className="text-sm font-medium">
+                  Include additional bills (Common/Personal) in the same bill cycle
+                </Label>
               </div>
             </div>
           )}
@@ -139,7 +172,7 @@ export default function AutoBillGenerationDialog({
           {isGenerating && (
             <div className="space-y-4">
               <div className="text-center">
-                <h3 className="text-lg font-medium mb-2">Generating Bills...</h3>
+                <h3 className="text-lg font-medium mb-2">Generating Combined Bills...</h3>
                 <p className="text-sm text-gray-600">
                   Processing member {currentMember} of {totalMembers}
                 </p>
@@ -151,6 +184,13 @@ export default function AutoBillGenerationDialog({
                   {Math.round(progress)}% Complete
                 </p>
               </div>
+              
+              <div className="bg-blue-50 p-4 rounded-lg">
+                <div className="flex items-center gap-2 text-blue-700 text-sm">
+                  <FileText className="h-4 w-4" />
+                  <span>Creating detailed bills with charge breakdowns...</span>
+                </div>
+              </div>
             </div>
           )}
 
@@ -159,11 +199,21 @@ export default function AutoBillGenerationDialog({
               <div className="p-6 bg-green-50 rounded-lg">
                 <CheckCircle className="h-12 w-12 text-green-600 mx-auto mb-4" />
                 <h3 className="text-lg font-medium text-green-900 mb-2">
-                  Bills Generated Successfully!
+                  Combined Bills Generated Successfully!
                 </h3>
                 <p className="text-green-700 text-sm">
-                  {billsGenerated} bills have been generated and are now available in the maintenance bills section.
+                  {billsGenerated} comprehensive maintenance bills have been generated with detailed charge breakdowns.
                 </p>
+              </div>
+              
+              <div className="bg-gray-50 p-4 rounded-lg text-left">
+                <h4 className="font-medium text-sm mb-2">What was generated:</h4>
+                <div className="text-xs text-gray-600 space-y-1">
+                  <p>• Single combined bill per active flat</p>
+                  <p>• All charges calculated based on their method (fixed/per sq.ft)</p>
+                  <p>• Detailed breakdown showing each charge component</p>
+                  <p>• Bills available in Maintenance Bills section</p>
+                </div>
               </div>
             </div>
           )}
@@ -181,9 +231,9 @@ export default function AutoBillGenerationDialog({
               <Button 
                 onClick={handleGenerateBills}
                 disabled={isGenerating}
-                className="min-w-[150px]"
+                className="min-w-[200px]"
               >
-                {isGenerating ? 'Generating...' : 'Generate Bills'}
+                {isGenerating ? 'Generating Bills...' : 'Generate Combined Bills'}
               </Button>
             )}
           </div>
