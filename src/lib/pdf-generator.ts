@@ -1,6 +1,8 @@
+
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { format } from 'date-fns';
+import { supabase } from '@/integrations/supabase/client';
 
 interface MaintenanceBill {
   id: string;
@@ -30,6 +32,14 @@ interface MemberInfo {
   member_type?: string;
 }
 
+interface PrimaryBankAccount {
+  bank_name: string;
+  account_number: string;
+  ifsc_code: string;
+  barcode_image?: string;
+  upi_id?: string;
+}
+
 export const generateMaintenanceBillPDF = async (
   bill: MaintenanceBill,
   societyInfo: SocietyInfo,
@@ -37,6 +47,14 @@ export const generateMaintenanceBillPDF = async (
 ) => {
   const doc = new jsPDF();
   
+  // Fetch primary bank account details
+  const { data: primaryBankAccount } = await supabase
+    .from('society_bank_accounts')
+    .select('bank_name, account_number, ifsc_code, barcode_image, upi_id')
+    .eq('society_id', bill.society_id)
+    .eq('is_primary', true)
+    .single();
+
   // Set up colors as RGB tuples
   const primaryColor: [number, number, number] = [0, 0, 0]; // Black
   const borderColor: [number, number, number] = [0, 0, 0]; // Black
@@ -50,9 +68,10 @@ export const generateMaintenanceBillPDF = async (
   
   // QR Code placeholder (left side)
   doc.rect(15, 15, 25, 25);
-  if (societyInfo.qr_url) {
+  const qrImageUrl = primaryBankAccount?.barcode_image || societyInfo.qr_url;
+  if (qrImageUrl) {
     try {
-      const imgData = await getImageBase64(societyInfo.qr_url);
+      const imgData = await getImageBase64(qrImageUrl);
       doc.addImage(imgData, 'PNG', 15, 15, 25, 25);
     } catch (e) {
       doc.setFontSize(8);
@@ -255,21 +274,30 @@ export const generateMaintenanceBillPDF = async (
   
   finalY += 10;
   
-  // Notes section
+  // Notes section with primary bank account details
   doc.setFont('helvetica', 'bold');
   doc.text('NOTE:', 15, finalY);
   
+  const bankName = primaryBankAccount?.bank_name || 'THE THANE DISTRICT CENTRAL CO-OP. BANK LTD. VASAI ROAD (W) BRANCH';
+  const accountNumber = primaryBankAccount?.account_number || '000010100090361';
+  const ifscCode = primaryBankAccount?.ifsc_code || 'TDCC0000001';
+  
   const notes = [
-    '1. PAYMENT TO BE MADE IN FAVOUR OF DEWAN SADAN CO-OP. HOUSING SOCIETY LTD. & A/c PAYEE ONLY.',
+    `1. PAYMENT TO BE MADE IN FAVOUR OF ${societyInfo.name.toUpperCase()} & A/c PAYEE ONLY.`,
     '2. Payment must be made on or before due date & month. No post dated cheque are accepted.',
     '3. Interest @21% p.a. will be charged on delayed payment.',
     '4. Members are requested to write their name, wing, flat, bill no. date on the reverse of the chq.',
     '5. Receipt will be issued only after realization of cheque.',
     '6. For any query contact society office.',
-    '7. BANK NAME : THE THANE DISTRICT CENTRAL CO-OP. BANK LTD. VASAI ROAD (W) BRANCH',
-    '8. BANK A/C NO. : 000010100090361',
-    '9. BANK IFSC CODE : TDCC0000001'
+    `7. BANK NAME : ${bankName}`,
+    `8. BANK A/C NO. : ${accountNumber}`,
+    `9. BANK IFSC CODE : ${ifscCode}`
   ];
+  
+  // Add UPI ID if available
+  if (primaryBankAccount?.upi_id) {
+    notes.push(`10. UPI ID : ${primaryBankAccount.upi_id}`);
+  }
   
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8);
