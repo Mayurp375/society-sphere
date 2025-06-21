@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { useAuth } from '@/contexts/AuthContext';
@@ -35,7 +34,6 @@ export interface MaintenanceBillDialogProps {
 
 interface FormData {
   billNumber: string;
-  flatNumber: string;
   amount: number;
   billDate: string;
   dueDate: string;
@@ -60,7 +58,7 @@ const categoryOptions = [
   { category: "Flat Renovation Fees", particulars: ["Charges to society for renovation work (noise, debris removal, wear & tear)"] },
 ];
 
-export default function MaintenanceBillDialog({
+export default function FlatMaintenanceBillDialog({
   open,
   onOpenChange,
   societyId,
@@ -77,7 +75,6 @@ export default function MaintenanceBillDialog({
   const form = useForm<FormData>({
     defaultValues: {
       billNumber: '',
-      flatNumber: '',
       amount: 0,
       billDate: new Date().toISOString().split('T')[0],
       dueDate: new Date().toISOString().split('T')[0],
@@ -132,7 +129,7 @@ export default function MaintenanceBillDialog({
       const { error } = await supabase.from('maintenance_bills').insert({
         society_id: societyId,
         bill_number: data.billNumber,
-        flat_number: data.flatNumber || null,
+        flat_number: null, // Remove flat_number assignment
         amount: data.amount,
         bill_date: data.billDate,
         due_date: data.dueDate,
@@ -171,7 +168,7 @@ export default function MaintenanceBillDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[500px]">
         <DialogHeader>
-          <DialogTitle>Add Maintenance Bill</DialogTitle>
+          <DialogTitle>Add Flat Bill</DialogTitle>
         </DialogHeader>
         
         <Form {...form}>
@@ -208,35 +205,6 @@ export default function MaintenanceBillDialog({
                       onChange={field.onChange}
                     />
                   </div>
-                </FormItem>
-              )}
-            />
-            
-            <FormField
-              control={form.control}
-              name="flatNumber"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Flat Number</FormLabel>
-                  <Select 
-                    value={field.value} 
-                    onValueChange={field.onChange}
-                  >
-                    <FormControl>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select flat" />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      <SelectItem value="all">All Flats</SelectItem>
-                      {members.map((member) => (
-                        <SelectItem key={member.flat_number} value={member.flat_number}>
-                          {member.flat_number}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <FormMessage />
                 </FormItem>
               )}
             />

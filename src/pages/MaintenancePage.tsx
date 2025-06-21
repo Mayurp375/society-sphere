@@ -246,7 +246,7 @@ const MaintenancePage = () => {
                 
                 <Button onClick={() => setIsBillDialogOpen(true)} variant="outline">
                   <Plus className="mr-2 h-4 w-4" />
-                  Add Individual Bill
+                  Add Society Bill
                 </Button>
                 
                 <Button 
