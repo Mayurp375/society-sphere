@@ -52,13 +52,11 @@ const SocietyChargesTable = ({ charges, chargePatterns, onSave, isLoading }: Soc
   };
 
   const getCalculationBadge = (key: string) => {
-    const isPerSqft = chargePatterns[key];
-    const hasSquareFeetOption = ['maintenance_charge', 'sinking_charge', 'repairing_charge'].includes(key);
-    
-    if (!hasSquareFeetOption) {
+    if (key === 'interest_rate') {
       return <span className="text-muted-foreground">Fixed</span>;
     }
     
+    const isPerSqft = chargePatterns[key];
     return (
       <Badge variant={isPerSqft ? "default" : "secondary"}>
         {isPerSqft ? "Per Sq.Ft" : "Fixed Amount"}
@@ -66,8 +64,8 @@ const SocietyChargesTable = ({ charges, chargePatterns, onSave, isLoading }: Soc
     );
   };
 
-  const hasSquareFeetOption = (key: string) => {
-    return ['maintenance_charge', 'sinking_charge', 'repairing_charge'].includes(key);
+  const hasCalculationMethodOption = (key: string) => {
+    return key !== 'interest_rate';
   };
 
   const handleChargeChange = (key: string, value: string) => {
@@ -164,7 +162,7 @@ const SocietyChargesTable = ({ charges, chargePatterns, onSave, isLoading }: Soc
                 )}
               </TableCell>
               <TableCell>
-                {isEditing && hasSquareFeetOption(key) ? (
+                {isEditing && hasCalculationMethodOption(key) ? (
                   <Select
                     value={editedPatterns[key] ? 'sqft' : 'fixed'}
                     onValueChange={(value) => handlePatternChange(key, value)}
