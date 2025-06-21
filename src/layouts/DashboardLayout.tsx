@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { Link, useLocation, Navigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
@@ -47,6 +46,15 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const location = useLocation();
 
+  // On mount, load selectedSocietyId from localStorage if available
+  useEffect(() => {
+    const savedSocietyId = localStorage.getItem('selectedSocietyId');
+    if (savedSocietyId) {
+      setSelectedSocietyId(savedSocietyId);
+    }
+  // eslint-disable-next-line
+  }, []);
+
   // Societies dropdown state
   const [societies, setSocieties] = useState<{ id: string; name: string }[]>([]);
 
@@ -70,13 +78,23 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
         if (!error && managerSocieties) data = managerSocieties;
       }
       setSocieties(data || []);
-      if (data && data.length > 0 && !selectedSocietyId) {
+      // Only set selectedSocietyId if neither context nor localStorage has a value
+      const savedSocietyId = localStorage.getItem('selectedSocietyId');
+      if (data && data.length > 0 && !selectedSocietyId && !savedSocietyId) {
         setSelectedSocietyId(data[0].id);
+        localStorage.setItem('selectedSocietyId', data[0].id);
       }
     }
     fetchSocietiesForUser();
     // eslint-disable-next-line
   }, [user]);
+
+  // Persist selectedSocietyId to localStorage whenever it changes
+  useEffect(() => {
+    if (selectedSocietyId) {
+      localStorage.setItem('selectedSocietyId', selectedSocietyId);
+    }
+  }, [selectedSocietyId]);
 
   // Navigation items with role-based access
   const navItems: NavItem[] = [
@@ -282,7 +300,10 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
             <div className="flex items-center ml-2">
               <Select
                 value={selectedSocietyId}
-                onValueChange={setSelectedSocietyId}
+                onValueChange={(val) => {
+                  setSelectedSocietyId(val);
+                  localStorage.setItem('selectedSocietyId', val);
+                }}
               >
                 <SelectTrigger className="w-48">
                   <SelectValue placeholder="Select Society" />
