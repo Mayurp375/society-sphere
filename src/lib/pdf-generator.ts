@@ -46,9 +46,8 @@ export const generateMaintenanceBillPDF = async (
   societyInfo: SocietyInfo,
   memberInfo?: MemberInfo
 ) => {
-  // Use A4 size explicitly
-  const doc = new jsPDF({ format: 'a4' });
-
+  const doc = new jsPDF();
+  
   // Fetch primary bank account details
   const { data: primaryBankAccount } = await supabase
     .from('society_bank_accounts')
@@ -68,7 +67,7 @@ export const generateMaintenanceBillPDF = async (
   const primaryColor: [number, number, number] = [0, 0, 0]; // Black
   const borderColor: [number, number, number] = [0, 0, 0]; // Black
   // Reduce font sizes for compactness
-  let yPosition = 12;
+  let yPosition = 15;
 
   // Header section with border
   doc.setDrawColor(...borderColor);
@@ -92,16 +91,16 @@ export const generateMaintenanceBillPDF = async (
   }
 
   // Society name and details (center)
-  doc.setFontSize(11);
+  doc.setFontSize(13);
   doc.setFont('helvetica', 'bold');
   doc.text(societyInfo.name.toUpperCase(), 105, 20, { align: 'center' });
 
-  doc.setFontSize(7);
+  doc.setFontSize(8);
   doc.setFont('helvetica', 'normal');
   doc.text(`Registration No : ${bill.society_id}`, 105, 26, { align: 'center' });
   doc.text(societyInfo.address, 105, 31, { align: 'center' });
 
-  yPosition = 34;
+  yPosition = 40;
 
   // Maintenance Bill Invoice header
   doc.setDrawColor(...borderColor);
@@ -109,18 +108,18 @@ export const generateMaintenanceBillPDF = async (
   doc.setFillColor(240, 240, 240);
   doc.rect(10, yPosition, 190, 10, 'F');
 
-  doc.setFontSize(8);
+  doc.setFontSize(10);
   doc.setFont('helvetica', 'bold');
   doc.text('MAINTENANCE BILL INVOICE', 105, yPosition + 7, { align: 'center' });
 
-  yPosition += 9;
+  yPosition += 13;
 
   // Member and bill details section
   doc.setDrawColor(...borderColor);
   doc.rect(10, yPosition, 190, 28); // left=10, right=200
 
   // Left column - Member details
-  doc.setFontSize(7);
+  doc.setFontSize(8);
   doc.setFont('helvetica', 'normal');
   const memberName = memberInfo?.member_type === 'tenant' 
     ? `Shri. ${memberInfo.tenant_name || 'N/A'}` 
@@ -140,7 +139,7 @@ export const generateMaintenanceBillPDF = async (
   doc.text(`INVOICE NO. : ${bill.bill_number}`, 130, yPosition + 12);
   doc.text(`DUE DATE : ${format(new Date(bill.due_date), 'dd-MM-yyyy')}`, 130, yPosition + 18);
 
-  yPosition += 20;
+  yPosition += 32;
 
   // Bill period section
   doc.setDrawColor(...borderColor);
@@ -149,11 +148,11 @@ export const generateMaintenanceBillPDF = async (
   doc.rect(10, yPosition, 190, 8, 'F');
 
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(7);
+  doc.setFontSize(8);
   doc.text(`Bill Period : ${format(new Date(bill.bill_date), 'dd-MM-yyyy')} to ${format(new Date(bill.due_date), 'dd-MM-yyyy')}`, 13, yPosition + 5);
   doc.text(`No. of Days : 30`, 195, yPosition + 5, { align: 'right' });
 
-  yPosition += 7;
+  yPosition += 11;
 
   // Bill details table
   const tableData = [
@@ -175,53 +174,52 @@ export const generateMaintenanceBillPDF = async (
   // Bill details table
   autoTable(doc, {
     startY: yPosition,
-    margin: { left: 10, right: 10 },
+    margin: { left: 10, right: 15 },
     head: [['Description', 'Particular', 'Amount (INR)']],
     body: tableData,
     theme: 'grid',
     headStyles: {
       fillColor: [240, 240, 240],
       textColor: [0, 0, 0],
-      fontSize: 7,
+      fontSize: 9,
       fontStyle: 'bold',
       halign: 'center'
     },
     bodyStyles: {
-      fontSize: 7,
-      textColor: [0, 0, 0],
-      minCellHeight: 5
+      fontSize: 8,
+      textColor: [0, 0, 0]
     },
     columnStyles: {
-      0: { cellWidth: 90, halign: 'left' },
-      1: { cellWidth: 50, halign: 'center' },
+      0: { cellWidth: 120, halign: 'left' },
+      1: { cellWidth: 40, halign: 'center' },
       2: { cellWidth: 30, halign: 'right' }
     },
     styles: {
       lineColor: [0, 0, 0],
-      lineWidth: 0.3
+      lineWidth: 0.5
     }
   });
-  let tableEndY = (doc as any).lastAutoTable.finalY;
+  const tableEndY = (doc as any).lastAutoTable.finalY;
 
   // Current bill amount row
   autoTable(doc, {
     startY: tableEndY,
-    margin: { left: 10, right: 10 },
+    margin: { left: 10, right: 15 },
     body: [['Current Bill Amount (INR)', '', bill.amount.toFixed(2)]],
     theme: 'grid',
     bodyStyles: {
-      fontSize: 7,
+      fontSize: 9,
       fontStyle: 'bold',
       fillColor: [240, 240, 240]
     },
     columnStyles: {
-      0: { cellWidth: 90, halign: 'left' },
-      1: { cellWidth: 50, halign: 'center' },
+      0: { cellWidth: 120, halign: 'left' },
+      1: { cellWidth: 40, halign: 'center' },
       2: { cellWidth: 30, halign: 'right' }
     },
     styles: {
       lineColor: [0, 0, 0],
-      lineWidth: 0.3
+      lineWidth: 0.5
     }
   });
   const currentBillEndY = (doc as any).lastAutoTable.finalY;
@@ -239,22 +237,21 @@ export const generateMaintenanceBillPDF = async (
   
   autoTable(doc, {
     startY: currentBillEndY,
-    margin: { left: 10, right: 10 },
+    margin: { left: 10, right: 15 },
     body: additionalCharges,
     theme: 'grid',
     bodyStyles: {
-      fontSize: 7,
-      textColor: [0, 0, 0],
-      minCellHeight: 5
+      fontSize: 8,
+      textColor: [0, 0, 0]
     },
     columnStyles: {
-      0: { cellWidth: 90, halign: 'left' },
-      1: { cellWidth: 50, halign: 'center' },
+      0: { cellWidth: 120, halign: 'left' },
+      1: { cellWidth: 40, halign: 'center' },
       2: { cellWidth: 30, halign: 'right' }
     },
     styles: {
       lineColor: [0, 0, 0],
-      lineWidth: 0.3
+      lineWidth: 0.5
     }
   });
   const additionalEndY = (doc as any).lastAutoTable.finalY;
@@ -270,7 +267,7 @@ export const generateMaintenanceBillPDF = async (
   // Payable amount
   autoTable(doc, {
     startY: additionalEndY,
-    margin: { left: 10, right: 10 },
+    margin: { left: 10, right: 15 },
     body: [['Payable Amount (INR)', '', totalAmount.toFixed(2)]],
     theme: 'grid',
     bodyStyles: {
@@ -279,34 +276,33 @@ export const generateMaintenanceBillPDF = async (
       fillColor: [220, 220, 220]
     },
     columnStyles: {
-      0: { cellWidth: 90, halign: 'left' },
-      1: { cellWidth: 50, halign: 'center' },
+      0: { cellWidth: 120, halign: 'left' },
+      1: { cellWidth: 40, halign: 'center' },
       2: { cellWidth: 30, halign: 'right' }
     },
     styles: {
       lineColor: [0, 0, 0],
-      lineWidth: 0.3
+      lineWidth: 0.5
     }
   });
-  let finalY = (doc as any).lastAutoTable.finalY + 6;
+  let finalY = (doc as any).lastAutoTable.finalY + 10;
 
   // Amount in words
-  doc.setFontSize(7);
+  doc.setFontSize(9);
   doc.setFont('helvetica', 'bold');
   doc.text('Amount in words : Three Thousand Three Hundred Seventy Nine Rupees Only', 13, finalY);
 
-  finalY += 6;
+  finalY += 10;
 
-  // Notes section
+  // Notes section with primary bank account details
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(7);
   doc.text('NOTE:', 13, finalY);
   
   const bankName = primaryBankAccount?.bank_name || 'THE THANE DISTRICT CENTRAL CO-OP. BANK LTD. VASAI ROAD (W) BRANCH';
   const accountNumber = primaryBankAccount?.account_number || '000010100090361';
   const ifscCode = primaryBankAccount?.ifsc_code || 'TDCC0000001';
 
-  // Notes with bold dynamic values (as before)
+  // Notes section with bold dynamic values
   const notes = [
     { pre: '1. Payment to be made in favour of ', bold: societyInfo.name.toUpperCase(), post: ' & A/c PAYEE ONLY.' },
     { pre: '2. Payment must be made on or before due date & month. No post dated cheque are accepted.' },
@@ -314,7 +310,7 @@ export const generateMaintenanceBillPDF = async (
     { pre: '4. Members are requested to write their name, wing, flat, bill no. date on the reverse of the chq.' },
     { pre: '5. Receipt will be issued only after realization of cheque.' },
     { pre: '6. For any query contact society office.' },
-    { pre: '7. BANK NAME : ', bold: `${bankName}` },
+    { pre: '7. BANK NAME : ', bold: `${bankName},}  ` },
     { pre: '8. BANK A/C NO. : ', bold: accountNumber },
     { pre: '9. BANK IFSC CODE : ', bold: ifscCode }
   ];
@@ -324,11 +320,12 @@ export const generateMaintenanceBillPDF = async (
     notes.push({ pre: '10. UPI ID : ', bold: primaryBankAccount.upi_id });
   }
 
-  doc.setFontSize(7);
+  doc.setFontSize(8);
   let notesY = finalY;
   notes.forEach((noteObj) => {
-    notesY += 4.5;
+    notesY += 5;
     if (noteObj.bold) {
+      // Print pre-text in normal, bold part in bold, post-text in normal
       let x = 13;
       doc.setFont('helvetica', 'normal');
       if (noteObj.pre) {
@@ -349,63 +346,70 @@ export const generateMaintenanceBillPDF = async (
   });
   finalY = notesY;
 
-  // Receipt section (directly after notes, no new page)
-  finalY += 8;
+  // Move receipt section to next page
+  doc.addPage();
+  finalY = 15;
+
+  // Receipt header
   doc.setDrawColor(...borderColor);
-  doc.rect(10, finalY, 190, 10);
+  doc.rect(10, finalY, 190, 15);
   doc.setFillColor(240, 240, 240);
-  doc.rect(10, finalY, 190, 10, 'F');
-  doc.setFontSize(9);
+  doc.rect(10, finalY, 190, 15, 'F');
+
+  doc.setFontSize(12);
   doc.setFont('helvetica', 'bold');
-  doc.text('RECEIPT', 105, finalY + 7, { align: 'center' });
+  doc.text('RECEIPT', 105, finalY + 10, { align: 'center' });
 
-  finalY += 13;
-  doc.setFontSize(8);
+  finalY += 25;
+
+  // Receipt details
   doc.text(`Receipt No : ${bill.bill_number}`, 13, finalY);
-  doc.text(societyInfo.name.toUpperCase(), 105, finalY, { align: 'center' });
-
-  finalY += 5;
-  doc.setFontSize(7);
-  doc.text(`Registration No : ${bill.society_id}`, 105, finalY, { align: 'center' });
-  finalY += 4;
-  doc.text(societyInfo.address, 105, finalY, { align: 'center' });
-
-  finalY += 7;
-  doc.text(`Received with thanks from ${memberInfo?.member_type === 'tenant' 
+  finalY += 10;
+  const memberName2 = memberInfo?.member_type === 'tenant' 
     ? `Shri. ${memberInfo.tenant_name || 'N/A'}` 
-    : `Shri. ${memberInfo?.owner_name || 'N/A'}`}`, 13, finalY);
-  doc.text(`Flat No: ${flatDisplay}`, 13, finalY + 5);
-  doc.text('Previous Payment Details', 130, finalY + 5);
+    : `Shri. ${memberInfo?.owner_name || 'N/A'}`;
+  doc.text(`Received with thanks from ${memberName2}`, 13, finalY);
+  finalY += 7;
+  doc.text(`Flat No: ${flatDisplay}`, 13, finalY);
+  doc.text('Previous Payment Details', 130, finalY);
 
-  // Payment details table (smaller font, smaller cell height)
+  finalY += 10;
+
+  // Payment details table
   autoTable(doc, {
-    startY: finalY + 8,
-    margin: { left: 13, right: 10 },
+    startY: finalY,
+    margin: { left: 13, right: 15 },
     head: [['Cheque Number', 'Date', 'Voucher Type', 'Amount']],
     body: [['', '', '', '']],
     theme: 'grid',
     headStyles: {
       fillColor: [240, 240, 240],
       textColor: [0, 0, 0],
-      fontSize: 7,
+      fontSize: 9,
       fontStyle: 'bold'
     },
     bodyStyles: {
-      fontSize: 7,
-      minCellHeight: 5
+      fontSize: 9,
+      minCellHeight: 8
     },
     columnStyles: {
-      0: { cellWidth: 40 },
-      1: { cellWidth: 40 },
-      2: { cellWidth: 40 },
-      3: { cellWidth: 40 }
+      0: { cellWidth: 47.5 },
+      1: { cellWidth: 47.5 },
+      2: { cellWidth: 47.5 },
+      3: { cellWidth: 47.5 }
     },
     styles: {
       lineColor: [0, 0, 0],
-      lineWidth: 0.3
+      lineWidth: 0.5
     }
   });
-
+  
+  const receiptEndY = (doc as any).lastAutoTable.finalY + 10;
+  
+  doc.setFontSize(10);
+  doc.setFont('helvetica', 'bold');
+  doc.text(societyInfo.name.toUpperCase(), 150, receiptEndY, { align: 'center' });
+  
   return doc;
 };
 
