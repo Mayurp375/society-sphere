@@ -131,7 +131,7 @@ const Index = () => {
             width: isMobile ? '60vw' : '40vw',
             minWidth: isMobile ? 200 : 320,
             maxWidth: isMobile ? 400 : 600,
-            opacity: 0.6,
+            opacity: 0.2,
             transform: 'translate(-50%, -50%)',
             filter: 'blur(1px)'
           }} 
