@@ -140,7 +140,29 @@ export default function AutoGenerateBillDialog({
         throw new Error('No society charges configured for this society');
       }
 
+      // Create a generation batch
+      const generationMonth = new Date(billDate);
+      generationMonth.setDate(1); // Set to first day of month
+      const batchName = `${billPrefix}-${generationMonth.getFullYear()}-${String(generationMonth.getMonth() + 1).padStart(2, '0')}`;
+      
+      const { data: batch, error: batchError } = await supabase
+        .from('bill_generation_batches')
+        .insert({
+          society_id: societyId,
+          generation_month: generationMonth.toISOString().split('T')[0],
+          batch_name: batchName,
+          generated_by: user.id,
+          status: 'in_progress'
+        })
+        .select()
+        .single();
+
+      if (batchError || !batch) {
+        throw new Error('Failed to create generation batch: ' + batchError?.message);
+      }
+
       const billsToInsert = [];
+      const chargesData = [];
       let billCounter = 1;
       let totalMonthlyAmount = 0;
 
@@ -161,93 +183,139 @@ export default function AutoGenerateBillDialog({
         const stiltCharge = member.stilt ? (societyCharges.stilt_charge || 0) : 0;
         const fineCharge = societyCharges.fine_charge || 0;
         const outstandingCharge = member.outstanding ? (societyCharges.outstanding_charge || 0) : 0;
+        const sinkingCharge = societyCharges.sinking_charge || 0;
+        const repairingCharge = societyCharges.repairing_charge || 0;
 
         // Add custom charges from the society_charges custom_charges field
         let customChargesTotal = 0;
-        if (societyCharges.custom_charges && typeof societyCharges.custom_charges === 'object') {
-          const customCharges = societyCharges.custom_charges as Record<string, unknown>;
-          customChargesTotal = Object.values(customCharges).reduce<number>((sum, value) => {
-            return sum + parseCustomChargesValue(value);
-          }, 0);
-        }
-
-        const totalAmount = baseMaintenanceCharge + parkingCharge + stiltCharge + fineCharge + outstandingCharge + customChargesTotal;
-        totalMonthlyAmount += totalAmount;
-
-        // Create separate bills for different categories
-        const billCategories = [
-          {
-            category: 'Maintenance Charge',
-            particulars: `Flat maintenance (${flatArea} sq.ft @ ₹${sqftRate}/sq.ft)`,
-            amount: baseMaintenanceCharge
-          }
-        ];
-
-        if (parkingCharge > 0) {
-          billCategories.push({
-            category: 'Parking Charges',
-            particulars: `${member.four_wheelers || 0} four-wheeler(s), ${member.two_wheelers || 0} two-wheeler(s)`,
-            amount: parkingCharge
-          });
-        }
-
-        if (stiltCharge > 0) {
-          billCategories.push({
-            category: 'Stilt Parking',
-            particulars: 'Stilt parking charges',
-            amount: stiltCharge
-          });
-        }
-
-        if (fineCharge > 0) {
-          billCategories.push({
-            category: 'Fine/Penalty',
-            particulars: 'Outstanding fines',
-            amount: fineCharge
-          });
-        }
-
-        if (outstandingCharge > 0) {
-          billCategories.push({
-            category: 'Outstanding',
-            particulars: 'Previous outstanding amount',
-            amount: outstandingCharge
-          });
-        }
-
-        // Add custom charges as separate bills
+        let customChargesBreakdown: Record<string, number> = {};
         if (societyCharges.custom_charges && typeof societyCharges.custom_charges === 'object') {
           const customCharges = societyCharges.custom_charges as Record<string, unknown>;
           Object.entries(customCharges).forEach(([key, value]) => {
             const numValue = parseCustomChargesValue(value);
             if (numValue > 0) {
-              billCategories.push({
-                category: key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()),
-                particulars: `Custom charge: ${key.replace(/_/g, ' ')}`,
-                amount: numValue
-              });
+              customChargesBreakdown[key] = numValue;
+              customChargesTotal += numValue;
             }
           });
         }
 
-        // Create bills for each category
-        for (const billCategory of billCategories) {
-          if (billCategory.amount > 0) {
-            billsToInsert.push({
-              society_id: societyId,
-              flat_number: member.flat_number,
-              bill_number: `${billNumber}-${billCategory.category.replace(/\s+/g, '').substring(0, 3).toUpperCase()}`,
-              amount: billCategory.amount,
-              bill_date: billDate,
-              due_date: dueDate,
-              category: billCategory.category,
-              particulars: billCategory.particulars,
-              description: `Auto-generated bill for ${member.flat_owner_name || member.tenant_name || 'Flat ' + member.flat_number}`,
-              created_by: user.id,
-              status: 'pending'
-            });
-          }
+        const totalAmount = baseMaintenanceCharge + parkingCharge + stiltCharge + fineCharge + 
+                           outstandingCharge + sinkingCharge + repairingCharge + customChargesTotal;
+        
+        totalMonthlyAmount += totalAmount;
+
+        // Insert comprehensive bill record
+        const billData = {
+          society_id: societyId,
+          member_id: member.id,
+          flat_number: member.flat_number,
+          wing_building_no: member.wing_building_no,
+          bill_number: billNumber,
+          generation_month: generationMonth.toISOString().split('T')[0],
+          bill_date: billDate,
+          due_date: dueDate,
+          
+          // Individual charge breakdown
+          maintenance_charge: baseMaintenanceCharge,
+          parking_charge: parkingCharge,
+          stilt_charge: stiltCharge,
+          sinking_charge: sinkingCharge,
+          repairing_charge: repairingCharge,
+          fine_charge: fineCharge,
+          outstanding_amount: outstandingCharge,
+          interest_amount: 0,
+          custom_charges: customChargesBreakdown,
+          
+          total_amount: totalAmount,
+          generated_by: user.id,
+          generation_batch_id: batch.id,
+          status: 'generated' as const
+        };
+
+        billsToInsert.push(billData);
+
+        // Prepare detailed charge breakdown for auto_generated_bill_charges table
+        if (baseMaintenanceCharge > 0) {
+          chargesData.push({
+            charge_type: 'maintenance',
+            charge_name: `Monthly Maintenance (${flatArea} sq.ft @ ₹${sqftRate}/sq.ft)`,
+            amount: baseMaintenanceCharge,
+            calculation_basis: 'per_sqft',
+            calculation_value: sqftRate
+          });
         }
+
+        if (parkingCharge > 0) {
+          chargesData.push({
+            charge_type: 'parking',
+            charge_name: `Parking (${member.four_wheelers || 0} four-wheeler, ${member.two_wheelers || 0} two-wheeler)`,
+            amount: parkingCharge,
+            calculation_basis: 'vehicle_count',
+            calculation_value: societyCharges.parking_charge
+          });
+        }
+
+        if (stiltCharge > 0) {
+          chargesData.push({
+            charge_type: 'stilt',
+            charge_name: 'Stilt Parking',
+            amount: stiltCharge,
+            calculation_basis: 'flat_rate',
+            calculation_value: stiltCharge
+          });
+        }
+
+        if (sinkingCharge > 0) {
+          chargesData.push({
+            charge_type: 'sinking',
+            charge_name: 'Sinking Fund',
+            amount: sinkingCharge,
+            calculation_basis: 'flat_rate',
+            calculation_value: sinkingCharge
+          });
+        }
+
+        if (repairingCharge > 0) {
+          chargesData.push({
+            charge_type: 'repairing',
+            charge_name: 'Repair & Maintenance Fund',
+            amount: repairingCharge,
+            calculation_basis: 'flat_rate',
+            calculation_value: repairingCharge
+          });
+        }
+
+        if (fineCharge > 0) {
+          chargesData.push({
+            charge_type: 'fine',
+            charge_name: 'Fines & Penalties',
+            amount: fineCharge,
+            calculation_basis: 'flat_rate',
+            calculation_value: fineCharge
+          });
+        }
+
+        if (outstandingCharge > 0) {
+          chargesData.push({
+            charge_type: 'outstanding',
+            charge_name: 'Outstanding Amount',
+            amount: outstandingCharge,
+            calculation_basis: 'flat_rate',
+            calculation_value: outstandingCharge
+          });
+        }
+
+        // Add custom charges
+        Object.entries(customChargesBreakdown).forEach(([key, amount]) => {
+          chargesData.push({
+            charge_type: 'custom',
+            charge_name: key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()),
+            amount: amount,
+            calculation_basis: 'custom',
+            calculation_value: amount
+          });
+        });
 
         billCounter++;
       }
@@ -256,14 +324,36 @@ export default function AutoGenerateBillDialog({
         throw new Error('No bills to generate. Please check society charges configuration.');
       }
 
-      // Insert all bills
-      const { error: insertError } = await supabase
-        .from('maintenance_bills')
-        .insert(billsToInsert);
+      // Insert all bills into auto_generated_bills table
+      const { data: insertedBills, error: insertError } = await supabase
+        .from('auto_generated_bills')
+        .insert(billsToInsert)
+        .select();
 
       if (insertError) {
         throw new Error('Failed to generate bills: ' + insertError.message);
       }
+
+      // Insert detailed charge breakdown
+      if (insertedBills && chargesData.length > 0) {
+        const chargesWithBillIds = chargesData.map((charge, index) => ({
+          ...charge,
+          bill_id: insertedBills[Math.floor(index / (chargesData.length / insertedBills.length))].id
+        }));
+
+        await supabase.from('auto_generated_bill_charges').insert(chargesWithBillIds);
+      }
+
+      // Update batch status
+      await supabase
+        .from('bill_generation_batches')
+        .update({
+          status: 'completed',
+          total_bills_generated: billsToInsert.length,
+          total_amount: totalMonthlyAmount,
+          completed_at: new Date().toISOString()
+        })
+        .eq('id', batch.id);
 
       // Create finance transaction for total monthly maintenance
       const financeDueDate = new Date(billDate);
@@ -278,17 +368,12 @@ export default function AutoGenerateBillDialog({
           category: 'Maintenance Charges',
           date: billDate,
           payment_method: 'Multiple',
-          reference_number: `${billPrefix}-${new Date(billDate).getFullYear()}-${String(new Date(billDate).getMonth() + 1).padStart(2, '0')}`,
+          reference_number: batchName,
           status: 'Unpaid'
         });
 
       if (financeError) {
         console.error('Failed to create finance transaction:', financeError);
-        toast({
-          title: 'Warning',
-          description: 'Bills generated but finance transaction could not be created.',
-          variant: 'destructive',
-        });
       }
 
       // If monthly generation is enabled, set up the schedule
@@ -307,28 +392,34 @@ export default function AutoGenerateBillDialog({
 
         if (scheduleError) {
           console.error('Failed to save monthly schedule:', scheduleError);
-          toast({
-            title: 'Warning',
-            description: 'Bills generated successfully, but monthly schedule could not be saved.',
-            variant: 'destructive',
-          });
-        } else {
-          toast({
-            title: 'Success',
-            description: `Generated ${billsToInsert.length} maintenance bills, created finance transaction (₹${totalMonthlyAmount.toFixed(2)}), and enabled monthly auto-generation`,
-          });
         }
-      } else {
-        toast({
-          title: 'Success',
-          description: `Generated ${billsToInsert.length} maintenance bills and created finance transaction (₹${totalMonthlyAmount.toFixed(2)})`,
-        });
       }
+
+      toast({
+        title: 'Success',
+        description: `Generated ${billsToInsert.length} comprehensive maintenance bills with detailed charge breakdown (₹${totalMonthlyAmount.toFixed(2)})`,
+      });
 
       onSuccess?.();
       onOpenChange(false);
     } catch (error: any) {
       console.error('Error generating bills:', error);
+
+      // Update batch status to failed if batch was created
+      try {
+        await supabase
+          .from('bill_generation_batches')
+          .update({
+            status: 'failed',
+            error_message: error.message,
+            completed_at: new Date().toISOString()
+          })
+          .eq('society_id', societyId)
+          .eq('status', 'in_progress');
+      } catch (batchUpdateError) {
+        console.error('Failed to update batch status:', batchUpdateError);
+      }
+
       toast({
         title: 'Error',
         description: error.message || 'Failed to generate bills',

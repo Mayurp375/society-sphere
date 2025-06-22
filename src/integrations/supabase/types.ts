@@ -257,6 +257,260 @@ export type Database = {
           },
         ]
       }
+      auto_generated_bill_charges: {
+        Row: {
+          amount: number
+          bill_id: string
+          calculation_basis: string | null
+          calculation_value: number | null
+          charge_name: string
+          charge_type: string
+          created_at: string
+          id: string
+          notes: string | null
+        }
+        Insert: {
+          amount: number
+          bill_id: string
+          calculation_basis?: string | null
+          calculation_value?: number | null
+          charge_name: string
+          charge_type: string
+          created_at?: string
+          id?: string
+          notes?: string | null
+        }
+        Update: {
+          amount?: number
+          bill_id?: string
+          calculation_basis?: string | null
+          calculation_value?: number | null
+          charge_name?: string
+          charge_type?: string
+          created_at?: string
+          id?: string
+          notes?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "auto_generated_bill_charges_bill_id_fkey"
+            columns: ["bill_id"]
+            isOneToOne: false
+            referencedRelation: "auto_generated_bills"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      auto_generated_bills: {
+        Row: {
+          balance_amount: number | null
+          bill_date: string
+          bill_number: string
+          created_at: string
+          custom_charges: Json | null
+          due_date: string
+          fine_charge: number | null
+          flat_number: string
+          generated_by: string
+          generation_batch_id: string | null
+          generation_month: string
+          generation_settings_id: string | null
+          id: string
+          interest_amount: number | null
+          maintenance_charge: number | null
+          member_id: string
+          metadata: Json | null
+          notes: string | null
+          outstanding_amount: number | null
+          paid_amount: number | null
+          paid_at: string | null
+          parking_charge: number | null
+          payment_reference: string | null
+          payment_status: string | null
+          repairing_charge: number | null
+          sent_at: string | null
+          sinking_charge: number | null
+          society_id: string
+          status: string
+          stilt_charge: number | null
+          total_amount: number
+          updated_at: string
+          wing_building_no: string | null
+        }
+        Insert: {
+          balance_amount?: number | null
+          bill_date: string
+          bill_number: string
+          created_at?: string
+          custom_charges?: Json | null
+          due_date: string
+          fine_charge?: number | null
+          flat_number: string
+          generated_by: string
+          generation_batch_id?: string | null
+          generation_month: string
+          generation_settings_id?: string | null
+          id?: string
+          interest_amount?: number | null
+          maintenance_charge?: number | null
+          member_id: string
+          metadata?: Json | null
+          notes?: string | null
+          outstanding_amount?: number | null
+          paid_amount?: number | null
+          paid_at?: string | null
+          parking_charge?: number | null
+          payment_reference?: string | null
+          payment_status?: string | null
+          repairing_charge?: number | null
+          sent_at?: string | null
+          sinking_charge?: number | null
+          society_id: string
+          status?: string
+          stilt_charge?: number | null
+          total_amount: number
+          updated_at?: string
+          wing_building_no?: string | null
+        }
+        Update: {
+          balance_amount?: number | null
+          bill_date?: string
+          bill_number?: string
+          created_at?: string
+          custom_charges?: Json | null
+          due_date?: string
+          fine_charge?: number | null
+          flat_number?: string
+          generated_by?: string
+          generation_batch_id?: string | null
+          generation_month?: string
+          generation_settings_id?: string | null
+          id?: string
+          interest_amount?: number | null
+          maintenance_charge?: number | null
+          member_id?: string
+          metadata?: Json | null
+          notes?: string | null
+          outstanding_amount?: number | null
+          paid_amount?: number | null
+          paid_at?: string | null
+          parking_charge?: number | null
+          payment_reference?: string | null
+          payment_status?: string | null
+          repairing_charge?: number | null
+          sent_at?: string | null
+          sinking_charge?: number | null
+          society_id?: string
+          status?: string
+          stilt_charge?: number | null
+          total_amount?: number
+          updated_at?: string
+          wing_building_no?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fk_auto_generated_bills_generated_by"
+            columns: ["generated_by"]
+            isOneToOne: false
+            referencedRelation: "auth_users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fk_auto_generated_bills_member"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "society_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fk_auto_generated_bills_settings"
+            columns: ["generation_settings_id"]
+            isOneToOne: false
+            referencedRelation: "bill_generation_settings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fk_auto_generated_bills_society"
+            columns: ["society_id"]
+            isOneToOne: false
+            referencedRelation: "societies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      bill_generation_batches: {
+        Row: {
+          batch_name: string
+          completed_at: string | null
+          created_at: string
+          error_message: string | null
+          generated_by: string
+          generation_month: string
+          generation_settings_id: string | null
+          id: string
+          metadata: Json | null
+          society_id: string
+          started_at: string
+          status: string
+          total_amount: number | null
+          total_bills_generated: number | null
+        }
+        Insert: {
+          batch_name: string
+          completed_at?: string | null
+          created_at?: string
+          error_message?: string | null
+          generated_by: string
+          generation_month: string
+          generation_settings_id?: string | null
+          id?: string
+          metadata?: Json | null
+          society_id: string
+          started_at?: string
+          status?: string
+          total_amount?: number | null
+          total_bills_generated?: number | null
+        }
+        Update: {
+          batch_name?: string
+          completed_at?: string | null
+          created_at?: string
+          error_message?: string | null
+          generated_by?: string
+          generation_month?: string
+          generation_settings_id?: string | null
+          id?: string
+          metadata?: Json | null
+          society_id?: string
+          started_at?: string
+          status?: string
+          total_amount?: number | null
+          total_bills_generated?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bill_generation_batches_generated_by_fkey"
+            columns: ["generated_by"]
+            isOneToOne: false
+            referencedRelation: "auth_users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bill_generation_batches_generation_settings_id_fkey"
+            columns: ["generation_settings_id"]
+            isOneToOne: false
+            referencedRelation: "bill_generation_settings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bill_generation_batches_society_id_fkey"
+            columns: ["society_id"]
+            isOneToOne: false
+            referencedRelation: "societies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       bill_generation_settings: {
         Row: {
           billing_date: string
