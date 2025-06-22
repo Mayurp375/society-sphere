@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { useAuth } from '@/contexts/AuthContext';
@@ -36,7 +37,6 @@ interface FormData {
   billNumber: string;
   amount: number;
   billDate: string;
-  dueDate: string;
   description: string;
 }
 
@@ -56,6 +56,9 @@ const categoryOptions = [
   { category: "Appliance Maintenance", particulars: ["AC", "Geyser", "Chimney servicing (if arranged through society on a request)"] },
   { category: "Water Meter Maintenance", particulars: ["Calibration or repairs for separate flat meters"] },
   { category: "Flat Renovation Fees", particulars: ["Charges to society for renovation work (noise, debris removal, wear & tear)"] },
+  { category: "Rental", particulars: ["Monthly rent", "Security deposit", "Advance rent"] },
+  { category: "Penalty", particulars: ["Late payment penalty", "Rule violation penalty", "Damage penalty"] },
+  { category: "Fine", particulars: ["Parking violation fine", "Noise complaint fine", "Common area misuse fine"] },
 ];
 
 export default function FlatMaintenanceBillDialog({
@@ -77,7 +80,6 @@ export default function FlatMaintenanceBillDialog({
       billNumber: '',
       amount: 0,
       billDate: new Date().toISOString().split('T')[0],
-      dueDate: new Date().toISOString().split('T')[0],
       description: '',
     }
   });
@@ -129,10 +131,10 @@ export default function FlatMaintenanceBillDialog({
       const { error } = await supabase.from('maintenance_bills').insert({
         society_id: societyId,
         bill_number: data.billNumber,
-        flat_number: null, // Remove flat_number assignment
+        flat_number: null,
         amount: data.amount,
         bill_date: data.billDate,
-        due_date: data.dueDate,
+        due_date: data.billDate, // Set due_date same as bill_date since we removed the field
         category: selectedCategory,
         particulars: selectedParticular,
         description: data.description || null,
@@ -209,37 +211,20 @@ export default function FlatMaintenanceBillDialog({
               )}
             />
 
-            <div className="grid grid-cols-2 gap-4">
-              <FormField
-                control={form.control}
-                name="billDate"
-                rules={{ required: 'Bill date is required' }}
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Bill Date</FormLabel>
-                    <FormControl>
-                      <Input type="date" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="dueDate"
-                rules={{ required: 'Due date is required' }}
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Due Date</FormLabel>
-                    <FormControl>
-                      <Input type="date" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
+            <FormField
+              control={form.control}
+              name="billDate"
+              rules={{ required: 'Bill date is required' }}
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Bill Date</FormLabel>
+                  <FormControl>
+                    <Input type="date" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
 
             <div className="grid grid-cols-2 gap-4">
               <div>
