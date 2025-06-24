@@ -1,3 +1,4 @@
+
 import { useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
@@ -58,9 +59,7 @@ export default function AutoBillGenerationDialog({
     setBillsGenerated(0);
 
     try {
-      // 1. Fetch generation settings (already done above)
-      // 2. Generate bills using settings
-      //    (Assume generateCombinedMaintenanceBills returns an array of bills and charges)
+      // Generate bills using settings
       const result = await generateCombinedMaintenanceBills(
         societyId,
         user.id,
@@ -72,24 +71,27 @@ export default function AutoBillGenerationDialog({
       );
 
       if (result.success && result.billsGenerated > 0) {
-        // 3. Store batch info
+        // Store batch info with correct field names
+        const currentDate = new Date();
+        const generationMonth = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1);
+        
         const { data: batch, error: batchError } = await supabase
           .from('bill_generation_batches')
-          .insert([{
+          .insert({
             society_id: societyId,
             generated_by: user.id,
-            generated_at: new Date().toISOString(),
-            settings_id: settings.id,
-            total_bills: result.billsGenerated
-          }])
+            generation_month: generationMonth.toISOString().split('T')[0],
+            batch_name: `BATCH-${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, '0')}`,
+            generation_settings_id: settings.id,
+            total_bills_generated: result.billsGenerated,
+            status: 'completed' as const,
+            completed_at: new Date().toISOString()
+          })
           .select()
           .single();
 
         if (batchError) throw batchError;
 
-        // 4. Store bills and charges
-        // If you need to insert actual bills and charges, you must get them from the result or another source.
-        // For now, we'll skip inserting bills and charges since result.bills and result.charges do not exist.
         setBillsGenerated(result.billsGenerated);
         setGenerationComplete(true);
 

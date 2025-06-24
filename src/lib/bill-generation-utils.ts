@@ -30,9 +30,6 @@ export interface SocietyMember {
   flat_owner_name?: string;
   tenant_name?: string;
   member_type: string;
-  maintenance_charge?: number;
-  parking_charges?: number;
-  outstanding?: number;
   flat_area_sqft?: number;
 }
 
@@ -45,8 +42,8 @@ export interface SocietyCharges {
   interest_rate: number;
   sqft_rate: number;
   stilt_charge: number;
-  custom_charges?: Record<string, number>;
-  charge_patterns?: Record<string, boolean>;
+  custom_charges?: Record<string, any>;
+  charge_patterns?: Record<string, any>;
 }
 
 export interface BillLineItem {
@@ -66,7 +63,7 @@ export const getBillGenerationSettings = async (societyId: string): Promise<Bill
       .eq('is_active', true)
       .order('created_at', { ascending: false })
       .limit(1)
-      .single();
+      .maybeSingle();
 
     if (error && error.code !== 'PGRST116') {
       console.error('Error fetching bill settings:', error);
@@ -86,14 +83,23 @@ export const getSocietyCharges = async (societyId: string): Promise<SocietyCharg
       .from('society_charges')
       .select('*')
       .eq('society_id', societyId)
-      .single();
+      .maybeSingle();
 
     if (error && error.code !== 'PGRST116') {
       console.error('Error fetching society charges:', error);
       return null;
     }
 
-    return data;
+    // Handle the JSON fields properly
+    if (data) {
+      return {
+        ...data,
+        custom_charges: typeof data.custom_charges === 'object' ? data.custom_charges as Record<string, any> : {},
+        charge_patterns: typeof data.charge_patterns === 'object' ? data.charge_patterns as Record<string, any> : {}
+      } as SocietyCharges;
+    }
+
+    return null;
   } catch (error) {
     console.error('Error fetching society charges:', error);
     return null;
@@ -104,7 +110,7 @@ export const getSocietyMembers = async (societyId: string): Promise<SocietyMembe
   try {
     const { data, error } = await supabase
       .from('society_members')
-      .select('*')
+      .select('id, flat_number, wing_building_no, flat_owner_name, tenant_name, member_type, flat_area_sqft')
       .eq('society_id', societyId)
       .eq('status', 'active')
       .order('flat_number');
@@ -228,16 +234,17 @@ export const calculateCombinedBillAmount = (
   // Custom Charges
   if (societyCharges.custom_charges) {
     Object.entries(societyCharges.custom_charges).forEach(([key, value]) => {
-      if (typeof value === 'number' && value > 0) {
+      const numValue = typeof value === 'number' ? value : parseFloat(String(value)) || 0;
+      if (numValue > 0) {
         const isPerSqft = chargePatterns[key];
-        const amount = isPerSqft ? value * flatArea : value;
+        const amount = isPerSqft ? numValue * flatArea : numValue;
         const displayName = key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
         
         lineItems.push({
-          description: `${displayName}${isPerSqft ? ` (${flatArea} sq.ft @ ₹${value}/sq.ft)` : ''}`,
+          description: `${displayName}${isPerSqft ? ` (${flatArea} sq.ft @ ₹${numValue}/sq.ft)` : ''}`,
           amount,
           calculation_method: isPerSqft ? 'per_sqft' : 'fixed',
-          base_rate: value,
+          base_rate: numValue,
           area: isPerSqft ? flatArea : undefined
         });
         totalAmount += amount;
