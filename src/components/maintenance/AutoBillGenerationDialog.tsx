@@ -75,18 +75,20 @@ export default function AutoBillGenerationDialog({
         const currentDate = new Date();
         const generationMonth = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1);
         
+        const batchData = {
+          society_id: societyId,
+          generated_by: user.id,
+          generation_month: generationMonth.toISOString().split('T')[0],
+          batch_name: `BATCH-${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, '0')}`,
+          generation_settings_id: settings.id,
+          total_bills_generated: result.billsGenerated,
+          status: 'completed' as const,
+          completed_at: new Date().toISOString()
+        };
+
         const { data: batch, error: batchError } = await supabase
           .from('bill_generation_batches')
-          .insert({
-            society_id: societyId,
-            generated_by: user.id,
-            generation_month: generationMonth.toISOString().split('T')[0],
-            batch_name: `BATCH-${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, '0')}`,
-            generation_settings_id: settings.id,
-            total_bills_generated: result.billsGenerated,
-            status: 'completed' as const,
-            completed_at: new Date().toISOString()
-          })
+          .insert(batchData)
           .select()
           .single();
 

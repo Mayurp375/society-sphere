@@ -1,5 +1,4 @@
 
-import { supabase } from "./client";
 import { SocietyMember } from "@/lib/database.types"; 
 
 // Extended interface for SocietyMember with auth_users property
@@ -9,6 +8,28 @@ export interface ExtendedSocietyMember extends SocietyMember {
     email?: string;
     phone?: string;
   };
+}
+
+// Extended interfaces for other types used in components
+export interface ExtendedOwnershipHistory {
+  id: string;
+  society_member_id: string;
+  owner_name: string;
+  buying_date: string;
+  transfer_date?: string;
+  has_documents: boolean;
+  created_at?: string;
+}
+
+export interface ExtendedAttendance {
+  id: string;
+  user_id: string;
+  date: string;
+  clock_in?: string;
+  clock_out?: string;
+  status: string;
+  notes?: string;
+  created_at?: string;
 }
 
 /**
