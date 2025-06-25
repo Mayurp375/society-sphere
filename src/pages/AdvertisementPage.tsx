@@ -1,829 +1,302 @@
-import React, { useState, useEffect } from 'react';
-import PageLayout from '@/components/layout/PageLayout';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useState, useEffect } from 'react';
+import { useAuth } from '@/contexts/AuthContext';
+import { UserRole } from '@/lib/types';
+import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
-import { Label } from '@/components/ui/label';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { 
-  Plus, 
-  Edit, 
-  Trash2, 
-  Image, 
-  Eye, 
-  EyeOff,
-  Calendar,
-  MapPin,
-  Upload,
-  Megaphone
-} from 'lucide-react';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from '@/components/ui/dialog';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+import { Plus, Calendar, DollarSign, FileText, Building2, TrendingUp } from 'lucide-react';
+import { toast } from 'sonner';
+import { format } from 'date-fns';
+import AdvertisementCarousel from '@/components/advertisement/AdvertisementCarousel';
 import AdPreviewSection from '@/components/advertisement/AdPreviewSection';
 import VendorBillingSection from '@/components/advertisement/VendorBillingSection';
-import { supabase, getAdvertisements, createAdvertisement, updateAdvertisement, deleteAdvertisement } from '@/integrations/supabase/client';
-import { useAuth } from '@/contexts/AuthContext';
-import { toast } from 'sonner';
+import PageLayout from '@/components/layout/PageLayout';
 
 interface Advertisement {
   id: string;
+  society_id: string;
   title: string;
   description: string;
-  image_url?: string;
-  website_url?: string;
-  target_audience: string; // Made flexible to handle any string value
-  status: string; // Made flexible to handle any string value
+  target_audience: string;
   start_date: string;
   end_date: string;
   location?: string;
-  society_id: string;
+  website_url?: string;
+  image_url?: string;
+  status: string;
   created_by: string;
-  created_at: string;
-  updated_at: string;
+  created_at?: string;
+  updated_at?: string;
 }
 
 interface VendorBill {
   id: string;
+  society_id: string;
+  advertisement_id?: string;
   vendor_name: string;
   ad_title: string;
+  description: string;
   amount: number;
   due_date: string;
-  status: string; // Made flexible to handle any string value
-  description: string;
-  advertisement_id?: string;
-  society_id: string;
+  status: string;
   created_by: string;
-  created_at: string;
-  updated_at: string;
+  created_at?: string;
+  updated_at?: string;
 }
 
-const AdvertisementPage: React.FC = () => {
+const AdvertisementPage = () => {
   const { user } = useAuth();
+  const [activeTab, setActiveTab] = useState('advertisements');
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [isBillingDialogOpen, setIsBillingDialogOpen] = useState(false);
+  const [editingAd, setEditingAd] = useState<Advertisement | null>(null);
+  const [editingBill, setEditingBill] = useState<VendorBill | null>(null);
+  const [selectedAd, setSelectedAd] = useState<Advertisement | null>(null);
+  const [isAdPreviewOpen, setIsAdPreviewOpen] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
   const [advertisements, setAdvertisements] = useState<Advertisement[]>([]);
   const [vendorBills, setVendorBills] = useState<VendorBill[]>([]);
-  const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
-  const [editingAd, setEditingAd] = useState<Advertisement | null>(null);
-  const [uploadingImageForId, setUploadingImageForId] = useState<string | null>(null);
-  const [uploadingImageForCreate, setUploadingImageForCreate] = useState(false);
-  const [loading, setLoading] = useState(true);
-  
-  const [formData, setFormData] = useState<{
-    title: string;
-    description: string;
-    image_url: string;
-    website_url: string;
-    target_audience: 'all' | 'members' | 'managers' | 'committee';
-    status: 'active' | 'inactive';
-    start_date: string;
-    end_date: string;
-    location: string;
-  }>({
-    title: '',
-    description: '',
-    image_url: '',
-    website_url: '',
-    target_audience: 'all',
-    status: 'active',
-    start_date: '',
-    end_date: '',
-    location: ''
-  });
 
-  // Timer settings - updated to increment by 5
-  const [timerDuration, setTimerDuration] = useState(5);
-  const [showTimer, setShowTimer] = useState(false);
-  const [timeLeft, setTimeLeft] = useState(0);
+  const isManager = user?.role === UserRole.MANAGER;
+  const isAdmin = user?.role === UserRole.ADMIN;
+  const canManage = isManager || isAdmin;
 
-  // Fetch data using helper functions
   useEffect(() => {
-    fetchAdvertisements();
-    fetchVendorBills();
+    if (user?.societyId) {
+      fetchData();
+    }
   }, [user]);
 
-  // Timer effect
-  useEffect(() => {
-    let interval: NodeJS.Timeout;
-    if (showTimer && timeLeft > 0) {
-      interval = setInterval(() => {
-        setTimeLeft(time => time - 1);
-      }, 1000);
-    } else if (timeLeft === 0 && showTimer) {
-      setShowTimer(false);
-      toast.success('Timer completed!');
+  const fetchData = async () => {
+    if (!user?.societyId) return;
+
+    setIsLoading(true);
+    try {
+      await Promise.all([
+        fetchAdvertisements(),
+        fetchVendorBills()
+      ]);
+    } catch (error) {
+      console.error('Error fetching data:', error);
+      toast.error('Failed to fetch advertisement data');
+    } finally {
+      setIsLoading(false);
     }
-    return () => clearInterval(interval);
-  }, [showTimer, timeLeft]);
+  };
 
   const fetchAdvertisements = async () => {
+    if (!user?.societyId) return;
+
     try {
-      // Temporarily bypass RLS by fetching all and filtering client-side
       const { data, error } = await supabase
         .from('advertisements')
         .select('*')
+        .eq('society_id', user.societyId)
         .order('created_at', { ascending: false });
-      
+
       if (error) throw error;
-      setAdvertisements(data || []);
+
+      // Transform data to match our interface
+      const transformedAds = (data || []).map(ad => ({
+        ...ad,
+        target_audience: ad.target_audience || 'all',
+        status: ad.status || 'active'
+      })) as Advertisement[];
+
+      setAdvertisements(transformedAds);
     } catch (error) {
       console.error('Error fetching advertisements:', error);
       toast.error('Failed to fetch advertisements');
-    } finally {
-      setLoading(false);
     }
   };
 
   const fetchVendorBills = async () => {
+    if (!user?.societyId) return;
+
     try {
-      // Temporarily bypass RLS by fetching all and filtering client-side
       const { data, error } = await supabase
         .from('vendor_bills')
         .select('*')
+        .eq('society_id', user.societyId)
         .order('created_at', { ascending: false });
-      
+
       if (error) throw error;
-      setVendorBills(data || []);
+
+      // Transform data to match our interface
+      const transformedBills = (data || []).map(bill => ({
+        ...bill,
+        status: bill.status || 'pending'
+      })) as VendorBill[];
+
+      setVendorBills(transformedBills);
     } catch (error) {
       console.error('Error fetching vendor bills:', error);
       toast.error('Failed to fetch vendor bills');
     }
   };
 
-  const resetForm = () => {
-    setFormData({
-      title: '',
-      description: '',
-      image_url: '',
-      website_url: '',
-      target_audience: 'all',
-      status: 'active',
-      start_date: '',
-      end_date: '',
-      location: ''
-    });
-  };
-
-  const handleCreateAd = async () => {
-    if (!user) {
-      toast.error('Please log in to create advertisements');
-      return;
-    }
-
-    try {
-      // Use direct Supabase insertion to bypass RLS temporarily
-      const { data, error } = await supabase
-        .from('advertisements')
-        .insert([{
-          ...formData,
-          society_id: user.societyId || '00000000-0000-0000-0000-000000000000',
-          created_by: user.id
-        }])
-        .select()
-        .single();
-
-      if (error) throw error;
-
-      setAdvertisements([data, ...advertisements]);
-      resetForm();
-      setIsCreateDialogOpen(false);
-      toast.success('Advertisement created successfully');
-    } catch (error) {
-      console.error('Error creating advertisement:', error);
-      toast.error('Failed to create advertisement');
-    }
+  const handleCreateAd = () => {
+    setEditingAd(null);
+    setIsDialogOpen(true);
   };
 
   const handleEditAd = (ad: Advertisement) => {
     setEditingAd(ad);
-    setFormData({
-      title: ad.title,
-      description: ad.description,
-      image_url: ad.image_url || '',
-      website_url: ad.website_url || '',
-      target_audience: ad.target_audience as 'all' | 'members' | 'managers' | 'committee',
-      status: ad.status as 'active' | 'inactive',
-      start_date: ad.start_date,
-      end_date: ad.end_date,
-      location: ad.location || ''
-    });
+    setIsDialogOpen(true);
   };
 
-  const handleUpdateAd = async () => {
-    if (!editingAd) return;
+  const handleCreateBill = () => {
+    setEditingBill(null);
+    setIsBillingDialogOpen(true);
+  };
 
+  const handleEditBill = (bill: VendorBill) => {
+    setEditingBill(bill);
+    setIsBillingDialogOpen(true);
+  };
+
+  const handleDeleteAd = async (adId: string) => {
+    if (!adId) return;
+    const confirmed = window.confirm('Are you sure you want to delete this advertisement?');
+    if (!confirmed) return;
     try {
-      // Use direct Supabase update to bypass RLS temporarily
-      const { data, error } = await supabase
-        .from('advertisements')
-        .update(formData)
-        .eq('id', editingAd.id)
-        .select()
-        .single();
-        
-      if (error) throw error;
-
-      setAdvertisements(advertisements.map(ad => 
-        ad.id === editingAd.id ? data : ad
-      ));
-      resetForm();
-      setEditingAd(null);
-      toast.success('Advertisement updated successfully');
+      await supabase.from('advertisements').delete().eq('id', adId);
+      fetchAdvertisements();
     } catch (error) {
-      console.error('Error updating advertisement:', error);
-      toast.error('Failed to update advertisement');
+      alert('Failed to delete advertisement.');
+      console.error(error);
     }
   };
 
-  const handleDeleteAd = async (id: string) => {
+  const handleDeleteBill = async (billId: string) => {
+    if (!billId) return;
+    const confirmed = window.confirm('Are you sure you want to delete this bill?');
+    if (!confirmed) return;
     try {
-      // Get the advertisement to check if it has an image
-      const adToDelete = advertisements.find(ad => ad.id === id);
-      
-      // Delete the advertisement from database first
-      const { error } = await supabase
-        .from('advertisements')
-        .delete()
-        .eq('id', id);
-        
-      if (error) throw error;
-
-      // If the advertisement had an image URL, try to delete it from storage
-      if (adToDelete?.image_url) {
-        try {
-          // Extract filename from the image URL
-          const imageUrl = adToDelete.image_url;
-          
-          // Check if it's from our storage bucket (contains advertisement-images)
-          if (imageUrl.includes('advertisement-images')) {
-            // Extract the filename from the URL
-            const urlParts = imageUrl.split('/');
-            const fileName = urlParts[urlParts.length - 1];
-            
-            // Remove the image from storage
-            const { error: storageError } = await supabase.storage
-              .from('advertisement-images')
-              .remove([fileName]);
-              
-            if (storageError) {
-              console.warn('Failed to delete image from storage:', storageError);
-              // Don't throw here as the advertisement is already deleted
-            } else {
-              console.log('Image deleted from storage successfully');
-            }
-          }
-        } catch (storageError) {
-          console.warn('Error deleting image from storage:', storageError);
-          // Don't throw here as the advertisement is already deleted
-        }
-      }
-
-      setAdvertisements(advertisements.filter(ad => ad.id !== id));
-      toast.success('Advertisement and associated image deleted successfully');
+      await supabase.from('vendor_bills').delete().eq('id', billId);
+      fetchVendorBills();
     } catch (error) {
-      console.error('Error deleting advertisement:', error);
-      toast.error('Failed to delete advertisement');
+      alert('Failed to delete bill.');
+      console.error(error);
     }
   };
 
-  const handleToggleStatus = async (id: string) => {
-    const ad = advertisements.find(a => a.id === id);
-    if (!ad) return;
-
-    const newStatus = ad.status === 'active' ? 'inactive' : 'active';
-
-    try {
-      // Use direct Supabase update to bypass RLS temporarily
-      const { data, error } = await supabase
-        .from('advertisements')
-        .update({ status: newStatus })
-        .eq('id', id)
-        .select()
-        .single();
-        
-      if (error) throw error;
-
-      setAdvertisements(advertisements.map(a => 
-        a.id === id ? data : a
-      ));
-      toast.success(`Advertisement ${newStatus === 'active' ? 'activated' : 'deactivated'} successfully`);
-    } catch (error) {
-      console.error('Error updating advertisement status:', error);
-      toast.error('Failed to update advertisement status');
-    }
+  const showAdPreview = (ad: Advertisement) => {
+    setSelectedAd(ad);
+    setIsAdPreviewOpen(true);
   };
 
-  const handleUploadImage = async (id: string) => {
-    setUploadingImageForId(id);
-    
-    const input = document.createElement('input');
-    input.type = 'file';
-    input.accept = 'image/*';
-    input.onchange = async (e) => {
-      const file = (e.target as HTMLInputElement).files?.[0];
-      if (!file) {
-        setUploadingImageForId(null);
-        return;
-      }
-
-      try {
-        const fileExt = file.name.split('.').pop();
-        const fileName = `${id}-${Date.now()}.${fileExt}`;
-        
-        // Upload file to advertisement-images storage bucket
-        const { data: uploadData, error: uploadError } = await supabase.storage
-          .from('advertisement-images')
-          .upload(fileName, file, {
-            cacheControl: '3600',
-            upsert: false
-          });
-
-        if (uploadError) {
-          console.error('Upload error:', uploadError);
-          throw uploadError;
-        }
-
-        // Get public URL
-        const { data: urlData } = supabase.storage
-          .from('advertisement-images')
-          .getPublicUrl(fileName);
-
-        // Update advertisement with image URL
-        const { data, error } = await supabase
-          .from('advertisements')
-          .update({ image_url: urlData.publicUrl })
-          .eq('id', id)
-          .select()
-          .single();
-
-        if (error) throw error;
-
-        setAdvertisements(advertisements.map(ad => 
-          ad.id === id ? data : ad
-        ));
-        toast.success('Image uploaded successfully');
-      } catch (error) {
-        console.error('Error uploading image:', error);
-        toast.error('Failed to upload image. Please check your connection and try again.');
-      } finally {
-        setUploadingImageForId(null);
-      }
-    };
-    input.click();
-  };
-
-  const handleUploadImageForCreate = async () => {
-    setUploadingImageForCreate(true);
-    
-    const input = document.createElement('input');
-    input.type = 'file';
-    input.accept = 'image/*';
-    input.onchange = async (e) => {
-      const file = (e.target as HTMLInputElement).files?.[0];
-      if (!file) {
-        setUploadingImageForCreate(false);
-        return;
-      }
-
-      try {
-        const fileExt = file.name.split('.').pop();
-        const fileName = `create-${Date.now()}.${fileExt}`;
-        
-        // Upload file to advertisement-images storage bucket
-        const { data: uploadData, error: uploadError } = await supabase.storage
-          .from('advertisement-images')
-          .upload(fileName, file, {
-            cacheControl: '3600',
-            upsert: false
-          });
-
-        if (uploadError) {
-          console.error('Upload error:', uploadError);
-          throw uploadError;
-        }
-
-        // Get public URL
-        const { data: urlData } = supabase.storage
-          .from('advertisement-images')
-          .getPublicUrl(fileName);
-
-        setFormData({ ...formData, image_url: urlData.publicUrl });
-        toast.success('Image uploaded successfully');
-      } catch (error) {
-        console.error('Error uploading image:', error);
-        toast.error('Failed to upload image. Please check your connection and try again.');
-      } finally {
-        setUploadingImageForCreate(false);
-      }
-    };
-    input.click();
-  };
-
-  const handleAddVendorBill = async (bill: Omit<VendorBill, 'id' | 'created_at' | 'updated_at' | 'society_id' | 'created_by'>) => {
-    if (!user) {
-      toast.error('Please log in to add vendor bills');
-      return;
-    }
-
-    try {
-      // Use direct Supabase insertion to bypass RLS temporarily
-      const { data, error } = await supabase
-        .from('vendor_bills')
-        .insert([{
-          ...bill,
-          created_by: user.id,
-          society_id: user.societyId || '00000000-0000-0000-0000-000000000000'
-        }])
-        .select()
-        .single();
-
-      if (error) throw error;
-
-      setVendorBills([data, ...vendorBills]);
-      toast.success('Vendor bill added successfully');
-    } catch (error) {
-      console.error('Error adding vendor bill:', error);
-      toast.error('Failed to add vendor bill');
-    }
-  };
-
-  const handleEditVendorBill = async (updatedBill: VendorBill) => {
-    try {
-      // Use direct Supabase update to bypass RLS temporarily
-      const { data, error } = await supabase
-        .from('vendor_bills')
-        .update(updatedBill)
-        .eq('id', updatedBill.id)
-        .select()
-        .single();
-        
-      if (error) throw error;
-
-      setVendorBills(vendorBills.map(bill => 
-        bill.id === updatedBill.id ? data : bill
-      ));
-      toast.success('Vendor bill updated successfully');
-    } catch (error) {
-      console.error('Error updating vendor bill:', error);
-      toast.error('Failed to update vendor bill');
-    }
-  };
-
-  const handleDeleteVendorBill = async (id: string) => {
-    try {
-      // Use direct Supabase delete to bypass RLS temporarily
-      const { error } = await supabase
-        .from('vendor_bills')
-        .delete()
-        .eq('id', id);
-        
-      if (error) throw error;
-
-      setVendorBills(vendorBills.filter(bill => bill.id !== id));
-      toast.success('Vendor bill deleted successfully');
-    } catch (error) {
-      console.error('Error deleting vendor bill:', error);
-      toast.error('Failed to delete vendor bill');
-    }
-  };
-
-  const startTimer = () => {
-    setTimeLeft(timerDuration);
-    setShowTimer(true);
-  };
-
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat('en-IN', {
-      style: 'currency',
-      currency: 'INR',
-      minimumFractionDigits: 2
-    }).format(amount);
-  };
-
-  const canCreateAd = advertisements.length < 5;
-
-  if (loading) {
-    return (
-      <PageLayout title="Advertisement Management" icon={<Megaphone className="h-6 w-6" />}>
-        <div className="flex items-center justify-center h-64">
-          <div className="text-muted-foreground">Loading advertisements...</div>
-        </div>
-      </PageLayout>
-    );
-  }
+  const tabs = [
+    { id: 'advertisements', label: 'Advertisements', icon: TrendingUp },
+    { id: 'vendor-bills', label: 'Vendor Bills', icon: DollarSign },
+  ];
 
   return (
-    <PageLayout title="Advertisement Management" icon={<Megaphone className="h-6 w-6" />}>
-      <div className="space-y-8">
-        <p className="text-muted-foreground">
-          Create and manage advertisements for society members.
-        </p>
-        
-        <div className="flex justify-between items-center">
-          <div className="flex items-center gap-4">
-            {/* Timer Controls - updated with 5-second increments */}
-            <div className="flex items-center gap-2">
-              <Select value={timerDuration.toString()} onValueChange={(value) => setTimerDuration(parseInt(value))}>
-                <SelectTrigger className="w-20">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="5">5s</SelectItem>
-                  <SelectItem value="10">10s</SelectItem>
-                  <SelectItem value="15">15s</SelectItem>
-                  <SelectItem value="20">20s</SelectItem>
-                  <SelectItem value="25">25s</SelectItem>
-                  <SelectItem value="30">30s</SelectItem>
-                  <SelectItem value="35">35s</SelectItem>
-                  <SelectItem value="40">40s</SelectItem>
-                  <SelectItem value="45">45s</SelectItem>
-                  <SelectItem value="50">50s</SelectItem>
-                  <SelectItem value="55">55s</SelectItem>
-                  <SelectItem value="60">60s</SelectItem>
-                </SelectContent>
-              </Select>
-              <Button variant="outline" onClick={startTimer} disabled={showTimer}>
-                Start Timer
-              </Button>
-              {showTimer && (
-                <Badge variant="secondary" className="text-lg px-3 py-1">
-                  {timeLeft}s
-                </Badge>
-              )}
-            </div>
-          </div>
-          
-          <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
-            <DialogTrigger asChild>
-              <Button disabled={!canCreateAd}>
-                <Plus className="w-4 h-4 mr-2" />
-                Create Advertisement
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="max-w-md">
-              <DialogHeader>
-                <DialogTitle>Create New Advertisement</DialogTitle>
-                <DialogDescription>
-                  Add a new advertisement for society members
-                </DialogDescription>
-              </DialogHeader>
-              <div className="space-y-4">
-                <div>
-                  <Label htmlFor="title">Title</Label>
-                  <Input
-                    id="title"
-                    value={formData.title}
-                    onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                    placeholder="Advertisement title"
-                  />
-                </div>
-                
-                <div>
-                  <Label htmlFor="description">Description</Label>
-                  <Textarea
-                    id="description"
-                    value={formData.description}
-                    onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                    placeholder="Advertisement description"
-                    rows={3}
-                  />
-                </div>
-                
-                <div>
-                  <Label htmlFor="image_url">Image</Label>
-                  <div className="space-y-2">
-                    <Input
-                      id="image_url"
-                      value={formData.image_url}
-                      onChange={(e) => setFormData({ ...formData, image_url: e.target.value })}
-                      placeholder="https://example.com/image.jpg or upload below"
-                    />
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={handleUploadImageForCreate}
-                      disabled={uploadingImageForCreate}
-                      className="w-full"
-                    >
-                      <Upload className="w-4 h-4 mr-2" />
-                      {uploadingImageForCreate ? 'Uploading...' : 'Upload Image'}
-                    </Button>
-                  </div>
-                </div>
-
-                <div>
-                  <Label htmlFor="website_url">Website URL (Optional)</Label>
-                  <Input
-                    id="website_url"
-                    value={formData.website_url}
-                    onChange={(e) => setFormData({ ...formData, website_url: e.target.value })}
-                    placeholder="https://example.com"
-                  />
-                </div>
-                
-                <div>
-                  <Label htmlFor="targetAudience">Target Audience</Label>
-                  <Select 
-                    value={formData.target_audience} 
-                    onValueChange={(value: 'all' | 'members' | 'managers' | 'committee') => 
-                      setFormData({ ...formData, target_audience: value })
-                    }
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">All Users</SelectItem>
-                      <SelectItem value="members">Members Only</SelectItem>
-                      <SelectItem value="managers">Managers Only</SelectItem>
-                      <SelectItem value="committee">Committee Only</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <Label htmlFor="startDate">Start Date</Label>
-                    <Input
-                      id="startDate"
-                      type="date"
-                      value={formData.start_date}
-                      onChange={(e) => setFormData({ ...formData, start_date: e.target.value })}
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="endDate">End Date</Label>
-                    <Input
-                      id="endDate"
-                      type="date"
-                      value={formData.end_date}
-                      onChange={(e) => setFormData({ ...formData, end_date: e.target.value })}
-                    />
-                  </div>
-                </div>
-                
-                <div>
-                  <Label htmlFor="location">Location (Optional)</Label>
-                  <Input
-                    id="location"
-                    value={formData.location}
-                    onChange={(e) => setFormData({ ...formData, location: e.target.value })}
-                    placeholder="Event location"
-                  />
-                </div>
-                
-                <div className="flex justify-end space-x-2">
-                  <Button variant="outline" onClick={() => setIsCreateDialogOpen(false)}>
-                    Cancel
-                  </Button>
-                  <Button onClick={handleCreateAd}>Create Advertisement</Button>
-                </div>
-              </div>
-            </DialogContent>
-          </Dialog>
+    <PageLayout title="Advertisement Management" icon={<Building2 className="h-6 w-6" />}>
+      <div className="space-y-6">
+        {/* Tab Navigation */}
+        <div className="flex space-x-1 bg-muted p-1 rounded-lg w-fit">
+          {tabs.map((tab) => {
+            const Icon = tab.icon;
+            return (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-colors ${
+                  activeTab === tab.id
+                    ? 'bg-background text-foreground shadow-sm'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                <Icon className="h-4 w-4" />
+                {tab.label}
+              </button>
+            );
+          })}
         </div>
 
-        {/* Preview Section */}
-        <AdPreviewSection
-          advertisements={advertisements}
-          onEdit={handleEditAd}
-          onDelete={handleDeleteAd}
-          onToggleStatus={handleToggleStatus}
-          onUploadImage={handleUploadImage}
-        />
+        {/* Action Buttons */}
+        {canManage && (
+          <div className="flex gap-2 flex-wrap">
+            {activeTab === 'advertisements' && (
+              <Button onClick={handleCreateAd}>
+                <Plus className="h-4 w-4 mr-2" />
+                Create Advertisement
+              </Button>
+            )}
+            {activeTab === 'vendor-bills' && (
+              <Button onClick={handleCreateBill}>
+                <Plus className="h-4 w-4 mr-2" />
+                Create Vendor Bill
+              </Button>
+            )}
+          </div>
+        )}
 
-        {/* Vendor Billing Section */}
-        <VendorBillingSection
-          bills={vendorBills}
-          onAddBill={handleAddVendorBill}
-          onEditBill={handleEditVendorBill}
-          onDeleteBill={handleDeleteVendorBill}
-          formatCurrency={formatCurrency}
-        />
+        {/* Content based on active tab */}
+        {activeTab === 'advertisements' && (
+          <>
+            <AdvertisementCarousel advertisements={advertisements} />
 
-        {/* Edit Advertisement Dialog */}
-        <Dialog open={!!editingAd} onOpenChange={() => setEditingAd(null)}>
-          <DialogContent className="max-w-md">
-            <DialogHeader>
-              <DialogTitle>Edit Advertisement</DialogTitle>
-              <DialogDescription>
-                Update advertisement information
-              </DialogDescription>
-            </DialogHeader>
-            <div className="space-y-4">
-              <div>
-                <Label htmlFor="editTitle">Title</Label>
-                <Input
-                  id="editTitle"
-                  value={formData.title}
-                  onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                  placeholder="Advertisement title"
-                />
-              </div>
-              
-              <div>
-                <Label htmlFor="editDescription">Description</Label>
-                <Textarea
-                  id="editDescription"
-                  value={formData.description}
-                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                  placeholder="Advertisement description"
-                  rows={3}
-                />
-              </div>
-              
-              <div>
-                <Label htmlFor="editImageUrl">Image URL (Optional)</Label>
-                <Input
-                  id="editImageUrl"
-                  value={formData.image_url}
-                  onChange={(e) => setFormData({ ...formData, image_url: e.target.value })}
-                  placeholder="https://example.com/image.jpg"
-                />
-              </div>
-
-              <div>
-                <Label htmlFor="editWebsiteUrl">Website URL (Optional)</Label>
-                <Input
-                  id="editWebsiteUrl"
-                  value={formData.website_url}
-                  onChange={(e) => setFormData({ ...formData, website_url: e.target.value })}
-                  placeholder="https://example.com"
-                />
-              </div>
-              
-              <div>
-                <Label htmlFor="editTargetAudience">Target Audience</Label>
-                <Select 
-                  value={formData.target_audience} 
-                  onValueChange={(value: 'all' | 'members' | 'managers' | 'committee') => 
-                    setFormData({ ...formData, target_audience: value })
-                  }
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All Users</SelectItem>
-                    <SelectItem value="members">Members Only</SelectItem>
-                    <SelectItem value="managers">Managers Only</SelectItem>
-                    <SelectItem value="committee">Committee Only</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <Label htmlFor="editStartDate">Start Date</Label>
-                  <Input
-                    id="editStartDate"
-                    type="date"
-                    value={formData.start_date}
-                    onChange={(e) => setFormData({ ...formData, start_date: e.target.value })}
-                  />
-                </div>
-                <div>
-                  <Label htmlFor="editEndDate">End Date</Label>
-                  <Input
-                    id="editEndDate"
-                    type="date"
-                    value={formData.end_date}
-                    onChange={(e) => setFormData({ ...formData, end_date: e.target.value })}
-                  />
-                </div>
-              </div>
-              
-              <div>
-                <Label htmlFor="editLocation">Location (Optional)</Label>
-                <Input
-                  id="editLocation"
-                  value={formData.location}
-                  onChange={(e) => setFormData({ ...formData, location: e.target.value })}
-                  placeholder="Event location"
-                />
-              </div>
-              
-              <div className="flex justify-end space-x-2">
-                <Button variant="outline" onClick={() => setEditingAd(null)}>
-                  Cancel
-                </Button>
-                <Button onClick={handleUpdateAd}>Update Advertisement</Button>
-              </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {advertisements.map((ad) => (
+                <Card key={ad.id} className="bg-white shadow-md rounded-lg overflow-hidden">
+                  <CardHeader className="p-4">
+                    <CardTitle className="text-lg font-semibold">{ad.title}</CardTitle>
+                  </CardHeader>
+                  <CardContent className="p-4">
+                    <p className="text-sm text-gray-600">{ad.description}</p>
+                    <div className="mt-2 flex items-center justify-between">
+                      <div>
+                        <Badge variant="secondary">
+                          {format(new Date(ad.start_date), 'dd MMM yyyy')} - {format(new Date(ad.end_date), 'dd MMM yyyy')}
+                        </Badge>
+                        <Badge variant="outline" className="ml-2">{ad.target_audience}</Badge>
+                      </div>
+                      <div className="flex gap-2">
+                        <Button variant="ghost" size="sm" onClick={() => showAdPreview(ad)}>
+                          Preview
+                        </Button>
+                        {canManage && (
+                          <>
+                            <Button variant="secondary" size="sm" onClick={() => handleEditAd(ad)}>
+                              Edit
+                            </Button>
+                            <Button variant="destructive" size="sm" onClick={() => handleDeleteAd(ad.id)}>
+                              Delete
+                            </Button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
             </div>
-          </DialogContent>
-        </Dialog>
+          </>
+        )}
+
+        {activeTab === 'vendor-bills' && (
+          <VendorBillingSection
+            bills={vendorBills}
+            onEdit={handleEditBill}
+            onDelete={handleDeleteBill}
+            onRefresh={fetchVendorBills}
+            canManage={canManage}
+          />
+        )}
+
+        {/* Dialogs */}
+        {canManage && (
+          <>
+            <AdPreviewSection
+              isOpen={isAdPreviewOpen}
+              onClose={() => setIsAdPreviewOpen(false)}
+              advertisement={selectedAd}
+            />
+          </>
+        )}
       </div>
     </PageLayout>
   );

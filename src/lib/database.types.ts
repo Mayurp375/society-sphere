@@ -176,9 +176,9 @@ export interface MaintenanceRequest {
   society_id?: string;
   title: string;
   description: string;
-  type: 'repair' | 'complaint' | 'service';
-  priority: 'low' | 'medium' | 'high';
-  status: 'pending' | 'in_progress' | 'completed' | 'cancelled';
+  type: string;
+  priority: string;
+  status: string;
   flat_number?: string;
   wing_building_no?: string;
   location_of_issue?: string;
@@ -373,12 +373,29 @@ export interface Ticket {
   title: string;
   description: string;
   category: string;
-  priority: 'low' | 'medium' | 'high';
-  status: 'open' | 'in_progress' | 'resolved' | 'closed';
+  priority: string;
+  status: string;
   flat_no?: string;
   wing_no?: string;
   location_of_issue?: string;
   assigned_to?: string;
+  created_by: string;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface Advertisement {
+  id: string;
+  society_id: string;
+  title: string;
+  description: string;
+  target_audience: string;
+  start_date: string;
+  end_date: string;
+  location?: string;
+  website_url?: string;
+  image_url?: string;
+  status: string;
   created_by: string;
   created_at?: string;
   updated_at?: string;

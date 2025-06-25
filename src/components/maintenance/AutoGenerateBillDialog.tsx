@@ -1,7 +1,6 @@
 
 import { useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
-import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -15,6 +14,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Calculator } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
 import type { CheckedState } from '@radix-ui/react-checkbox';
+import { supabase } from '@/integrations/supabase/client';
 
 interface AutoGenerateBillDialogProps {
   open: boolean;
@@ -368,8 +368,7 @@ export default function AutoGenerateBillDialog({
           category: 'Maintenance Charges',
           date: billDate,
           payment_method: 'Multiple',
-          reference_number: batchName,
-          status: 'Unpaid'
+          reference_number: batchName
         });
 
       if (financeError) {
@@ -378,15 +377,19 @@ export default function AutoGenerateBillDialog({
 
       // If monthly generation is enabled, set up the schedule
       if (scheduleMonthly) {
+        const existingCustomCharges = societyCharges.custom_charges || {};
+        const safeCustomCharges = typeof existingCustomCharges === 'object' && existingCustomCharges !== null ? existingCustomCharges : {};
+        const updatedCustomCharges = {
+          ...safeCustomCharges,
+          monthly_auto_generation: true,
+          bill_prefix: billPrefix,
+          last_generation_date: billDate
+        };
+        
         const { error: scheduleError } = await supabase
           .from('society_charges')
           .update({
-            custom_charges: {
-              ...societyCharges.custom_charges,
-              monthly_auto_generation: true,
-              bill_prefix: billPrefix,
-              last_generation_date: billDate
-            }
+            custom_charges: updatedCustomCharges
           })
           .eq('society_id', societyId);
 

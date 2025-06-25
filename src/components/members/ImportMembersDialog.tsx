@@ -11,7 +11,7 @@ import {
 } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
-import { CsvImporter } from '@/components/data/CsvImporter';
+import CsvImporter from '@/components/data/CsvImporter';
 import { Download, Upload } from 'lucide-react';
 
 interface ImportMembersDialogProps {
@@ -212,13 +212,9 @@ export default function ImportMembersDialog({
           </Button>
 
           <CsvImporter
-            onDataImported={handleImport}
-            expectedColumns={[
-              'flat_number',
-              'wing_building_no',
-              'flat_owner_name',
-              'phone'
-            ]}
+            onImport={handleImport}
+            title="Import Members"
+            description="Upload CSV file with member data"
             disabled={isImporting}
           />
         </div>

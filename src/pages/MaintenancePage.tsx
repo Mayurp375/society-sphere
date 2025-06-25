@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from 'react';
 import PageLayout from '@/components/layout/PageLayout';
 import { Button } from '@/components/ui/button';
@@ -146,7 +147,15 @@ const MaintenancePage = () => {
       return;
     }
 
-    setRequests(data || []);
+    // Transform the data to ensure proper typing
+    const transformedRequests = (data || []).map(request => ({
+      ...request,
+      type: request.type || 'repair',
+      priority: request.priority || 'medium',
+      status: request.status || 'pending'
+    })) as MaintenanceRequest[];
+
+    setRequests(transformedRequests);
   };
 
   const fetchContracts = async () => {
@@ -366,7 +375,6 @@ const MaintenancePage = () => {
         {/* Content based on active tab */}
         {activeTab === 'bills' && (
           <MaintenanceBillsTable
-            bills={bills}
             onEdit={handleEditBill}
             onRefresh={fetchBills}
             canManage={canManage}
@@ -375,7 +383,6 @@ const MaintenancePage = () => {
 
         {activeTab === 'flat-bills' && (
           <FlatMaintenanceBillsTable
-            bills={flatBills}
             onRefresh={fetchFlatBills}
             canManage={canManage}
           />
@@ -384,16 +391,13 @@ const MaintenancePage = () => {
         {activeTab === 'requests' && (
           <MaintenanceRequestTable
             requests={requests}
-            onEdit={handleEditRequest}
             onRefresh={fetchRequests}
-            canManage={canManage}
           />
         )}
 
         {activeTab === 'contracts' && (
           <AMCTable
             contracts={contracts}
-            onEdit={handleEditContract}
             onRefresh={fetchContracts}
             canManage={canManage}
           />
@@ -401,7 +405,6 @@ const MaintenancePage = () => {
 
         {activeTab === 'vendor-services' && (
           <VendorServiceTable
-            services={vendorServices}
             onEdit={handleEditVendorService}
             onRefresh={fetchVendorServices}
             canManage={canManage}
@@ -410,7 +413,7 @@ const MaintenancePage = () => {
 
         {/* Dialogs */}
         <MaintenanceBillDialog
-          isOpen={isCreateBillDialogOpen}
+          open={isCreateBillDialogOpen}
           onClose={() => {
             setIsCreateBillDialogOpen(false);
             setEditingBill(null);
@@ -420,20 +423,20 @@ const MaintenancePage = () => {
         />
 
         <FlatMaintenanceBillDialog
-          isOpen={isFlatBillDialogOpen}
+          open={isFlatBillDialogOpen}
           onClose={() => setIsFlatBillDialogOpen(false)}
           onSuccess={fetchFlatBills}
         />
 
         <CreateMaintenanceRequestDialog
-          isOpen={isRequestDialogOpen}
+          open={isRequestDialogOpen}
           onClose={() => setIsRequestDialogOpen(false)}
           onSuccess={fetchRequests}
           editingRequest={editingRequest}
         />
 
         <AMCDialog
-          isOpen={isAMCDialogOpen}
+          open={isAMCDialogOpen}
           onClose={() => {
             setIsAMCDialogOpen(false);
             setEditingContract(null);
@@ -443,7 +446,7 @@ const MaintenancePage = () => {
         />
 
         <VendorServiceDialog
-          isOpen={isVendorServiceDialogOpen}
+          open={isVendorServiceDialogOpen}
           onClose={() => {
             setIsVendorServiceDialogOpen(false);
             setEditingVendorService(null);
@@ -461,7 +464,7 @@ const MaintenancePage = () => {
         />
 
         <GenerateBillDialog
-          isOpen={isGenerateBillDialogOpen}
+          open={isGenerateBillDialogOpen}
           onClose={() => setIsGenerateBillDialogOpen(false)}
           onSuccess={fetchBills}
         />
