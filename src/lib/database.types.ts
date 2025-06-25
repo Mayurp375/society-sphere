@@ -366,3 +366,20 @@ export interface RoleHistory {
   remarks?: string;
   created_at?: string;
 }
+
+export interface Ticket {
+  id: string;
+  society_id?: string;
+  title: string;
+  description: string;
+  category: string;
+  priority: 'low' | 'medium' | 'high';
+  status: 'open' | 'in_progress' | 'resolved' | 'closed';
+  flat_no?: string;
+  wing_no?: string;
+  location_of_issue?: string;
+  assigned_to?: string;
+  created_by: string;
+  created_at?: string;
+  updated_at?: string;
+}

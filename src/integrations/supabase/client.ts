@@ -33,6 +33,36 @@ export const deleteBranchWithValidation = async (branchId: number) => {
   return { error };
 };
 
+// Manager operations
+export const deleteManagerWithValidation = async (managerId: string) => {
+  // First check if manager exists
+  const { data: manager, error: fetchError } = await supabase
+    .from('auth_users')
+    .select('id')
+    .eq('id', managerId)
+    .single();
+
+  if (fetchError || !manager) {
+    throw new Error('Manager not found');
+  }
+
+  // Delete the manager
+  const { error } = await supabase
+    .from('auth_users')
+    .delete()
+    .eq('id', managerId);
+
+  return { error };
+};
+
+// Get branch users
+export const getBranchUsers = async (branchId: number) => {
+  return await supabase
+    .from('auth_users')
+    .select('*')
+    .eq('branch_id', branchId);
+};
+
 // Member operations
 export const registerMemberAsUser = async (memberData: any) => {
   // This function would register a member as a user
@@ -136,3 +166,33 @@ export const deleteVendorBill = async (id: string) => {
     .delete()
     .eq('id', id);
 };
+
+// Emergency Contact operations
+export const createEmergencyContact = async (data: any) => {
+  return await supabase
+    .from('emergency_contacts')
+    .insert(data)
+    .select()
+    .single();
+};
+
+export const updateEmergencyContact = async (id: number, data: any) => {
+  return await supabase
+    .from('emergency_contacts')
+    .update(data)
+    .eq('id', id)
+    .select()
+    .single();
+};
+
+export const deleteEmergencyContact = async (id: number) => {
+  return await supabase
+    .from('emergency_contacts')
+    .delete()
+    .eq('id', id);
+};
+
+export const getEmergencyContactsTable = () => supabase.from('emergency_contacts');
+
+// Ticket operations
+export const getTicketsTable = () => supabase.from('tickets');

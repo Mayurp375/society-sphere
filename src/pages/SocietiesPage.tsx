@@ -1,47 +1,20 @@
-import React, { useState, useEffect } from 'react';
-import { toast } from 'sonner';
-import { Plus, CreditCard, Loader } from 'lucide-react';
-
-import { Society } from '@/lib/database.types';
-import {
-  getSocieties,
-  addSociety,
-  updateSociety,
-  deleteSociety,
-} from '@/lib/database-operations-societies';
+import { useState, useEffect } from 'react';
+import { Plus, Search, Building, Users, Settings, Eye, Trash2, Calculator } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
-import { useSociety } from '@/contexts/SocietyContext';
-
+import { UserRole } from '@/lib/types';
 import PageLayout from '@/components/layout/PageLayout';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
 import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogFooter,
-} from "@/components/ui/dialog"
-import { useForm } from 'react-hook-form';
-import { z } from "zod";
-import { zodResolver } from "@hookform/resolvers/zod"
+} from '@/components/ui/dialog';
 import {
   Form,
   FormControl,
@@ -49,783 +22,563 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
-} from "@/components/ui/form"
-import { Textarea } from "@/components/ui/textarea"
-import { Badge } from "@/components/ui/badge"
+} from '@/components/ui/form';
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog"
-
-import BankAccountList from '@/components/societies/BankAccountList';
-import { 
-  getSocietyBankAccounts, 
-  addSocietyBankAccount, 
-  updateSocietyBankAccount, 
-  deleteSocietyBankAccount,
-  type SocietyBankAccount 
-} from '@/lib/database-operations-bank';
-import BankAccountDialog from '@/components/societies/BankAccountDialog';
-import AddChargeCategoryDialog from '@/components/societies/AddChargeCategoryDialog';
-import SocietyChargesTable from '@/components/societies/SocietyChargesTable';
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
+import ChargesDialog from '@/components/societies/ChargesDialog';
+import SocietyChargesTable from '@/components/societies/SocietyChargesTable';
+import BankAccountList from '@/components/societies/BankAccountList';
+import AddChargeCategoryDialog from '@/components/societies/AddChargeCategoryDialog';
 
-interface SocietyFormValues {
+interface Society {
+  id: string;
   name: string;
-  address: string;  
+  address: string;
   status: string;
-  manager_id?: string | null;
-  branch_id?: number | null;
+  branch_id?: number;
+  manager_id?: string;
+  created_at?: string;
+  manager?: {
+    name: string;
+    email: string;
+  };
+  _count?: {
+    members: number;
+  };
 }
-
-// Use Record<string, number> for flexible charge categories
-type SocietyCharges = Record<string, number>;
-type ChargePatterns = Record<string, boolean>;
 
 interface Manager {
   id: string;
   name: string;
   email: string;
+  phone?: string;
 }
 
-const societySchema = z.object({
-  name: z.string().min(2, {
-    message: "Society name must be at least 2 characters.",
-  }),
-  address: z.string().min(10, {
-    message: "Address must be at least 10 characters.",
-  }),
-  status: z.enum(['active', 'inactive']),
-  manager_id: z.string().nullable().optional(),
-  branch_id: z.number().nullable().optional(),
-})
+interface Branch {
+  id: number;
+  name: string;
+  client_name: string;
+}
+
+interface ChargePatterns {
+  [key: string]: any;
+}
+
+const formSchema = z.object({
+  name: z.string().min(2, { message: "Society name must be at least 2 characters" }),
+  address: z.string().min(5, { message: "Address must be at least 5 characters" }),
+  manager_id: z.string().optional(),
+  branch_id: z.string().optional(),
+});
 
 const SocietiesPage = () => {
-  const [societies, setSocieties] = useState<Society[]>([]);
-  const [selectedSociety, setSelectedSociety] = useState<Society | null>(null);
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [isSocietyLoading, setIsSocietyLoading] = useState(false);
-  const [bankAccounts, setBankAccounts] = useState<SocietyBankAccount[]>([]);
-  const [selectedBankAccount, setSelectedBankAccount] = useState<SocietyBankAccount | null>(null);
-  const [isBankAccountDialogOpen, setIsBankAccountDialogOpen] = useState(false);
-  const [isBankAccountLoading, setIsBankAccountLoading] = useState(false);
-  const [loadingBankAccounts, setLoadingBankAccounts] = useState(false);
-  const [managers, setManagers] = useState<Manager[]>([]);
-  const [societyCharges, setSocietyCharges] = useState<SocietyCharges>({});
-  const [chargePatterns, setChargePatterns] = useState<ChargePatterns>({});
-  const [isChargesDialogOpen, setIsChargesDialogOpen] = useState(false);
-  const [isAddCategoryDialogOpen, setIsAddCategoryDialogOpen] = useState(false);
-  const [isChargesLoading, setIsChargesLoading] = useState(false);
-
   const { user } = useAuth();
-  const { selectedSocietyId } = useSociety();
+  const [societies, setSocieties] = useState<Society[]>([]);
+  const [managers, setManagers] = useState<Manager[]>([]);
+  const [branches, setBranches] = useState<Branch[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [isChargesDialogOpen, setIsChargesDialogOpen] = useState(false);
+  const [isAddChargeDialogOpen, setIsAddChargeDialogOpen] = useState(false);
+  const [selectedSociety, setSelectedSociety] = useState<Society | null>(null);
+  const [chargePatterns, setChargePatterns] = useState<ChargePatterns>({});
 
-  const societyForm = useForm<SocietyFormValues>({
-    resolver: zodResolver(societySchema),
+  const isAdmin = user?.role === UserRole.ADMIN;
+  const isManager = user?.role === UserRole.MANAGER;
+
+  const form = useForm<z.infer<typeof formSchema>>({
+    resolver: zodResolver(formSchema),
     defaultValues: {
-      name: "",
-      address: "",
-      status: "active",
-      manager_id: null,
-      branch_id: null,
+      name: '',
+      address: '',
+      manager_id: '',
+      branch_id: '',
     },
-  })
+  });
+
+  useEffect(() => {
+    fetchSocieties();
+    if (isAdmin) {
+      fetchManagers();
+      fetchBranches();
+    }
+  }, [isAdmin]);
 
   const fetchSocieties = async () => {
-    setIsSocietyLoading(true);
     try {
-      const societies = await getSocieties();
-      setSocieties(societies);
-    } catch (error) {
+      setIsLoading(true);
+      
+      let query = supabase
+        .from('societies')
+        .select(`
+          *,
+          manager:manager_id (
+            name,
+            email
+          )
+        `);
+
+      // Filter based on user role
+      if (user?.role === UserRole.MANAGER && user.societyId) {
+        query = query.eq('id', user.societyId);
+      } else if (isAdmin && user?.branchId) {
+        query = query.eq('branch_id', user.branchId);
+      }
+
+      const { data, error } = await query.order('created_at', { ascending: false });
+
+      if (error) throw error;
+
+      setSocieties(data || []);
+    } catch (error: any) {
       console.error('Error fetching societies:', error);
-      toast.error('Failed to load societies');
+      toast.error('Failed to fetch societies');
     } finally {
-      setIsSocietyLoading(false);
+      setIsLoading(false);
     }
   };
 
   const fetchManagers = async () => {
     try {
-      const { data, error } = await supabase
+      let query = supabase
         .from('auth_users')
-        .select('id, name, email')
-        .eq('role', 'MANAGER');
-      
-      if (error) {
-        console.error('Error fetching managers:', error);
-        return;
+        .select('id, name, email, phone')
+        .eq('role', 'manager');
+
+      if (user?.branchId) {
+        query = query.eq('branch_id', user.branchId);
       }
-      
+
+      const { data, error } = await query;
+
+      if (error) throw error;
       setManagers(data || []);
     } catch (error) {
       console.error('Error fetching managers:', error);
     }
   };
 
-  const fetchSocietyCharges = async (societyId: string) => {
-    if (!societyId) return;
-    
-    setIsChargesLoading(true);
+  const fetchBranches = async () => {
+    try {
+      let query = supabase
+        .from('branches')
+        .select('id, name, client_name')
+        .eq('status', 'active');
+
+      const { data, error } = await query;
+
+      if (error) throw error;
+      setBranches(data || []);
+    } catch (error) {
+      console.error('Error fetching branches:', error);
+    }
+  };
+
+  const fetchChargePatterns = async (societyId: string) => {
     try {
       const { data, error } = await supabase
         .from('society_charges')
-        .select('*')
+        .select('charge_patterns')
         .eq('society_id', societyId)
         .single();
       
-      if (error && error.code !== 'PGRST116') { // PGRST116 is "no rows returned"
-        console.error('Error fetching society charges:', error);
-        toast.error('Failed to load society charges');
-        return;
+      if (error && error.code !== 'PGRST116') {
+        throw error;
       }
       
-      if (data) {
-        // Extract the predefined charge fields and custom charges, excluding outstanding_charge and sqft_rate
-        const { id, society_id, created_at, updated_at, custom_charges, charge_patterns, outstanding_charge, sqft_rate, ...predefinedCharges } = data;
-        
-        // Combine predefined charges with custom charges (excluding the removed fields)
-        const allCharges = {
-          ...predefinedCharges,
-          ...(custom_charges || {})
-        };
-        
-        setSocietyCharges(allCharges);
-        setChargePatterns(charge_patterns || {});
+      if (data?.charge_patterns && typeof data.charge_patterns === 'object') {
+        setChargePatterns(data.charge_patterns as ChargePatterns);
       } else {
-        // Set default charges if no data exists (excluding outstanding_charge and sqft_rate)
-        setSocietyCharges({
-          maintenance_charge: 0,
-          parking_charge: 0,
-          stilt_charge: 0,
-          fine_charge: 0,
-          interest_rate: 0,
-          sinking_charge: 0,
-          repairing_charge: 0,
-        });
         setChargePatterns({});
       }
     } catch (error) {
-      console.error('Error fetching society charges:', error);
-      toast.error('Failed to load society charges');
-    } finally {
-      setIsChargesLoading(false);
+      console.error('Error fetching charge patterns:', error);
+      setChargePatterns({});
     }
   };
 
-  const handleSocietySave = async (formData: SocietyFormValues) => {
-    setIsSocietyLoading(true);
+  const onSubmit = async (values: z.infer<typeof formSchema>) => {
     try {
+      setIsLoading(true);
+      
       const societyData = {
-        name: formData.name,
-        address: formData.address,
-        status: formData.status,
-        manager_id: formData.manager_id === 'none' ? null : formData.manager_id || null,
-        branch_id: formData.branch_id || null,
+        name: values.name,
+        address: values.address,
+        manager_id: values.manager_id || null,
+        branch_id: values.branch_id ? parseInt(values.branch_id) : (user?.branchId || null),
+        status: 'active'
       };
 
+      let result;
       if (selectedSociety) {
-        // Update existing society
-        await updateSociety(selectedSociety.id, societyData);
-        toast.success('Society updated successfully');
+        result = await supabase
+          .from('societies')
+          .update(societyData)
+          .eq('id', selectedSociety.id)
+          .select()
+          .single();
       } else {
-        // Add new society
-        await addSociety(societyData);
-        toast.success('Society added successfully');
+        result = await supabase
+          .from('societies')
+          .insert([societyData])
+          .select()
+          .single();
       }
-      await fetchSocieties();
+
+      if (result.error) throw result.error;
+
+      toast.success(selectedSociety ? 'Society updated successfully' : 'Society created successfully');
+      form.reset();
       setIsDialogOpen(false);
       setSelectedSociety(null);
-    } catch (error) {
+      fetchSocieties();
+    } catch (error: any) {
       console.error('Error saving society:', error);
-      toast.error('Failed to save society');
+      toast.error(error.message || 'Failed to save society');
     } finally {
-      setIsSocietyLoading(false);
+      setIsLoading(false);
     }
   };
 
-  const handleSocietyEdit = (society: Society) => {
+  const handleEdit = (society: Society) => {
     setSelectedSociety(society);
-    societyForm.reset({
+    form.reset({
       name: society.name,
       address: society.address,
-      status: society.status,
-      manager_id: society.manager_id || 'none',
-      branch_id: society.branch_id,
+      manager_id: society.manager_id || '',
+      branch_id: society.branch_id?.toString() || '',
     });
     setIsDialogOpen(true);
   };
 
-  const handleSocietyDelete = async () => {
+  const handleDelete = (society: Society) => {
+    setSelectedSociety(society);
+    setIsDeleteDialogOpen(true);
+  };
+
+  const confirmDelete = async () => {
     if (!selectedSociety) return;
 
     try {
-      await deleteSociety(selectedSociety.id);
+      setIsLoading(true);
+      
+      const { error } = await supabase
+        .from('societies')
+        .delete()
+        .eq('id', selectedSociety.id);
+
+      if (error) throw error;
+
       toast.success('Society deleted successfully');
-      await fetchSocieties();
-    } catch (error) {
-      console.error('Error deleting society:', error);
-      toast.error('Failed to delete society');
-    } finally {
+      setIsDeleteDialogOpen(false);
       setSelectedSociety(null);
-    }
-  };
-
-  const handleAddSociety = () => {
-    setSelectedSociety(null);
-    societyForm.reset({
-      name: "",
-      address: "",
-      status: "active",
-      manager_id: 'none',
-      branch_id: null,
-    });
-    setIsDialogOpen(true);
-  };
-
-  const fetchBankAccounts = async (societyId: string) => {
-    if (!societyId) return;
-    
-    setLoadingBankAccounts(true);
-    try {
-      const accounts = await getSocietyBankAccounts(societyId);
-      setBankAccounts(accounts);
-    } catch (error) {
-      console.error('Error fetching bank accounts:', error);
-      toast.error('Failed to load bank accounts');
+      fetchSocieties();
+    } catch (error: any) {
+      console.error('Error deleting society:', error);
+      toast.error(error.message || 'Failed to delete society');
     } finally {
-      setLoadingBankAccounts(false);
+      setIsLoading(false);
     }
   };
 
-  const handleBankAccountSave = async (formData: any) => {
-    const currentSociety = societies.find(s => s.id === selectedSocietyId);
-    if (!currentSociety) return;
-
-    setIsBankAccountLoading(true);
-    try {
-      if (selectedBankAccount) {
-        // Update existing account
-        await updateSocietyBankAccount(selectedBankAccount.id, formData);
-        toast.success('Bank account updated successfully');
-      } else {
-        // Add new account
-        await addSocietyBankAccount({
-          ...formData,
-          society_id: currentSociety.id,
-        });
-        toast.success('Bank account added successfully');
-      }
-      
-      await fetchBankAccounts(currentSociety.id);
-      setIsBankAccountDialogOpen(false);
-      setSelectedBankAccount(null);
-    } catch (error) {
-      console.error('Error saving bank account:', error);
-      toast.error(error instanceof Error ? error.message : 'Failed to save bank account');
-    } finally {
-      setIsBankAccountLoading(false);
-    }
+  const handleManageCharges = async (society: Society) => {
+    setSelectedSociety(society);
+    await fetchChargePatterns(society.id);
+    setIsChargesDialogOpen(true);
   };
 
-  const handleBankAccountEdit = (account: SocietyBankAccount) => {
-    setSelectedBankAccount(account);
-    setIsBankAccountDialogOpen(true);
-  };
-
-  const handleBankAccountDelete = async (accountId: string) => {
-    const currentSociety = societies.find(s => s.id === selectedSocietyId);
-    if (!currentSociety) return;
-
-    try {
-      await deleteSocietyBankAccount(accountId);
-      toast.success('Bank account deleted successfully');
-      await fetchBankAccounts(currentSociety.id);
-    } catch (error) {
-      console.error('Error deleting bank account:', error);
-      toast.error('Failed to delete bank account');
-    }
-  };
-
-  const handleAddBankAccount = () => {
-    setSelectedBankAccount(null);
-    setIsBankAccountDialogOpen(true);
-  };
-
-  const getManagerName = (managerId: string | null) => {
-    if (!managerId) return 'No Manager';
-    const manager = managers.find(m => m.id === managerId);
-    return manager ? manager.name : 'Unknown Manager';
-  };
-
-  const getChargeDisplayValue = (key: string, value: number) => {
-    if (key === 'interest_rate') {
-      return `${value}%`;
-    }
-    const isPerSqft = chargePatterns[key];
-    if (isPerSqft) {
-      return `₹${value}/sq.ft`;
-    }
-    return `₹${value}`;
-  };
-
-  const getChargeLabel = (key: string) => {
-    if (key === 'interest_rate') {
-      return 'Interest Rate (%)';
-    }
-    const isPerSqft = chargePatterns[key];
-    const baseLabel = key
-      .replace(/_/g, " ")
-      .replace(/\b\w/g, (l) => l.toUpperCase());
-    
-    if (isPerSqft && ['maintenance_charge', 'sinking_charge', 'repairing_charge'].includes(key)) {
-      return `${baseLabel} (per sq.ft)`;
-    }
-    return baseLabel;
-  };
-
-  const handleChargesSave = async (charges: SocietyCharges, patterns: ChargePatterns) => {
-    const currentSociety = societies.find(s => s.id === selectedSocietyId);
-    if (!currentSociety) return;
-
-    setIsChargesLoading(true);
-    try {
-      // Check if society charges exist
-      const { data: existingCharges, error: fetchError } = await supabase
-        .from('society_charges')
-        .select('id')
-        .eq('society_id', currentSociety.id)
-        .single();
-      
-      if (fetchError && fetchError.code !== 'PGRST116') {
-        throw fetchError;
-      }
-      
-      // Separate predefined and custom charges (excluding outstanding_charge and sqft_rate)
-      const predefinedKeys = ['maintenance_charge', 'parking_charge', 'stilt_charge', 'fine_charge', 'interest_rate', 'sinking_charge', 'repairing_charge'];
-      const predefinedCharges: Record<string, number> = {};
-      const customCharges: Record<string, number> = {};
-      
-      Object.entries(charges).forEach(([key, value]) => {
-        if (predefinedKeys.includes(key)) {
-          predefinedCharges[key] = value || 0;
-        } else {
-          customCharges[key] = value || 0;
-        }
-      });
-      
-      const updateData = {
-        ...predefinedCharges,
-        custom_charges: customCharges,
-        charge_patterns: patterns
-      };
-      
-      if (existingCharges) {
-        // Update existing charges
-        const { error: updateError } = await supabase
-          .from('society_charges')
-          .update(updateData)
-          .eq('society_id', currentSociety.id);
-          
-        if (updateError) throw updateError;
-      } else {
-        // Insert new charges
-        const { error: insertError } = await supabase
-          .from('society_charges')
-          .insert({
-            society_id: currentSociety.id,
-            ...updateData
-          });
-          
-        if (insertError) throw insertError;
-      }
-      
-      setSocietyCharges(charges);
-      setChargePatterns(patterns);
-      toast.success('Charges updated successfully');
-    } catch (error) {
-      console.error('Error updating charges:', error);
-      toast.error('Failed to update charges');
-    } finally {
-      setIsChargesLoading(false);
-    }
-  };
-
-  const handleAddChargeCategory = async (categoryName: string, amount: number) => {
-    const currentSociety = societies.find(s => s.id === selectedSocietyId);
-    if (!currentSociety) return;
-
-    setIsChargesLoading(true);
-    try {
-      // Convert category name to a key format
-      const key = categoryName.trim().toLowerCase().replace(/\s+/g, "_");
-      
-      // Check if category already exists
-      if (societyCharges.hasOwnProperty(key)) {
-        toast.error(`Category "${categoryName}" already exists. Please use "Edit Charges" to modify it.`);
-        return;
-      }
-      
-      const newCharges = {
-        ...societyCharges,
-        [key]: amount
-      };
-      
-      // Check if society charges exist
-      const { data: existingCharges, error: fetchError } = await supabase
-        .from('society_charges')
-        .select('id, custom_charges, charge_patterns')
-        .eq('society_id', currentSociety.id)
-        .single();
-      
-      if (fetchError && fetchError.code !== 'PGRST116') {
-        throw fetchError;
-      }
-      
-      // Separate predefined and custom charges (excluding outstanding_charge and sqft_rate)
-      const predefinedKeys = ['maintenance_charge', 'parking_charge', 'stilt_charge', 'fine_charge', 'interest_rate', 'sinking_charge', 'repairing_charge'];
-      const predefinedCharges: Record<string, number> = {};
-      const customCharges: Record<string, number> = {};
-      
-      Object.entries(newCharges).forEach(([chargeKey, value]) => {
-        if (predefinedKeys.includes(chargeKey)) {
-          predefinedCharges[chargeKey] = value || 0;
-        } else {
-          customCharges[chargeKey] = value || 0;
-        }
-      });
-      
-      const updateData = {
-        ...predefinedCharges,
-        custom_charges: customCharges,
-        charge_patterns: existingCharges?.charge_patterns || chargePatterns
-      };
-      
-      if (existingCharges) {
-        // Update existing charges
-        const { error: updateError } = await supabase
-          .from('society_charges')
-          .update(updateData)
-          .eq('society_id', currentSociety.id);
-          
-        if (updateError) throw updateError;
-      } else {
-        // Insert new charges
-        const { error: insertError } = await supabase
-          .from('society_charges')
-          .insert({
-            society_id: currentSociety.id,
-            ...updateData
-          });
-          
-        if (insertError) throw insertError;
-      }
-      
-      setSocietyCharges(newCharges);
-      toast.success(`Added charge category: ${categoryName}`);
-      setIsAddCategoryDialogOpen(false);
-    } catch (error) {
-      console.error('Error adding charge category:', error);
-      toast.error('Failed to add charge category');
-    } finally {
-      setIsChargesLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchSocieties();
-    fetchManagers();
-  }, []);
-
-  // Use selectedSocietyId from context instead of local state
-  useEffect(() => {
-    if (selectedSocietyId) {
-      fetchBankAccounts(selectedSocietyId);
-      fetchSocietyCharges(selectedSocietyId);
-    } else {
-      setBankAccounts([]);
-      setSocietyCharges({});
-    }
-  }, [selectedSocietyId]);
-
-  // Get current society from selectedSocietyId
-  const currentSociety = societies.find(s => s.id === selectedSocietyId);
+  const filteredSocieties = societies.filter(society =>
+    society.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    society.address.toLowerCase().includes(searchQuery.toLowerCase())
+  );
 
   return (
-    <PageLayout title="Societies Management">
-      <div className="space-y-4 sm:space-y-6 lg:space-y-8">
-        <Card>
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <CardTitle>Societies</CardTitle>
-              <Button onClick={handleAddSociety} disabled={isSocietyLoading}>
-                Add Society
-              </Button>
-            </div>
-            <CardDescription>Manage societies and their details</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Address</TableHead>
-                  <TableHead>Manager</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {societies.map((society) => (
-                  <TableRow key={society.id} className="cursor-pointer hover:bg-muted">
-                    <TableCell>{society.name}</TableCell>
-                    <TableCell>{society.address}</TableCell>
-                    <TableCell>{getManagerName(society.manager_id)}</TableCell>
-                    <TableCell>
-                      <Badge variant={society.status === 'active' ? 'default' : 'destructive'}>
-                        {society.status}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Button variant="ghost" size="sm" onClick={(e) => {
-                        e.stopPropagation();
-                        handleSocietyEdit(society);
-                      }}>
+    <PageLayout title="Societies" icon={<Building className="h-6 w-6" />}>
+      <div className="space-y-6">
+        <div className="flex justify-between items-center">
+          <p className="text-muted-foreground">
+            Manage societies and their configurations.
+          </p>
+          
+          {isAdmin && (
+            <Button onClick={() => setIsDialogOpen(true)}>
+              <Plus className="h-4 w-4 mr-2" />
+              Add Society
+            </Button>
+          )}
+        </div>
+
+        <div className="flex items-center space-x-4">
+          <div className="relative flex-1 max-w-sm">
+            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
+            <Input
+              type="text"
+              placeholder="Search societies..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="pl-10"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {filteredSocieties.map((society) => (
+            <Card key={society.id} className="hover:shadow-md transition-shadow">
+              <CardHeader className="pb-3">
+                <div className="flex items-start justify-between">
+                  <div>
+                    <CardTitle className="text-lg">{society.name}</CardTitle>
+                    <p className="text-sm text-muted-foreground mt-1">
+                      {society.address}
+                    </p>
+                  </div>
+                  <Badge variant={society.status === 'active' ? 'default' : 'secondary'}>
+                    {society.status}
+                  </Badge>
+                </div>
+              </CardHeader>
+              
+              <CardContent className="space-y-3">
+                {society.manager && (
+                  <div className="flex items-center gap-2 text-sm">
+                    <Users className="h-4 w-4 text-muted-foreground" />
+                    <span>{society.manager.name}</span>
+                  </div>
+                )}
+                
+                <div className="flex gap-2 flex-wrap">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleManageCharges(society)}
+                  >
+                    <Calculator className="h-3 w-3 mr-1" />
+                    Charges
+                  </Button>
+                  
+                  {isAdmin && (
+                    <>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleEdit(society)}
+                      >
+                        <Settings className="h-3 w-3 mr-1" />
                         Edit
                       </Button>
-                      <AlertDialog>
-                        <AlertDialogTrigger asChild>
-                          <Button variant="ghost" size="sm" className="text-red-600 hover:text-red-700" onClick={(e) => {
-                            e.stopPropagation();
-                            setSelectedSociety(society);
-                          }}>
-                            Delete
-                          </Button>
-                        </AlertDialogTrigger>
-                        <AlertDialogContent>
-                          <AlertDialogHeader>
-                            <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
-                            <AlertDialogDescription>
-                              This action cannot be undone. This will permanently delete the society
-                              and remove all its data.
-                            </AlertDialogDescription>
-                          </AlertDialogHeader>
-                          <AlertDialogFooter>
-                            <AlertDialogCancel>Cancel</AlertDialogCancel>
-                            <AlertDialogAction onClick={handleSocietyDelete}>Continue</AlertDialogAction>
-                          </AlertDialogFooter>
-                        </AlertDialogContent>
-                      </AlertDialog>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
+                      
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleDelete(society)}
+                      >
+                        <Trash2 className="h-3 w-3 mr-1" />
+                        Delete
+                      </Button>
+                    </>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
 
-        {/* Society Charges Section */}
-        {currentSociety && (
-          <Card>
-            <CardHeader>
-              <div className="flex items-center justify-between">
-                <div>
-                  <CardTitle>Society Charges</CardTitle>
-                  <CardDescription>
-                    Manage charges for {currentSociety.name}
-                  </CardDescription>
-                </div>
-                <div className="flex gap-2">
-                  <Button
-                    variant="default"
-                    onClick={() => setIsAddCategoryDialogOpen(true)}
-                    disabled={isChargesLoading}
-                  >
-                    + Add Charges Category
-                  </Button>
-                </div>
-              </div>
-            </CardHeader>
-            <CardContent>
-              {Object.keys(societyCharges).length > 0 ? (
-                <SocietyChargesTable 
-                  charges={societyCharges} 
-                  chargePatterns={chargePatterns}
-                  onSave={handleChargesSave}
-                  isLoading={isChargesLoading}
-                />
-              ) : (
-                <div className="text-center py-8 text-muted-foreground">
-                  No charges configured for this society.
-                </div>
-              )}
-            </CardContent>
-          </Card>
+        {filteredSocieties.length === 0 && !isLoading && (
+          <div className="text-center py-8">
+            <Building className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+            <p className="text-muted-foreground">No societies found</p>
+            {isAdmin && (
+              <Button className="mt-2" onClick={() => setIsDialogOpen(true)}>
+                <Plus className="h-4 w-4 mr-2" />
+                Add First Society
+              </Button>
+            )}
+          </div>
         )}
 
-        {/* Bank Account Details Section */}
-        {currentSociety && (
-          <Card>
-            <CardHeader>
-              <div className="flex items-center justify-between">
-                <div>
-                  <CardTitle className="flex items-center gap-2">
-                    <CreditCard className="h-5 w-5" />
-                    Bank Account Details
-                  </CardTitle>
-                  <CardDescription>
-                    Manage bank accounts for {currentSociety.name}
-                  </CardDescription>
-                </div>
-                <Button 
-                  onClick={handleAddBankAccount}
-                  disabled={bankAccounts.length >= 4}
-                  className="flex items-center gap-2"
-                >
-                  <Plus className="h-4 w-4" />
-                  Add Account
-                </Button>
+        {/* Create/Edit Society Dialog */}
+        <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>
+                {selectedSociety ? 'Edit Society' : 'Add New Society'}
+              </DialogTitle>
+              <DialogDescription>
+                {selectedSociety ? 'Update society information' : 'Create a new society'}
+              </DialogDescription>
+            </DialogHeader>
+            
+            <Form {...form}>
+              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                <FormField
+                  control={form.control}
+                  name="name"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Society Name</FormLabel>
+                      <FormControl>
+                        <Input {...field} placeholder="Enter society name" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                
+                <FormField
+                  control={form.control}
+                  name="address"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Address</FormLabel>
+                      <FormControl>
+                        <Input {...field} placeholder="Enter society address" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                
+                {isAdmin && (
+                  <>
+                    <FormField
+                      control={form.control}
+                      name="branch_id"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Branch</FormLabel>
+                          <Select onValueChange={field.onChange} value={field.value}>
+                            <FormControl>
+                              <SelectTrigger>
+                                <SelectValue placeholder="Select a branch" />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              {branches.map((branch) => (
+                                <SelectItem key={branch.id} value={branch.id.toString()}>
+                                  {branch.name} - {branch.client_name}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    
+                    <FormField
+                      control={form.control}
+                      name="manager_id"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Manager (Optional)</FormLabel>
+                          <Select onValueChange={field.onChange} value={field.value}>
+                            <FormControl>
+                              <SelectTrigger>
+                                <SelectValue placeholder="Select a manager" />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              <SelectItem value="">No Manager</SelectItem>
+                              {managers.map((manager) => (
+                                <SelectItem key={manager.id} value={manager.id}>
+                                  {manager.name} - {manager.email}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </>
+                )}
+                
+                <DialogFooter>
+                  <Button variant="outline" type="button" onClick={() => setIsDialogOpen(false)}>
+                    Cancel
+                  </Button>
+                  <Button type="submit" disabled={isLoading}>
+                    {isLoading ? 'Saving...' : selectedSociety ? 'Update' : 'Create'}
+                  </Button>
+                </DialogFooter>
+              </form>
+            </Form>
+          </DialogContent>
+        </Dialog>
+
+        {/* Delete Confirmation Dialog */}
+        <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>Delete Society</DialogTitle>
+              <DialogDescription>
+                Are you sure you want to delete this society? This action cannot be undone.
+              </DialogDescription>
+            </DialogHeader>
+            
+            {selectedSociety && (
+              <div className="py-4">
+                <p><strong>Name:</strong> {selectedSociety.name}</p>
+                <p><strong>Address:</strong> {selectedSociety.address}</p>
               </div>
-            </CardHeader>
-            <CardContent>
-              <BankAccountList
-                accounts={bankAccounts}
-                onEdit={handleBankAccountEdit}
-                onDelete={handleBankAccountDelete}
-                isLoading={loadingBankAccounts}
-              />
-            </CardContent>
-          </Card>
+            )}
+            
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setIsDeleteDialogOpen(false)}>
+                Cancel
+              </Button>
+              <Button variant="destructive" onClick={confirmDelete} disabled={isLoading}>
+                {isLoading ? 'Deleting...' : 'Delete Society'}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Society Charges Management */}
+        {selectedSociety && (
+          <>
+            <ChargesDialog
+              isOpen={isChargesDialogOpen}
+              onClose={() => {
+                setIsChargesDialogOpen(false);
+                setSelectedSociety(null);
+              }}
+              societyId={selectedSociety.id}
+              societyName={selectedSociety.name}
+            />
+            
+            <AddChargeCategoryDialog
+              isOpen={isAddChargeDialogOpen}
+              onClose={() => setIsAddChargeDialogOpen(false)}
+              societyId={selectedSociety.id}
+              onSuccess={() => {
+                setIsAddChargeDialogOpen(false);
+                fetchChargePatterns(selectedSociety.id);
+              }}
+            />
+          </>
         )}
       </div>
-
-      {/* Society Dialog */}
-      <Dialog open={isDialogOpen} onOpenChange={() => setIsDialogOpen(false)}>
-        <DialogContent className="sm:max-w-[425px]">
-          <DialogHeader>
-            <DialogTitle>{selectedSociety ? 'Edit Society' : 'Add Society'}</DialogTitle>
-            <DialogDescription>
-              {selectedSociety ? 'Edit the society details' : 'Create a new society'}
-            </DialogDescription>
-          </DialogHeader>
-          <Form {...societyForm}>
-            <form onSubmit={societyForm.handleSubmit(handleSocietySave)} className="space-y-4">
-              <FormField
-                control={societyForm.control}
-                name="name"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Name</FormLabel>
-                    <FormControl>
-                      <Input placeholder="Society Name" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={societyForm.control}
-                name="address"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Address</FormLabel>
-                    <FormControl>
-                      <Textarea placeholder="Society Address" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={societyForm.control}
-                name="manager_id"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Manager</FormLabel>
-                    <Select onValueChange={field.onChange} value={field.value || "none"}>
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select a manager" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value="none">No Manager</SelectItem>
-                        {managers.map((manager) => (
-                          <SelectItem key={manager.id} value={manager.id}>
-                            {manager.name} ({manager.email})
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={societyForm.control}
-                name="status"
-                render={({ field }) => (
-                  <FormItem className="space-y-3">
-                    <FormLabel>Status</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select a status" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value="active">Active</SelectItem>
-                        <SelectItem value="inactive">Inactive</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <DialogFooter>
-                <Button type="submit" disabled={isSocietyLoading}>
-                  {isSocietyLoading ? (
-                    <>
-                      Saving...
-                      <Loader className="ml-2 h-4 w-4 animate-spin" />
-                    </>
-                  ) : (
-                    selectedSociety ? 'Update Society' : 'Save Society'
-                  )}
-                </Button>
-              </DialogFooter>
-            </form>
-          </Form>
-        </DialogContent>
-      </Dialog>
-
-      {/* Bank Account Dialog */}
-      <BankAccountDialog
-        isOpen={isBankAccountDialogOpen}
-        onClose={() => {
-          setIsBankAccountDialogOpen(false);
-          setSelectedBankAccount(null);
-        }}
-        society={currentSociety}
-        onSave={handleBankAccountSave}
-        isLoading={isBankAccountLoading}
-        existingAccount={selectedBankAccount}
-        accountCount={bankAccounts.length}
-      />
-
-      {/* Add Charge Category Dialog */}
-      <AddChargeCategoryDialog
-        isOpen={isAddCategoryDialogOpen}
-        onClose={() => setIsAddCategoryDialogOpen(false)}
-        onAdd={handleAddChargeCategory}
-        isLoading={isChargesLoading}
-      />
     </PageLayout>
   );
 };

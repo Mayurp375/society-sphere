@@ -379,7 +379,7 @@ export default function AutoGenerateBillDialog({
       if (scheduleMonthly) {
         const existingCustomCharges = societyCharges.custom_charges || {};
         const updatedCustomCharges = {
-          ...existingCustomCharges,
+          ...(typeof existingCustomCharges === 'object' && existingCustomCharges !== null ? existingCustomCharges : {}),
           monthly_auto_generation: true,
           bill_prefix: billPrefix,
           last_generation_date: billDate
