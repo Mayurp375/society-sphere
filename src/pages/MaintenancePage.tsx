@@ -177,15 +177,15 @@ const MaintenancePage = () => {
             <Button 
               onClick={() => setIsAutoBillGenerationDialogOpen(true)}
               disabled={!selectedSocietyId}
-              variant="outline"
+              variant="default"
             >
               <Calculator className="mr-2 h-4 w-4" />
-              Auto Generate Combined Bills
+              Generate Combined Bills
             </Button>
             <Button 
               onClick={() => setIsGenerateBillDialogOpen(true)}
               disabled={!selectedSocietyId}
-              variant="default"
+              variant="outline"
             >
               <Settings className="mr-2 h-4 w-4" />
               Bill Generation Settings
