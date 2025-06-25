@@ -16,6 +16,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Settings } from 'lucide-react';
 import dayjs from 'dayjs';
 import { useSociety } from '@/contexts/SocietyContext';
+import { generateCombinedMaintenanceBills } from '@/lib/bill-generation-utils';
 
 interface GenerateBillDialogProps {
   open: boolean;
@@ -143,7 +144,7 @@ export default function GenerateBillDialog({
     }
   };
 
-  const saveBillSettings = async () => {
+  const saveBillSettingsAndGenerate = async () => {
     if (!user || !societyId) return;
 
     setIsGenerating(true);
@@ -185,10 +186,27 @@ export default function GenerateBillDialog({
 
       console.log('Bill settings saved successfully:', data);
 
-      toast({
-        title: 'Success',
-        description: 'Bill generation settings saved successfully. These settings will be used as a template for automatic bill generation.',
-      });
+      // Generate combined bills using the new settings
+      const result = await generateCombinedMaintenanceBills(
+        societyId,
+        user.id,
+        (current, total) => {
+          console.log(`Generating bills: ${current}/${total}`);
+        }
+      );
+
+      if (result.success) {
+        toast({
+          title: 'Success',
+          description: `Bill generation settings saved and ${result.billsGenerated} bills generated successfully.`,
+        });
+      } else {
+        toast({
+          title: 'Partial Success',
+          description: `Settings saved successfully but bill generation failed: ${result.message}`,
+          variant: 'destructive',
+        });
+      }
 
       onSuccess?.();
       onOpenChange(false);
@@ -197,10 +215,10 @@ export default function GenerateBillDialog({
       resetForm();
       
     } catch (error: any) {
-      console.error('Error saving bill settings:', error);
+      console.error('Error saving bill settings and generating bills:', error);
       toast({
         title: 'Error',
-        description: error.message || 'Failed to save bill generation settings',
+        description: error.message || 'Failed to save bill generation settings and generate bills',
         variant: 'destructive',
       });
     } finally {
@@ -459,10 +477,10 @@ export default function GenerateBillDialog({
               Cancel
             </Button>
             <Button 
-              onClick={saveBillSettings}
+              onClick={saveBillSettingsAndGenerate}
               disabled={isGenerating || !billingHead || !billingDate || !startDate || !endDate || !treatmentOfInterest}
             >
-              {isGenerating ? 'Saving Settings...' : 'Save Bill Settings'}
+              {isGenerating ? 'Saving & Generating...' : 'Save Settings & Generate Bills'}
             </Button>
           </div>
         </div>

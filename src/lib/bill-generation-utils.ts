@@ -121,7 +121,7 @@ export const getSocietyMembers = async (societyId: string): Promise<SocietyMembe
   }
 };
 
-export const calculateDueDate = (billingDate: string, creditTerms: string, customDueDate?: string): string => {
+export const calculateCreditTermsDueDate = (billingDate: string, creditTerms: string, customDueDate?: string): string => {
   if (creditTerms === 'custom' && customDueDate) {
     return customDueDate;
   }
@@ -138,6 +138,16 @@ export const calculateDueDate = (billingDate: string, creditTerms: string, custo
     default:
       return billing.add(1, 'week').format('YYYY-MM-DD');
   }
+};
+
+export const calculateActualDueDate = (billingDate: string, creditTerms: string, customDueDate: string | undefined, gracePeriod: number): string => {
+  // First calculate credit terms due date
+  const creditTermsDueDate = calculateCreditTermsDueDate(billingDate, creditTerms, customDueDate);
+  
+  // Then add grace period for actual due date
+  const actualDueDate = dayjs(creditTermsDueDate).add(gracePeriod, 'days').format('YYYY-MM-DD');
+  
+  return actualDueDate;
 };
 
 export const calculateCombinedBillAmount = (
@@ -281,7 +291,14 @@ export const generateCombinedMaintenanceBills = async (
       return { success: false, message: 'No active members found in this society', billsGenerated: 0 };
     }
 
-    const dueDate = calculateDueDate(settings.billing_date, settings.credit_terms, settings.custom_due_date);
+    // Calculate actual due date (billing date + credit terms + grace period)
+    const actualDueDate = calculateActualDueDate(
+      settings.billing_date, 
+      settings.credit_terms, 
+      settings.custom_due_date, 
+      settings.grace_period
+    );
+    
     let currentCounter = settings.counter;
     let billsGenerated = 0;
 
@@ -303,7 +320,7 @@ export const generateCombinedMaintenanceBills = async (
             flat_number: member.flat_number,
             bill_number: billNumber,
             bill_date: settings.billing_date,
-            due_date: dueDate,
+            due_date: actualDueDate, // This is the actual due date with grace period
             amount: totalAmount,
             category: 'Combined Maintenance',
             particulars: `Combined maintenance charges for ${settings.period} ${settings.year}`,

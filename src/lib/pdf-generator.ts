@@ -1,8 +1,9 @@
+
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { format } from 'date-fns';
 import { supabase } from '@/integrations/supabase/client';
-import BranchesPage from '@/pages/BranchesPage';
+import dayjs from 'dayjs';
 
 interface MaintenanceBill {
   id: string;
@@ -41,6 +42,32 @@ interface PrimaryBankAccount {
   upi_id?: string;
 }
 
+interface BillGenerationSettings {
+  billing_date: string;
+  credit_terms: string;
+  custom_due_date?: string;
+  grace_period: number;
+}
+
+const calculateCreditTermsDueDate = (billingDate: string, creditTerms: string, customDueDate?: string): string => {
+  if (creditTerms === 'custom' && customDueDate) {
+    return customDueDate;
+  }
+
+  const billing = dayjs(billingDate);
+  
+  switch (creditTerms) {
+    case '1 week':
+      return billing.add(1, 'week').format('YYYY-MM-DD');
+    case '2 weeks':
+      return billing.add(2, 'weeks').format('YYYY-MM-DD');
+    case '1 month':
+      return billing.add(1, 'month').format('YYYY-MM-DD');
+    default:
+      return billing.add(1, 'week').format('YYYY-MM-DD');
+  }
+};
+
 export const generateMaintenanceBillPDF = async (
   bill: MaintenanceBill,
   societyInfo: SocietyInfo,
@@ -62,6 +89,26 @@ export const generateMaintenanceBillPDF = async (
     .select('interest_rate')
     .eq('society_id', bill.society_id)
     .single();
+
+  // Fetch bill generation settings for proper due date calculation
+  const { data: billSettings } = await supabase
+    .from('bill_generation_settings')
+    .select('billing_date, credit_terms, custom_due_date, grace_period')
+    .eq('society_id', bill.society_id)
+    .eq('is_active', true)
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .single();
+
+  // Calculate the credit terms due date for PDF display
+  let pdfDueDate = bill.due_date;
+  if (billSettings) {
+    pdfDueDate = calculateCreditTermsDueDate(
+      billSettings.billing_date,
+      billSettings.credit_terms,
+      billSettings.custom_due_date
+    );
+  }
 
   // Set up colors as RGB tuples
   const primaryColor: [number, number, number] = [0, 0, 0]; // Black
@@ -137,7 +184,8 @@ export const generateMaintenanceBillPDF = async (
   // Right column - Invoice details
   doc.text(`INVOICE DATE : ${format(new Date(bill.bill_date), 'dd-MM-yyyy')}`, 130, yPosition + 6);
   doc.text(`INVOICE NO. : ${bill.bill_number}`, 130, yPosition + 12);
-  doc.text(`DUE DATE : ${format(new Date(bill.due_date), 'dd-MM-yyyy')}`, 130, yPosition + 18);
+  // Use the credit terms due date for PDF display
+  doc.text(`DUE DATE : ${format(new Date(pdfDueDate), 'dd-MM-yyyy')}`, 130, yPosition + 18);
 
   yPosition += 32;
 
@@ -149,7 +197,7 @@ export const generateMaintenanceBillPDF = async (
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(8);
-  doc.text(`Bill Period : ${format(new Date(bill.bill_date), 'dd-MM-yyyy')} to ${format(new Date(bill.due_date), 'dd-MM-yyyy')}`, 13, yPosition + 5);
+  doc.text(`Bill Period : ${format(new Date(bill.bill_date), 'dd-MM-yyyy')} to ${format(new Date(pdfDueDate), 'dd-MM-yyyy')}`, 13, yPosition + 5);
   doc.text(`No. of Days : 30`, 195, yPosition + 5, { align: 'right' });
 
   yPosition += 11;
