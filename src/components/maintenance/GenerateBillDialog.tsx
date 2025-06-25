@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
@@ -253,8 +254,8 @@ export default function GenerateBillDialog({
               
               <div>
                 <Label htmlFor="category">Category*</Label>
-                <Select value={category} onValueChange={setCategory}>
-                  <SelectTrigger>
+                <Select value={category} onValueChange={setCategory} disabled>
+                  <SelectTrigger className="bg-gray-100 text-gray-500 cursor-not-allowed">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -384,6 +385,8 @@ export default function GenerateBillDialog({
                   value={prefix}
                   onChange={(e) => setPrefix(e.target.value)}
                   placeholder="BILL"
+                  readOnly
+                  className="bg-gray-100 text-gray-500 cursor-not-allowed"
                 />
               </div>
               
@@ -394,6 +397,8 @@ export default function GenerateBillDialog({
                   value={suffix}
                   onChange={(e) => setSuffix(e.target.value)}
                   placeholder="BILL"
+                  readOnly
+                  className="bg-gray-100 text-gray-500 cursor-not-allowed"
                 />
               </div>
               
@@ -407,6 +412,8 @@ export default function GenerateBillDialog({
                   placeholder="10001"
                   min={1}
                   max={10000}
+                  readOnly
+                  className="bg-gray-100 text-gray-500 cursor-not-allowed"
                 />
               </div>
               
@@ -416,7 +423,7 @@ export default function GenerateBillDialog({
                   id="billNumber"
                   value={`${prefix}${counter}${suffix}`}
                   readOnly
-                  className="bg-gray-100"
+                  className="bg-gray-100 text-gray-500 cursor-not-allowed"
                 />
               </div>
             </div>
