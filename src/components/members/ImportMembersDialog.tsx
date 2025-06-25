@@ -11,7 +11,7 @@ import {
 } from '@/components/ui/dialog';
 import Papa from 'papaparse';
 import { toast } from 'sonner';
-import { supabase, importSocietyMembers, exportSocietyMembersTemplate, registerMemberAsUser } from '@/integrations/supabase/client';
+import { supabase, exportSocietyMembersTemplate, registerMemberAsUser } from '@/integrations/supabase/client';
 import { importFromCSV, exportToCSV } from '@/utils/csvUtils';
 import { SocietyMember } from '@/lib/database.types';
 import {
@@ -207,6 +207,57 @@ const ImportMembersDialog: React.FC<ImportMembersDialogProps> = ({
     }
   };
 
+  const importSocietyMembers = async (societyId: string, data: MemberCsvData[]) => {
+    try {
+      // Transform CSV data to match SocietyMember interface
+      const membersToInsert = data.map(row => ({
+        society_id: societyId,
+        flat_number: row.flat_number,
+        wing_building_no: row.wing_building_no || null,
+        flat_owner_name: row.flat_owner_name || null,
+        tenant_name: row.tenant_name || null,
+        phone: row.phone,
+        email: row.email || null,
+        flat_type: row.flat_type || null,
+        flat_area_sqft: row.flat_area_sqft ? parseFloat(row.flat_area_sqft) : 0,
+        member_type: (row.member_type as 'owner' | 'tenant' | 'both') || 'owner',
+        status: (row.status as 'active' | 'inactive') || 'active',
+        owner_contact: row.owner_contact || null,
+        tenant_contact: row.tenant_contact || null,
+        maintenance_charge: row.maintenance_charge === 'true',
+        parking_charges: row.parking_charges === 'true',
+        outstanding: row.outstanding === 'true',
+        stilt: row.stilt === 'true',
+        four_wheelers: row.four_wheelers ? parseInt(row.four_wheelers) : 0,
+        two_wheelers: row.two_wheelers ? parseInt(row.two_wheelers) : 0,
+        has_pet: row.has_pet === 'true',
+        has_maid: row.has_maid === 'true',
+        has_share_certificate: row.has_share_certificate === 'true',
+        has_maintenance_receipt: row.has_maintenance_receipt === 'true',
+        has_property_tax: row.has_property_tax === 'true',
+        has_electricity_bill: row.has_electricity_bill === 'true',
+        has_id_proof: row.has_id_proof === 'true',
+        has_noc: row.has_noc === 'true',
+        has_police_verification: row.has_police_verification === 'true',
+        has_rent_agreement: row.has_rent_agreement === 'true',
+        remarks: row.remarks || null
+      }));
+
+      const { data: insertedData, error } = await supabase
+        .from('society_members')
+        .insert(membersToInsert)
+        .select();
+
+      if (error) {
+        return { success: false, data: null, error };
+      }
+
+      return { success: true, data: insertedData, error: null };
+    } catch (error) {
+      return { success: false, data: null, error };
+    }
+  };
+
   const handleImport = async () => {
     if (!file || !selectedSocietyId) {
       toast.error('Please select both a society and a file to import');
@@ -239,9 +290,9 @@ const ImportMembersDialog: React.FC<ImportMembersDialogProps> = ({
       }
       
       // First import the members
-      const { data, success } = await importSocietyMembers(selectedSocietyId, parsedData);
+      const result = await importSocietyMembers(selectedSocietyId, parsedData);
       
-      if (!success) {
+      if (!result.success) {
         throw new Error('Failed to import members');
       }
       

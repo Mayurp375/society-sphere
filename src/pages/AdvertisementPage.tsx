@@ -35,7 +35,7 @@ import {
 } from '@/components/ui/select';
 import AdPreviewSection from '@/components/advertisement/AdPreviewSection';
 import VendorBillingSection from '@/components/advertisement/VendorBillingSection';
-import { supabase, getAdvertisements, createAdvertisement, updateAdvertisement, deleteAdvertisement, getVendorBills, createVendorBill, updateVendorBill, deleteVendorBill } from '@/integrations/supabase/client';
+import { supabase, getAdvertisements, createAdvertisement, updateAdvertisement, deleteAdvertisement } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
 
@@ -45,8 +45,8 @@ interface Advertisement {
   description: string;
   image_url?: string;
   website_url?: string;
-  target_audience: 'all' | 'members' | 'managers' | 'committee';
-  status: 'active' | 'inactive';
+  target_audience: string; // Made flexible to handle any string value
+  status: string; // Made flexible to handle any string value
   start_date: string;
   end_date: string;
   location?: string;
@@ -62,7 +62,7 @@ interface VendorBill {
   ad_title: string;
   amount: number;
   due_date: string;
-  status: 'pending' | 'paid' | 'overdue';
+  status: string; // Made flexible to handle any string value
   description: string;
   advertisement_id?: string;
   society_id: string;
@@ -213,8 +213,8 @@ const AdvertisementPage: React.FC = () => {
       description: ad.description,
       image_url: ad.image_url || '',
       website_url: ad.website_url || '',
-      target_audience: ad.target_audience,
-      status: ad.status,
+      target_audience: ad.target_audience as 'all' | 'members' | 'managers' | 'committee',
+      status: ad.status as 'active' | 'inactive',
       start_date: ad.start_date,
       end_date: ad.end_date,
       location: ad.location || ''

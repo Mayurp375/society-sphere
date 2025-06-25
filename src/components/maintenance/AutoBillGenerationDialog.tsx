@@ -377,19 +377,18 @@ export default function AutoGenerateBillDialog({
 
       // If monthly generation is enabled, set up the schedule
       if (scheduleMonthly) {
-        const updatedCustomCharges = societyCharges.custom_charges 
-          ? { ...societyCharges.custom_charges } 
-          : {};
+        const existingCustomCharges = societyCharges.custom_charges || {};
+        const updatedCustomCharges = {
+          ...existingCustomCharges,
+          monthly_auto_generation: true,
+          bill_prefix: billPrefix,
+          last_generation_date: billDate
+        };
         
         const { error: scheduleError } = await supabase
           .from('society_charges')
           .update({
-            custom_charges: {
-              ...updatedCustomCharges,
-              monthly_auto_generation: true,
-              bill_prefix: billPrefix,
-              last_generation_date: billDate
-            }
+            custom_charges: updatedCustomCharges
           })
           .eq('society_id', societyId);
 
