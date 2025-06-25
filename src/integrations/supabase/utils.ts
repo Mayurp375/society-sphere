@@ -1,5 +1,5 @@
 
-import { SocietyMember } from "@/lib/database.types"; 
+import { SocietyMember, Timesheet, OwnershipHistory, Attendance } from "@/lib/database.types"; 
 
 // Extended interface for SocietyMember with auth_users property
 export interface ExtendedSocietyMember extends SocietyMember {
@@ -11,25 +11,16 @@ export interface ExtendedSocietyMember extends SocietyMember {
 }
 
 // Extended interfaces for other types used in components
-export interface ExtendedOwnershipHistory {
-  id: string;
-  society_member_id: string;
-  owner_name: string;
-  buying_date: string;
-  transfer_date?: string;
-  has_documents: boolean;
-  created_at?: string;
+export interface ExtendedOwnershipHistory extends OwnershipHistory {
+  // All properties from OwnershipHistory are already included
 }
 
-export interface ExtendedAttendance {
-  id: string;
-  user_id: string;
-  date: string;
-  clock_in?: string;
-  clock_out?: string;
-  status: string;
-  notes?: string;
-  created_at?: string;
+export interface ExtendedAttendance extends Attendance {
+  // All properties from Attendance are already included
+}
+
+export interface ExtendedTimesheet extends Timesheet {
+  manager_name?: string;
 }
 
 /**
@@ -39,15 +30,16 @@ export interface ExtendedAttendance {
 export const getSocietyMemberFields = (member: any): ExtendedSocietyMember => {
   const baseData = {
     ...member,
-    maintenance_charge: typeof member.maintenance_charge === 'boolean' || member.maintenance_charge === undefined
-      ? 0 
-      : Number(member.maintenance_charge),
-    parking_charges: typeof member.parking_charges === 'boolean' || member.parking_charges === undefined
-      ? 0 
-      : Number(member.parking_charges),
-    outstanding: typeof member.outstanding === 'boolean' || member.outstanding === undefined
-      ? 0 
-      : Number(member.outstanding)
+    // These fields are booleans in the database but we need to handle them properly
+    maintenance_charge: typeof member.maintenance_charge === 'boolean' 
+      ? member.maintenance_charge 
+      : Boolean(member.maintenance_charge),
+    parking_charges: typeof member.parking_charges === 'boolean' 
+      ? member.parking_charges 
+      : Boolean(member.parking_charges),
+    outstanding: typeof member.outstanding === 'boolean' 
+      ? member.outstanding 
+      : Boolean(member.outstanding)
   } as ExtendedSocietyMember;
   
   // Preserve auth_users if it exists in the data

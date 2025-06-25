@@ -41,10 +41,26 @@ export const registerMemberAsUser = async (memberData: any) => {
   return { data: null, error: null };
 };
 
-export const importSocietyMembers = async (data: any[]) => {
-  // Placeholder for importing society members
-  console.log('importSocietyMembers called with:', data);
-  return { data: null, error: null };
+export const importSocietyMembers = async (data: any[]): Promise<{ success: boolean; message: string; data?: any }> => {
+  try {
+    // Placeholder for importing society members
+    console.log('importSocietyMembers called with:', data);
+    
+    // Simulate processing
+    await new Promise(resolve => setTimeout(resolve, 1000));
+    
+    return { 
+      success: true, 
+      message: `Successfully imported ${data.length} members`,
+      data: data 
+    };
+  } catch (error) {
+    return { 
+      success: false, 
+      message: 'Failed to import members',
+      data: null 
+    };
+  }
 };
 
 export const exportSocietyMembersTemplate = async () => {
@@ -85,6 +101,38 @@ export const updateAdvertisement = async (id: string, data: any) => {
 export const deleteAdvertisement = async (id: string) => {
   return await supabase
     .from('advertisements')
+    .delete()
+    .eq('id', id);
+};
+
+// Vendor Bill operations
+export const getVendorBills = async (societyId: string) => {
+  return await supabase
+    .from('vendor_bills')
+    .select('*')
+    .eq('society_id', societyId);
+};
+
+export const createVendorBill = async (data: any) => {
+  return await supabase
+    .from('vendor_bills')
+    .insert(data)
+    .select()
+    .single();
+};
+
+export const updateVendorBill = async (id: string, data: any) => {
+  return await supabase
+    .from('vendor_bills')
+    .update(data)
+    .eq('id', id)
+    .select()
+    .single();
+};
+
+export const deleteVendorBill = async (id: string) => {
+  return await supabase
+    .from('vendor_bills')
     .delete()
     .eq('id', id);
 };

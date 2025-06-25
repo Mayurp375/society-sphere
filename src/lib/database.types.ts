@@ -1,5 +1,4 @@
 
-
 // Database type definitions aligned with Supabase schema
 
 export interface SocietyMember {
@@ -19,9 +18,9 @@ export interface SocietyMember {
   member_type?: 'owner' | 'tenant' | 'both';
   status: 'active' | 'inactive';
   flat_area_sqft?: number;
-  maintenance_charge?: number;
-  parking_charges?: number;
-  outstanding?: number;
+  maintenance_charge?: boolean;
+  parking_charges?: boolean;
+  outstanding?: boolean;
   stilt?: boolean;
   four_wheelers?: number;
   two_wheelers?: number;
@@ -254,6 +253,18 @@ export interface Attendance {
   created_at?: string;
 }
 
+export interface Timesheet {
+  id: string;
+  user_id: string;
+  date: string;
+  hours_worked: number;
+  tasks_completed: string;
+  status: 'pending' | 'approved' | 'rejected';
+  comments?: string;
+  created_at?: string;
+  updated_at?: string;
+}
+
 export interface Contact {
   id: string;
   society_id?: string;
@@ -347,3 +358,11 @@ export interface VendorBill {
   updated_at?: string;
 }
 
+export interface RoleHistory {
+  id: string;
+  society_member_id: string;
+  role: string;
+  date: string;
+  remarks?: string;
+  created_at?: string;
+}
