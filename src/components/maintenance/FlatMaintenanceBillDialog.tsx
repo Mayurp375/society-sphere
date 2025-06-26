@@ -50,17 +50,9 @@ interface ExistingBill {
 }
 
 const categoryOptions = [
-  { category: "Plumbing Repairs (Internal)", particulars: ["Pipe leaks", "Tap/faucet repairs within the flat"] },
-  { category: "Electrical Repairs (Internal)", particulars: ["Switchboard", "Internal wiring", "Fan/light repair"] },
-  { category: "Pest Control (Flat-specific)", particulars: ["Termite or rodent control inside the flat"] },
-  { category: "Interior Cleaning", particulars: ["Deep cleaning services paid by the flat owner"] },
-  { category: "Painting (Flat)", particulars: ["Wall painting", "Touch-ups inside the flat"] },
-  { category: "Appliance Maintenance", particulars: ["AC", "Geyser", "Chimney servicing (if arranged through society on a request)"] },
-  { category: "Water Meter Maintenance", particulars: ["Calibration or repairs for separate flat meters"] },
-  { category: "Flat Renovation Fees", particulars: ["Charges to society for renovation work (noise, debris removal, wear & tear)"] },
-  { category: "Rental", particulars: ["Monthly rent", "Security deposit", "Advance rent"] },
-  { category: "Penalty", particulars: ["Late payment penalty", "Rule violation penalty", "Damage penalty"] },
-  { category: "Fine", particulars: ["Parking violation fine", "Noise complaint fine", "Common area misuse fine"] },
+  { category: "Others", particulars: ["Miscellaneous charges", "Special assessments", "Administrative fees"] },
+  { category: "Rental", particulars: ["Monthly rent", "Security deposit", "Advance rent", "Lease charges"] },
+  { category: "Penalty", particulars: ["Late payment penalty", "Rule violation penalty", "Damage penalty", "Non-compliance fine"] },
 ];
 
 export default function FlatMaintenanceBillDialog({
@@ -123,7 +115,7 @@ export default function FlatMaintenanceBillDialog({
   const formatBillDisplayText = (bill: ExistingBill) => {
     const wingPart = bill.wing_building_no ? ` - ${bill.wing_building_no}` : '';
     const flatPart = bill.flat_number ? ` - ${bill.flat_number}` : '';
-    return `${bill.bill_number}${flatPart}${wingPart}`;
+    return `${bill.bill_number}${flatPart}${wingPart} (₹${bill.amount})`;
   };
 
   const handleBillSelection = (billNumber: string) => {
@@ -139,6 +131,15 @@ export default function FlatMaintenanceBillDialog({
 
   const onSubmit = async (data: FormData) => {
     if (!user) return;
+    
+    if (!selectedCategory || !selectedParticular) {
+      toast({
+        title: 'Error',
+        description: 'Please select both category and particulars',
+        variant: 'destructive',
+      });
+      return;
+    }
     
     setIsSubmitting(true);
     try {
@@ -156,6 +157,8 @@ export default function FlatMaintenanceBillDialog({
           .update({
             amount: newAmount,
             description: updatedDescription,
+            category: selectedCategory,
+            particulars: selectedParticular,
           })
           .eq('id', selectedExistingBill.id);
 
@@ -163,14 +166,17 @@ export default function FlatMaintenanceBillDialog({
 
         toast({
           title: 'Success',
-          description: 'Bill has been updated with additional charges',
+          description: `Bill ${data.billNumber} has been updated with additional ${selectedCategory.toLowerCase()} charges`,
         });
       } else {
-        // Create new bill
+        // Create new bill with flat number from members
+        const selectedMember = members.find(m => m.flat_number);
+        const flatNumber = selectedMember?.flat_number || null;
+
         const { error } = await supabase.from('maintenance_bills').insert({
           society_id: societyId,
           bill_number: data.billNumber,
-          flat_number: null,
+          flat_number: flatNumber,
           amount: data.amount,
           bill_date: data.billDate,
           due_date: data.billDate,
@@ -185,7 +191,7 @@ export default function FlatMaintenanceBillDialog({
 
         toast({
           title: 'Success',
-          description: 'Bill has been created successfully',
+          description: `New ${selectedCategory.toLowerCase()} bill ${data.billNumber} has been created successfully`,
         });
       }
 
@@ -222,7 +228,7 @@ export default function FlatMaintenanceBillDialog({
               rules={{ required: 'Bill number is required' }}
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Bill Number</FormLabel>
+                  <FormLabel>Select Bill Number</FormLabel>
                   <Select 
                     value={field.value} 
                     onValueChange={(value) => {
@@ -232,7 +238,7 @@ export default function FlatMaintenanceBillDialog({
                   >
                     <FormControl>
                       <SelectTrigger>
-                        <SelectValue placeholder="Select existing bill or enter new" />
+                        <SelectValue placeholder="Select existing bill to update" />
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
@@ -255,10 +261,11 @@ export default function FlatMaintenanceBillDialog({
                     />
                   </div>
                   {selectedExistingBill && (
-                    <div className="mt-2 p-2 bg-blue-50 rounded text-sm">
-                      <p className="font-medium">Updating existing bill:</p>
-                      <p>Current amount: ₹{selectedExistingBill.amount}</p>
-                      <p>New total will be: ₹{selectedExistingBill.amount + (form.watch('amount') || 0)}</p>
+                    <div className="mt-2 p-3 bg-blue-50 rounded-md border">
+                      <p className="font-medium text-blue-900">Updating existing bill:</p>
+                      <p className="text-sm text-blue-700">Bill: {selectedExistingBill.bill_number}</p>
+                      <p className="text-sm text-blue-700">Current amount: ₹{selectedExistingBill.amount}</p>
+                      <p className="text-sm text-blue-700">New total will be: ₹{selectedExistingBill.amount + (form.watch('amount') || 0)}</p>
                     </div>
                   )}
                 </FormItem>
@@ -282,7 +289,7 @@ export default function FlatMaintenanceBillDialog({
 
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="text-sm font-medium mb-1 block">Category</label>
+                <label className="text-sm font-medium mb-1 block">Category *</label>
                 <Select
                   value={selectedCategory}
                   onValueChange={(value) => {
@@ -304,7 +311,7 @@ export default function FlatMaintenanceBillDialog({
               </div>
 
               <div>
-                <label className="text-sm font-medium mb-1 block">Particulars</label>
+                <label className="text-sm font-medium mb-1 block">Particulars *</label>
                 <Select
                   value={selectedParticular}
                   onValueChange={setSelectedParticular}
@@ -329,14 +336,19 @@ export default function FlatMaintenanceBillDialog({
             <FormField
               control={form.control}
               name="amount"
-              rules={{ required: 'Amount is required', min: { value: 0, message: 'Amount must be positive' } }}
+              rules={{ required: 'Amount is required', min: { value: 0.01, message: 'Amount must be greater than 0' } }}
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>
                     Amount {selectedExistingBill ? '(Additional)' : ''}
                   </FormLabel>
                   <FormControl>
-                    <Input type="number" {...field} onChange={e => field.onChange(parseFloat(e.target.value))} />
+                    <Input 
+                      type="number" 
+                      step="0.01"
+                      {...field} 
+                      onChange={e => field.onChange(parseFloat(e.target.value) || 0)} 
+                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -348,21 +360,24 @@ export default function FlatMaintenanceBillDialog({
               name="description"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Description (Optional)</FormLabel>
+                  <FormLabel>Additional Notes (Optional)</FormLabel>
                   <FormControl>
-                    <Textarea {...field} />
+                    <Textarea {...field} placeholder="Enter any additional notes..." />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
               )}
             />
 
-            <div className="flex justify-end gap-3">
+            <div className="flex justify-end gap-3 pt-4 border-t">
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
                 Cancel
               </Button>
-              <Button type="submit" disabled={isSubmitting}>
-                {selectedExistingBill ? 'Update Bill' : 'Create Bill'}
+              <Button 
+                type="submit" 
+                disabled={isSubmitting || !selectedCategory || !selectedParticular}
+              >
+                {isSubmitting ? 'Processing...' : (selectedExistingBill ? 'Update Bill' : 'Create Bill')}
               </Button>
             </div>
           </form>
