@@ -45,6 +45,8 @@ interface ExistingBill {
   bill_number: string;
   flat_number: string;
   wing_building_no?: string;
+  amount: number;
+  description?: string;
 }
 
 const categoryOptions = [
@@ -74,6 +76,7 @@ export default function FlatMaintenanceBillDialog({
   const [selectedCategory, setSelectedCategory] = useState<string>('');
   const [selectedParticular, setSelectedParticular] = useState<string>('');
   const [existingBills, setExistingBills] = useState<ExistingBill[]>([]);
+  const [selectedExistingBill, setSelectedExistingBill] = useState<ExistingBill | null>(null);
 
   const form = useForm<FormData>({
     defaultValues: {
@@ -95,7 +98,7 @@ export default function FlatMaintenanceBillDialog({
     try {
       const { data, error } = await supabase
         .from('maintenance_bills')
-        .select('id, bill_number, flat_number')
+        .select('id, bill_number, flat_number, amount, description')
         .eq('society_id', societyId)
         .order('created_at', { ascending: false });
 
@@ -123,42 +126,80 @@ export default function FlatMaintenanceBillDialog({
     return `${bill.bill_number}${flatPart}${wingPart}`;
   };
 
+  const handleBillSelection = (billNumber: string) => {
+    const selectedBill = existingBills.find(bill => bill.bill_number === billNumber);
+    if (selectedBill) {
+      setSelectedExistingBill(selectedBill);
+      form.setValue('billNumber', billNumber);
+    } else {
+      setSelectedExistingBill(null);
+      form.setValue('billNumber', billNumber);
+    }
+  };
+
   const onSubmit = async (data: FormData) => {
     if (!user) return;
     
     setIsSubmitting(true);
     try {
-      const { error } = await supabase.from('maintenance_bills').insert({
-        society_id: societyId,
-        bill_number: data.billNumber,
-        flat_number: null,
-        amount: data.amount,
-        bill_date: data.billDate,
-        due_date: data.billDate, // Set due_date same as bill_date since we removed the field
-        category: selectedCategory,
-        particulars: selectedParticular,
-        description: data.description || null,
-        created_by: user.id,
-        status: 'pending'
-      });
+      if (selectedExistingBill) {
+        // Update existing bill by adding the new amount and updating description
+        const newAmount = selectedExistingBill.amount + data.amount;
+        const existingDescription = selectedExistingBill.description || '';
+        const newChargeDescription = `${selectedCategory}: ${selectedParticular} - ₹${data.amount}`;
+        const updatedDescription = existingDescription 
+          ? `${existingDescription}\n\nAdditional Charges:\n${newChargeDescription}`
+          : `Additional Charges:\n${newChargeDescription}`;
 
-      if (error) throw error;
+        const { error } = await supabase
+          .from('maintenance_bills')
+          .update({
+            amount: newAmount,
+            description: updatedDescription,
+          })
+          .eq('id', selectedExistingBill.id);
 
-      toast({
-        title: 'Success',
-        description: 'Bill has been created successfully',
-      });
+        if (error) throw error;
+
+        toast({
+          title: 'Success',
+          description: 'Bill has been updated with additional charges',
+        });
+      } else {
+        // Create new bill
+        const { error } = await supabase.from('maintenance_bills').insert({
+          society_id: societyId,
+          bill_number: data.billNumber,
+          flat_number: null,
+          amount: data.amount,
+          bill_date: data.billDate,
+          due_date: data.billDate,
+          category: selectedCategory,
+          particulars: selectedParticular,
+          description: data.description || null,
+          created_by: user.id,
+          status: 'pending'
+        });
+
+        if (error) throw error;
+
+        toast({
+          title: 'Success',
+          description: 'Bill has been created successfully',
+        });
+      }
 
       onSuccess?.();
       onOpenChange(false);
       form.reset();
       setSelectedCategory('');
       setSelectedParticular('');
+      setSelectedExistingBill(null);
     } catch (error) {
-      console.error('Error creating bill:', error);
+      console.error('Error processing bill:', error);
       toast({
         title: 'Error',
-        description: 'Failed to create bill',
+        description: 'Failed to process bill',
         variant: 'destructive',
       });
     } finally {
@@ -184,7 +225,10 @@ export default function FlatMaintenanceBillDialog({
                   <FormLabel>Bill Number</FormLabel>
                   <Select 
                     value={field.value} 
-                    onValueChange={field.onChange}
+                    onValueChange={(value) => {
+                      field.onChange(value);
+                      handleBillSelection(value);
+                    }}
                   >
                     <FormControl>
                       <SelectTrigger>
@@ -204,9 +248,19 @@ export default function FlatMaintenanceBillDialog({
                     <Input 
                       placeholder="Or enter new bill number"
                       value={field.value}
-                      onChange={field.onChange}
+                      onChange={(e) => {
+                        field.onChange(e.target.value);
+                        handleBillSelection(e.target.value);
+                      }}
                     />
                   </div>
+                  {selectedExistingBill && (
+                    <div className="mt-2 p-2 bg-blue-50 rounded text-sm">
+                      <p className="font-medium">Updating existing bill:</p>
+                      <p>Current amount: ₹{selectedExistingBill.amount}</p>
+                      <p>New total will be: ₹{selectedExistingBill.amount + (form.watch('amount') || 0)}</p>
+                    </div>
+                  )}
                 </FormItem>
               )}
             />
@@ -233,7 +287,7 @@ export default function FlatMaintenanceBillDialog({
                   value={selectedCategory}
                   onValueChange={(value) => {
                     setSelectedCategory(value);
-                    setSelectedParticular(''); // Reset particulars when category changes
+                    setSelectedParticular('');
                   }}
                 >
                   <SelectTrigger className="w-full">
@@ -278,7 +332,9 @@ export default function FlatMaintenanceBillDialog({
               rules={{ required: 'Amount is required', min: { value: 0, message: 'Amount must be positive' } }}
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Amount</FormLabel>
+                  <FormLabel>
+                    Amount {selectedExistingBill ? '(Additional)' : ''}
+                  </FormLabel>
                   <FormControl>
                     <Input type="number" {...field} onChange={e => field.onChange(parseFloat(e.target.value))} />
                   </FormControl>
@@ -306,7 +362,7 @@ export default function FlatMaintenanceBillDialog({
                 Cancel
               </Button>
               <Button type="submit" disabled={isSubmitting}>
-                Create Bill
+                {selectedExistingBill ? 'Update Bill' : 'Create Bill'}
               </Button>
             </div>
           </form>
