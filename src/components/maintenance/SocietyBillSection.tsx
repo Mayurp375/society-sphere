@@ -30,7 +30,7 @@ export default function SocietyBillSection({
         className="flex items-center gap-2"
       >
         <Building className="h-4 w-4" />
-        Add Society Bill
+        Add Society Common Bill
       </Button>
 
       <SocietyMaintenanceBillDialog

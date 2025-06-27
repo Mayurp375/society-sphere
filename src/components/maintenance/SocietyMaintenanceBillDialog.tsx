@@ -38,6 +38,7 @@ interface FormData {
   billDate: string;
   description: string;
   selectedMonth?: string;
+  billingCycle: 'current' | 'selected';
 }
 
 interface ExistingBill {
@@ -47,12 +48,6 @@ interface ExistingBill {
   description?: string;
   bill_date: string;
 }
-
-const categoryOptions = [
-  { category: "Others", particulars: ["Miscellaneous charges", "Special assessments", "Administrative fees"] },
-  { category: "Rental", particulars: ["Monthly rent", "Security deposit", "Advance rent", "Lease charges"] },
-  { category: "Penalty", particulars: ["Late payment penalty", "Rule violation penalty", "Damage penalty", "Non-compliance fine"] },
-];
 
 export default function SocietyMaintenanceBillDialog({
   open,
@@ -64,11 +59,8 @@ export default function SocietyMaintenanceBillDialog({
   const { user } = useAuth();
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [selectedCategory, setSelectedCategory] = useState<string>('');
-  const [selectedParticular, setSelectedParticular] = useState<string>('');
   const [existingBills, setExistingBills] = useState<ExistingBill[]>([]);
   const [selectedExistingBill, setSelectedExistingBill] = useState<ExistingBill | null>(null);
-  const [billMode, setBillMode] = useState<'current' | 'select'>('current');
 
   const form = useForm<FormData>({
     defaultValues: {
@@ -77,6 +69,7 @@ export default function SocietyMaintenanceBillDialog({
       billDate: new Date().toISOString().split('T')[0],
       description: '',
       selectedMonth: new Date().toISOString().slice(0, 7),
+      billingCycle: 'current',
     }
   });
 
@@ -140,9 +133,9 @@ export default function SocietyMaintenanceBillDialog({
           amount: data.amount,
           bill_date: data.billDate,
           due_date: data.billDate,
-          category: selectedCategory,
-          particulars: selectedParticular,
-          description: data.description || `${selectedCategory}: ${selectedParticular} - Society Bill`,
+          category: 'Common',
+          particulars: 'Common',
+          description: data.description || 'Society Common Bill (Common)',
           created_by: user.id,
           status: 'pending'
         };
@@ -167,22 +160,13 @@ export default function SocietyMaintenanceBillDialog({
   const onSubmit = async (data: FormData) => {
     if (!user) return;
     
-    if (!selectedCategory || !selectedParticular) {
-      toast({
-        title: 'Error',
-        description: 'Please select both category and particulars',
-        variant: 'destructive',
-      });
-      return;
-    }
-    
     setIsSubmitting(true);
     try {
       if (selectedExistingBill) {
         // Update existing society bill
         const newAmount = selectedExistingBill.amount + data.amount;
         const existingDescription = selectedExistingBill.description || '';
-        const newChargeDescription = `${selectedCategory}: ${selectedParticular} - ₹${data.amount}`;
+        const newChargeDescription = `Society Common Bill (Common) - ₹${data.amount}`;
         const updatedDescription = existingDescription 
           ? `${existingDescription}\n\nAdditional Charges:\n${newChargeDescription}`
           : `Additional Charges:\n${newChargeDescription}`;
@@ -192,8 +176,8 @@ export default function SocietyMaintenanceBillDialog({
           .update({
             amount: newAmount,
             description: updatedDescription,
-            category: selectedCategory,
-            particulars: selectedParticular,
+            category: 'Common',
+            particulars: 'Common',
           })
           .eq('id', selectedExistingBill.id);
 
@@ -201,10 +185,10 @@ export default function SocietyMaintenanceBillDialog({
 
         toast({
           title: 'Success',
-          description: `Society bill ${data.billNumber} has been updated with additional ${selectedCategory.toLowerCase()} charges`,
+          description: `Society bill ${data.billNumber} has been updated with additional common charges`,
         });
       } else {
-        if (billMode === 'current') {
+        if (data.billingCycle === 'current') {
           // Generate bills for all members for current billing cycle
           const { successCount, failureCount } = await generateBillsForMembers(data);
           
@@ -213,7 +197,7 @@ export default function SocietyMaintenanceBillDialog({
             description: `Generated ${successCount} bills for society members${failureCount > 0 ? ` (${failureCount} failed)` : ''}`,
           });
         } else {
-          // Create single society-level bill
+          // Create single society-level bill for selected month
           const { error } = await supabase.from('maintenance_bills').insert({
             society_id: societyId,
             bill_number: data.billNumber,
@@ -221,9 +205,9 @@ export default function SocietyMaintenanceBillDialog({
             amount: data.amount,
             bill_date: data.billDate,
             due_date: data.billDate,
-            category: selectedCategory,
-            particulars: selectedParticular,
-            description: data.description || `${selectedCategory}: ${selectedParticular} - Society Bill`,
+            category: 'Common',
+            particulars: 'Common',
+            description: data.description || 'Society Common Bill (Common)',
             created_by: user.id,
             status: 'pending'
           });
@@ -232,7 +216,7 @@ export default function SocietyMaintenanceBillDialog({
 
           toast({
             title: 'Success',
-            description: `New society ${selectedCategory.toLowerCase()} bill ${data.billNumber} has been created successfully`,
+            description: `New society common bill ${data.billNumber} has been created successfully`,
           });
         }
       }
@@ -240,10 +224,7 @@ export default function SocietyMaintenanceBillDialog({
       onSuccess?.();
       onOpenChange(false);
       form.reset();
-      setSelectedCategory('');
-      setSelectedParticular('');
       setSelectedExistingBill(null);
-      setBillMode('current');
     } catch (error) {
       console.error('Error processing society bill:', error);
       toast({
@@ -260,44 +241,48 @@ export default function SocietyMaintenanceBillDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[600px]">
         <DialogHeader>
-          <DialogTitle>Add Society Bill</DialogTitle>
+          <DialogTitle>Add Society Common Bill</DialogTitle>
         </DialogHeader>
         
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="text-sm font-medium mb-2 block">Bill Mode</label>
-                <Select
-                  value={billMode}
-                  onValueChange={(value: 'current' | 'select') => setBillMode(value)}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select bill mode" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="current">Current Billing Cycle (All Members)</SelectItem>
-                    <SelectItem value="select">Society Level Bill</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              {billMode === 'select' && (
-                <FormField
-                  control={form.control}
-                  name="selectedMonth"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Select Month</FormLabel>
-                      <FormControl>
-                        <Input type="month" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+            <FormField
+              control={form.control}
+              name="billingCycle"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Billing Cycle</FormLabel>
+                  <Select onValueChange={field.onChange} defaultValue={field.value}>
+                    <FormControl>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select billing cycle" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      <SelectItem value="current">Current Billing Cycle (All Members)</SelectItem>
+                      <SelectItem value="selected">Selected Month</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
               )}
-            </div>
+            />
+
+            {form.watch('billingCycle') === 'selected' && (
+              <FormField
+                control={form.control}
+                name="selectedMonth"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Select Month</FormLabel>
+                    <FormControl>
+                      <Input type="month" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
 
             <FormField
               control={form.control}
@@ -364,52 +349,6 @@ export default function SocietyMaintenanceBillDialog({
               )}
             />
 
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="text-sm font-medium mb-1 block">Category *</label>
-                <Select
-                  value={selectedCategory}
-                  onValueChange={(value) => {
-                    setSelectedCategory(value);
-                    setSelectedParticular('');
-                  }}
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue placeholder="Select Category" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {categoryOptions.map((option) => (
-                      <SelectItem key={option.category} value={option.category}>
-                        {option.category}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div>
-                <label className="text-sm font-medium mb-1 block">Particulars *</label>
-                <Select
-                  value={selectedParticular}
-                  onValueChange={setSelectedParticular}
-                  disabled={!selectedCategory}
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue placeholder="Select Particulars" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {categoryOptions
-                      .find((option) => option.category === selectedCategory)
-                      ?.particulars.map((particular) => (
-                        <SelectItem key={particular} value={particular}>
-                          {particular}
-                        </SelectItem>
-                      ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
             <FormField
               control={form.control}
               name="amount"
@@ -418,7 +357,7 @@ export default function SocietyMaintenanceBillDialog({
                 <FormItem>
                   <FormLabel>
                     Amount {selectedExistingBill ? '(Additional)' : ''}
-                    {billMode === 'current' && ' (Per Member)'}
+                    {form.watch('billingCycle') === 'current' && ' (Per Member)'}
                   </FormLabel>
                   <FormControl>
                     <Input 
@@ -429,7 +368,7 @@ export default function SocietyMaintenanceBillDialog({
                     />
                   </FormControl>
                   <FormMessage />
-                  {billMode === 'current' && (
+                  {form.watch('billingCycle') === 'current' && (
                     <p className="text-sm text-muted-foreground">
                       This amount will be charged to each of the {members.length} active members
                     </p>
@@ -445,7 +384,7 @@ export default function SocietyMaintenanceBillDialog({
                 <FormItem>
                   <FormLabel>Additional Notes (Optional)</FormLabel>
                   <FormControl>
-                    <Textarea {...field} placeholder="Enter any additional notes..." />
+                    <Textarea {...field} placeholder="Default: Society Common Bill (Common)" />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -458,7 +397,7 @@ export default function SocietyMaintenanceBillDialog({
               </Button>
               <Button 
                 type="submit" 
-                disabled={isSubmitting || !selectedCategory || !selectedParticular}
+                disabled={isSubmitting}
               >
                 {isSubmitting ? 'Processing...' : (selectedExistingBill ? 'Update Bill' : 'Create Bill')}
               </Button>
