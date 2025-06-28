@@ -32,6 +32,7 @@ interface MemberInfo {
   tenant_name?: string;
   member_type?: string;
   email?: string;
+  phone?: string
 }
 
 interface PrimaryBankAccount {
@@ -178,7 +179,7 @@ export const generateMaintenanceBillPDF = async (
     ? `${memberInfo.wing_building_no}-${memberInfo.flat_number}`
     : memberInfo?.flat_number || 'N/A';
   doc.text(`FLAT NO. : ${flatDisplay}`, 13, yPosition + 12);
-  doc.text(`MOBILE NO. : N/A`, 13, yPosition + 18);
+  doc.text(`MOBILE NO. : ${memberInfo.phone}`, 13, yPosition + 18);
   doc.text(`E-MAIL : ${memberInfo?.email || ''}`, 13, yPosition + 24);
 
   // Right column - Invoice details
