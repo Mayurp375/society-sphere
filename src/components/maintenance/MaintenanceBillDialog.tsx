@@ -1,5 +1,5 @@
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
@@ -34,18 +34,9 @@ interface MaintenanceBillDialogProps {
 interface FormData {
   billingCycle: 'current' | 'selected';
   selectedMonth?: string;
-  billNumber: string;
   amount: number;
   billDate: string;
   description: string;
-}
-
-interface ExistingBill {
-  id: string;
-  bill_number: string;
-  amount: number;
-  description?: string;
-  bill_date: string;
 }
 
 const categoryOptions = [
@@ -75,67 +66,24 @@ export default function MaintenanceBillDialog({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<string>('Common');
   const [selectedParticular, setSelectedParticular] = useState<string>('Common');
-  const [existingBills, setExistingBills] = useState<ExistingBill[]>([]);
-  const [selectedExistingBill, setSelectedExistingBill] = useState<ExistingBill | null>(null);
 
   const form = useForm<FormData>({
     defaultValues: {
       billingCycle: 'current',
       selectedMonth: new Date().toISOString().slice(0, 7),
-      billNumber: '',
       amount: 0,
       billDate: new Date().toISOString().split('T')[0],
       description: 'Society Common Bill (Common)',
     }
   });
 
-  // Fetch existing society bills when dialog opens
-  useEffect(() => {
-    if (open && societyId) {
-      fetchExistingSocietyBills();
-    }
-  }, [open, societyId]);
-
-  const fetchExistingSocietyBills = async () => {
-    try {
-      const { data, error } = await supabase
-        .from('maintenance_bills')
-        .select('id, bill_number, amount, description, bill_date')
-        .eq('society_id', societyId)
-        .is('flat_number', null) // Society-level bills have null flat_number
-        .order('created_at', { ascending: false });
-
-      if (error) throw error;
-
-      if (data) {
-        setExistingBills(data);
-      }
-    } catch (error) {
-      console.error('Error fetching existing society bills:', error);
-    }
-  };
-
-  const formatBillDisplayText = (bill: ExistingBill) => {
-    return `${bill.bill_number} - Society Bill (₹${bill.amount}) - ${new Date(bill.bill_date).toLocaleDateString()}`;
-  };
-
-  const handleBillSelection = (billNumber: string) => {
-    const selectedBill = existingBills.find(bill => bill.bill_number === billNumber);
-    if (selectedBill) {
-      setSelectedExistingBill(selectedBill);
-      form.setValue('billNumber', billNumber);
-    } else {
-      setSelectedExistingBill(null);
-      form.setValue('billNumber', billNumber);
-    }
-  };
-
   const generateBillsForMembers = async (data: FormData) => {
     if (!user) return;
 
     const currentDate = new Date();
-    const billNumber = data.billNumber || `BILL-${currentDate.getFullYear()}-${(currentDate.getMonth() + 1).toString().padStart(2, '0')}-${Date.now()}`;
+    const billNumber = `BILL-${currentDate.getFullYear()}-${(currentDate.getMonth() + 1).toString().padStart(2, '0')}-${Date.now()}`;
     
+    const billsToCreate = [];
     let successCount = 0;
     let failureCount = 0;
 
@@ -180,66 +128,39 @@ export default function MaintenanceBillDialog({
 
     setIsSubmitting(true);
     try {
-      if (selectedExistingBill) {
-        // Update existing society bill
-        const newAmount = selectedExistingBill.amount + data.amount;
-        const existingDescription = selectedExistingBill.description || '';
-        const newChargeDescription = `Society Common Bill (${selectedParticular}) - ₹${data.amount}`;
-        const updatedDescription = existingDescription 
-          ? `${existingDescription}\n\nAdditional Charges:\n${newChargeDescription}`
-          : `Additional Charges:\n${newChargeDescription}`;
+      if (data.billingCycle === 'current') {
+        // Generate bills for all members for current billing cycle
+        const { successCount, failureCount } = await generateBillsForMembers(data);
+        
+        toast({
+          title: 'Success',
+          description: `Generated ${successCount} bills for society members${failureCount > 0 ? ` (${failureCount} failed)` : ''}`,
+        });
+      } else {
+        // Create single society-level bill for selected month
+        const selectedDate = new Date(data.selectedMonth + '-01');
+        const billNumber = `BILL-${selectedDate.getFullYear()}-${(selectedDate.getMonth() + 1).toString().padStart(2, '0')}-${Date.now()}`;
 
-        const { error } = await supabase
-          .from('maintenance_bills')
-          .update({
-            amount: newAmount,
-            description: updatedDescription,
-            category: selectedCategory,
-            particulars: selectedParticular,
-          })
-          .eq('id', selectedExistingBill.id);
+        const { error } = await supabase.from('maintenance_bills').insert({
+          society_id: societyId,
+          bill_number: billNumber,
+          flat_number: null, // Society-level bill
+          amount: data.amount,
+          bill_date: data.billDate,
+          due_date: data.billDate,
+          category: selectedCategory,
+          particulars: selectedParticular,
+          description: data.description || 'Society Common Bill (Common)',
+          created_by: user.id,
+          status: 'pending'
+        });
 
         if (error) throw error;
 
         toast({
           title: 'Success',
-          description: `Society bill ${data.billNumber} has been updated with additional common charges`,
+          description: 'Society bill has been created successfully',
         });
-      } else {
-        if (data.billingCycle === 'current') {
-          // Generate bills for all members for current billing cycle
-          const { successCount, failureCount } = await generateBillsForMembers(data);
-          
-          toast({
-            title: 'Success',
-            description: `Generated ${successCount} bills for society members${failureCount > 0 ? ` (${failureCount} failed)` : ''}`,
-          });
-        } else {
-          // Create single society-level bill for selected month
-          const selectedDate = new Date(data.selectedMonth + '-01');
-          const billNumber = data.billNumber || `BILL-${selectedDate.getFullYear()}-${(selectedDate.getMonth() + 1).toString().padStart(2, '0')}-${Date.now()}`;
-
-          const { error } = await supabase.from('maintenance_bills').insert({
-            society_id: societyId,
-            bill_number: billNumber,
-            flat_number: null, // Society-level bill
-            amount: data.amount,
-            bill_date: data.billDate,
-            due_date: data.billDate,
-            category: selectedCategory,
-            particulars: selectedParticular,
-            description: data.description || 'Society Common Bill (Common)',
-            created_by: user.id,
-            status: 'pending'
-          });
-
-          if (error) throw error;
-
-          toast({
-            title: 'Success',
-            description: 'Society bill has been created successfully',
-          });
-        }
       }
 
       onSuccess?.();
@@ -247,7 +168,6 @@ export default function MaintenanceBillDialog({
       form.reset();
       setSelectedCategory('Common');
       setSelectedParticular('Common');
-      setSelectedExistingBill(null);
     } catch (error: any) {
       console.error('Error creating bill:', error);
       toast({
@@ -306,55 +226,6 @@ export default function MaintenanceBillDialog({
                 )}
               />
             )}
-
-            <FormField
-              control={form.control}
-              name="billNumber"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Select Bill Number</FormLabel>
-                  <Select 
-                    value={field.value} 
-                    onValueChange={(value) => {
-                      field.onChange(value);
-                      handleBillSelection(value);
-                    }}
-                  >
-                    <FormControl>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select existing bill to update" />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      {existingBills.map((bill) => (
-                        <SelectItem key={bill.id} value={bill.bill_number}>
-                          {formatBillDisplayText(bill)}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <FormMessage />
-                  <div className="mt-2">
-                    <Input 
-                      placeholder="Or enter new bill number"
-                      value={field.value}
-                      onChange={(e) => {
-                        field.onChange(e.target.value);
-                        handleBillSelection(e.target.value);
-                      }}
-                    />
-                  </div>
-                  {selectedExistingBill && (
-                    <div className="mt-2 p-3 bg-blue-50 rounded-md border">
-                      <p className="font-medium text-blue-900">Updating existing society bill:</p>
-                      <p className="text-sm text-blue-700">Bill: {selectedExistingBill.bill_number}</p>
-                      <p className="text-sm text-blue-700">Current amount: ₹{selectedExistingBill.amount}</p>
-                      <p className="text-sm text-blue-700">New total will be: ₹{selectedExistingBill.amount + (form.watch('amount') || 0)}</p>
-                    </div>
-                  )}
-                </FormItem>
-              )}
-            />
 
             <div>
               <FormField
@@ -425,8 +296,7 @@ export default function MaintenanceBillDialog({
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>
-                    Amount {selectedExistingBill ? '(Additional)' : ''} 
-                    {form.watch('billingCycle') === 'current' ? '(Per Member)' : ''}
+                    Amount {form.watch('billingCycle') === 'current' ? '(Per Member)' : ''}
                   </FormLabel>
                   <FormControl>
                     <Input type="number" {...field} onChange={e => field.onChange(parseFloat(e.target.value))} />
@@ -459,7 +329,7 @@ export default function MaintenanceBillDialog({
                 Cancel
               </Button>
               <Button type="submit" disabled={isSubmitting}>
-                {isSubmitting ? 'Processing...' : (selectedExistingBill ? 'Update Bill' : 'Create Bill')}
+                {isSubmitting ? 'Creating...' : 'Create Bill'}
               </Button>
             </div>
           </form>
