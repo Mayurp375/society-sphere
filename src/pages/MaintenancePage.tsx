@@ -31,6 +31,7 @@ import {
 import { supabase } from '@/integrations/supabase/client';
 import { UserRole } from '@/lib/types';
 import type { SocietyMember } from '@/lib/database.types';
+import { toast } from '@/components/ui/use-toast';
 
 const MaintenancePage = () => {
   const { user } = useAuth();
@@ -131,12 +132,11 @@ const MaintenancePage = () => {
 
   const handleDeleteBill = async (billId: string) => {
     if (!billId) return;
-    const confirmed = window.confirm('Are you sure you want to delete this bill?');
-    if (!confirmed) return;
     try {
       await supabase.from('maintenance_bills').delete().eq('id', billId);
+      toast.success('Bill deleted successfully');
     } catch (error) {
-      alert('Failed to delete bill.');
+      toast.error('Failed to delete bill.');
       console.error(error);
     }
   };
