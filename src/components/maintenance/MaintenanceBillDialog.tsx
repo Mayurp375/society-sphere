@@ -32,8 +32,8 @@ interface MaintenanceBillDialogProps {
 }
 
 interface FormData {
-  month: string; // e.g. "06"
-  year: string;  // e.g. "2024"
+  billingCycle: 'current' | 'selected';
+  selectedMonth?: string;
   amount: number;
   billDate: string;
   description: string;
@@ -67,65 +67,101 @@ export default function MaintenanceBillDialog({
   const [selectedCategory, setSelectedCategory] = useState<string>('Common');
   const [selectedParticular, setSelectedParticular] = useState<string>('Common');
 
-  // Generate month and year options
-  const currentYear = new Date().getFullYear();
-  const years = Array.from({ length: 5 }, (_, i) => (currentYear - 2 + i).toString());
-  const months = [
-    { value: "01", label: "January" },
-    { value: "02", label: "February" },
-    { value: "03", label: "March" },
-    { value: "04", label: "April" },
-    { value: "05", label: "May" },
-    { value: "06", label: "June" },
-    { value: "07", label: "July" },
-    { value: "08", label: "August" },
-    { value: "09", label: "September" },
-    { value: "10", label: "October" },
-    { value: "11", label: "November" },
-    { value: "12", label: "December" },
-  ];
-
   const form = useForm<FormData>({
     defaultValues: {
-      month: (new Date().getMonth() + 1).toString().padStart(2, '0'),
-      year: new Date().getFullYear().toString(),
+      billingCycle: 'current',
+      selectedMonth: new Date().toISOString().slice(0, 7),
       amount: 0,
       billDate: new Date().toISOString().split('T')[0],
       description: 'Society Common Bill (Common)',
     }
   });
 
+  const generateBillsForMembers = async (data: FormData) => {
+    if (!user) return;
+
+    const currentDate = new Date();
+    const billNumber = `BILL-${currentDate.getFullYear()}-${(currentDate.getMonth() + 1).toString().padStart(2, '0')}-${Date.now()}`;
+    
+    const billsToCreate = [];
+    let successCount = 0;
+    let failureCount = 0;
+
+    for (const member of members) {
+      try {
+        // Generate a unique bill number for each member
+        const memberBillNumber = `${billNumber}-${member.flat_number}`;
+        
+        const billData = {
+          society_id: societyId,
+          bill_number: memberBillNumber,
+          flat_number: member.flat_number,
+          amount: data.amount,
+          bill_date: data.billDate,
+          due_date: data.billDate,
+          category: selectedCategory,
+          particulars: selectedParticular,
+          description: data.description || 'Society Common Bill (Common)',
+          created_by: user.id,
+          status: 'pending'
+        };
+
+        const { error } = await supabase.from('maintenance_bills').insert(billData);
+
+        if (error) {
+          console.error(`Error creating bill for ${member.flat_number}:`, error);
+          failureCount++;
+        } else {
+          successCount++;
+        }
+      } catch (error) {
+        console.error(`Error processing member ${member.flat_number}:`, error);
+        failureCount++;
+      }
+    }
+
+    return { successCount, failureCount };
+  };
+
   const onSubmit = async (data: FormData) => {
     if (!user) return;
 
     setIsSubmitting(true);
     try {
-      // Generate bill number with month-year format
-      const billNumber = `BILL-${data.year}-${data.month}-${Date.now()}`;
+      if (data.billingCycle === 'current') {
+        // Generate bills for all members for current billing cycle
+        const { successCount, failureCount } = await generateBillsForMembers(data);
+        
+        toast({
+          title: 'Success',
+          description: `Generated ${successCount} bills for society members${failureCount > 0 ? ` (${failureCount} failed)` : ''}`,
+        });
+      } else {
+        // Create single society-level bill for selected month
+        const selectedDate = new Date(data.selectedMonth + '-01');
+        const billNumber = `BILL-${selectedDate.getFullYear()}-${(selectedDate.getMonth() + 1).toString().padStart(2, '0')}-${Date.now()}`;
 
-      const { error } = await supabase.from('maintenance_bills').insert({
-        society_id: societyId,
-        bill_number: billNumber,
-        flat_number: null, // Setting flat_number to null for society maintenance
-        amount: data.amount,
-        bill_date: data.billDate,
-        due_date: data.billDate,
-        category: selectedCategory,
-        particulars: selectedParticular,
-        description: data.description || 'Society Common Bill (Common)',
-        created_by: user.id,
-        status: 'pending'
-      });
+        const { error } = await supabase.from('maintenance_bills').insert({
+          society_id: societyId,
+          bill_number: billNumber,
+          flat_number: null, // Society-level bill
+          amount: data.amount,
+          bill_date: data.billDate,
+          due_date: data.billDate,
+          category: selectedCategory,
+          particulars: selectedParticular,
+          description: data.description || 'Society Common Bill (Common)',
+          created_by: user.id,
+          status: 'pending'
+        });
 
-      if (error) {
-        console.error('Supabase error:', error);
-        throw new Error(error.message);
+        if (error) throw error;
+
+        toast({
+          title: 'Success',
+          description: 'Society bill has been created successfully',
+        });
       }
-
-      toast({
-        title: 'Success',
-        description: 'Society bill has been created successfully',
-      });
 
       onSuccess?.();
       onOpenChange(false);
@@ -153,63 +189,43 @@ export default function MaintenanceBillDialog({
 
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-            {/* Month Cycle Selector */}
-            <div className="grid grid-cols-2 gap-4">
+            <FormField
+              control={form.control}
+              name="billingCycle"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Billing Cycle</FormLabel>
+                  <Select onValueChange={field.onChange} defaultValue={field.value}>
+                    <FormControl>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select billing cycle" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      <SelectItem value="current">Current Billing Cycle (All Members)</SelectItem>
+                      <SelectItem value="selected">Selected Month</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            {form.watch('billingCycle') === 'selected' && (
               <FormField
                 control={form.control}
-                name="month"
+                name="selectedMonth"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Month</FormLabel>
+                    <FormLabel>Select Month</FormLabel>
                     <FormControl>
-                      <Select
-                        value={field.value}
-                        onValueChange={field.onChange}
-                      >
-                        <SelectTrigger className="w-full">
-                          <SelectValue placeholder="Select Month" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {months.map((m) => (
-                            <SelectItem key={m.value} value={m.value}>
-                              {m.label}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                      <Input type="month" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
                 )}
               />
-              <FormField
-                control={form.control}
-                name="year"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Year</FormLabel>
-                    <FormControl>
-                      <Select
-                        value={field.value}
-                        onValueChange={field.onChange}
-                      >
-                        <SelectTrigger className="w-full">
-                          <SelectValue placeholder="Select Year" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {years.map((y) => (
-                            <SelectItem key={y} value={y}>
-                              {y}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
+            )}
 
             <div>
               <FormField
@@ -279,11 +295,18 @@ export default function MaintenanceBillDialog({
               name="amount"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Amount</FormLabel>
+                  <FormLabel>
+                    Amount {form.watch('billingCycle') === 'current' ? '(Per Member)' : ''}
+                  </FormLabel>
                   <FormControl>
                     <Input type="number" {...field} onChange={e => field.onChange(parseFloat(e.target.value))} />
                   </FormControl>
                   <FormMessage />
+                  {form.watch('billingCycle') === 'current' && (
+                    <p className="text-sm text-muted-foreground">
+                      This amount will be charged to each of the {members.length} active members
+                    </p>
+                  )}
                 </FormItem>
               )}
             />
@@ -306,7 +329,7 @@ export default function MaintenanceBillDialog({
                 Cancel
               </Button>
               <Button type="submit" disabled={isSubmitting}>
-                Create Bill
+                {isSubmitting ? 'Creating...' : 'Create Bill'}
               </Button>
             </div>
           </form>
