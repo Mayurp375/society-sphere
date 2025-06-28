@@ -1,3 +1,4 @@
+
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useAuth } from '@/contexts/AuthContext';
@@ -63,8 +64,8 @@ export default function MaintenanceBillDialog({
   const { user } = useAuth();
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [selectedCategory, setSelectedCategory] = useState<string>('');
-  const [selectedParticular, setSelectedParticular] = useState<string>('');
+  const [selectedCategory, setSelectedCategory] = useState<string>('Common');
+  const [selectedParticular, setSelectedParticular] = useState<string>('Common');
 
   // Generate month and year options
   const currentYear = new Date().getFullYear();
@@ -90,7 +91,7 @@ export default function MaintenanceBillDialog({
       year: new Date().getFullYear().toString(),
       amount: 0,
       billDate: new Date().toISOString().split('T')[0],
-      description: '',
+      description: 'Society Common Bill (Common)',
     }
   });
 
@@ -99,18 +100,19 @@ export default function MaintenanceBillDialog({
 
     setIsSubmitting(true);
     try {
-      // Generate bill_cycle string like "2024-06"
-      const billCycle = `${data.year}-${data.month}`;
+      // Generate bill number with month-year format
+      const billNumber = `BILL-${data.year}-${data.month}-${Date.now()}`;
 
       const { error } = await supabase.from('maintenance_bills').insert({
         society_id: societyId,
-        bill_cycle: billCycle,
+        bill_number: billNumber,
         flat_number: null, // Setting flat_number to null for society maintenance
         amount: data.amount,
         bill_date: data.billDate,
+        due_date: data.billDate,
         category: selectedCategory,
         particulars: selectedParticular,
-        description: data.description || null,
+        description: data.description || 'Society Common Bill (Common)',
         created_by: user.id,
         status: 'pending'
       });
@@ -122,14 +124,14 @@ export default function MaintenanceBillDialog({
 
       toast({
         title: 'Success',
-        description: 'Bill has been created successfully',
+        description: 'Society bill has been created successfully',
       });
 
-      onSuccess?.(); // <-- This triggers parent refresh
+      onSuccess?.();
       onOpenChange(false);
       form.reset();
-      setSelectedCategory('');
-      setSelectedParticular('');
+      setSelectedCategory('Common');
+      setSelectedParticular('Common');
     } catch (error: any) {
       console.error('Error creating bill:', error);
       toast({
@@ -208,9 +210,7 @@ export default function MaintenanceBillDialog({
                 )}
               />
             </div>
-            {/* End Month Cycle Selector */}
 
-            {/* Bill Date field spans both columns */}
             <div>
               <FormField
                 control={form.control}
@@ -234,13 +234,14 @@ export default function MaintenanceBillDialog({
                   value={selectedCategory}
                   onValueChange={(value) => {
                     setSelectedCategory(value);
-                    setSelectedParticular(''); // Reset particulars when category changes
+                    setSelectedParticular('Common');
                   }}
                 >
                   <SelectTrigger className="w-full">
                     <SelectValue placeholder="Select Category" />
                   </SelectTrigger>
                   <SelectContent>
+                    <SelectItem value="Common">Common</SelectItem>
                     {categoryOptions.map((option) => (
                       <SelectItem key={option.category} value={option.category}>
                         {option.category}
@@ -255,13 +256,13 @@ export default function MaintenanceBillDialog({
                 <Select
                   value={selectedParticular}
                   onValueChange={setSelectedParticular}
-                  disabled={!selectedCategory}
                 >
                   <SelectTrigger className="w-full">
                     <SelectValue placeholder="Select Particulars" />
                   </SelectTrigger>
                   <SelectContent>
-                    {categoryOptions
+                    <SelectItem value="Common">Common</SelectItem>
+                    {selectedCategory !== 'Common' && categoryOptions
                       .find((option) => option.category === selectedCategory)
                       ?.particulars.map((particular) => (
                         <SelectItem key={particular} value={particular}>
@@ -292,7 +293,7 @@ export default function MaintenanceBillDialog({
               name="description"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Description (Optional)</FormLabel>
+                  <FormLabel>Description</FormLabel>
                   <FormControl>
                     <Textarea {...field} />
                   </FormControl>
