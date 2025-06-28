@@ -31,10 +31,10 @@ interface MaintenanceBillDialogProps {
 }
 
 interface FormData {
-  billNumber: string;
+  month: string; // e.g. "06"
+  year: string;  // e.g. "2024"
   amount: number;
   billDate: string;
-  dueDate: string;
   description: string;
 }
 
@@ -66,12 +66,30 @@ export default function MaintenanceBillDialog({
   const [selectedCategory, setSelectedCategory] = useState<string>('');
   const [selectedParticular, setSelectedParticular] = useState<string>('');
 
+  // Generate month and year options
+  const currentYear = new Date().getFullYear();
+  const years = Array.from({ length: 5 }, (_, i) => (currentYear - 2 + i).toString());
+  const months = [
+    { value: "01", label: "January" },
+    { value: "02", label: "February" },
+    { value: "03", label: "March" },
+    { value: "04", label: "April" },
+    { value: "05", label: "May" },
+    { value: "06", label: "June" },
+    { value: "07", label: "July" },
+    { value: "08", label: "August" },
+    { value: "09", label: "September" },
+    { value: "10", label: "October" },
+    { value: "11", label: "November" },
+    { value: "12", label: "December" },
+  ];
+
   const form = useForm<FormData>({
     defaultValues: {
-      billNumber: '',
+      month: (new Date().getMonth() + 1).toString().padStart(2, '0'),
+      year: new Date().getFullYear().toString(),
       amount: 0,
       billDate: new Date().toISOString().split('T')[0],
-      dueDate: new Date().toISOString().split('T')[0],
       description: '',
     }
   });
@@ -81,13 +99,15 @@ export default function MaintenanceBillDialog({
 
     setIsSubmitting(true);
     try {
+      // Generate bill_cycle string like "2024-06"
+      const billCycle = `${data.year}-${data.month}`;
+
       const { error } = await supabase.from('maintenance_bills').insert({
         society_id: societyId,
-        bill_number: data.billNumber,
+        bill_cycle: billCycle,
         flat_number: null, // Setting flat_number to null for society maintenance
         amount: data.amount,
         bill_date: data.billDate,
-        due_date: data.dueDate,
         category: selectedCategory,
         particulars: selectedParticular,
         description: data.description || null,
@@ -126,26 +146,72 @@ export default function MaintenanceBillDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[500px]">
         <DialogHeader>
-          <DialogTitle>Add Maintenance Bill</DialogTitle>
+          <DialogTitle>Add Society Bill</DialogTitle>
         </DialogHeader>
 
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-            <FormField
-              control={form.control}
-              name="billNumber"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Bill Number</FormLabel>
-                  <FormControl>
-                    <Input {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
+            {/* Month Cycle Selector */}
             <div className="grid grid-cols-2 gap-4">
+              <FormField
+                control={form.control}
+                name="month"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Month</FormLabel>
+                    <FormControl>
+                      <Select
+                        value={field.value}
+                        onValueChange={field.onChange}
+                      >
+                        <SelectTrigger className="w-full">
+                          <SelectValue placeholder="Select Month" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {months.map((m) => (
+                            <SelectItem key={m.value} value={m.value}>
+                              {m.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="year"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Year</FormLabel>
+                    <FormControl>
+                      <Select
+                        value={field.value}
+                        onValueChange={field.onChange}
+                      >
+                        <SelectTrigger className="w-full">
+                          <SelectValue placeholder="Select Year" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {years.map((y) => (
+                            <SelectItem key={y} value={y}>
+                              {y}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+            {/* End Month Cycle Selector */}
+
+            {/* Bill Date field spans both columns */}
+            <div>
               <FormField
                 control={form.control}
                 name="billDate"
@@ -153,21 +219,7 @@ export default function MaintenanceBillDialog({
                   <FormItem>
                     <FormLabel>Bill Date</FormLabel>
                     <FormControl>
-                      <Input type="date" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="dueDate"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Due Date</FormLabel>
-                    <FormControl>
-                      <Input type="date" {...field} />
+                      <Input type="date" {...field} className="w-full" />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -248,7 +300,6 @@ export default function MaintenanceBillDialog({
                 </FormItem>
               )}
             />
-
             <div className="flex justify-end gap-3">
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
                 Cancel
