@@ -1384,7 +1384,6 @@ export type Database = {
           fine_charge: number | null
           id: string
           interest_rate: number | null
-          maintenance_charge: number | null
           outstanding_charge: number | null
           parking_charge: number | null
           repairing_charge: number | null
@@ -1401,7 +1400,6 @@ export type Database = {
           fine_charge?: number | null
           id?: string
           interest_rate?: number | null
-          maintenance_charge?: number | null
           outstanding_charge?: number | null
           parking_charge?: number | null
           repairing_charge?: number | null
@@ -1418,7 +1416,6 @@ export type Database = {
           fine_charge?: number | null
           id?: string
           interest_rate?: number | null
-          maintenance_charge?: number | null
           outstanding_charge?: number | null
           parking_charge?: number | null
           repairing_charge?: number | null

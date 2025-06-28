@@ -187,7 +187,7 @@ const SocietiesPage = () => {
       }
       
       if (data) {
-        // Extract the predefined charge fields and custom charges, excluding outstanding_charge and sqft_rate
+        // Extract the predefined charge fields and custom charges, excluding maintenance_charge, outstanding_charge and sqft_rate
         const { id, society_id, created_at, updated_at, custom_charges, charge_patterns, outstanding_charge, sqft_rate, ...predefinedCharges } = data;
         
         // Combine predefined charges with custom charges (excluding the removed fields)
@@ -199,9 +199,8 @@ const SocietiesPage = () => {
         setSocietyCharges(allCharges);
         setChargePatterns(charge_patterns || {});
       } else {
-        // Set default charges if no data exists (excluding outstanding_charge and sqft_rate)
+        // Set default charges if no data exists (excluding maintenance_charge, outstanding_charge and sqft_rate)
         setSocietyCharges({
-          maintenance_charge: 0,
           parking_charge: 0,
           stilt_charge: 0,
           fine_charge: 0,
@@ -407,8 +406,8 @@ const SocietiesPage = () => {
         throw fetchError;
       }
       
-      // Separate predefined and custom charges (excluding outstanding_charge and sqft_rate)
-      const predefinedKeys = ['maintenance_charge', 'parking_charge', 'stilt_charge', 'fine_charge', 'interest_rate', 'sinking_charge', 'repairing_charge'];
+      // Separate predefined and custom charges (excluding maintenance_charge, outstanding_charge and sqft_rate)
+      const predefinedKeys = ['parking_charge', 'stilt_charge', 'fine_charge', 'interest_rate', 'sinking_charge', 'repairing_charge'];
       const predefinedCharges: Record<string, number> = {};
       const customCharges: Record<string, number> = {};
       
@@ -488,8 +487,8 @@ const SocietiesPage = () => {
         throw fetchError;
       }
       
-      // Separate predefined and custom charges (excluding outstanding_charge and sqft_rate)
-      const predefinedKeys = ['maintenance_charge', 'parking_charge', 'stilt_charge', 'fine_charge', 'interest_rate', 'sinking_charge', 'repairing_charge'];
+      // Separate predefined and custom charges (excluding maintenance_charge, outstanding_charge and sqft_rate)
+      const predefinedKeys = ['parking_charge', 'stilt_charge', 'fine_charge', 'interest_rate', 'sinking_charge', 'repairing_charge'];
       const predefinedCharges: Record<string, number> = {};
       const customCharges: Record<string, number> = {};
       

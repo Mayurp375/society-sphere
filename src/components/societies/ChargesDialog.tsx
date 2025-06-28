@@ -75,7 +75,7 @@ const ChargesDialog = ({ isOpen, onClose, charges, onSave, isLoading, chargePatt
   };
 
   const hasSquareFeetOption = (key: string) => {
-    return ['maintenance_charge', 'sinking_charge', 'repairing_charge'].includes(key);
+    return ['sinking_charge', 'repairing_charge'].includes(key);
   };
 
   const handlePatternChange = (key: string, checked: boolean) => {

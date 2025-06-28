@@ -105,9 +105,9 @@ const SocietyChargesTable = ({ charges, chargePatterns, onSave, isLoading }: Soc
     setIsEditing(true);
   };
 
-  // Filter out outstanding_charge and sqft_rate from the charges
+  // Filter out outstanding_charge, sqft_rate, and maintenance_charge from the charges
   const filteredCharges = Object.entries(editedCharges).filter(([key]) => 
-    key !== 'outstanding_charge' && key !== 'sqft_rate'
+    key !== 'outstanding_charge' && key !== 'sqft_rate' && key !== 'maintenance_charge'
   );
 
   return (
