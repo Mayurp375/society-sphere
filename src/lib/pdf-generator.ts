@@ -207,8 +207,8 @@ export const generateMaintenanceBillPDF = async (
   let tableData: [string, string, string][] = [];
   
   if (societyCharges) {
-    // Create rows based on society charges structure
-    const chargeRows = [
+    // Create rows based on society charges structure - ensure all have exactly 3 string elements
+    const chargeRows: [string, string, string][] = [
       ['Maintenance Charge', '', (societyCharges.maintenance_charge || 0).toFixed(2)],
       ['Sinking Fund', '', (societyCharges.sinking_charge || 0).toFixed(2)],
       ['Parking Charges', '', (societyCharges.parking_charge || 0).toFixed(2)],
