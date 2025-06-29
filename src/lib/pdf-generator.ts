@@ -83,10 +83,10 @@ export const generateMaintenanceBillPDF = async (
     .eq('is_primary', true)
     .single();
 
-  // Fetch society charges to get the interest rate
+  // Fetch society charges to get the interest rate and charge types
   const { data: societyCharges } = await supabase
     .from('society_charges')
-    .select('interest_rate')
+    .select('interest_rate, charge_types')
     .eq('society_id', bill.society_id)
     .single();
 
@@ -203,18 +203,26 @@ export const generateMaintenanceBillPDF = async (
   yPosition += 11;
 
   // Bill details table
-  const tableData = [
-    ['Sinking Fund', '', '500.00'],
-    ['Building Repair Fund', '', '200.00'],
-    ['Maintenance & Service Charges', '', '545.00'],
-    ['Water Charges', '', '50.00'],
-    ['Insurance Charges', '', '25.00'],
-    ['Parking Charges', '', '0.00'],
-    ['Electricity Charges', '', '0.00'],
-    ['Sub-Letting Charges', '', '0.00'],
-  ];
-  
-  // Add custom bill amount as the main charge
+  let tableData: [string, string, string][] = [];
+  if (societyCharges && Array.isArray(societyCharges.charge_types)) {
+    tableData = societyCharges.charge_types.map((charge: any) => [
+      charge.charge_type || '',
+      charge.particulars || '',
+      (charge.amount || 0).toFixed(2)
+    ]);
+  } else {
+    tableData = [
+      ['Sinking Fund', '', '500.00'],
+      ['Building Repair Fund', '', '200.00'],
+      ['Maintenance & Service Charges', '', '545.00'],
+      ['Water Charges', '', '50.00'],
+      ['Insurance Charges', '', '25.00'],
+      ['Parking Charges', '', '0.00'],
+      ['Electricity Charges', '', '0.00'],
+      ['Sub-Letting Charges', '', '0.00'],
+    ];
+  }
+  // Add custom bill amount as the main charge if present
   if (bill.category && bill.particulars) {
     tableData[2] = [bill.category, bill.particulars, bill.amount.toFixed(2)];
   }
