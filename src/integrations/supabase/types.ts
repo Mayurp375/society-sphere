@@ -1022,11 +1022,9 @@ export type Database = {
           date: string | null
           description: string | null
           id: number
-          maintenance_bill_id: string | null
           payment_method: string | null
           reference_number: string | null
           society_id: string
-          status: string | null
         }
         Insert: {
           amount?: number | null
@@ -1035,11 +1033,9 @@ export type Database = {
           date?: string | null
           description?: string | null
           id?: number
-          maintenance_bill_id?: string | null
           payment_method?: string | null
           reference_number?: string | null
           society_id: string
-          status?: string | null
         }
         Update: {
           amount?: number | null
@@ -1048,11 +1044,9 @@ export type Database = {
           date?: string | null
           description?: string | null
           id?: number
-          maintenance_bill_id?: string | null
           payment_method?: string | null
           reference_number?: string | null
           society_id?: string
-          status?: string | null
         }
         Relationships: [
           {
@@ -1060,13 +1054,6 @@ export type Database = {
             columns: ["society_id"]
             isOneToOne: false
             referencedRelation: "societies"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "fk_finance_maintenance_bill"
-            columns: ["maintenance_bill_id"]
-            isOneToOne: false
-            referencedRelation: "maintenance_bills"
             referencedColumns: ["id"]
           },
         ]
@@ -1083,8 +1070,6 @@ export type Database = {
           due_date: string
           flat_number: string | null
           id: string
-          outstanding_amount: number | null
-          paid_amount: number | null
           particulars: string
           society_id: string
           status: string | null
@@ -1101,8 +1086,6 @@ export type Database = {
           due_date: string
           flat_number?: string | null
           id?: string
-          outstanding_amount?: number | null
-          paid_amount?: number | null
           particulars?: string
           society_id: string
           status?: string | null
@@ -1119,8 +1102,6 @@ export type Database = {
           due_date?: string
           flat_number?: string | null
           id?: string
-          outstanding_amount?: number | null
-          paid_amount?: number | null
           particulars?: string
           society_id?: string
           status?: string | null

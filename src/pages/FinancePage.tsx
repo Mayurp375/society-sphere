@@ -7,10 +7,9 @@ import { UserRole } from '@/lib/types';
 import { supabase } from '@/integrations/supabase/client';
 import { Transaction as BaseTransaction } from '@/lib/database.types';
 
-// Extend Transaction type to include optional status and maintenance_bill_id
+// Extend Transaction type to include optional status
 type Transaction = BaseTransaction & {
   status?: string | null;
-  maintenance_bill_id?: string | null;
 };
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
@@ -39,7 +38,6 @@ const transactionSchema = z.object({
   payment_method: z.string().optional(),
   member_id: z.string().optional(),
   status: z.string().optional(),
-  maintenance_bill_id: z.string().optional(),
 });
 
 type TransactionFormValues = z.infer<typeof transactionSchema>;
@@ -56,7 +54,6 @@ type FinanceInOut = {
   reference_number: string | null;
   society_id: string;
   status?: string | null;
-  maintenance_bill_id?: string | null;
 };
 
 // Define a type for society member data
@@ -79,7 +76,6 @@ const FinancePage = () => {
   const [activeTab, setActiveTab] = useState<'transactions' | 'reports'>('transactions');
   const [members, setMembers] = useState<SocietyMember[]>([]);
   const [maintenanceOutstanding, setMaintenanceOutstanding] = useState(0);
-  const [maintenanceBills, setMaintenanceBills] = useState<Array<{id: string, bill_number: string, amount: number}>>([]);
 
   const totalIncome = transactions
     .filter(t => t.type === 'income')
@@ -222,35 +218,6 @@ const FinancePage = () => {
     }
   }, [membersData]);
 
-  // Fetch maintenance bills for linking
-  const { data: maintenanceBillsData } = useQuery({
-    queryKey: ['maintenance-bills-for-finance', selectedSocietyId],
-    queryFn: async () => {
-      if (!selectedSocietyId) return [];
-      
-      const { data, error } = await supabase
-        .from('maintenance_bills')
-        .select('id, bill_number, amount, outstanding_amount')
-        .eq('society_id', selectedSocietyId)
-        .neq('status', 'paid')
-        .order('created_at', { ascending: false });
-        
-      if (error) {
-        console.error('Error fetching maintenance bills:', error);
-        return [];
-      }
-      
-      return data || [];
-    },
-    enabled: !!selectedSocietyId,
-  });
-
-  useEffect(() => {
-    if (maintenanceBillsData) {
-      setMaintenanceBills(maintenanceBillsData);
-    }
-  }, [maintenanceBillsData]);
-
   // Fetch maintenance outstanding amount - Fixed query without status column
   const { data: maintenanceOutstandingData } = useQuery({
     queryKey: ['maintenance-outstanding', selectedSocietyId],
@@ -278,28 +245,6 @@ const FinancePage = () => {
       setMaintenanceOutstanding(maintenanceOutstandingData);
     }
   }, [maintenanceOutstandingData]);
-
-  // Fetch maintenance bills outstanding amount
-  const { data: maintenanceBillsOutstanding } = useQuery({
-    queryKey: ['maintenance-bills-outstanding', selectedSocietyId],
-    queryFn: async () => {
-      if (!selectedSocietyId) return 0;
-      
-      const { data, error } = await supabase
-        .from('maintenance_bills')
-        .select('outstanding_amount')
-        .eq('society_id', selectedSocietyId)
-        .neq('status', 'paid');
-        
-      if (error) {
-        console.error('Error fetching maintenance bills outstanding:', error);
-        return 0;
-      }
-      
-      return (data || []).reduce((sum, bill) => sum + (bill.outstanding_amount || 0), 0);
-    },
-    enabled: !!selectedSocietyId,
-  });
 
   // Fetch transactions using React Query
   const { 
@@ -351,7 +296,6 @@ const FinancePage = () => {
             created_at: item.created_at,
             created_by: user?.id || '',
             status: item.status || (transactionType === 'expense' ? 'Paid' : undefined),
-            maintenance_bill_id: item.maintenance_bill_id || null,
           };
         });
         return mappedTransactions;
@@ -373,10 +317,10 @@ const FinancePage = () => {
     }
   }, [transactionData, transactionLoading]);
 
-  // Outstanding Amount: sum of all unpaid expenses + maintenance bills outstanding
+  // Outstanding Amount: sum of all unpaid expenses + maintenance outstanding
   const outstandingAmount = transactions
     .filter(t => t.type === 'expense' && t.status === 'Unpaid')
-    .reduce((sum, transaction) => sum + transaction.amount, 0) + (maintenanceBillsOutstanding || 0);
+    .reduce((sum, transaction) => sum + transaction.amount, 0) + maintenanceOutstanding;
 
   const onSubmit = async (values: TransactionFormValues) => {
     if (!selectedSocietyId || !user) {
@@ -395,9 +339,11 @@ const FinancePage = () => {
         date: values.transaction_date,
         reference_number: values.reference_number || null,
         payment_method: values.payment_method || null,
-        status: values.status || (isIncome ? 'Received' : 'Paid'),
-        maintenance_bill_id: values.maintenance_bill_id || null,
       };
+
+      if (!isIncome) {
+        newTransaction.status = values.status || 'Paid';
+      }
 
       console.log('Submitting transaction:', newTransaction);
 
@@ -635,37 +581,6 @@ const FinancePage = () => {
                       )}
                     />
 
-                    {form.watch('type') === 'income' && (
-                      <FormField
-                        control={form.control}
-                        name="maintenance_bill_id"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Link to Maintenance Bill (Optional)</FormLabel>
-                            <Select
-                              onValueChange={field.onChange}
-                              value={field.value}
-                            >
-                              <FormControl>
-                                <SelectTrigger>
-                                  <SelectValue placeholder="Select maintenance bill" />
-                                </SelectTrigger>
-                              </FormControl>
-                              <SelectContent>
-                                <SelectItem value="">No bill linkage</SelectItem>
-                                {maintenanceBills.map((bill) => (
-                                  <SelectItem key={bill.id} value={bill.id}>
-                                    {bill.bill_number} - ₹{bill.amount}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                    )}
-
                     {form.watch('type') === 'expense' && (
                       <FormField
                         control={form.control}
@@ -786,7 +701,6 @@ const FinancePage = () => {
                       <TableHead>Category</TableHead>
                       <TableHead>Payment Method</TableHead>
                       <TableHead>Reference</TableHead>
-                      <TableHead>Bill Link</TableHead>
                       <TableHead>Status</TableHead>
                       <TableHead className="text-right">Amount</TableHead>
                     </TableRow>
@@ -801,13 +715,6 @@ const FinancePage = () => {
                         <TableCell>{transaction.category}</TableCell>
                         <TableCell>{transaction.payment_method || '-'}</TableCell>
                         <TableCell>{transaction.reference_number || '-'}</TableCell>
-                        <TableCell>
-                          {transaction.maintenance_bill_id ? (
-                            <span className="text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded">
-                              Linked to Bill
-                            </span>
-                          ) : '-'}
-                        </TableCell>
                         <TableCell>
                           {transaction.type === 'expense' && (
                             <span className={`inline-block text-xs px-2 py-0.5 rounded-full ${transaction.status === 'Paid' ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'}`}>
