@@ -1,4 +1,3 @@
-
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { format } from 'date-fns';
@@ -239,8 +238,8 @@ export const generateMaintenanceBillPDF = async (
       textColor: [0, 0, 0]
     },
     columnStyles: {
-      0: { cellWidth: 120, halign: 'left' },
-      1: { cellWidth: 40, halign: 'center' },
+      0: { cellWidth: 50, halign: 'left' },
+      1: { cellWidth: 110, halign: 'center' },
       2: { cellWidth: 30, halign: 'right' }
     },
     styles: {
@@ -254,17 +253,17 @@ export const generateMaintenanceBillPDF = async (
   autoTable(doc, {
     startY: tableEndY,
     margin: { left: 10, right: 15 },
-    body: [['Current Bill Amount (INR)', '', bill.amount.toFixed(2)]],
+    body: [['Current Bill Amount (INR)', bill.amount.toFixed(2)]],
     theme: 'grid',
     bodyStyles: {
       fontSize: 9,
       fontStyle: 'bold',
-      fillColor: [240, 240, 240]
+      fillColor: [240, 240, 240],
+      halign: 'right'
     },
     columnStyles: {
-      0: { cellWidth: 120, halign: 'left' },
-      1: { cellWidth: 40, halign: 'center' },
-      2: { cellWidth: 30, halign: 'right' }
+      0: { cellWidth: 160, halign: 'right' },
+      1: { cellWidth: 30, halign: 'right' }
     },
     styles: {
       lineColor: [0, 0, 0],
@@ -278,10 +277,10 @@ export const generateMaintenanceBillPDF = async (
 
   // Additional charges
   const additionalCharges = [
-    ['Previous Outstanding', '', '2,612.00'],
-    ['Interest Amount Brought Forward', '', '93.00'],
-    ['Cheque Dishonour Charges (INR)', '', '0.00'],
-    [`INTEREST @ ${interestRate}% on the Principal Amount`, '', '54.00']
+    ['Previous Outstanding', '2,612.00'],
+    ['Interest Amount Brought Forward', '93.00'],
+    ['Cheque Dishonour Charges (INR)', '0.00'],
+    [`INTEREST @ ${interestRate}% on the Principal Amount`, '54.00']
   ];
   
   autoTable(doc, {
@@ -291,12 +290,12 @@ export const generateMaintenanceBillPDF = async (
     theme: 'grid',
     bodyStyles: {
       fontSize: 8,
-      textColor: [0, 0, 0]
+      textColor: [0, 0, 0],
+      halign: 'right'
     },
     columnStyles: {
-      0: { cellWidth: 120, halign: 'left' },
-      1: { cellWidth: 40, halign: 'center' },
-      2: { cellWidth: 30, halign: 'right' }
+      0: { cellWidth: 160, halign: 'right' },
+      1: { cellWidth: 30, halign: 'right' }
     },
     styles: {
       lineColor: [0, 0, 0],
@@ -317,17 +316,17 @@ export const generateMaintenanceBillPDF = async (
   autoTable(doc, {
     startY: additionalEndY,
     margin: { left: 10, right: 15 },
-    body: [['Payable Amount (INR)', '', totalAmount.toFixed(2)]],
+    body: [['Payable Amount (INR)', totalAmount.toFixed(2)]],
     theme: 'grid',
     bodyStyles: {
       fontSize: 10,
       fontStyle: 'bold',
-      fillColor: [220, 220, 220]
+      fillColor: [220, 220, 220],
+      halign: 'right'
     },
     columnStyles: {
-      0: { cellWidth: 120, halign: 'left' },
-      1: { cellWidth: 40, halign: 'center' },
-      2: { cellWidth: 30, halign: 'right' }
+      0: { cellWidth: 160, halign: 'right' },
+      1: { cellWidth: 30, halign: 'right' }
     },
     styles: {
       lineColor: [0, 0, 0],
