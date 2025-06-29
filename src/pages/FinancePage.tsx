@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { BriefcaseBusiness, Plus, IndianRupee, Filter } from 'lucide-react';
 import PageLayout from '@/components/layout/PageLayout';
@@ -27,6 +26,7 @@ import { Separator } from '@/components/ui/separator';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import ReportsSection from '@/components/finance/ReportsSection';
 import { useQuery } from '@tanstack/react-query';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 const transactionSchema = z.object({
   amount: z.coerce.number().positive('Amount must be positive'),
@@ -693,36 +693,48 @@ const FinancePage = () => {
                   No transactions found. Add a transaction to get started.
                 </div>
               ) : (
-                <div className="space-y-4 mt-4">
-                  {transactions.slice(0, 15).map((transaction) => (
-                    <div key={transaction.id} className="border rounded-md p-4">
-                      <div className="flex justify-between items-start mb-2">
-                        <div>
-                          <h4 className="font-medium">{transaction.description}</h4>
-                          <p className="text-sm text-muted-foreground">{transaction.category}</p>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Date</TableHead>
+                      <TableHead>Description</TableHead>
+                      <TableHead>Category</TableHead>
+                      <TableHead>Payment Method</TableHead>
+                      <TableHead>Reference</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead className="text-right">Amount</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {transactions.slice(0, 15).map((transaction) => (
+                      <TableRow key={transaction.id}>
+                        <TableCell className="font-medium">
+                          {renderFormattedDate(transaction.transaction_date)}
+                        </TableCell>
+                        <TableCell>{transaction.description}</TableCell>
+                        <TableCell>{transaction.category}</TableCell>
+                        <TableCell>{transaction.payment_method || '-'}</TableCell>
+                        <TableCell>{transaction.reference_number || '-'}</TableCell>
+                        <TableCell>
                           {transaction.type === 'expense' && (
-                            <span className={`inline-block text-xs mt-1 px-2 py-0.5 rounded-full ${transaction.status === 'Paid' ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'}`}>
+                            <span className={`inline-block text-xs px-2 py-0.5 rounded-full ${transaction.status === 'Paid' ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'}`}>
                               {transaction.status || 'Paid'}
                             </span>
                           )}
-                        </div>
-                        <div className={`font-semibold flex items-center ${transaction.type === 'income' ? 'text-green-500' : 'text-destructive'}`}>
+                          {transaction.type === 'income' && (
+                            <span className="inline-block text-xs px-2 py-0.5 rounded-full bg-blue-100 text-blue-700">
+                              Received
+                            </span>
+                          )}
+                        </TableCell>
+                        <TableCell className={`text-right font-semibold flex items-center justify-end ${transaction.type === 'income' ? 'text-green-500' : 'text-destructive'}`}>
                           <IndianRupee className="h-4 w-4 mr-1" />
                           {transaction.amount.toFixed(2)}
-                        </div>
-                      </div>
-                      <Separator className="my-2" />
-                      <div className="flex justify-between text-sm">
-                        <div className="text-muted-foreground">
-                          {transaction.payment_method && `${transaction.payment_method}${transaction.reference_number ? ` • ${transaction.reference_number}` : ''}`}
-                        </div>
-                        <div className="text-muted-foreground">
-                          {renderFormattedDate(transaction.transaction_date)}
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
               )}
             </div>
           </TabsContent>

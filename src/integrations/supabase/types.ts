@@ -578,7 +578,15 @@ export type Database = {
           updated_at?: string | null
           year?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "bill_generation_settings_society_id_fkey"
+            columns: ["society_id"]
+            isOneToOne: false
+            referencedRelation: "societies"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       branches: {
         Row: {
