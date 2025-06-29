@@ -1,3 +1,4 @@
+
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { format } from 'date-fns';
@@ -83,10 +84,10 @@ export const generateMaintenanceBillPDF = async (
     .eq('is_primary', true)
     .single();
 
-  // Fetch society charges to get the interest rate and charge types
+  // Fetch society charges to get the charge breakdown
   const { data: societyCharges } = await supabase
     .from('society_charges')
-    .select('interest_rate, charge_types')
+    .select('*')
     .eq('society_id', bill.society_id)
     .single();
 
@@ -202,36 +203,50 @@ export const generateMaintenanceBillPDF = async (
 
   yPosition += 11;
 
-  // Bill details table
+  // Bill details table - Use society charges breakdown
   let tableData: [string, string, string][] = [];
-  if (societyCharges && Array.isArray(societyCharges.charge_types)) {
-    tableData = societyCharges.charge_types.map((charge: any) => [
-      charge.charge_type || '',
-      charge.particulars || '',
-      (charge.amount || 0).toFixed(2)
-    ]);
-  } else {
+  
+  if (societyCharges) {
+    // Create rows based on society charges structure
+    const chargeRows = [
+      ['Maintenance Charge', '', (societyCharges.maintenance_charge || 0).toFixed(2)],
+      ['Sinking Fund', '', (societyCharges.sinking_charge || 0).toFixed(2)],
+      ['Parking Charges', '', (societyCharges.parking_charge || 0).toFixed(2)],
+      ['Stilt Charges', '', (societyCharges.stilt_charge || 0).toFixed(2)],
+      ['Repairing Fund', '', (societyCharges.repairing_charge || 0).toFixed(2)],
+      ['Fine Charges', '', (societyCharges.fine_charge || 0).toFixed(2)]
+    ];
+    
+    // Add custom charges if they exist
+    if (societyCharges.custom_charges && typeof societyCharges.custom_charges === 'object') {
+      const customCharges = societyCharges.custom_charges as Record<string, any>;
+      Object.entries(customCharges).forEach(([key, value]) => {
+        if (typeof value === 'number' && value > 0) {
+          chargeRows.push([key, '', value.toFixed(2)]);
+        }
+      });
+    }
+    
+    // Filter out zero charges for cleaner display
+    tableData = chargeRows.filter(row => parseFloat(row[2]) > 0);
+  }
+  
+  // If no society charges found, use fallback structure
+  if (tableData.length === 0) {
     tableData = [
-      ['Sinking Fund', '', '500.00'],
-      ['Building Repair Fund', '', '200.00'],
-      ['Maintenance & Service Charges', '', '545.00'],
+      ['Maintenance Charge', '', '500.00'],
+      ['Sinking Fund', '', '200.00'],
+      ['Parking Charges', '', '50.00'],
       ['Water Charges', '', '50.00'],
       ['Insurance Charges', '', '25.00'],
-      ['Parking Charges', '', '0.00'],
-      ['Electricity Charges', '', '0.00'],
-      ['Sub-Letting Charges', '', '0.00'],
     ];
-  }
-  // Add custom bill amount as the main charge if present
-  if (bill.category && bill.particulars) {
-    tableData[2] = [bill.category, bill.particulars, bill.amount.toFixed(2)];
   }
   
   // Bill details table
   autoTable(doc, {
     startY: yPosition,
     margin: { left: 10, right: 15 },
-    head: [['Description', 'Particular', 'Amount (INR)']],
+    head: [['Charge Type', 'Particular', 'Amount (INR)']],
     body: tableData,
     theme: 'grid',
     headStyles: {
