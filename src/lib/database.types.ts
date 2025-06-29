@@ -185,6 +185,8 @@ export interface Transaction {
   updated_at?: string | null;
   reference_number?: string | null;
   payment_method?: string | null;
+  status?: string | null;
+  maintenance_bill_id?: string | null;
 }
 
 export interface Timesheet {
