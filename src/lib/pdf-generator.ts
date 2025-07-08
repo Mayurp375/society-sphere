@@ -1,4 +1,3 @@
-
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { format } from 'date-fns';
@@ -100,6 +99,20 @@ export const generateMaintenanceBillPDF = async (
     .order('created_at', { ascending: false })
     .limit(1)
     .single();
+
+  // Fetch other charges from flat_bills for this flat and month
+  const billMonth = new Date(bill.bill_date);
+  const firstDayOfMonth = new Date(billMonth.getFullYear(), billMonth.getMonth(), 1);
+  const lastDayOfMonth = new Date(billMonth.getFullYear(), billMonth.getMonth() + 1, 0);
+  
+  const { data: otherCharges } = await supabase
+    .from('flat_bills')
+    .select('category, particulars, amount')
+    .eq('society_id', bill.society_id)
+    .eq('flat_number', memberInfo?.flat_number || '')
+    .gte('bill_month', firstDayOfMonth.toISOString().split('T')[0])
+    .lte('bill_month', lastDayOfMonth.toISOString().split('T')[0])
+    .eq('status', 'pending');
 
   // Calculate the credit terms due date for PDF display
   let pdfDueDate = bill.due_date;
@@ -246,7 +259,7 @@ export const generateMaintenanceBillPDF = async (
   autoTable(doc, {
     startY: yPosition,
     margin: { left: 10, right: 15 },
-    head: [['Charge Type', 'Particular', 'Amount (INR)']],
+    head: [['Description', 'Particular', 'Amount (INR)']],
     body: tableData,
     theme: 'grid',
     headStyles: {
@@ -272,216 +285,460 @@ export const generateMaintenanceBillPDF = async (
   });
   const tableEndY = (doc as any).lastAutoTable.finalY;
 
-  // Current bill amount row
-  autoTable(doc, {
-    startY: tableEndY,
-    margin: { left: 10, right: 15 },
-    body: [['Current Bill Amount (INR)', bill.amount.toFixed(2)]],
-    theme: 'grid',
-    bodyStyles: {
-      fontSize: 9,
-      fontStyle: 'bold',
-      fillColor: [240, 240, 240],
-      halign: 'right'
-    },
-    columnStyles: {
-      0: { cellWidth: 160, halign: 'right' },
-      1: { cellWidth: 30, halign: 'right' }
-    },
-    styles: {
-      lineColor: [0, 0, 0],
-      lineWidth: 0.5
-    }
-  });
-  const currentBillEndY = (doc as any).lastAutoTable.finalY;
+  // Add Other Charges section if there are any
+  let otherChargesTotal = 0;
+  if (otherCharges && otherCharges.length > 0) {
+    const otherChargesData: [string, string, string][] = otherCharges.map(charge => {
+      otherChargesTotal += charge.amount;
+      return [
+        'Other Charges',
+        `(${charge.category}) ${charge.particulars}`,
+        charge.amount.toFixed(2)
+      ];
+    });
 
-  // Use society charges interest rate or fallback to 21%
-  const interestRate = societyCharges?.interest_rate || 21;
-
-  // Additional charges
-  const additionalCharges = [
-    ['Previous Outstanding', '2,612.00'],
-    ['Interest Amount Brought Forward', '93.00'],
-    ['Cheque Dishonour Charges (INR)', '0.00'],
-    [`INTEREST @ ${interestRate}% on the Principal Amount`, '54.00']
-  ];
-  
-  autoTable(doc, {
-    startY: currentBillEndY,
-    margin: { left: 10, right: 15 },
-    body: additionalCharges,
-    theme: 'grid',
-    bodyStyles: {
-      fontSize: 8,
-      textColor: [0, 0, 0],
-      halign: 'right'
-    },
-    columnStyles: {
-      0: { cellWidth: 160, halign: 'right' },
-      1: { cellWidth: 30, halign: 'right' }
-    },
-    styles: {
-      lineColor: [0, 0, 0],
-      lineWidth: 0.5
-    }
-  });
-  const additionalEndY = (doc as any).lastAutoTable.finalY;
-
-  // Calculate total amount (bill amount + additional charges)
-  // Replace the hardcoded values with actual calculations as needed
-  const previousOutstanding = 2612.00;
-  const interestBroughtForward = 93.00;
-  const chequeDishonourCharges = 0.00;
-  const interestOnPrincipal = 54.00;
-  const totalAmount = bill.amount + previousOutstanding + interestBroughtForward + chequeDishonourCharges + interestOnPrincipal;
-
-  // Payable amount
-  autoTable(doc, {
-    startY: additionalEndY,
-    margin: { left: 10, right: 15 },
-    body: [['Payable Amount (INR)', totalAmount.toFixed(2)]],
-    theme: 'grid',
-    bodyStyles: {
-      fontSize: 10,
-      fontStyle: 'bold',
-      fillColor: [220, 220, 220],
-      halign: 'right'
-    },
-    columnStyles: {
-      0: { cellWidth: 160, halign: 'right' },
-      1: { cellWidth: 30, halign: 'right' }
-    },
-    styles: {
-      lineColor: [0, 0, 0],
-      lineWidth: 0.5
-    }
-  });
-  let finalY = (doc as any).lastAutoTable.finalY + 10;
-
-  // Amount in words
-  doc.setFontSize(9);
-  doc.setFont('helvetica', 'bold');
-  doc.text('Amount in words : Three Thousand Three Hundred Seventy Nine Rupees Only', 13, finalY);
-
-  finalY += 10;
-
-  // Notes section with primary bank account details
-  doc.setFont('helvetica', 'bold');
-  doc.text('NOTE:', 13, finalY);
-  
-  const bankName = primaryBankAccount?.bank_name || 'THE THANE DISTRICT CENTRAL CO-OP. BANK LTD. VASAI ROAD (W) BRANCH';
-  const accountNumber = primaryBankAccount?.account_number || '000010100090361';
-  const ifscCode = primaryBankAccount?.ifsc_code || 'TDCC0000001';
-
-  // Notes section with bold dynamic values
-  const notes = [
-    { pre: '1. Payment to be made in favour of ', bold: societyInfo.name.toUpperCase(), post: ' & A/c PAYEE ONLY.' },
-    { pre: '2. Payment must be made on or before due date & month. No post dated cheque are accepted.' },
-    { pre: '3. Interest @ ', bold: `${interestRate}%`, post: ' p.a. will be charged on delayed payment.' },
-    { pre: '4. Members are requested to write their name, wing, flat, bill no. date on the reverse of the chq.' },
-    { pre: '5. Receipt will be issued only after realization of cheque.' },
-    { pre: '6. For any query contact society office.' },
-    { pre: '7. BANK NAME : ', bold: `${bankName},}  ` },
-    { pre: '8. BANK A/C NO. : ', bold: accountNumber },
-    { pre: '9. BANK IFSC CODE : ', bold: ifscCode }
-  ];
-  
-  // Add UPI ID if available
-  if (primaryBankAccount?.upi_id) {
-    notes.push({ pre: '10. UPI ID : ', bold: primaryBankAccount.upi_id });
-  }
-
-  doc.setFontSize(8);
-  let notesY = finalY;
-  notes.forEach((noteObj) => {
-    notesY += 5;
-    if (noteObj.bold) {
-      // Print pre-text in normal, bold part in bold, post-text in normal
-      let x = 13;
-      doc.setFont('helvetica', 'normal');
-      if (noteObj.pre) {
-        doc.text(noteObj.pre, x, notesY, { baseline: 'top' });
-        x += doc.getTextWidth(noteObj.pre);
+    autoTable(doc, {
+      startY: tableEndY,
+      margin: { left: 10, right: 15 },
+      body: otherChargesData,
+      theme: 'grid',
+      bodyStyles: {
+        fontSize: 8,
+        textColor: [0, 0, 0]
+      },
+      columnStyles: {
+        0: { cellWidth: 50, halign: 'left' },
+        1: { cellWidth: 110, halign: 'left' },
+        2: { cellWidth: 30, halign: 'right' }
+      },
+      styles: {
+        lineColor: [0, 0, 0],
+        lineWidth: 0.5
       }
-      doc.setFont('helvetica', 'bold');
-      doc.text(noteObj.bold, x, notesY, { baseline: 'top' });
-      x += doc.getTextWidth(noteObj.bold);
-      if (noteObj.post) {
+    });
+    const otherChargesEndY = (doc as any).lastAutoTable.finalY;
+
+    // Current bill amount row (including other charges)
+    autoTable(doc, {
+      startY: otherChargesEndY,
+      margin: { left: 10, right: 15 },
+      body: [['Current Bill Amount (INR)', (bill.amount + otherChargesTotal).toFixed(2)]],
+      theme: 'grid',
+      bodyStyles: {
+        fontSize: 9,
+        fontStyle: 'bold',
+        fillColor: [240, 240, 240],
+        halign: 'right'
+      },
+      columnStyles: {
+        0: { cellWidth: 160, halign: 'right' },
+        1: { cellWidth: 30, halign: 'right' }
+      },
+      styles: {
+        lineColor: [0, 0, 0],
+        lineWidth: 0.5
+      }
+    });
+    const currentBillEndY = (doc as any).lastAutoTable.finalY;
+
+    // Use society charges interest rate or fallback to 21%
+    const interestRate = societyCharges?.interest_rate || 21;
+
+    // Additional charges
+    const additionalCharges = [
+      ['Previous Outstanding', '2,612.00'],
+      ['Interest Amount Brought Forward', '93.00'],
+      ['Cheque Dishonour Charges (INR)', '0.00'],
+      [`INTEREST @ ${interestRate}% on the Principal Amount`, '54.00']
+    ];
+    
+    autoTable(doc, {
+      startY: currentBillEndY,
+      margin: { left: 10, right: 15 },
+      body: additionalCharges,
+      theme: 'grid',
+      bodyStyles: {
+        fontSize: 8,
+        textColor: [0, 0, 0],
+        halign: 'right'
+      },
+      columnStyles: {
+        0: { cellWidth: 160, halign: 'right' },
+        1: { cellWidth: 30, halign: 'right' }
+      },
+      styles: {
+        lineColor: [0, 0, 0],
+        lineWidth: 0.5
+      }
+    });
+    const additionalEndY = (doc as any).lastAutoTable.finalY;
+
+    // Calculate total amount (bill amount + other charges + additional charges)
+    const previousOutstanding = 2612.00;
+    const interestBroughtForward = 93.00;
+    const chequeDishonourCharges = 0.00;
+    const interestOnPrincipal = 54.00;
+    const totalAmount = bill.amount + otherChargesTotal + previousOutstanding + interestBroughtForward + chequeDishonourCharges + interestOnPrincipal;
+
+    // Payable amount
+    autoTable(doc, {
+      startY: additionalEndY,
+      margin: { left: 10, right: 15 },
+      body: [['Payable Amount (INR)', totalAmount.toFixed(2)]],
+      theme: 'grid',
+      bodyStyles: {
+        fontSize: 10,
+        fontStyle: 'bold',
+        fillColor: [220, 220, 220],
+        halign: 'right'
+      },
+      columnStyles: {
+        0: { cellWidth: 160, halign: 'right' },
+        1: { cellWidth: 30, halign: 'right' }
+      },
+      styles: {
+        lineColor: [0, 0, 0],
+        lineWidth: 0.5
+      }
+    });
+    let finalY = (doc as any).lastAutoTable.finalY + 10;
+
+    // Amount in words
+    doc.setFontSize(9);
+    doc.setFont('helvetica', 'bold');
+    doc.text('Amount in words : Three Thousand Three Hundred Seventy Nine Rupees Only', 13, finalY);
+
+    finalY += 10;
+
+    // Notes section with primary bank account details
+    doc.setFont('helvetica', 'bold');
+    doc.text('NOTE:', 13, finalY);
+    
+    const bankName = primaryBankAccount?.bank_name || 'THE THANE DISTRICT CENTRAL CO-OP. BANK LTD. VASAI ROAD (W) BRANCH';
+    const accountNumber = primaryBankAccount?.account_number || '000010100090361';
+    const ifscCode = primaryBankAccount?.ifsc_code || 'TDCC0000001';
+
+    // Notes section with bold dynamic values
+    const notes = [
+      { pre: '1. Payment to be made in favour of ', bold: societyInfo.name.toUpperCase(), post: ' & A/c PAYEE ONLY.' },
+      { pre: '2. Payment must be made on or before due date & month. No post dated cheque are accepted.' },
+      { pre: '3. Interest @ ', bold: `${interestRate}%`, post: ' p.a. will be charged on delayed payment.' },
+      { pre: '4. Members are requested to write their name, wing, flat, bill no. date on the reverse of the chq.' },
+      { pre: '5. Receipt will be issued only after realization of cheque.' },
+      { pre: '6. For any query contact society office.' },
+      { pre: '7. BANK NAME : ', bold: `${bankName},}  ` },
+      { pre: '8. BANK A/C NO. : ', bold: accountNumber },
+      { pre: '9. BANK IFSC CODE : ', bold: ifscCode }
+    ];
+    
+    // Add UPI ID if available
+    if (primaryBankAccount?.upi_id) {
+      notes.push({ pre: '10. UPI ID : ', bold: primaryBankAccount.upi_id });
+    }
+
+    doc.setFontSize(8);
+    let notesY = finalY;
+    notes.forEach((noteObj) => {
+      notesY += 5;
+      if (noteObj.bold) {
+        // Print pre-text in normal, bold part in bold, post-text in normal
+        let x = 13;
         doc.setFont('helvetica', 'normal');
-        doc.text(noteObj.post, x, notesY, { baseline: 'top' });
+        if (noteObj.pre) {
+          doc.text(noteObj.pre, x, notesY, { baseline: 'top' });
+          x += doc.getTextWidth(noteObj.pre);
+        }
+        doc.setFont('helvetica', 'bold');
+        doc.text(noteObj.bold, x, notesY, { baseline: 'top' });
+        x += doc.getTextWidth(noteObj.bold);
+        if (noteObj.post) {
+          doc.setFont('helvetica', 'normal');
+          doc.text(noteObj.post, x, notesY, { baseline: 'top' });
+        }
+      } else {
+        doc.setFont('helvetica', 'normal');
+        doc.text(noteObj.pre, 13, notesY, { baseline: 'top' });
       }
-    } else {
-      doc.setFont('helvetica', 'normal');
-      doc.text(noteObj.pre, 13, notesY, { baseline: 'top' });
+    });
+    finalY = notesY;
+
+    // Move receipt section to next page
+    doc.addPage();
+    finalY = 15;
+
+    // Receipt header
+    doc.setDrawColor(...borderColor);
+    doc.rect(10, finalY, 190, 15);
+    doc.setFillColor(240, 240, 240);
+    doc.rect(10, finalY, 190, 15, 'F');
+
+    doc.setFontSize(12);
+    doc.setFont('helvetica', 'bold');
+    doc.text('RECEIPT', 105, finalY + 10, { align: 'center' });
+
+    finalY += 25;
+
+    // Receipt details
+    doc.text(`Receipt No : ${bill.bill_number}`, 13, finalY);
+    finalY += 10;
+    const memberName2 = memberInfo?.member_type === 'tenant' 
+      ? `Shri. ${memberInfo.tenant_name || 'N/A'}` 
+      : `Shri. ${memberInfo?.owner_name || 'N/A'}`;
+    doc.text(`Received with thanks from ${memberName2}`, 13, finalY);
+    finalY += 7;
+    doc.text(`Flat No: ${flatDisplay}`, 13, finalY);
+    doc.text('Previous Payment Details', 130, finalY);
+
+    finalY += 10;
+
+    // Payment details table
+    autoTable(doc, {
+      startY: finalY,
+      margin: { left: 13, right: 15 },
+      head: [['Cheque Number', 'Date', 'Voucher Type', 'Amount']],
+      body: [['', '', '', '']],
+      theme: 'grid',
+      headStyles: {
+        fillColor: [240, 240, 240],
+        textColor: [0, 0, 0],
+        fontSize: 9,
+        fontStyle: 'bold'
+      },
+      bodyStyles: {
+        fontSize: 9,
+        minCellHeight: 8
+      },
+      columnStyles: {
+        0: { cellWidth: 47.5 },
+        1: { cellWidth: 47.5 },
+        2: { cellWidth: 47.5 },
+        3: { cellWidth: 47.5 }
+      },
+      styles: {
+        lineColor: [0, 0, 0],
+        lineWidth: 0.5
+      }
+    });
+    
+    const receiptEndY = (doc as any).lastAutoTable.finalY + 10;
+    
+    doc.setFontSize(10);
+    doc.setFont('helvetica', 'bold');
+    doc.text(societyInfo.name.toUpperCase(), 150, receiptEndY, { align: 'center' });
+    
+    return doc;
+  } else {
+    // Current bill amount row (without other charges)
+    autoTable(doc, {
+      startY: tableEndY,
+      margin: { left: 10, right: 15 },
+      body: [['Current Bill Amount (INR)', bill.amount.toFixed(2)]],
+      theme: 'grid',
+      bodyStyles: {
+        fontSize: 9,
+        fontStyle: 'bold',
+        fillColor: [240, 240, 240],
+        halign: 'right'
+      },
+      columnStyles: {
+        0: { cellWidth: 160, halign: 'right' },
+        1: { cellWidth: 30, halign: 'right' }
+      },
+      styles: {
+        lineColor: [0, 0, 0],
+        lineWidth: 0.5
+      }
+    });
+    const currentBillEndY = (doc as any).lastAutoTable.finalY;
+
+    // Use society charges interest rate or fallback to 21%
+    const interestRate = societyCharges?.interest_rate || 21;
+
+    // Additional charges
+    const additionalCharges = [
+      ['Previous Outstanding', '2,612.00'],
+      ['Interest Amount Brought Forward', '93.00'],
+      ['Cheque Dishonour Charges (INR)', '0.00'],
+      [`INTEREST @ ${interestRate}% on the Principal Amount`, '54.00']
+    ];
+    
+    autoTable(doc, {
+      startY: currentBillEndY,
+      margin: { left: 10, right: 15 },
+      body: additionalCharges,
+      theme: 'grid',
+      bodyStyles: {
+        fontSize: 8,
+        textColor: [0, 0, 0],
+        halign: 'right'
+      },
+      columnStyles: {
+        0: { cellWidth: 160, halign: 'right' },
+        1: { cellWidth: 30, halign: 'right' }
+      },
+      styles: {
+        lineColor: [0, 0, 0],
+        lineWidth: 0.5
+      }
+    });
+    const additionalEndY = (doc as any).lastAutoTable.finalY;
+
+    // Calculate total amount (bill amount + additional charges)
+    // Replace the hardcoded values with actual calculations as needed
+    const previousOutstanding = 2612.00;
+    const interestBroughtForward = 93.00;
+    const chequeDishonourCharges = 0.00;
+    const interestOnPrincipal = 54.00;
+    const totalAmount = bill.amount + previousOutstanding + interestBroughtForward + chequeDishonourCharges + interestOnPrincipal;
+
+    // Payable amount
+    autoTable(doc, {
+      startY: additionalEndY,
+      margin: { left: 10, right: 15 },
+      body: [['Payable Amount (INR)', totalAmount.toFixed(2)]],
+      theme: 'grid',
+      bodyStyles: {
+        fontSize: 10,
+        fontStyle: 'bold',
+        fillColor: [220, 220, 220],
+        halign: 'right'
+      },
+      columnStyles: {
+        0: { cellWidth: 160, halign: 'right' },
+        1: { cellWidth: 30, halign: 'right' }
+      },
+      styles: {
+        lineColor: [0, 0, 0],
+        lineWidth: 0.5
+      }
+    });
+    let finalY = (doc as any).lastAutoTable.finalY + 10;
+
+    // Amount in words
+    doc.setFontSize(9);
+    doc.setFont('helvetica', 'bold');
+    doc.text('Amount in words : Three Thousand Three Hundred Seventy Nine Rupees Only', 13, finalY);
+
+    finalY += 10;
+
+    // Notes section with primary bank account details
+    doc.setFont('helvetica', 'bold');
+    doc.text('NOTE:', 13, finalY);
+    
+    const bankName = primaryBankAccount?.bank_name || 'THE THANE DISTRICT CENTRAL CO-OP. BANK LTD. VASAI ROAD (W) BRANCH';
+    const accountNumber = primaryBankAccount?.account_number || '000010100090361';
+    const ifscCode = primaryBankAccount?.ifsc_code || 'TDCC0000001';
+
+    // Notes section with bold dynamic values
+    const notes = [
+      { pre: '1. Payment to be made in favour of ', bold: societyInfo.name.toUpperCase(), post: ' & A/c PAYEE ONLY.' },
+      { pre: '2. Payment must be made on or before due date & month. No post dated cheque are accepted.' },
+      { pre: '3. Interest @ ', bold: `${interestRate}%`, post: ' p.a. will be charged on delayed payment.' },
+      { pre: '4. Members are requested to write their name, wing, flat, bill no. date on the reverse of the chq.' },
+      { pre: '5. Receipt will be issued only after realization of cheque.' },
+      { pre: '6. For any query contact society office.' },
+      { pre: '7. BANK NAME : ', bold: `${bankName},}  ` },
+      { pre: '8. BANK A/C NO. : ', bold: accountNumber },
+      { pre: '9. BANK IFSC CODE : ', bold: ifscCode }
+    ];
+    
+    // Add UPI ID if available
+    if (primaryBankAccount?.upi_id) {
+      notes.push({ pre: '10. UPI ID : ', bold: primaryBankAccount.upi_id });
     }
-  });
-  finalY = notesY;
 
-  // Move receipt section to next page
-  doc.addPage();
-  finalY = 15;
+    doc.setFontSize(8);
+    let notesY = finalY;
+    notes.forEach((noteObj) => {
+      notesY += 5;
+      if (noteObj.bold) {
+        // Print pre-text in normal, bold part in bold, post-text in normal
+        let x = 13;
+        doc.setFont('helvetica', 'normal');
+        if (noteObj.pre) {
+          doc.text(noteObj.pre, x, notesY, { baseline: 'top' });
+          x += doc.getTextWidth(noteObj.pre);
+        }
+        doc.setFont('helvetica', 'bold');
+        doc.text(noteObj.bold, x, notesY, { baseline: 'top' });
+        x += doc.getTextWidth(noteObj.bold);
+        if (noteObj.post) {
+          doc.setFont('helvetica', 'normal');
+          doc.text(noteObj.post, x, notesY, { baseline: 'top' });
+        }
+      } else {
+        doc.setFont('helvetica', 'normal');
+        doc.text(noteObj.pre, 13, notesY, { baseline: 'top' });
+      }
+    });
+    finalY = notesY;
 
-  // Receipt header
-  doc.setDrawColor(...borderColor);
-  doc.rect(10, finalY, 190, 15);
-  doc.setFillColor(240, 240, 240);
-  doc.rect(10, finalY, 190, 15, 'F');
+    // Move receipt section to next page
+    doc.addPage();
+    finalY = 15;
 
-  doc.setFontSize(12);
-  doc.setFont('helvetica', 'bold');
-  doc.text('RECEIPT', 105, finalY + 10, { align: 'center' });
+    // Receipt header
+    doc.setDrawColor(...borderColor);
+    doc.rect(10, finalY, 190, 15);
+    doc.setFillColor(240, 240, 240);
+    doc.rect(10, finalY, 190, 15, 'F');
 
-  finalY += 25;
+    doc.setFontSize(12);
+    doc.setFont('helvetica', 'bold');
+    doc.text('RECEIPT', 105, finalY + 10, { align: 'center' });
 
-  // Receipt details
-  doc.text(`Receipt No : ${bill.bill_number}`, 13, finalY);
-  finalY += 10;
-  const memberName2 = memberInfo?.member_type === 'tenant' 
-    ? `Shri. ${memberInfo.tenant_name || 'N/A'}` 
-    : `Shri. ${memberInfo?.owner_name || 'N/A'}`;
-  doc.text(`Received with thanks from ${memberName2}`, 13, finalY);
-  finalY += 7;
-  doc.text(`Flat No: ${flatDisplay}`, 13, finalY);
-  doc.text('Previous Payment Details', 130, finalY);
+    finalY += 25;
 
-  finalY += 10;
+    // Receipt details
+    doc.text(`Receipt No : ${bill.bill_number}`, 13, finalY);
+    finalY += 10;
+    const memberName2 = memberInfo?.member_type === 'tenant' 
+      ? `Shri. ${memberInfo.tenant_name || 'N/A'}` 
+      : `Shri. ${memberInfo?.owner_name || 'N/A'}`;
+    doc.text(`Received with thanks from ${memberName2}`, 13, finalY);
+    finalY += 7;
+    doc.text(`Flat No: ${flatDisplay}`, 13, finalY);
+    doc.text('Previous Payment Details', 130, finalY);
 
-  // Payment details table
-  autoTable(doc, {
-    startY: finalY,
-    margin: { left: 13, right: 15 },
-    head: [['Cheque Number', 'Date', 'Voucher Type', 'Amount']],
-    body: [['', '', '', '']],
-    theme: 'grid',
-    headStyles: {
-      fillColor: [240, 240, 240],
-      textColor: [0, 0, 0],
-      fontSize: 9,
-      fontStyle: 'bold'
-    },
-    bodyStyles: {
-      fontSize: 9,
-      minCellHeight: 8
-    },
-    columnStyles: {
-      0: { cellWidth: 47.5 },
-      1: { cellWidth: 47.5 },
-      2: { cellWidth: 47.5 },
-      3: { cellWidth: 47.5 }
-    },
-    styles: {
-      lineColor: [0, 0, 0],
-      lineWidth: 0.5
-    }
-  });
-  
-  const receiptEndY = (doc as any).lastAutoTable.finalY + 10;
-  
-  doc.setFontSize(10);
-  doc.setFont('helvetica', 'bold');
-  doc.text(societyInfo.name.toUpperCase(), 150, receiptEndY, { align: 'center' });
-  
-  return doc;
+    finalY += 10;
+
+    // Payment details table
+    autoTable(doc, {
+      startY: finalY,
+      margin: { left: 13, right: 15 },
+      head: [['Cheque Number', 'Date', 'Voucher Type', 'Amount']],
+      body: [['', '', '', '']],
+      theme: 'grid',
+      headStyles: {
+        fillColor: [240, 240, 240],
+        textColor: [0, 0, 0],
+        fontSize: 9,
+        fontStyle: 'bold'
+      },
+      bodyStyles: {
+        fontSize: 9,
+        minCellHeight: 8
+      },
+      columnStyles: {
+        0: { cellWidth: 47.5 },
+        1: { cellWidth: 47.5 },
+        2: { cellWidth: 47.5 },
+        3: { cellWidth: 47.5 }
+      },
+      styles: {
+        lineColor: [0, 0, 0],
+        lineWidth: 0.5
+      }
+    });
+    
+    const receiptEndY = (doc as any).lastAutoTable.finalY + 10;
+    
+    doc.setFontSize(10);
+    doc.setFont('helvetica', 'bold');
+    doc.text(societyInfo.name.toUpperCase(), 150, receiptEndY, { align: 'center' });
+    
+    return doc;
+  }
 };
 
 // Helper to fetch image and convert to base64

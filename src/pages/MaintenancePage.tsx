@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Wrench, Calendar, Building2, Plus, Trash2, Calculator, UserCheck, Settings } from 'lucide-react';
+import { Wrench, Calendar, Building2, Plus, Trash2, Calculator, UserCheck, Settings, Receipt } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSociety } from '@/contexts/SocietyContext';
 import PageLayout from '@/components/layout/PageLayout';
@@ -14,6 +14,7 @@ import AutoBillGenerationDialog from '@/components/maintenance/AutoBillGeneratio
 import GenerateBillDialog from '@/components/maintenance/GenerateBillDialog';
 import VendorServiceDialog from '@/components/maintenance/VendorServiceDialog';
 import VendorServiceTable from '@/components/maintenance/VendorServiceTable';
+import FlatBillsSection from '@/components/maintenance/FlatBillsSection';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { 
@@ -194,10 +195,14 @@ const MaintenancePage = () => {
         </div>
         
         <Tabs defaultValue="bills" className="w-full">
-          <TabsList className="grid w-full grid-cols-3">
+          <TabsList className="grid w-full grid-cols-4">
             <TabsTrigger value="bills" className="flex items-center gap-1">
               <Building2 className="h-4 w-4" />
               <span>Maintenance Bills</span>
+            </TabsTrigger>
+            <TabsTrigger value="flat-bills" className="flex items-center gap-1">
+              <Receipt className="h-4 w-4" />
+              <span>Flat Bills</span>
             </TabsTrigger>
             <TabsTrigger value="amc" className="flex items-center gap-1">
               <Calendar className="h-4 w-4" />
@@ -266,6 +271,13 @@ const MaintenancePage = () => {
               onRefresh={handleMaintenanceBillSuccess}
               onDelete={handleDeleteBill}
               key={selectedFlatNumber + refreshBills}
+            />
+          </TabsContent>
+
+          <TabsContent value="flat-bills" className="mt-6">
+            <FlatBillsSection 
+              societyId={selectedSocietyId}
+              flatNumber={selectedFlatNumber === 'all' ? undefined : selectedFlatNumber}
             />
           </TabsContent>
           

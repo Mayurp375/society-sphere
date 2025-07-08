@@ -312,6 +312,25 @@ export interface BillGenerationBatch {
   created_at?: string;
 }
 
+export interface FlatBill {
+  id: string;
+  society_id: string;
+  flat_number: string;
+  wing_building_no?: string | null;
+  member_id?: string | null;
+  bill_month: string;
+  category: string;
+  particulars: string;
+  amount: number;
+  description?: string | null;
+  status: 'pending' | 'paid' | 'cancelled';
+  created_by: string;
+  created_at?: string;
+  updated_at?: string;
+  paid_at?: string | null;
+  payment_reference?: string | null;
+}
+
 export interface Database {
   public: {
     Tables: {
