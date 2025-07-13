@@ -1149,7 +1149,7 @@ export type Database = {
           created_by: string
           flat_number: string
           id: string
-          maintenance_bill_id: string
+          maintenance_bill_id: string | null
           particulars: string
           society_id: string
           updated_at: string
@@ -1162,7 +1162,7 @@ export type Database = {
           created_by: string
           flat_number: string
           id?: string
-          maintenance_bill_id: string
+          maintenance_bill_id?: string | null
           particulars: string
           society_id: string
           updated_at?: string
@@ -1175,7 +1175,7 @@ export type Database = {
           created_by?: string
           flat_number?: string
           id?: string
-          maintenance_bill_id?: string
+          maintenance_bill_id?: string | null
           particulars?: string
           society_id?: string
           updated_at?: string

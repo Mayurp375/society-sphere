@@ -101,31 +101,11 @@ export default function AddFlatBillDialog({
       const member = members.find(m => m.flat_number === data.flatNumber);
       const memberId = member?.id || null;
 
-      // First create the maintenance bill
-      const { data: maintenanceBill, error: billError } = await supabase
-        .from('maintenance_bills')
-        .insert({
-          society_id: societyId,
-          bill_number: `FLAT-${data.flatNumber}-${Date.now()}`,
-          amount: data.amount,
-          bill_date: billMonth.toISOString().split('T')[0],
-          due_date: billMonth.toISOString().split('T')[0],
-          category: data.category,
-          particulars: data.particulars,
-          description: data.description || null,
-          created_by: user.id,
-          status: 'pending'
-        })
-        .select()
-        .single();
-
-      if (billError) throw billError;
-
-      // Then create the flat-specific bill entry
-      const { error: flatBillError } = await supabase
+      // Save directly to maintenance_flat_bill without creating maintenance bill
+      const { error } = await supabase
         .from('maintenance_flat_bill')
         .insert({
-          maintenance_bill_id: maintenanceBill.id,
+          maintenance_bill_id: null, // No maintenance bill reference
           society_id: societyId,
           flat_number: data.flatNumber,
           wing_building_no: member?.wing_building_no || null,
@@ -135,7 +115,7 @@ export default function AddFlatBillDialog({
           created_by: user.id
         });
 
-      if (flatBillError) throw flatBillError;
+      if (error) throw error;
 
       
 
