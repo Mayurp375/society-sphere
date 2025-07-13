@@ -107,7 +107,7 @@ export const generateMaintenanceBillPDF = async (
   
   const { data: otherCharges } = await supabase
     .from('flat_bills')
-    .select('category, particulars, amount')
+    .select('category, particulars, amount, description')
     .eq('society_id', bill.society_id)
     .eq('flat_number', memberInfo?.flat_number || '')
     .gte('bill_month', firstDayOfMonth.toISOString().split('T')[0])
@@ -290,14 +290,32 @@ export const generateMaintenanceBillPDF = async (
   // Add Other Charges section if there are any
   let otherChargesTotal = 0;
   if (otherCharges && otherCharges.length > 0) {
-    const otherChargesData: [string, string, string][] = otherCharges.map(charge => {
+    const otherChargesData: [string, string, string][] = [];
+    
+    // Add regular other charges first
+    otherCharges.forEach(charge => {
       otherChargesTotal += charge.amount;
-      return [
+      otherChargesData.push([
         'Other Charges',
         `(${charge.category}) ${charge.particulars}`,
         charge.amount.toFixed(2)
-      ];
+      ]);
     });
+    
+    // Add Personalized Flat Charge row after other charges
+    // Combine all particulars and descriptions for the personalized charge
+    const personalizedCharges = otherCharges.map(charge => {
+      const particularsAndNotes = charge.particulars + (charge.description ? ` - ${charge.description}` : '');
+      return particularsAndNotes;
+    }).join(', ');
+    
+    if (personalizedCharges) {
+      otherChargesData.push([
+        'Personalized Flat Charge',
+        personalizedCharges,
+        '0.00' // This could be a separate amount if needed
+      ]);
+    }
 
     autoTable(doc, {
       startY: tableEndY,
