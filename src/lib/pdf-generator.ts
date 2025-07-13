@@ -235,7 +235,8 @@ export const generateMaintenanceBillPDF = async (
       const customCharges = societyCharges.custom_charges as Record<string, any>;
       Object.entries(customCharges).forEach(([key, value]) => {
         if (typeof value === 'number' && value > 0) {
-          chargeRows.push([key, '', value.toFixed(2)]);
+          const description = key.toUpperCase().replace(/_/g, ' ');
+          chargeRows.push([description, '', value.toFixed(2)]);
         }
       });
     }
