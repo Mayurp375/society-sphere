@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Wrench, Calendar, Building2, Plus, Trash2, Calculator, UserCheck, Settings, Receipt } from 'lucide-react';
+import { Wrench, Calendar, Building2, Plus, Trash2, Calculator, UserCheck, Settings } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSociety } from '@/contexts/SocietyContext';
 import PageLayout from '@/components/layout/PageLayout';
