@@ -101,21 +101,43 @@ export default function AddFlatBillDialog({
       const member = members.find(m => m.flat_number === data.flatNumber);
       const memberId = member?.id || null;
 
-      const { error } = await supabase.from('flat_bills').insert({
-        society_id: societyId,
-        flat_number: data.flatNumber,
-        wing_building_no: member?.wing_building_no || null,
-        member_id: memberId,
-        bill_month: billMonth.toISOString().split('T')[0],
-        category: data.category,
-        particulars: data.particulars,
-        amount: data.amount,
-        description: data.description || null,
-        created_by: user.id,
-        status: 'pending'
-      });
+      // First create the maintenance bill
+      const { data: maintenanceBill, error: billError } = await supabase
+        .from('maintenance_bills')
+        .insert({
+          society_id: societyId,
+          bill_number: `FLAT-${data.flatNumber}-${Date.now()}`,
+          amount: data.amount,
+          bill_date: billMonth.toISOString().split('T')[0],
+          due_date: billMonth.toISOString().split('T')[0],
+          category: data.category,
+          particulars: data.particulars,
+          description: data.description || null,
+          created_by: user.id,
+          status: 'pending'
+        })
+        .select()
+        .single();
 
-      if (error) throw error;
+      if (billError) throw billError;
+
+      // Then create the flat-specific bill entry
+      const { error: flatBillError } = await supabase
+        .from('maintenance_flat_bill')
+        .insert({
+          maintenance_bill_id: maintenanceBill.id,
+          society_id: societyId,
+          flat_number: data.flatNumber,
+          wing_building_no: member?.wing_building_no || null,
+          particulars: data.particulars,
+          amount: data.amount,
+          additional_notes: data.description || null,
+          created_by: user.id
+        });
+
+      if (flatBillError) throw flatBillError;
+
+      
 
       toast({
         title: 'Success',

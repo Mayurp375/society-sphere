@@ -197,22 +197,39 @@ export default function SocietyMaintenanceBillDialog({
             description: `Generated ${successCount} bills for society members${failureCount > 0 ? ` (${failureCount} failed)` : ''}`,
           });
         } else {
-          // Create single society-level bill for selected month
-          const { error } = await supabase.from('maintenance_bills').insert({
-            society_id: societyId,
-            bill_number: data.billNumber,
-            flat_number: null, // Society-level bill
-            amount: data.amount,
-            bill_date: data.billDate,
-            due_date: data.billDate,
-            category: 'Common',
-            particulars: 'Common',
-            description: data.description || 'Society Common Bill (Common)',
-            created_by: user.id,
-            status: 'pending'
-          });
+          // Create main maintenance bill first
+          const { data: maintenanceBill, error: billError } = await supabase
+            .from('maintenance_bills')
+            .insert({
+              society_id: societyId,
+              bill_number: data.billNumber,
+              amount: data.amount,
+              bill_date: data.billDate,
+              due_date: data.billDate,
+              category: 'Common',
+              particulars: 'Common',
+              description: data.description || 'Society Common Bill (Common)',
+              created_by: user.id,
+              status: 'pending'
+            })
+            .select()
+            .single();
 
-          if (error) throw error;
+          if (billError) throw billError;
+
+          // Then create society-specific bill entry
+          const { error: societyBillError } = await supabase
+            .from('maintenance_society_bill')
+            .insert({
+              maintenance_bill_id: maintenanceBill.id,
+              society_id: societyId,
+              particulars: 'Common',
+              amount: data.amount,
+              additional_notes: data.description || 'Society Common Bill (Common)',
+              created_by: user.id
+            });
+
+          if (societyBillError) throw societyBillError;
 
           toast({
             title: 'Success',
