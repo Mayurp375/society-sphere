@@ -235,7 +235,8 @@ export const generateMaintenanceBillPDF = async (
       const customCharges = societyCharges.custom_charges as Record<string, any>;
       Object.entries(customCharges).forEach(([key, value]) => {
         if (typeof value === 'number' && value > 0) {
-          const description = key.toUpperCase().replace(/_/g, ' ');
+          // Capitalize only the first letter of each word
+          const description = key.replace(/_/g, ' ').replace(/\w\S*/g, (txt) => txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase());
           chargeRows.push([description, '', value.toFixed(2)]);
         }
       });
