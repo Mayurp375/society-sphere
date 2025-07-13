@@ -240,15 +240,19 @@ export const generateMaintenanceBillPDF = async (
           chargeRows.push([description, '', value.toFixed(2)]);
         }
       });
-      // Add 3 static rows after custom charges
-      chargeRows.push(
-        ['Society Welfare Fund', '', '0.00'],
-        ['Festival Fund', '', '0.00'],
-        ['Miscellaneous Charges', '', '0.00']
-      );
+      // Add 3 static rows after custom charges based on bill type
+      const billCategory = bill.category?.toLowerCase() || '';
+      
+      if (billCategory.includes('flat')) {
+        chargeRows.push(['Personalized Flat Charge', '', '0.00']);
+      } else if (billCategory.includes('society')) {
+        chargeRows.push(['Society Charge (Common)', '', '0.00']);
+      }
+      
+      chargeRows.push(['Miscellaneous Charges', '', '0.00']);
     }
     // Filter out zero charges for cleaner display
-    tableData = chargeRows.filter(row => parseFloat(row[2]) > 0 || row[0] === 'Society Welfare Fund' || row[0] === 'Festival Fund' || row[0] === 'Miscellaneous Charges');
+    tableData = chargeRows.filter(row => parseFloat(row[2]) > 0 || row[0] === 'Personalized Flat Charge' || row[0] === 'Society Charge (Common)' || row[0] === 'Miscellaneous Charges');
   }
   
   // If no society charges found, use fallback structure

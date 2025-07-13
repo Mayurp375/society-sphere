@@ -1141,6 +1141,56 @@ export type Database = {
           },
         ]
       }
+      maintenance_flat_bill: {
+        Row: {
+          additional_notes: string | null
+          amount: number
+          created_at: string
+          created_by: string
+          flat_number: string
+          id: string
+          maintenance_bill_id: string
+          particulars: string
+          society_id: string
+          updated_at: string
+          wing_building_no: string | null
+        }
+        Insert: {
+          additional_notes?: string | null
+          amount?: number
+          created_at?: string
+          created_by: string
+          flat_number: string
+          id?: string
+          maintenance_bill_id: string
+          particulars: string
+          society_id: string
+          updated_at?: string
+          wing_building_no?: string | null
+        }
+        Update: {
+          additional_notes?: string | null
+          amount?: number
+          created_at?: string
+          created_by?: string
+          flat_number?: string
+          id?: string
+          maintenance_bill_id?: string
+          particulars?: string
+          society_id?: string
+          updated_at?: string
+          wing_building_no?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "maintenance_flat_bill_maintenance_bill_id_fkey"
+            columns: ["maintenance_bill_id"]
+            isOneToOne: false
+            referencedRelation: "maintenance_bills"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       maintenance_requests: {
         Row: {
           assigned_to: string | null
@@ -1199,6 +1249,50 @@ export type Database = {
             columns: ["society_id"]
             isOneToOne: false
             referencedRelation: "societies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      maintenance_society_bill: {
+        Row: {
+          additional_notes: string | null
+          amount: number
+          created_at: string
+          created_by: string
+          id: string
+          maintenance_bill_id: string
+          particulars: string
+          society_id: string
+          updated_at: string
+        }
+        Insert: {
+          additional_notes?: string | null
+          amount?: number
+          created_at?: string
+          created_by: string
+          id?: string
+          maintenance_bill_id: string
+          particulars: string
+          society_id: string
+          updated_at?: string
+        }
+        Update: {
+          additional_notes?: string | null
+          amount?: number
+          created_at?: string
+          created_by?: string
+          id?: string
+          maintenance_bill_id?: string
+          particulars?: string
+          society_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "maintenance_society_bill_maintenance_bill_id_fkey"
+            columns: ["maintenance_bill_id"]
+            isOneToOne: false
+            referencedRelation: "maintenance_bills"
             referencedColumns: ["id"]
           },
         ]
