@@ -1242,6 +1242,72 @@ export type Database = {
         }
         Relationships: []
       }
+      outstanding_bills: {
+        Row: {
+          bill_month: string
+          bill_type: string
+          created_at: string
+          due_date: string
+          flat_number: string
+          id: string
+          member_id: string
+          original_bill_id: string
+          outstanding_amount: number
+          resolved_at: string | null
+          society_id: string
+          status: string
+          updated_at: string
+          wing_building_no: string | null
+        }
+        Insert: {
+          bill_month: string
+          bill_type: string
+          created_at?: string
+          due_date: string
+          flat_number: string
+          id?: string
+          member_id: string
+          original_bill_id: string
+          outstanding_amount: number
+          resolved_at?: string | null
+          society_id: string
+          status?: string
+          updated_at?: string
+          wing_building_no?: string | null
+        }
+        Update: {
+          bill_month?: string
+          bill_type?: string
+          created_at?: string
+          due_date?: string
+          flat_number?: string
+          id?: string
+          member_id?: string
+          original_bill_id?: string
+          outstanding_amount?: number
+          resolved_at?: string | null
+          society_id?: string
+          status?: string
+          updated_at?: string
+          wing_building_no?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fk_outstanding_bills_member"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "society_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fk_outstanding_bills_society"
+            columns: ["society_id"]
+            isOneToOne: false
+            referencedRelation: "societies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       ownership_history: {
         Row: {
           buying_date: string
@@ -2021,6 +2087,10 @@ export type Database = {
           p_metadata?: Json
         }
         Returns: string
+      }
+      create_outstanding_bills_for_last_month: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
       }
       get_member_data: {
         Args: { user_id: string }
