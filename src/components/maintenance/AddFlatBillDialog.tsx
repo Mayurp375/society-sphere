@@ -94,12 +94,8 @@ export default function AddFlatBillDialog({
     try {
       setIsSubmitting(true);
 
-      // Convert YYYY-MM to YYYY-MM-01 for bill_month
-      const billMonth = new Date(data.billMonth + '-01');
-
-      // Find member ID for the selected flat
+      // Find member for the selected flat
       const member = members.find(m => m.flat_number === data.flatNumber);
-      const memberId = member?.id || null;
 
       // Save directly to maintenance_flat_bill without creating maintenance bill
       const { error } = await supabase
@@ -116,8 +112,6 @@ export default function AddFlatBillDialog({
         });
 
       if (error) throw error;
-
-      
 
       toast({
         title: 'Success',
