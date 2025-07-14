@@ -1145,6 +1145,10 @@ export type Database = {
         Row: {
           additional_notes: string | null
           amount: number
+          bill_date: string
+          bill_month: string | null
+          bill_number: string | null
+          category: string
           created_at: string
           created_by: string
           flat_number: string
@@ -1152,12 +1156,17 @@ export type Database = {
           maintenance_bill_id: string | null
           particulars: string
           society_id: string
+          status: string | null
           updated_at: string
           wing_building_no: string | null
         }
         Insert: {
           additional_notes?: string | null
           amount?: number
+          bill_date: string
+          bill_month?: string | null
+          bill_number?: string | null
+          category: string
           created_at?: string
           created_by: string
           flat_number: string
@@ -1165,12 +1174,17 @@ export type Database = {
           maintenance_bill_id?: string | null
           particulars: string
           society_id: string
+          status?: string | null
           updated_at?: string
           wing_building_no?: string | null
         }
         Update: {
           additional_notes?: string | null
           amount?: number
+          bill_date?: string
+          bill_month?: string | null
+          bill_number?: string | null
+          category?: string
           created_at?: string
           created_by?: string
           flat_number?: string
@@ -1178,6 +1192,7 @@ export type Database = {
           maintenance_bill_id?: string | null
           particulars?: string
           society_id?: string
+          status?: string | null
           updated_at?: string
           wing_building_no?: string | null
         }
@@ -1187,6 +1202,13 @@ export type Database = {
             columns: ["maintenance_bill_id"]
             isOneToOne: false
             referencedRelation: "maintenance_bills"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "maintenance_flat_bill_society_id_fkey"
+            columns: ["society_id"]
+            isOneToOne: false
+            referencedRelation: "societies"
             referencedColumns: ["id"]
           },
         ]
@@ -1257,34 +1279,52 @@ export type Database = {
         Row: {
           additional_notes: string | null
           amount: number
+          bill_date: string
+          bill_month: string | null
+          bill_number: string | null
+          category: string
           created_at: string
           created_by: string
+          description: string
           id: string
-          maintenance_bill_id: string
+          maintenance_bill_id: string | null
           particulars: string
           society_id: string
+          status: string | null
           updated_at: string
         }
         Insert: {
           additional_notes?: string | null
           amount?: number
+          bill_date: string
+          bill_month?: string | null
+          bill_number?: string | null
+          category: string
           created_at?: string
           created_by: string
+          description: string
           id?: string
-          maintenance_bill_id: string
+          maintenance_bill_id?: string | null
           particulars: string
           society_id: string
+          status?: string | null
           updated_at?: string
         }
         Update: {
           additional_notes?: string | null
           amount?: number
+          bill_date?: string
+          bill_month?: string | null
+          bill_number?: string | null
+          category?: string
           created_at?: string
           created_by?: string
+          description?: string
           id?: string
-          maintenance_bill_id?: string
+          maintenance_bill_id?: string | null
           particulars?: string
           society_id?: string
+          status?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -1293,6 +1333,13 @@ export type Database = {
             columns: ["maintenance_bill_id"]
             isOneToOne: false
             referencedRelation: "maintenance_bills"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "maintenance_society_bill_society_id_fkey"
+            columns: ["society_id"]
+            isOneToOne: false
+            referencedRelation: "societies"
             referencedColumns: ["id"]
           },
         ]
