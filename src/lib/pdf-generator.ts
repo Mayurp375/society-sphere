@@ -114,6 +114,15 @@ export const generateMaintenanceBillPDF = async (
     .lte('bill_month', lastDayOfMonth.toISOString().split('T')[0])
     .eq('status', 'pending');
 
+  // Fetch flat maintenance bills for this specific bill number and flat
+  const { data: flatMaintenanceBills } = await supabase
+    .from('maintenance_flat_bill')
+    .select('category, particulars, amount, additional_notes')
+    .eq('society_id', bill.society_id)
+    .eq('bill_number', bill.bill_number)
+    .eq('flat_number', memberInfo?.flat_number || '')
+    .eq('status', 'pending');
+
   // Calculate the credit terms due date for PDF display
   let pdfDueDate = bill.due_date;
   if (billSettings) {
@@ -240,19 +249,10 @@ export const generateMaintenanceBillPDF = async (
           chargeRows.push([description, '', value.toFixed(2)]);
         }
       });
-      // Add 3 static rows after custom charges based on bill type
-      const billCategory = bill.category?.toLowerCase() || '';
-      
-      if (billCategory.includes('flat')) {
-        chargeRows.push(['Personalized Flat Charge', '', '0.00']);
-      } else if (billCategory.includes('society')) {
-        chargeRows.push(['Society Charge (Common)', '', '0.00']);
-      }
-      
-      chargeRows.push(['Miscellaneous Charges', '', '0.00']);
     }
+    
     // Filter out zero charges for cleaner display
-    tableData = chargeRows.filter(row => parseFloat(row[2]) > 0 || row[0] === 'Personalized Flat Charge' || row[0] === 'Society Charge (Common)' || row[0] === 'Miscellaneous Charges');
+    tableData = chargeRows.filter(row => parseFloat(row[2]) > 0);
   }
   
   // If no society charges found, use fallback structure
@@ -296,35 +296,56 @@ export const generateMaintenanceBillPDF = async (
   });
   const tableEndY = (doc as any).lastAutoTable.finalY;
 
-  // Add Other Charges section if there are any
+  // Calculate totals
   let otherChargesTotal = 0;
+  let flatMaintenanceBillsTotal = 0;
+
+  // Combine other charges and flat maintenance bills for display
+  const combinedOtherCharges: any[] = [];
+  
+  // Add other charges from flat_bills table
   if (otherCharges && otherCharges.length > 0) {
-    const otherChargesData: [string, string, string][] = [];
-    
-    // Add regular other charges first
     otherCharges.forEach(charge => {
       otherChargesTotal += charge.amount;
+      combinedOtherCharges.push({
+        type: 'Other Charges',
+        description: `(${charge.category}) ${charge.particulars}`,
+        amount: charge.amount,
+        notes: charge.description
+      });
+    });
+  }
+
+  // Add flat maintenance bills (these will be shown as "Personalized Flat Charge")
+  if (flatMaintenanceBills && flatMaintenanceBills.length > 0) {
+    flatMaintenanceBills.forEach(flatBill => {
+      flatMaintenanceBillsTotal += flatBill.amount;
+      combinedOtherCharges.push({
+        type: 'Personalized Flat Charge',
+        description: `(${flatBill.category}) ${flatBill.particulars}`,
+        amount: flatBill.amount,
+        notes: flatBill.additional_notes
+      });
+    });
+  }
+
+  // Add Other Charges section if there are any
+  if (combinedOtherCharges.length > 0) {
+    const otherChargesData: [string, string, string][] = [];
+    
+    // Add all combined charges
+    combinedOtherCharges.forEach(charge => {
+      let description = charge.description;
+      if (charge.notes) {
+        description += ` - ${charge.notes}`;
+      }
+      
       otherChargesData.push([
-        'Other Charges',
-        `(${charge.category}) ${charge.particulars}`,
+        charge.type,
+        description,
         charge.amount.toFixed(2)
       ]);
     });
-    
-    // Add Personalized Flat Charge row after other charges
-    // Combine all particulars and descriptions for the personalized charge
-    const personalizedCharges = otherCharges.map(charge => {
-      const particularsAndNotes = charge.particulars + (charge.description ? ` - ${charge.description}` : '');
-      return particularsAndNotes;
-    }).join(', ');
-    
-    if (personalizedCharges) {
-      otherChargesData.push([
-        'Personalized Flat Charge',
-        personalizedCharges,
-        '0.00' // This could be a separate amount if needed
-      ]);
-    }
 
     autoTable(doc, {
       startY: tableEndY,
@@ -347,11 +368,12 @@ export const generateMaintenanceBillPDF = async (
     });
     const otherChargesEndY = (doc as any).lastAutoTable.finalY;
 
-    // Current bill amount row (including other charges)
+    // Current bill amount row (including other charges and flat maintenance bills)
+    const totalCurrentBillAmount = bill.amount + otherChargesTotal + flatMaintenanceBillsTotal;
     autoTable(doc, {
       startY: otherChargesEndY,
       margin: { left: 10, right: 15 },
-      body: [['Current Bill Amount (INR)', (bill.amount + otherChargesTotal).toFixed(2)]],
+      body: [['Current Bill Amount (INR)', totalCurrentBillAmount.toFixed(2)]],
       theme: 'grid',
       bodyStyles: {
         fontSize: 9,
@@ -402,12 +424,12 @@ export const generateMaintenanceBillPDF = async (
     });
     const additionalEndY = (doc as any).lastAutoTable.finalY;
 
-    // Calculate total amount (bill amount + other charges + additional charges)
+    // Calculate total amount (bill amount + other charges + flat maintenance bills + additional charges)
     const previousOutstanding = 2612.00;
     const interestBroughtForward = 93.00;
     const chequeDishonourCharges = 0.00;
     const interestOnPrincipal = 54.00;
-    const totalAmount = bill.amount + otherChargesTotal + previousOutstanding + interestBroughtForward + chequeDishonourCharges + interestOnPrincipal;
+    const totalAmount = totalCurrentBillAmount + previousOutstanding + interestBroughtForward + chequeDishonourCharges + interestOnPrincipal;
 
     // Payable amount
     autoTable(doc, {
@@ -455,7 +477,7 @@ export const generateMaintenanceBillPDF = async (
       { pre: '4. Members are requested to write their name, wing, flat, bill no. date on the reverse of the chq.' },
       { pre: '5. Receipt will be issued only after realization of cheque.' },
       { pre: '6. For any query contact society office.' },
-      { pre: '7. BANK NAME : ', bold: `${bankName},}  ` },
+      { pre: '7. BANK NAME : ', bold: `${bankName}` },
       { pre: '8. BANK A/C NO. : ', bold: accountNumber },
       { pre: '9. BANK IFSC CODE : ', bold: ifscCode }
     ];
@@ -613,7 +635,6 @@ export const generateMaintenanceBillPDF = async (
     const additionalEndY = (doc as any).lastAutoTable.finalY;
 
     // Calculate total amount (bill amount + additional charges)
-    // Replace the hardcoded values with actual calculations as needed
     const previousOutstanding = 2612.00;
     const interestBroughtForward = 93.00;
     const chequeDishonourCharges = 0.00;
@@ -666,7 +687,7 @@ export const generateMaintenanceBillPDF = async (
       { pre: '4. Members are requested to write their name, wing, flat, bill no. date on the reverse of the chq.' },
       { pre: '5. Receipt will be issued only after realization of cheque.' },
       { pre: '6. For any query contact society office.' },
-      { pre: '7. BANK NAME : ', bold: `${bankName},}  ` },
+      { pre: '7. BANK NAME : ', bold: `${bankName}` },
       { pre: '8. BANK A/C NO. : ', bold: accountNumber },
       { pre: '9. BANK IFSC CODE : ', bold: ifscCode }
     ];
