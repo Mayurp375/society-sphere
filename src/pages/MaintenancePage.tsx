@@ -9,7 +9,7 @@ import AMCTable from '@/components/maintenance/AMCTable';
 import MaintenanceRequestTable from '@/components/maintenance/MaintenanceRequestTable';
 import MaintenanceBillsTable from '@/components/maintenance/MaintenanceBillsTable';
 import MaintenanceBillDialog from '@/components/maintenance/MaintenanceBillDialog';
-import AddFlatBillDialog from '@/components/maintenance/AddFlatBillDialog';
+import FlatMaintenanceBillDialog from '@/components/maintenance/FlatMaintenanceBillDialog';
 import AutoBillGenerationDialog from '@/components/maintenance/AutoBillGenerationDialog';
 import GenerateBillDialog from '@/components/maintenance/GenerateBillDialog';
 import VendorServiceDialog from '@/components/maintenance/VendorServiceDialog';
@@ -32,12 +32,11 @@ import {
 import { supabase } from '@/integrations/supabase/client';
 import { UserRole } from '@/lib/types';
 import type { SocietyMember } from '@/lib/database.types';
-import { useToast } from '@/hooks/use-toast';
+import { toast } from '@/components/ui/use-toast';
 
 const MaintenancePage = () => {
   const { user } = useAuth();
   const { selectedSocietyId } = useSociety();
-  const { toast } = useToast();
   const [selectedFlatNumber, setSelectedFlatNumber] = useState<string>('all');
   const [members, setMembers] = useState<SocietyMember[]>([]);
   const [isAMCDialogOpen, setIsAMCDialogOpen] = useState(false);
@@ -136,16 +135,9 @@ const MaintenancePage = () => {
     if (!billId) return;
     try {
       await supabase.from('maintenance_bills').delete().eq('id', billId);
-      toast({
-        title: 'Success',
-        description: 'Bill deleted successfully',
-      });
+      toast.success('Bill deleted successfully');
     } catch (error) {
-      toast({
-        title: 'Error',
-        description: 'Failed to delete bill.',
-        variant: 'destructive',
-      });
+      toast.error('Failed to delete bill.');
       console.error(error);
     }
   };
@@ -334,11 +326,12 @@ const MaintenancePage = () => {
         onSuccess={handleMaintenanceBillSuccess}
       />
 
-      <AddFlatBillDialog
+      <FlatMaintenanceBillDialog
         open={isFlatBillDialogOpen}
         onOpenChange={setIsFlatBillDialogOpen}
         societyId={selectedSocietyId}
         members={members}
+        flatNumber={selectedFlatNumber}
         onSuccess={handleMaintenanceBillSuccess}
       />
       
