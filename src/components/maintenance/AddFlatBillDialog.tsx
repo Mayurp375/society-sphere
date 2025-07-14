@@ -93,24 +93,37 @@ export default function AddFlatBillDialog({
 
     try {
       setIsSubmitting(true);
+      
+      console.log('Form data:', data);
+      console.log('User ID:', user.id);
+      console.log('Society ID:', societyId);
 
       // Find member for the selected flat
       const member = members.find(m => m.flat_number === data.flatNumber);
+      console.log('Selected member:', member);
 
       // Save directly to maintenance_flat_bill without creating maintenance bill
-      const { error } = await supabase
+      const insertData = {
+        maintenance_bill_id: null, // No maintenance bill reference
+        society_id: societyId,
+        flat_number: data.flatNumber,
+        wing_building_no: member?.wing_building_no || null,
+        particulars: data.particulars,
+        amount: data.amount,
+        additional_notes: data.description || null,
+        created_by: user.id
+      };
+      
+      console.log('Insert data:', insertData);
+      
+      const { data: result, error } = await supabase
         .from('maintenance_flat_bill')
-        .insert({
-          maintenance_bill_id: null, // No maintenance bill reference
-          society_id: societyId,
-          flat_number: data.flatNumber,
-          wing_building_no: member?.wing_building_no || null,
-          particulars: data.particulars,
-          amount: data.amount,
-          additional_notes: data.description || null,
-          created_by: user.id
-        });
+        .insert(insertData)
+        .select();
 
+      console.log('Supabase result:', result);
+      console.log('Supabase error:', error);
+      
       if (error) throw error;
 
       toast({
