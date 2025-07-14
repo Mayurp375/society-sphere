@@ -1145,8 +1145,6 @@ export type Database = {
         Row: {
           additional_notes: string | null
           amount: number
-          bill_month: string | null
-          bill_number: string | null
           created_at: string
           created_by: string
           flat_number: string
@@ -1154,15 +1152,12 @@ export type Database = {
           maintenance_bill_id: string | null
           particulars: string
           society_id: string
-          status: string | null
           updated_at: string
           wing_building_no: string | null
         }
         Insert: {
           additional_notes?: string | null
           amount?: number
-          bill_month?: string | null
-          bill_number?: string | null
           created_at?: string
           created_by: string
           flat_number: string
@@ -1170,15 +1165,12 @@ export type Database = {
           maintenance_bill_id?: string | null
           particulars: string
           society_id: string
-          status?: string | null
           updated_at?: string
           wing_building_no?: string | null
         }
         Update: {
           additional_notes?: string | null
           amount?: number
-          bill_month?: string | null
-          bill_number?: string | null
           created_at?: string
           created_by?: string
           flat_number?: string
@@ -1186,7 +1178,6 @@ export type Database = {
           maintenance_bill_id?: string | null
           particulars?: string
           society_id?: string
-          status?: string | null
           updated_at?: string
           wing_building_no?: string | null
         }
@@ -1266,43 +1257,34 @@ export type Database = {
         Row: {
           additional_notes: string | null
           amount: number
-          bill_month: string | null
-          bill_number: string | null
           created_at: string
           created_by: string
           id: string
-          maintenance_bill_id: string | null
+          maintenance_bill_id: string
           particulars: string
           society_id: string
-          status: string | null
           updated_at: string
         }
         Insert: {
           additional_notes?: string | null
           amount?: number
-          bill_month?: string | null
-          bill_number?: string | null
           created_at?: string
           created_by: string
           id?: string
-          maintenance_bill_id?: string | null
+          maintenance_bill_id: string
           particulars: string
           society_id: string
-          status?: string | null
           updated_at?: string
         }
         Update: {
           additional_notes?: string | null
           amount?: number
-          bill_month?: string | null
-          bill_number?: string | null
           created_at?: string
           created_by?: string
           id?: string
-          maintenance_bill_id?: string | null
+          maintenance_bill_id?: string
           particulars?: string
           society_id?: string
-          status?: string | null
           updated_at?: string
         }
         Relationships: [
