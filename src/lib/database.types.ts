@@ -344,7 +344,7 @@ export interface MaintenanceFlatBill {
   created_at?: string;
   updated_at?: string;
   bill_month?: string | null;
-  status?: string | null;
+  status?: 'pending' | 'paid' | 'cancelled' | null;
   bill_number?: string | null;
 }
 
@@ -359,7 +359,7 @@ export interface MaintenanceSocietyBill {
   created_at?: string;
   updated_at?: string;
   bill_month?: string | null;
-  status?: string | null;
+  status?: 'pending' | 'paid' | 'cancelled' | null;
   bill_number?: string | null;
 }
 
