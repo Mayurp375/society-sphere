@@ -331,6 +331,20 @@ export interface FlatBill {
   payment_reference?: string | null;
 }
 
+export interface MaintenanceFlatBill {
+  id: string;
+  maintenance_bill_id?: string | null;
+  society_id: string;
+  flat_number: string;
+  wing_building_no?: string | null;
+  particulars: string;
+  amount: number;
+  additional_notes?: string | null;
+  created_by: string;
+  created_at?: string;
+  updated_at?: string;
+}
+
 export interface Database {
   public: {
     Tables: {
@@ -472,6 +486,12 @@ export interface Database {
         Row: BillGenerationBatch;
         Insert: Omit<BillGenerationBatch, 'id' | 'created_at'>;
         Update: Partial<Omit<BillGenerationBatch, 'id' | 'created_at'>>;
+      };
+      
+      maintenance_flat_bill: {
+        Row: MaintenanceFlatBill;
+        Insert: Omit<MaintenanceFlatBill, 'id' | 'created_at' | 'updated_at'>;
+        Update: Partial<Omit<MaintenanceFlatBill, 'id' | 'created_at' | 'updated_at'>>;
       };
     };
   };
