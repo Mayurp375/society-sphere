@@ -343,6 +343,24 @@ export interface MaintenanceFlatBill {
   created_by: string;
   created_at?: string;
   updated_at?: string;
+  bill_month?: string | null;
+  status?: string | null;
+  bill_number?: string | null;
+}
+
+export interface MaintenanceSocietyBill {
+  id: string;
+  maintenance_bill_id?: string | null;
+  society_id: string;
+  particulars: string;
+  amount: number;
+  additional_notes?: string | null;
+  created_by: string;
+  created_at?: string;
+  updated_at?: string;
+  bill_month?: string | null;
+  status?: string | null;
+  bill_number?: string | null;
 }
 
 export interface Database {
@@ -492,6 +510,12 @@ export interface Database {
         Row: MaintenanceFlatBill;
         Insert: Omit<MaintenanceFlatBill, 'id' | 'created_at' | 'updated_at'>;
         Update: Partial<Omit<MaintenanceFlatBill, 'id' | 'created_at' | 'updated_at'>>;
+      };
+      
+      maintenance_society_bill: {
+        Row: MaintenanceSocietyBill;
+        Insert: Omit<MaintenanceSocietyBill, 'id' | 'created_at' | 'updated_at'>;
+        Update: Partial<Omit<MaintenanceSocietyBill, 'id' | 'created_at' | 'updated_at'>>;
       };
     };
   };
