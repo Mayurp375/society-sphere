@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { useAuth } from '@/contexts/AuthContext';
@@ -131,7 +130,7 @@ export default function FlatMaintenanceBillDialog({
 
   const onSubmit = async (data: FormData) => {
     if (!user) return;
-    
+
     if (!selectedCategory || !selectedParticular) {
       toast({
         title: 'Error',
@@ -140,60 +139,42 @@ export default function FlatMaintenanceBillDialog({
       });
       return;
     }
-    
+
     setIsSubmitting(true);
     try {
+      // Find member for the selected bill (if any)
+      let flatNumber = '';
+      let wingBuildingNo = '';
       if (selectedExistingBill) {
-        // Update existing bill by adding the new amount and updating description
-        const newAmount = selectedExistingBill.amount + data.amount;
-        const existingDescription = selectedExistingBill.description || '';
-        const newChargeDescription = `${selectedCategory}: ${selectedParticular} - ₹${data.amount}`;
-        const updatedDescription = existingDescription 
-          ? `${existingDescription}\n\nAdditional Charges:\n${newChargeDescription}`
-          : `Additional Charges:\n${newChargeDescription}`;
+        flatNumber = selectedExistingBill.flat_number;
+        wingBuildingNo = selectedExistingBill.wing_building_no || '';
+      } else if (members.length > 0) {
+        flatNumber = members[0].flat_number;
+        wingBuildingNo = members[0].wing_building_no || '';
+      }
 
-        const { error } = await supabase
-          .from('maintenance_bills')
-          .update({
-            amount: newAmount,
-            description: updatedDescription,
-            category: selectedCategory,
-            particulars: selectedParticular,
-          })
-          .eq('id', selectedExistingBill.id);
-
-        if (error) throw error;
-
-        toast({
-          title: 'Success',
-          description: `Bill ${data.billNumber} has been updated with additional ${selectedCategory.toLowerCase()} charges`,
-        });
-      } else {
-        // Create new bill with flat number from members
-        const selectedMember = members.find(m => m.flat_number);
-        const flatNumber = selectedMember?.flat_number || null;
-
-        const { error } = await supabase.from('maintenance_bills').insert({
+      // Always insert a new row in maintenance_flat_bill
+      const { error } = await supabase
+        .from('maintenance_flat_bill')
+        .insert({
           society_id: societyId,
           bill_number: data.billNumber,
           flat_number: flatNumber,
+          wing_building_no: wingBuildingNo,
           amount: data.amount,
           bill_date: data.billDate,
-          due_date: data.billDate,
           category: selectedCategory,
           particulars: selectedParticular,
-          description: data.description || null,
-          created_by: user.id,
-          status: 'pending'
+          additional_notes: data.description || null,
+          created_by: user.id
         });
 
-        if (error) throw error;
+      if (error) throw error;
 
-        toast({
-          title: 'Success',
-          description: `New ${selectedCategory.toLowerCase()} bill ${data.billNumber} has been created successfully`,
-        });
-      }
+      toast({
+        title: 'Success',
+        description: `Flat bill ${data.billNumber} has been added successfully`,
+      });
 
       onSuccess?.();
       onOpenChange(false);
@@ -278,7 +259,7 @@ export default function FlatMaintenanceBillDialog({
               rules={{ required: 'Bill date is required' }}
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Bill Date</FormLabel>
+                  <FormLabel>Transaction Date</FormLabel>
                   <FormControl>
                     <Input type="date" {...field} />
                   </FormControl>
@@ -336,18 +317,30 @@ export default function FlatMaintenanceBillDialog({
             <FormField
               control={form.control}
               name="amount"
-              rules={{ required: 'Amount is required', min: { value: 0.01, message: 'Amount must be greater than 0' } }}
+              rules={{
+                required: 'Amount is required',
+                min: { value: 1, message: 'Amount must be greater than 0' },
+                validate: value => Number.isInteger(value) || 'Amount must be a whole number'
+              }}
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>
                     Amount {selectedExistingBill ? '(Additional)' : ''}
                   </FormLabel>
                   <FormControl>
-                    <Input 
-                      type="number" 
-                      step="0.01"
-                      {...field} 
-                      onChange={e => field.onChange(parseFloat(e.target.value) || 0)} 
+                    <Input
+                      type="number"
+                      min={1}
+                      step={1}
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      {...field}
+                      onWheel={e => e.currentTarget.blur()} // Prevent scroll
+                      onChange={e => {
+                        // Only allow positive integers
+                        const val = e.target.value.replace(/[^0-9]/g, '');
+                        field.onChange(val ? parseInt(val, 10) : '');
+                      }}
                     />
                   </FormControl>
                   <FormMessage />

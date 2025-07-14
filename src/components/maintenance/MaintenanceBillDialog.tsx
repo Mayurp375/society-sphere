@@ -97,15 +97,13 @@ export default function MaintenanceBillDialog({
           flat_number: member.flat_number,
           amount: data.amount,
           bill_date: data.billDate,
-          due_date: data.billDate,
           category: selectedCategory,
           particulars: selectedParticular,
           description: data.description || 'Society Common Bill (Common)',
-          created_by: user.id,
-          status: 'pending'
+          created_by: user.id
         };
 
-        const { error } = await supabase.from('maintenance_bills').insert(billData);
+        const { error } = await supabase.from('maintenance_society_bill').insert(billData);
 
         if (error) {
           console.error(`Error creating bill for ${member.flat_number}:`, error);
@@ -140,18 +138,16 @@ export default function MaintenanceBillDialog({
         const selectedDate = new Date(data.selectedMonth + '-01');
         const billNumber = `BILL-${selectedDate.getFullYear()}-${(selectedDate.getMonth() + 1).toString().padStart(2, '0')}-${Date.now()}`;
 
-        const { error } = await supabase.from('maintenance_bills').insert({
+        const { error } = await supabase.from('maintenance_society_bill').insert({
           society_id: societyId,
           bill_number: billNumber,
-          flat_number: null, // Society-level bill
+          // flat_number removed for society-level bill
           amount: data.amount,
           bill_date: data.billDate,
-          due_date: data.billDate,
           category: selectedCategory,
           particulars: selectedParticular,
           description: data.description || 'Society Common Bill (Common)',
-          created_by: user.id,
-          status: 'pending'
+          created_by: user.id
         });
 
         if (error) throw error;
@@ -232,7 +228,7 @@ export default function MaintenanceBillDialog({
                 name="billDate"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Bill Date</FormLabel>
+                    <FormLabel>Transaction Date</FormLabel>
                     <FormControl>
                       <Input type="date" {...field} className="w-full" />
                     </FormControl>
