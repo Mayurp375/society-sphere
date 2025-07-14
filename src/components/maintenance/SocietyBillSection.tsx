@@ -37,7 +37,6 @@ export default function SocietyBillSection({
         open={showSocietyBillDialog}
         onOpenChange={setShowSocietyBillDialog}
         societyId={societyId}
-        members={members}
         onSuccess={handleBillSuccess}
       />
     </>

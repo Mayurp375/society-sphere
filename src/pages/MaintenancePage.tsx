@@ -9,7 +9,8 @@ import AMCTable from '@/components/maintenance/AMCTable';
 import MaintenanceRequestTable from '@/components/maintenance/MaintenanceRequestTable';
 import MaintenanceBillsTable from '@/components/maintenance/MaintenanceBillsTable';
 import MaintenanceBillDialog from '@/components/maintenance/MaintenanceBillDialog';
-import FlatMaintenanceBillDialog from '@/components/maintenance/FlatMaintenanceBillDialog';
+import AddFlatBillDialog from '@/components/maintenance/AddFlatBillDialog';
+import SocietyMaintenanceBillDialog from '@/components/maintenance/SocietyMaintenanceBillDialog';
 import AutoBillGenerationDialog from '@/components/maintenance/AutoBillGenerationDialog';
 import GenerateBillDialog from '@/components/maintenance/GenerateBillDialog';
 import VendorServiceDialog from '@/components/maintenance/VendorServiceDialog';
@@ -318,20 +319,18 @@ const MaintenancePage = () => {
         onSuccess={handleAMCSuccess}
       />
       
-      <MaintenanceBillDialog
+      <SocietyMaintenanceBillDialog
         open={isBillDialogOpen}
         onOpenChange={setIsBillDialogOpen}
         societyId={selectedSocietyId}
-        members={members}
         onSuccess={handleMaintenanceBillSuccess}
       />
 
-      <FlatMaintenanceBillDialog
+      <AddFlatBillDialog
         open={isFlatBillDialogOpen}
         onOpenChange={setIsFlatBillDialogOpen}
         societyId={selectedSocietyId}
         members={members}
-        flatNumber={selectedFlatNumber}
         onSuccess={handleMaintenanceBillSuccess}
       />
       
