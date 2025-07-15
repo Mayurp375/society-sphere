@@ -1,3 +1,4 @@
+
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { format } from 'date-fns';
@@ -68,11 +69,67 @@ const calculateCreditTermsDueDate = (billingDate: string, creditTerms: string, c
   }
 };
 
+// Function to ensure outstanding bills are created for unpaid previous bills
+const ensureOutstandingBills = async (societyId: string, flatNumber: string, currentBillDate: string) => {
+  const currentMonth = dayjs(currentBillDate).startOf('month').format('YYYY-MM-DD');
+  
+  // Find unpaid maintenance bills from previous months
+  const { data: unpaidBills } = await supabase
+    .from('maintenance_bills')
+    .select('*')
+    .eq('society_id', societyId)
+    .eq('flat_number', flatNumber)
+    .lt('bill_date', currentMonth)
+    .in('status', ['unpaid', 'pending']);
+
+  // Get member info for outstanding bills
+  const { data: memberData } = await supabase
+    .from('society_members')
+    .select('id, wing_building_no')
+    .eq('society_id', societyId)
+    .eq('flat_number', flatNumber)
+    .single();
+
+  if (unpaidBills && unpaidBills.length > 0 && memberData) {
+    for (const bill of unpaidBills) {
+      // Check if outstanding bill already exists
+      const { data: existingOutstanding } = await supabase
+        .from('outstanding_bills')
+        .select('id')
+        .eq('original_bill_id', bill.id)
+        .eq('bill_type', 'maintenance')
+        .single();
+
+      if (!existingOutstanding) {
+        // Create outstanding bill entry
+        await supabase
+          .from('outstanding_bills')
+          .insert({
+            society_id: societyId,
+            member_id: memberData.id,
+            flat_number: flatNumber,
+            wing_building_no: memberData.wing_building_no || '',
+            bill_month: bill.bill_date,
+            bill_type: 'maintenance',
+            original_bill_id: bill.id,
+            outstanding_amount: bill.amount - (bill.paid_amount || 0),
+            due_date: bill.due_date
+          });
+      }
+    }
+  }
+};
+
 export const generateMaintenanceBillPDF = async (
   bill: MaintenanceBill,
   societyInfo: SocietyInfo,
   memberInfo?: MemberInfo
 ) => {
+  // Ensure outstanding bills are created for this flat before generating PDF
+  if (memberInfo?.flat_number) {
+    await ensureOutstandingBills(bill.society_id, memberInfo.flat_number, bill.bill_date);
+  }
+
   const doc = new jsPDF();
   
   // Fetch primary bank account details
@@ -131,6 +188,23 @@ export const generateMaintenanceBillPDF = async (
       billSettings.credit_terms,
       billSettings.custom_due_date
     );
+  }
+
+  // Calculate Previous Outstanding from outstanding_bills table
+  let previousOutstanding = 0;
+  if (memberInfo?.flat_number) {
+    const currentBillMonth = dayjs(bill.bill_date).format('YYYY-MM');
+    const { data: outstandingRows } = await supabase
+      .from('outstanding_bills')
+      .select('outstanding_amount')
+      .eq('society_id', bill.society_id)
+      .eq('flat_number', memberInfo.flat_number)
+      .lt('bill_month', currentBillMonth)
+      .eq('status', 'pending');
+    
+    if (Array.isArray(outstandingRows)) {
+      previousOutstanding = outstandingRows.reduce((sum, row) => sum + (typeof row.outstanding_amount === 'number' ? row.outstanding_amount : 0), 0);
+    }
   }
 
   // Set up colors as RGB tuples
@@ -300,22 +374,6 @@ export const generateMaintenanceBillPDF = async (
   let otherChargesTotal = 0;
   let flatMaintenanceBillsTotal = 0;
 
-  // Fetch and sum previous outstanding from outstanding_bills for this member till last month
-  let previousOutstanding = 0;
-  if (memberInfo?.flat_number) {
-    const billDate = dayjs(bill.bill_date);
-    const lastMonth = billDate.subtract(1, 'month').format('YYYY-MM');
-    const { data: outstandingRows } = await supabase
-      .from('outstanding_bills')
-      .select('outstanding_amount')
-      .eq('society_id', bill.society_id)
-      .eq('flat_number', memberInfo.flat_number)
-      .lte('month_id', lastMonth);
-    if (Array.isArray(outstandingRows)) {
-      previousOutstanding = outstandingRows.reduce((sum, row) => sum + (typeof row.outstanding_amount === 'number' ? row.outstanding_amount : 0), 0);
-    }
-  }
-
   // Combine other charges and flat maintenance bills for display
   const combinedOtherCharges: any[] = [];
   
@@ -411,7 +469,7 @@ export const generateMaintenanceBillPDF = async (
     // Use society charges interest rate or fallback to 21%
     const interestRate = societyCharges?.interest_rate || 21;
 
-    // Additional charges
+    // Additional charges with calculated previous outstanding
     const additionalCharges = [
       ['Previous Outstanding', previousOutstanding.toFixed(2)],
       ['Interest Amount Brought Forward', '93.00'],
@@ -620,7 +678,7 @@ export const generateMaintenanceBillPDF = async (
     // Use society charges interest rate or fallback to 21%
     const interestRate = societyCharges?.interest_rate || 21;
 
-    // Additional charges
+    // Additional charges with calculated previous outstanding
     const additionalCharges = [
       ['Previous Outstanding', previousOutstanding.toFixed(2)],
       ['Interest Amount Brought Forward', '93.00'],

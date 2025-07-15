@@ -1088,6 +1088,7 @@ export type Database = {
           due_date: string
           flat_number: string | null
           id: string
+          month_id: string
           outstanding_amount: number | null
           paid_amount: number | null
           particulars: string
@@ -1106,6 +1107,7 @@ export type Database = {
           due_date: string
           flat_number?: string | null
           id?: string
+          month_id: string
           outstanding_amount?: number | null
           paid_amount?: number | null
           particulars?: string
@@ -1124,6 +1126,7 @@ export type Database = {
           due_date?: string
           flat_number?: string | null
           id?: string
+          month_id?: string
           outstanding_amount?: number | null
           paid_amount?: number | null
           particulars?: string
@@ -1147,7 +1150,7 @@ export type Database = {
           amount: number
           bill_date: string
           bill_month: string | null
-          bill_number: string | null
+          bill_number: string
           category: string
           created_at: string
           created_by: string
@@ -1165,7 +1168,7 @@ export type Database = {
           amount?: number
           bill_date: string
           bill_month?: string | null
-          bill_number?: string | null
+          bill_number: string
           category: string
           created_at?: string
           created_by: string
@@ -1183,7 +1186,7 @@ export type Database = {
           amount?: number
           bill_date?: string
           bill_month?: string | null
-          bill_number?: string | null
+          bill_number?: string
           category?: string
           created_at?: string
           created_by?: string
@@ -1277,7 +1280,6 @@ export type Database = {
       }
       maintenance_society_bill: {
         Row: {
-          additional_notes: string | null
           amount: number
           bill_date: string
           bill_month: string | null
@@ -1288,13 +1290,13 @@ export type Database = {
           description: string
           id: string
           maintenance_bill_id: string | null
+          month_id: string
           particulars: string
           society_id: string
           status: string | null
           updated_at: string
         }
         Insert: {
-          additional_notes?: string | null
           amount?: number
           bill_date: string
           bill_month?: string | null
@@ -1305,13 +1307,13 @@ export type Database = {
           description: string
           id?: string
           maintenance_bill_id?: string | null
+          month_id: string
           particulars: string
           society_id: string
           status?: string | null
           updated_at?: string
         }
         Update: {
-          additional_notes?: string | null
           amount?: number
           bill_date?: string
           bill_month?: string | null
@@ -1322,6 +1324,7 @@ export type Database = {
           description?: string
           id?: string
           maintenance_bill_id?: string | null
+          month_id?: string
           particulars?: string
           society_id?: string
           status?: string | null
@@ -2241,6 +2244,10 @@ export type Database = {
           flat_number: string
           status: string
         }[]
+      }
+      sync_maintenance_bills_to_outstanding: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
       }
     }
     Enums: {
