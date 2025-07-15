@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { getMonthIdFromDate } from '@/lib/bill-generation-utils';
 import { useForm } from 'react-hook-form';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
@@ -144,6 +145,7 @@ export default function MaintenanceBillDialog({
           // flat_number removed for society-level bill
           amount: data.amount,
           bill_date: data.billDate,
+          month_id: getMonthIdFromDate(data.billDate),
           category: selectedCategory,
           particulars: selectedParticular,
           description: data.description || 'Society Common Bill (Common)',

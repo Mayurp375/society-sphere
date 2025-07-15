@@ -1,3 +1,7 @@
+// Utility to generate month_id from a date string (YYYY-MM-DD)
+export const getMonthIdFromDate = (dateStr: string): string => {
+  return dayjs(dateStr).format('YYYY-MM');
+};
 
 import { supabase } from '@/integrations/supabase/client';
 import dayjs from 'dayjs';
@@ -322,10 +326,11 @@ export const generateCombinedMaintenanceBills = async (
             bill_date: settings.billing_date,
             due_date: actualDueDate, // This is the actual due date with grace period
             amount: totalAmount,
-            category: 'Combined Maintenance',
+            category: 'Maintenance',
             particulars: `Combined maintenance charges for ${settings.period} ${settings.year}`,
             description: description,
-            created_by: userId
+            created_by: userId,
+            month_id: getMonthIdFromDate(settings.billing_date)
           });
 
         if (!error) {

@@ -219,6 +219,7 @@ export default function MaintenanceBillsTable({
             <TableHead>Particulars</TableHead>
             <TableHead>Amount</TableHead>
             <TableHead>Description</TableHead>
+            <TableHead>Status</TableHead>
             <TableHead>Actions</TableHead>
           </TableRow>
         </TableHeader>
@@ -240,6 +241,30 @@ export default function MaintenanceBillsTable({
               <TableCell>{bill.particulars || '-'}</TableCell>
               <TableCell>₹{bill.amount}</TableCell>
               <TableCell>{bill.description || '-'}</TableCell>
+              <TableCell>
+                <select
+                  value={bill.status}
+                  className={
+                    'px-2 py-1 rounded border ' +
+                    (bill.status === 'paid'
+                      ? 'bg-green-100 text-green-800 border-green-400'
+                      : 'bg-gray-100 text-gray-800 border-gray-300')
+                  }
+                  onChange={async (e) => {
+                    const newStatus = e.target.value;
+                    const { error } = await supabase
+                      .from('maintenance_bills')
+                      .update({ status: newStatus })
+                      .eq('id', bill.id);
+                    if (!error) {
+                      setLocalRefresh((prev) => prev + 1);
+                    }
+                  }}
+                >
+                  <option value="unpaid">Unpaid</option>
+                  <option value="paid">Paid</option>
+                </select>
+              </TableCell>
               <TableCell className="flex gap-2">
                 <Button 
                   variant="outline" 

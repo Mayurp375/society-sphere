@@ -212,7 +212,7 @@ const MaintenancePage = () => {
           
           <TabsContent value="bills" className="mt-6">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 gap-4">
-              <h2 className="text-xl font-semibold">Combined Maintenance Bills</h2>
+              <h2 className="text-xl font-semibold">Maintenance Bills</h2>
               
               <div className="flex flex-wrap gap-3 items-center">
                 <Select 
@@ -235,15 +235,6 @@ const MaintenancePage = () => {
                     ))}
                   </SelectContent>
                 </Select>
-                
-                <Button 
-                  onClick={() => setIsAutoBillGenerationDialogOpen(true)}
-                  disabled={!selectedSocietyId || members.length === 0}
-                  variant="default"
-                >
-                  <Calculator className="mr-2 h-4 w-4" />
-                  Generate Combined Bills
-                </Button>
                 
                 <Button onClick={() => setIsBillDialogOpen(true)} variant="outline">
                   <Plus className="mr-2 h-4 w-4" />
