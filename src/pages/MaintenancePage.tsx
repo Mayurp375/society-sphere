@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Wrench, Calendar, Building2, Plus, Trash2, Calculator, UserCheck, Settings } from 'lucide-react';
@@ -112,6 +113,33 @@ const MaintenancePage = () => {
     queryKey: ['maintenance', 'requests', selectedSocietyId, selectedFlatNumber],
     queryFn: () => getMaintenanceRequestsByFlat(selectedSocietyId, selectedFlatNumber === 'all' ? '' : selectedFlatNumber),
     enabled: !!selectedSocietyId && selectedFlatNumber !== 'all',
+  });
+
+  // Fetch maintenance bills
+  const { 
+    data: maintenanceBills = [], 
+    isLoading: billsLoading, 
+    refetch: refetchBills 
+  } = useQuery({
+    queryKey: ['maintenance', 'bills', selectedSocietyId, selectedFlatNumber, refreshBills],
+    queryFn: async () => {
+      if (!selectedSocietyId) return [];
+      
+      let query = supabase
+        .from('maintenance_bills')
+        .select('*')
+        .eq('society_id', selectedSocietyId)
+        .order('created_at', { ascending: false });
+
+      if (selectedFlatNumber && selectedFlatNumber !== 'all') {
+        query = query.eq('flat_number', selectedFlatNumber);
+      }
+
+      const { data, error } = await query;
+      if (error) throw error;
+      return data || [];
+    },
+    enabled: !!selectedSocietyId,
   });
   
   const handleFlatChange = (flatNumber: string) => {
@@ -247,11 +275,9 @@ const MaintenancePage = () => {
             </div>
             
             <MaintenanceBillsTable 
-              societyId={selectedSocietyId}
-              flatNumber={selectedFlatNumber === 'all' ? undefined : selectedFlatNumber}
+              bills={maintenanceBills}
               onRefresh={handleMaintenanceBillSuccess}
               onDelete={handleDeleteBill}
-              key={selectedFlatNumber + refreshBills}
             />
           </TabsContent>
 
