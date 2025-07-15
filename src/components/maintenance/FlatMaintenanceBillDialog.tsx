@@ -153,12 +153,28 @@ export default function FlatMaintenanceBillDialog({
         wingBuildingNo = members[0].wing_building_no || '';
       }
 
-      // Always insert a new row in maintenance_flat_bill
+      // Find the bill id from maintenance_bills for the selected bill_number
+      let maintenanceBillId = null;
+      if (data.billNumber) {
+        const { data: billData, error: billError } = await supabase
+          .from('maintenance_bills')
+          .select('id')
+          .eq('bill_number', data.billNumber)
+          .single();
+        if (billError) {
+          console.error('Error fetching bill id:', billError);
+        } else {
+          maintenanceBillId = billData?.id || null;
+        }
+      }
+
+      // Always insert a new row in maintenance_flat_bill, linking maintenance_bill_id as foreign key
       const { error } = await supabase
         .from('maintenance_flat_bill')
         .insert({
           society_id: societyId,
           bill_number: data.billNumber,
+          maintenance_bill_id: maintenanceBillId, // foreign key reference to maintenance_bills.id
           flat_number: flatNumber,
           wing_building_no: wingBuildingNo,
           amount: data.amount,
