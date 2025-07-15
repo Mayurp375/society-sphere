@@ -1,395 +1,216 @@
-import { useState } from 'react';
-import { Edit, Trash2, Eye } from 'lucide-react';
-import { useQuery } from '@tanstack/react-query';
-import { format } from 'date-fns';
-import { Button } from '@/components/ui/button';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
-import { supabase } from '@/integrations/supabase/client';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
-import { openBillPDF } from '@/lib/pdf-generator';
 
-interface MaintenanceBill {
-  id: string;
-  society_id: string;
-  flat_number: string | null;
-  bill_number: string;
-  amount: number;
-  bill_date: string;
-  due_date: string;
-  status: string;
-  description: string | null;
-  category?: string;
-  particulars?: string;
-}
+import { useState, useEffect } from "react";
+import { Button } from "@/components/ui/button";
+import { Edit, Trash2, Download, Plus } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { useToast } from "@/hooks/use-toast";
+import { supabase } from "@/integrations/supabase/client";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import type { Database } from "@/integrations/supabase/types";
+
+type MaintenanceBill = Database['public']['Tables']['maintenance_bills']['Row'];
 
 interface MaintenanceBillsTableProps {
-  societyId: string;
-  flatNumber?: string;
-  onRefresh?: () => void;
-  onDelete?: (billId: string) => Promise<void>;
+  bills: MaintenanceBill[];
+  onEdit: (bill: MaintenanceBill) => void;
+  onDelete: (id: string) => void;
+  onRefresh: () => void;
 }
 
 export default function MaintenanceBillsTable({ 
-  societyId, 
-  flatNumber,
-  onRefresh,
-  onDelete
+  bills, 
+  onEdit, 
+  onDelete, 
+  onRefresh 
 }: MaintenanceBillsTableProps) {
-  const [searchQuery, setSearchQuery] = useState('');
-  const [localRefresh, setLocalRefresh] = useState(0);
-  const [editBillId, setEditBillId] = useState<string | null>(null);
-  const [editBill, setEditBill] = useState<MaintenanceBill | null>(null);
-  const [editFields, setEditFields] = useState<Omit<MaintenanceBill, 'id' | 'society_id'>>({
-    flat_number: '',
-    bill_number: '',
-    amount: 0,
-    bill_date: '',
-    due_date: '',
-    status: '',
-    description: '',
-    category: '',
-    particulars: '',
-  });
-  const [editLoading, setEditLoading] = useState(false);
+  const { toast } = useToast();
+  const [updatingStatus, setUpdatingStatus] = useState<string | null>(null);
 
-  const getBills = async () => {
-    let query = supabase
-      .from('maintenance_bills')
-      .select('*')
-      .eq('society_id', societyId);
-      
-    if (flatNumber) {
-      query = query.eq('flat_number', flatNumber);
-    }
+  // Set up real-time subscription for maintenance bills
+  useEffect(() => {
+    const channel = supabase
+      .channel('maintenance_bills_changes')
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'maintenance_bills'
+        },
+        () => {
+          onRefresh();
+        }
+      )
+      .subscribe();
 
-    if (searchQuery) {
-      query = query.or(`bill_number.ilike.%${searchQuery}%,description.ilike.%${searchQuery}%`);
-    }
-    
-    const { data, error } = await query.order('bill_date', { ascending: false });
-    
-    if (error) throw error;
-    return data;
-  };
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [onRefresh]);
 
-  const { data: bills = [], refetch } = useQuery({
-    queryKey: ['maintenance-bills', societyId, flatNumber, searchQuery, localRefresh],
-    queryFn: getBills,
-    enabled: !!societyId,
-  });
-
-  // Make sure the onRefresh function calls our refetch method
-  const handleRefresh = () => {
-    refetch();
-    if (onRefresh) onRefresh();
-  };
-
-  // Handler for delete that refreshes after delete
-  const handleDelete = async (billId: string) => {
-    if (onDelete) {
-      await onDelete(billId);
-      setLocalRefresh((prev) => prev + 1); // trigger refetch
-    }
-  };
-
-  // Handler for PDF preview
-  const handlePreviewBill = async (bill: MaintenanceBill) => {
-    try {
-      // Fetch society information
-      const { data: societyData } = await supabase
-        .from('societies')
-        .select('name, address')
-        .eq('id', societyId)
-        .single();
-
-      // Fetch member information if flat-specific bill
-      let memberData = null;
-      if (bill.flat_number) {
-        const { data } = await supabase
-          .from('society_members')
-          .select('flat_number, wing_building_no, flat_owner_name, tenant_name, member_type , email ,phone')
-          .eq('society_id', societyId)
-          .eq('flat_number', bill.flat_number)
-          .single();
-        memberData = data;
-      }
-
-      const societyInfo = {
-        name: societyData?.name || 'Society Name',
-        address: societyData?.address || 'Society Address'
-      };
-
-      const memberInfo = memberData ? {
-        flat_number: memberData.flat_number,
-        wing_building_no: memberData.wing_building_no,
-        owner_name: memberData.flat_owner_name,
-        tenant_name: memberData.tenant_name,
-        member_type: memberData.member_type,
-        email: memberData.email ? memberData.email : 'N/A',
-        phone: memberData.phone ? memberData.phone : 'N/A',
-
-      } : undefined;
-
-      await openBillPDF(bill, societyInfo, memberInfo);
-    } catch (error) {
-      console.error('Error generating PDF:', error);
-      alert('Failed to generate PDF preview');
-    }
-  };
-
-  // Handler for edit save
-  const handleEditSave = async () => {
-    if (!editBill) return;
-    setEditLoading(true);
+  const handleStatusChange = async (billId: string, newStatus: string) => {
+    setUpdatingStatus(billId);
     try {
       const { error } = await supabase
         .from('maintenance_bills')
-        .update({
-          flat_number: editFields.flat_number,
-          bill_number: editFields.bill_number,
-          amount: editFields.amount,
-          bill_date: editFields.bill_date,
-          due_date: editFields.due_date,
-          status: editFields.status,
-          description: editFields.description,
-          category: editFields.category,
-          particulars: editFields.particulars,
-        })
-        .eq('id', editBill.id);
+        .update({ status: newStatus })
+        .eq('id', billId);
+
       if (error) throw error;
-      setEditBill(null);
-      setLocalRefresh((prev) => prev + 1);
-      if (onRefresh) onRefresh();
+
+      toast({
+        title: "Success",
+        description: "Bill status updated successfully",
+      });
+      
+      onRefresh();
     } catch (error) {
-      alert('Failed to update bill.');
-      console.error(error);
+      console.error('Error updating status:', error);
+      toast({
+        title: "Error",
+        description: "Failed to update bill status",
+        variant: "destructive",
+      });
     } finally {
-      setEditLoading(false);
+      setUpdatingStatus(null);
     }
   };
 
-  // Handler for edit open
-  const handleEditOpen = (bill: MaintenanceBill) => {
-    setEditBill(bill);
-    setEditFields({
-      flat_number: bill.flat_number,
-      bill_number: bill.bill_number,
-      amount: bill.amount,
-      bill_date: bill.bill_date,
-      due_date: bill.due_date,
-      status: bill.status,
-      description: bill.description || '',
-      category: bill.category || '',
-      particulars: bill.particulars || '',
-    });
+  const getStatusBadgeVariant = (status: string) => {
+    switch (status) {
+      case 'paid':
+        return 'default';
+      case 'pending':
+        return 'secondary';
+      case 'unpaid':
+        return 'destructive';
+      default:
+        return 'outline';
+    }
   };
 
-  // Handler for edit cancel
-  const handleEditCancel = () => {
-    setEditBill(null);
+  const formatDate = (dateString: string) => {
+    return new Date(dateString).toLocaleDateString();
+  };
+
+  const formatCurrency = (amount: number) => {
+    return new Intl.NumberFormat('en-IN', {
+      style: 'currency', 
+      currency: 'INR'
+    }).format(amount);
   };
 
   return (
-    <div>
-      <div className="mb-4 flex justify-between items-center">
-        <input
-          type="text"
-          placeholder="Search bills..."
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          className="border rounded-md px-4 py-2 w-full sm:w-1/3"
-        />
+    <div className="space-y-4">
+      <div className="rounded-md border">
+        <div className="overflow-x-auto">
+          <table className="w-full">
+            <thead>
+              <tr className="border-b bg-muted/50">
+                <th className="h-12 px-4 text-left align-middle font-medium text-muted-foreground">
+                  Bill Number
+                </th>
+                <th className="h-12 px-4 text-left align-middle font-medium text-muted-foreground">
+                  Flat Number
+                </th>
+                <th className="h-12 px-4 text-left align-middle font-medium text-muted-foreground">
+                  Category
+                </th>
+                <th className="h-12 px-4 text-left align-middle font-medium text-muted-foreground">
+                  Amount
+                </th>
+                <th className="h-12 px-4 text-left align-middle font-medium text-muted-foreground">
+                  Bill Date
+                </th>
+                <th className="h-12 px-4 text-left align-middle font-medium text-muted-foreground">
+                  Due Date
+                </th>
+                <th className="h-12 px-4 text-left align-middle font-medium text-muted-foreground">
+                  Status
+                </th>
+                <th className="h-12 px-4 text-left align-middle font-medium text-muted-foreground">
+                  Actions
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {bills.map((bill) => (
+                <tr key={bill.id} className="border-b">
+                  <td className="p-4 align-middle">
+                    <span className="font-medium">{bill.bill_number}</span>
+                  </td>
+                  <td className="p-4 align-middle">
+                    {bill.flat_number || 'N/A'}
+                  </td>
+                  <td className="p-4 align-middle">
+                    <Badge variant="outline">{bill.category}</Badge>
+                  </td>
+                  <td className="p-4 align-middle font-medium">
+                    {formatCurrency(bill.amount)}
+                  </td>
+                  <td className="p-4 align-middle text-muted-foreground">
+                    {formatDate(bill.bill_date)}
+                  </td>
+                  <td className="p-4 align-middle text-muted-foreground">
+                    {formatDate(bill.due_date)}
+                  </td>
+                  <td className="p-4 align-middle">
+                    <Select
+                      value={bill.status || 'pending'}
+                      onValueChange={(value) => handleStatusChange(bill.id, value)}
+                      disabled={updatingStatus === bill.id}
+                    >
+                      <SelectTrigger className="w-[120px]">
+                        <SelectValue>
+                          <Badge variant={getStatusBadgeVariant(bill.status || 'pending')}>
+                            {bill.status || 'pending'}
+                          </Badge>
+                        </SelectValue>
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="pending">
+                          <Badge variant="secondary">pending</Badge>
+                        </SelectItem>
+                        <SelectItem value="unpaid">
+                          <Badge variant="destructive">unpaid</Badge>
+                        </SelectItem>
+                        <SelectItem value="paid">
+                          <Badge variant="default">paid</Badge>
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </td>
+                  <td className="p-4 align-middle">
+                    <div className="flex items-center gap-2">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => onEdit(bill)}
+                        className="h-8 w-8 p-0"
+                      >
+                        <Edit className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => onDelete(bill.id)}
+                        className="h-8 w-8 p-0 text-destructive hover:text-destructive"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Bill Number</TableHead>
-            <TableHead>Date</TableHead>
-            <TableHead>Due Date</TableHead>
-            {!flatNumber && <TableHead>Flat Number</TableHead>}
-            <TableHead>Category</TableHead>
-            <TableHead>Particulars</TableHead>
-            <TableHead>Amount</TableHead>
-            <TableHead>Description</TableHead>
-            <TableHead>Status</TableHead>
-            <TableHead>Actions</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {bills.map((bill) => (
-            <TableRow key={bill.id}>
-              <TableCell>
-                <button
-                  onClick={() => handlePreviewBill(bill)}
-                  className="text-blue-600 hover:text-blue-800 hover:underline cursor-pointer"
-                >
-                  {bill.bill_number}
-                </button>
-              </TableCell>
-              <TableCell>{format(new Date(bill.bill_date), 'dd/MM/yyyy')}</TableCell>
-              <TableCell>{format(new Date(bill.due_date), 'dd/MM/yyyy')}</TableCell>
-              {!flatNumber && <TableCell>{bill.flat_number || 'Society'}</TableCell>}
-              <TableCell>{bill.category || '-'}</TableCell>
-              <TableCell>{bill.particulars || '-'}</TableCell>
-              <TableCell>₹{bill.amount}</TableCell>
-              <TableCell>{bill.description || '-'}</TableCell>
-              <TableCell>
-                <select
-                  value={bill.status}
-                  className={
-                    'px-2 py-1 rounded border ' +
-                    (bill.status === 'paid'
-                      ? 'bg-green-100 text-green-800 border-green-400'
-                      : 'bg-gray-100 text-gray-800 border-gray-300')
-                  }
-                  onChange={async (e) => {
-                    const newStatus = e.target.value;
-                    const { error } = await supabase
-                      .from('maintenance_bills')
-                      .update({ status: newStatus })
-                      .eq('id', bill.id);
-                    if (!error) {
-                      setLocalRefresh((prev) => prev + 1);
-                    }
-                  }}
-                >
-                  <option value="unpaid">Unpaid</option>
-                  <option value="paid">Paid</option>
-                </select>
-              </TableCell>
-              <TableCell className="flex gap-2">
-                <Button 
-                  variant="outline" 
-                  size="icon" 
-                  onClick={() => handlePreviewBill(bill)}
-                  title="Preview PDF"
-                >
-                  <Eye className="h-4 w-4" />
-                </Button>
-                <Button variant="outline" size="icon" onClick={() => handleEditOpen(bill)}>
-                  <Edit className="h-4 w-4" />
-                </Button>
-                <Button
-                  variant="outline"
-                  size="icon"
-                  onClick={() => handleDelete(bill.id)}
-                >
-                  <Trash2 className="h-4 w-4" />
-                </Button>
-              </TableCell>
-            </TableRow>
-          ))}
-          {bills.length === 0 && (
-            <TableRow>
-              <TableCell colSpan={flatNumber ? 8 : 9} className="text-center">
-                No bills found
-              </TableCell>
-            </TableRow>
-          )}
-        </TableBody>
-      </Table>
-
-      {/* Edit Bill Dialog */}
-      {editBill && (
-        <Dialog open={!!editBill} onOpenChange={val => !val && handleEditCancel()}>
-          <DialogContent className="sm:max-w-[500px]">
-            <DialogHeader>
-              <DialogTitle>Edit Maintenance Bill</DialogTitle>
-            </DialogHeader>
-            <div className="space-y-3">
-              <div>
-                <label className="block text-sm font-medium mb-1">Bill Number</label>
-                <Input
-                  type="text"
-                  value={editFields.bill_number}
-                  onChange={e => setEditFields(f => ({ ...f, bill_number: e.target.value }))}
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1">Amount</label>
-                <Input
-                  type="number"
-                  value={editFields.amount}
-                  onChange={e => setEditFields(f => ({ ...f, amount: Number(e.target.value) }))}
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1">Bill Date</label>
-                <Input
-                  type="date"
-                  value={editFields.bill_date?.slice(0, 10)}
-                  onChange={e => setEditFields(f => ({ ...f, bill_date: e.target.value }))}
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1">Due Date</label>
-                <Input
-                  type="date"
-                  value={editFields.due_date?.slice(0, 10)}
-                  onChange={e => setEditFields(f => ({ ...f, due_date: e.target.value }))}
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1">Category</label>
-                <Input
-                  type="text"
-                  value={editFields.category}
-                  onChange={e => setEditFields(f => ({ ...f, category: e.target.value }))}
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1">Particulars</label>
-                <Input
-                  type="text"
-                  value={editFields.particulars}
-                  onChange={e => setEditFields(f => ({ ...f, particulars: e.target.value }))}
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1">Status</label>
-                <Input
-                  type="text"
-                  value={editFields.status}
-                  onChange={e => setEditFields(f => ({ ...f, status: e.target.value }))}
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1">Description</label>
-                <Input
-                  type="text"
-                  value={editFields.description}
-                  onChange={e => setEditFields(f => ({ ...f, description: e.target.value }))}
-                />
-              </div>
-              <div className="flex justify-end gap-2 mt-4">
-                <Button
-                  className="px-4 py-1 rounded bg-gray-200 hover:bg-gray-300"
-                  onClick={handleEditCancel}
-                  disabled={editLoading}
-                  type="button"
-                >
-                  Cancel
-                </Button>
-                <Button
-                  className="px-4 py-1 rounded bg-blue-600 text-white hover:bg-blue-700"
-                  onClick={handleEditSave}
-                  disabled={editLoading}
-                  type="button"
-                >
-                  {editLoading ? 'Saving...' : 'Save'}
-                </Button>
-              </div>
-            </div>
-          </DialogContent>
-        </Dialog>
+      
+      {bills.length === 0 && (
+        <div className="text-center py-8 text-muted-foreground">
+          No maintenance bills found
+        </div>
       )}
     </div>
   );
