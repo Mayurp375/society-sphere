@@ -333,6 +333,7 @@ export const generateMaintenanceBillPDF = async (
   }
 
   // Add flat maintenance bills (these will be shown as "Personalized Flat Charge")
+  let lastPersonalizedIndex = -1;
   if (flatMaintenanceBills && flatMaintenanceBills.length > 0) {
     flatMaintenanceBills.forEach(flatBill => {
       flatMaintenanceBillsTotal += flatBill.amount;
@@ -343,6 +344,36 @@ export const generateMaintenanceBillPDF = async (
         notes: flatBill.additional_notes
       });
     });
+    // Find the last index of Personalized Flat Charge
+    lastPersonalizedIndex = combinedOtherCharges.map(c => c.type).lastIndexOf('Personalized Flat Charge');
+  }
+
+  // Fetch Society Common Billing for the month (from maintenance_society_bill by month_id)
+  if (bill.bill_date) {
+    const billMonthId = dayjs(bill.bill_date).format('YYYY-MM');
+    const { data: societyBillRows } = await supabase
+      .from('maintenance_society_bill')
+      .select('amount, bill_number, description')
+      .eq('society_id', bill.society_id)
+      .eq('month_id', billMonthId)
+      .limit(1)
+      .maybeSingle();
+    if (societyBillRows) {
+      const societyCommonBillAmount = societyBillRows.amount || 0;
+      const societyCommonBillDescription = societyBillRows.description || '';
+      const societyCommonBillObj = {
+        type: 'Society Common Billing',
+        description: `(${societyBillRows.bill_number || ''}) ${societyCommonBillDescription}`.trim(),
+        amount: societyCommonBillAmount,
+        notes: ''
+      };
+      // Insert after last Personalized Flat Charge, or at end if none
+      if (lastPersonalizedIndex >= 0) {
+        combinedOtherCharges.splice(lastPersonalizedIndex + 1, 0, societyCommonBillObj);
+      } else {
+        combinedOtherCharges.push(societyCommonBillObj);
+      }
+    }
   }
 
   // Add Other Charges section if there are any

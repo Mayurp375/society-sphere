@@ -327,7 +327,7 @@ export const generateCombinedMaintenanceBills = async (
             due_date: actualDueDate, // This is the actual due date with grace period
             amount: totalAmount,
             category: 'Maintenance',
-            particulars: `Combined maintenance charges for ${settings.period} ${settings.year}`,
+            particulars: `Maintenance charges for ${settings.period} ${settings.year}`,
             description: description,
             created_by: userId,
             month_id: getMonthIdFromDate(settings.billing_date)
@@ -350,15 +350,15 @@ export const generateCombinedMaintenanceBills = async (
 
     return { 
       success: true, 
-      message: `Successfully generated ${billsGenerated} combined maintenance bills for ${settings.period} ${settings.year}`, 
+      message: `Successfully generated ${billsGenerated} Maintenance bills for ${settings.period} ${settings.year}`, 
       billsGenerated 
     };
 
   } catch (error) {
-    console.error('Error in combined maintenance bill generation:', error);
+    console.error('Error in Maintenance bill generation:', error);
     return { 
       success: false, 
-      message: 'Failed to generate combined maintenance bills', 
+      message: 'Failed to generate maintenance bills', 
       billsGenerated: 0 
     };
   }
