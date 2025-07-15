@@ -132,14 +132,8 @@ const MaintenancePage = () => {
   };
 
   const handleDeleteBill = async (billId: string) => {
-    if (!billId) return;
-    try {
-      await supabase.from('maintenance_bills').delete().eq('id', billId);
-      toast.success('Bill deleted successfully');
-    } catch (error) {
-      toast.error('Failed to delete bill.');
-      console.error(error);
-    }
+    // This will be handled by the MaintenanceBillsTable component
+    console.log('Bill deleted:', billId);
   };
   
   const handleVendorServiceSuccess = () => {

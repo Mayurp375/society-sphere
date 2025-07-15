@@ -1,7 +1,7 @@
 
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
-import { Edit, Trash2, Download, Plus } from "lucide-react";
+import { Edit, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
@@ -11,23 +11,67 @@ import type { Database } from "@/integrations/supabase/types";
 type MaintenanceBill = Database['public']['Tables']['maintenance_bills']['Row'];
 
 interface MaintenanceBillsTableProps {
-  bills: MaintenanceBill[];
-  onEdit: (bill: MaintenanceBill) => void;
-  onDelete: (id: string) => void;
+  societyId: string;
+  flatNumber?: string;
   onRefresh: () => void;
+  onDelete: (id: string) => void;
+  onEdit?: (bill: MaintenanceBill) => void;
 }
 
 export default function MaintenanceBillsTable({ 
-  bills, 
-  onEdit, 
-  onDelete, 
-  onRefresh 
+  societyId,
+  flatNumber,
+  onRefresh,
+  onDelete,
+  onEdit 
 }: MaintenanceBillsTableProps) {
   const { toast } = useToast();
+  const [bills, setBills] = useState<MaintenanceBill[]>([]);
+  const [loading, setLoading] = useState(true);
   const [updatingStatus, setUpdatingStatus] = useState<string | null>(null);
+
+  // Fetch bills based on societyId and flatNumber
+  const fetchBills = async () => {
+    try {
+      setLoading(true);
+      let query = supabase
+        .from('maintenance_bills')
+        .select('*')
+        .eq('society_id', societyId)
+        .order('created_at', { ascending: false });
+
+      if (flatNumber && flatNumber !== 'all') {
+        query = query.eq('flat_number', flatNumber);
+      }
+
+      const { data, error } = await query;
+      
+      if (error) throw error;
+      
+      setBills(data || []);
+    } catch (error) {
+      console.error('Error fetching bills:', error);
+      toast({
+        title: "Error",
+        description: "Failed to fetch maintenance bills",
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Initial fetch and refresh when dependencies change
+  useEffect(() => {
+    if (societyId) {
+      fetchBills();
+    }
+  }, [societyId, flatNumber]);
 
   // Set up real-time subscription for maintenance bills
   useEffect(() => {
+    if (!societyId) return;
+
     const channel = supabase
       .channel('maintenance_bills_changes')
       .on(
@@ -35,9 +79,11 @@ export default function MaintenanceBillsTable({
         {
           event: '*',
           schema: 'public',
-          table: 'maintenance_bills'
+          table: 'maintenance_bills',
+          filter: `society_id=eq.${societyId}`
         },
         () => {
+          fetchBills();
           onRefresh();
         }
       )
@@ -46,7 +92,7 @@ export default function MaintenanceBillsTable({
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [onRefresh]);
+  }, [societyId, onRefresh]);
 
   const handleStatusChange = async (billId: string, newStatus: string) => {
     setUpdatingStatus(billId);
@@ -63,6 +109,8 @@ export default function MaintenanceBillsTable({
         description: "Bill status updated successfully",
       });
       
+      // Refresh the bills list
+      fetchBills();
       onRefresh();
     } catch (error) {
       console.error('Error updating status:', error);
@@ -73,6 +121,34 @@ export default function MaintenanceBillsTable({
       });
     } finally {
       setUpdatingStatus(null);
+    }
+  };
+
+  const handleDelete = async (billId: string) => {
+    try {
+      const { error } = await supabase
+        .from('maintenance_bills')
+        .delete()
+        .eq('id', billId);
+
+      if (error) throw error;
+
+      toast({
+        title: "Success",
+        description: "Bill deleted successfully",
+      });
+      
+      // Refresh the bills list
+      fetchBills();
+      onRefresh();
+      onDelete(billId);
+    } catch (error) {
+      console.error('Error deleting bill:', error);
+      toast({
+        title: "Error",
+        description: "Failed to delete bill",
+        variant: "destructive",
+      });
     }
   };
 
@@ -99,6 +175,14 @@ export default function MaintenanceBillsTable({
       currency: 'INR'
     }).format(amount);
   };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-32">
+        <div className="text-muted-foreground">Loading bills...</div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">
@@ -182,18 +266,20 @@ export default function MaintenanceBillsTable({
                   </td>
                   <td className="p-4 align-middle">
                     <div className="flex items-center gap-2">
+                      {onEdit && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => onEdit(bill)}
+                          className="h-8 w-8 p-0"
+                        >
+                          <Edit className="h-4 w-4" />
+                        </Button>
+                      )}
                       <Button
                         variant="ghost"
                         size="sm"
-                        onClick={() => onEdit(bill)}
-                        className="h-8 w-8 p-0"
-                      >
-                        <Edit className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => onDelete(bill.id)}
+                        onClick={() => handleDelete(bill.id)}
                         className="h-8 w-8 p-0 text-destructive hover:text-destructive"
                       >
                         <Trash2 className="h-4 w-4" />
