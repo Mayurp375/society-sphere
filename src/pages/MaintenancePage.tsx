@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Plus, Edit, Trash2, FileText, Download, Upload } from 'lucide-react';
@@ -37,7 +38,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { supabase } from '@/integrations/supabase/client';
 import PageLayout from '@/components/layout/PageLayout';
 import FlatMaintenanceBillsTable from '@/components/maintenance/FlatMaintenanceBillsTable';
-import OutstandingBillsTable from '@/components/maintenance/OutstandingBillsTable';
 
 interface Society {
   id: string;
@@ -351,46 +351,13 @@ const MaintenancePage = () => {
     <PageLayout title="Maintenance Management">
       <div className="container mx-auto px-4 py-6">
         <Tabs defaultValue="bills" className="w-full">
-          <TabsList className="grid w-full grid-cols-6">
+          <TabsList className="grid w-full grid-cols-5">
             <TabsTrigger value="bills">Bills</TabsTrigger>
-            <TabsTrigger value="outstanding">Outstanding</TabsTrigger>
             <TabsTrigger value="flat-bills">Flat Bills</TabsTrigger>
             <TabsTrigger value="society-bills">Society Bills</TabsTrigger>
             <TabsTrigger value="requests">Requests</TabsTrigger>
             <TabsTrigger value="amc">AMC</TabsTrigger>
           </TabsList>
-
-          <TabsContent value="outstanding" className="mt-6">
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 gap-4">
-              <h2 className="text-xl font-semibold">Outstanding Bills</h2>
-              
-              <div className="flex flex-wrap gap-3 items-center">
-                <Select 
-                  value={selectedSocietyId} 
-                  onValueChange={setSelectedSocietyId}
-                >
-                  <SelectTrigger className="w-[200px]">
-                    <SelectValue placeholder="Select Society" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {societies.map((society) => (
-                      <SelectItem key={society.id} value={society.id}>
-                        {society.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-            
-            {selectedSocietyId && <OutstandingBillsTable societyId={selectedSocietyId} />}
-            
-            {!selectedSocietyId && (
-              <div className="text-center py-8 text-muted-foreground">
-                Please select a society to view outstanding bills
-              </div>
-            )}
-          </TabsContent>
 
           <TabsContent value="bills" className="mt-6">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 gap-4">
