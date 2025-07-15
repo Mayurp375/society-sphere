@@ -300,6 +300,22 @@ export const generateMaintenanceBillPDF = async (
   let otherChargesTotal = 0;
   let flatMaintenanceBillsTotal = 0;
 
+  // Fetch and sum previous outstanding from outstanding_bills for this member till last month
+  let previousOutstanding = 0;
+  if (memberInfo?.flat_number) {
+    const billDate = dayjs(bill.bill_date);
+    const lastMonth = billDate.subtract(1, 'month').format('YYYY-MM');
+    const { data: outstandingRows } = await supabase
+      .from('outstanding_bills')
+      .select('outstanding_amount')
+      .eq('society_id', bill.society_id)
+      .eq('flat_number', memberInfo.flat_number)
+      .lte('month_id', lastMonth);
+    if (Array.isArray(outstandingRows)) {
+      previousOutstanding = outstandingRows.reduce((sum, row) => sum + (typeof row.outstanding_amount === 'number' ? row.outstanding_amount : 0), 0);
+    }
+  }
+
   // Combine other charges and flat maintenance bills for display
   const combinedOtherCharges: any[] = [];
   
@@ -397,7 +413,7 @@ export const generateMaintenanceBillPDF = async (
 
     // Additional charges
     const additionalCharges = [
-      ['Previous Outstanding', '2,612.00'],
+      ['Previous Outstanding', previousOutstanding.toFixed(2)],
       ['Interest Amount Brought Forward', '93.00'],
       ['Cheque Dishonour Charges (INR)', '0.00'],
       [`INTEREST @ ${interestRate}% on the Principal Amount`, '54.00']
@@ -425,7 +441,6 @@ export const generateMaintenanceBillPDF = async (
     const additionalEndY = (doc as any).lastAutoTable.finalY;
 
     // Calculate total amount (bill amount + other charges + flat maintenance bills + additional charges)
-    const previousOutstanding = 2612.00;
     const interestBroughtForward = 93.00;
     const chequeDishonourCharges = 0.00;
     const interestOnPrincipal = 54.00;
@@ -607,7 +622,7 @@ export const generateMaintenanceBillPDF = async (
 
     // Additional charges
     const additionalCharges = [
-      ['Previous Outstanding', '2,612.00'],
+      ['Previous Outstanding', previousOutstanding.toFixed(2)],
       ['Interest Amount Brought Forward', '93.00'],
       ['Cheque Dishonour Charges (INR)', '0.00'],
       [`INTEREST @ ${interestRate}% on the Principal Amount`, '54.00']
@@ -635,7 +650,6 @@ export const generateMaintenanceBillPDF = async (
     const additionalEndY = (doc as any).lastAutoTable.finalY;
 
     // Calculate total amount (bill amount + additional charges)
-    const previousOutstanding = 2612.00;
     const interestBroughtForward = 93.00;
     const chequeDishonourCharges = 0.00;
     const interestOnPrincipal = 54.00;

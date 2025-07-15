@@ -212,13 +212,12 @@ export default function MaintenanceBillsTable({
         <TableHeader>
           <TableRow>
             <TableHead>Bill Number</TableHead>
-            <TableHead>Date</TableHead>
-            <TableHead>Due Date</TableHead>
             {!flatNumber && <TableHead>Flat Number</TableHead>}
             <TableHead>Category</TableHead>
             <TableHead>Particulars</TableHead>
             <TableHead>Amount</TableHead>
-            <TableHead>Description</TableHead>
+            <TableHead>Date</TableHead>
+            <TableHead>Due Date</TableHead>
             <TableHead>Status</TableHead>
             <TableHead>Actions</TableHead>
           </TableRow>
@@ -229,23 +228,23 @@ export default function MaintenanceBillsTable({
               <TableCell>
                 <button
                   onClick={() => handlePreviewBill(bill)}
-                  className="text-blue-600 hover:text-blue-800 hover:underline cursor-pointer"
+                  className="text-blue-600 hover:text-blue-800 hover:underline cursor-pointer font-semibold"
+                  style={{ fontSize: '1rem' }}
                 >
                   {bill.bill_number}
                 </button>
               </TableCell>
-              <TableCell>{format(new Date(bill.bill_date), 'dd/MM/yyyy')}</TableCell>
-              <TableCell>{format(new Date(bill.due_date), 'dd/MM/yyyy')}</TableCell>
-              {!flatNumber && <TableCell>{bill.flat_number || 'Society'}</TableCell>}
-              <TableCell>{bill.category || '-'}</TableCell>
-              <TableCell>{bill.particulars || '-'}</TableCell>
-              <TableCell>₹{bill.amount}</TableCell>
-              <TableCell>{bill.description || '-'}</TableCell>
+              {!flatNumber && <TableCell className="font-medium">{bill.flat_number || 'Society'}</TableCell>}
+              <TableCell className="capitalize text-sm text-gray-700">{bill.category || '-'}</TableCell>
+              <TableCell className="text-xs text-gray-600">{bill.particulars || '-'}</TableCell>
+              <TableCell className="font-bold text-right text-blue-900">₹{bill.amount}</TableCell>
+              <TableCell className="text-xs text-gray-500">{format(new Date(bill.bill_date), 'dd/MM/yyyy')}</TableCell>
+              <TableCell className="text-xs text-gray-500">{format(new Date(bill.due_date), 'dd/MM/yyyy')}</TableCell>
               <TableCell>
                 <select
                   value={bill.status}
                   className={
-                    'px-2 py-1 rounded border ' +
+                    'px-2 py-1 rounded border w-24 ' +
                     (bill.status === 'paid'
                       ? 'bg-green-100 text-green-800 border-green-400'
                       : 'bg-gray-100 text-gray-800 border-gray-300')
@@ -265,24 +264,26 @@ export default function MaintenanceBillsTable({
                   <option value="paid">Paid</option>
                 </select>
               </TableCell>
-              <TableCell className="flex gap-2">
+              <TableCell className="flex gap-2 items-center">
                 <Button 
                   variant="outline" 
                   size="icon" 
                   onClick={() => handlePreviewBill(bill)}
                   title="Preview PDF"
+                  className="hover:bg-blue-100"
                 >
-                  <Eye className="h-4 w-4" />
+                  <Eye className="h-4 w-4 text-blue-700" />
                 </Button>
-                <Button variant="outline" size="icon" onClick={() => handleEditOpen(bill)}>
-                  <Edit className="h-4 w-4" />
+                <Button variant="outline" size="icon" onClick={() => handleEditOpen(bill)} className="hover:bg-yellow-100">
+                  <Edit className="h-4 w-4 text-yellow-700" />
                 </Button>
                 <Button
                   variant="outline"
                   size="icon"
                   onClick={() => handleDelete(bill.id)}
+                  className="hover:bg-red-100"
                 >
-                  <Trash2 className="h-4 w-4" />
+                  <Trash2 className="h-4 w-4 text-red-700" />
                 </Button>
               </TableCell>
             </TableRow>
