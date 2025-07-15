@@ -849,3 +849,67 @@ export const deleteEmergencyContact = async (id: number) => {
     return { error };
   }
 };
+
+// Helper function to get outstanding bills for a society
+export const getOutstandingBills = async (societyId: string) => {
+  try {
+    const { data, error } = await supabase
+      .from('outstanding_bills')
+      .select(`
+        *,
+        society_members!inner(
+          flat_owner_name,
+          tenant_name,
+          member_type,
+          email,
+          phone
+        )
+      `)
+      .eq('society_id', societyId)
+      .eq('status', 'pending')
+      .order('due_date', { ascending: true });
+
+    if (error) throw error;
+    return { data, error: null };
+  } catch (error) {
+    console.error('Error fetching outstanding bills:', error);
+    return { data: null, error };
+  }
+};
+
+// Helper function to get outstanding bills summary by society
+export const getOutstandingBillsSummary = async (societyId: string) => {
+  try {
+    const { data, error } = await supabase
+      .from('outstanding_bills')
+      .select('outstanding_amount, status')
+      .eq('society_id', societyId)
+      .eq('status', 'pending');
+
+    if (error) throw error;
+    
+    const totalOutstanding = data?.reduce((sum, bill) => sum + bill.outstanding_amount, 0) || 0;
+    const totalBills = data?.length || 0;
+    
+    return { 
+      data: { totalOutstanding, totalBills }, 
+      error: null 
+    };
+  } catch (error) {
+    console.error('Error fetching outstanding bills summary:', error);
+    return { data: null, error };
+  }
+};
+
+// Helper function to manually sync outstanding bills (for admin use)
+export const syncOutstandingBills = async () => {
+  try {
+    const { error } = await supabase.rpc('sync_maintenance_bills_to_outstanding');
+    
+    if (error) throw error;
+    return { error: null };
+  } catch (error) {
+    console.error('Error syncing outstanding bills:', error);
+    return { error };
+  }
+};
