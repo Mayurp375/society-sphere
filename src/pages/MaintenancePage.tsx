@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Wrench, Calendar, Building2, Plus, Trash2, Calculator, UserCheck, Settings } from 'lucide-react';
@@ -114,33 +113,6 @@ const MaintenancePage = () => {
     queryFn: () => getMaintenanceRequestsByFlat(selectedSocietyId, selectedFlatNumber === 'all' ? '' : selectedFlatNumber),
     enabled: !!selectedSocietyId && selectedFlatNumber !== 'all',
   });
-
-  // Fetch maintenance bills
-  const { 
-    data: maintenanceBills = [], 
-    isLoading: billsLoading, 
-    refetch: refetchBills 
-  } = useQuery({
-    queryKey: ['maintenance', 'bills', selectedSocietyId, selectedFlatNumber, refreshBills],
-    queryFn: async () => {
-      if (!selectedSocietyId) return [];
-      
-      let query = supabase
-        .from('maintenance_bills')
-        .select('*')
-        .eq('society_id', selectedSocietyId)
-        .order('created_at', { ascending: false });
-
-      if (selectedFlatNumber && selectedFlatNumber !== 'all') {
-        query = query.eq('flat_number', selectedFlatNumber);
-      }
-
-      const { data, error } = await query;
-      if (error) throw error;
-      return data || [];
-    },
-    enabled: !!selectedSocietyId,
-  });
   
   const handleFlatChange = (flatNumber: string) => {
     setSelectedFlatNumber(flatNumber);
@@ -160,8 +132,14 @@ const MaintenancePage = () => {
   };
 
   const handleDeleteBill = async (billId: string) => {
-    // This will be handled by the MaintenanceBillsTable component
-    console.log('Bill deleted:', billId);
+    if (!billId) return;
+    try {
+      await supabase.from('maintenance_bills').delete().eq('id', billId);
+      toast.success('Bill deleted successfully');
+    } catch (error) {
+      toast.error('Failed to delete bill.');
+      console.error(error);
+    }
   };
   
   const handleVendorServiceSuccess = () => {
@@ -275,9 +253,11 @@ const MaintenancePage = () => {
             </div>
             
             <MaintenanceBillsTable 
-              bills={maintenanceBills}
+              societyId={selectedSocietyId}
+              flatNumber={selectedFlatNumber === 'all' ? undefined : selectedFlatNumber}
               onRefresh={handleMaintenanceBillSuccess}
               onDelete={handleDeleteBill}
+              key={selectedFlatNumber + refreshBills}
             />
           </TabsContent>
 
