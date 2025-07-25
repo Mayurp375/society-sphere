@@ -6,6 +6,7 @@ export interface Society {
   branch_id: number | null;
   created_at: string | null;
   status: string;
+  wings:string[];
 }
 
 export interface SocietyMember {

@@ -151,7 +151,7 @@ const ImportMembersDialog: React.FC<ImportMembersDialogProps> = ({
       // Get society name for the template
       const { data: societyData, error: societyError } = await supabase
         .from('societies')
-        .select('name')
+        .select('*')
         .eq('id', selectedSocietyId)
         .single();
       

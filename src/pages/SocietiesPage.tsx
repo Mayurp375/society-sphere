@@ -79,10 +79,11 @@ import { supabase } from '@/integrations/supabase/client';
 
 interface SocietyFormValues {
   name: string;
-  address: string;  
+  address: string;
   status: string;
   manager_id?: string | null;
   branch_id?: number | null;
+  wings: string[];
 }
 
 // Use Record<string, number> for flexible charge categories
@@ -105,6 +106,7 @@ const societySchema = z.object({
   status: z.enum(['active', 'inactive']),
   manager_id: z.string().nullable().optional(),
   branch_id: z.number().nullable().optional(),
+  wings: z.array(z.string()).optional(),
 })
 
 const SocietiesPage = () => {
@@ -135,8 +137,12 @@ const SocietiesPage = () => {
       status: "active",
       manager_id: null,
       branch_id: null,
+      wings: [],
     },
   })
+
+  // Tag input state for wings
+  const [wingInput, setWingInput] = useState("");
 
   const fetchSocieties = async () => {
     setIsSocietyLoading(true);
@@ -227,6 +233,7 @@ const SocietiesPage = () => {
         status: formData.status,
         manager_id: formData.manager_id === 'none' ? null : formData.manager_id || null,
         branch_id: formData.branch_id || null,
+        wings: formData.wings || [],
       };
 
       if (selectedSociety) {
@@ -251,12 +258,24 @@ const SocietiesPage = () => {
 
   const handleSocietyEdit = (society: Society) => {
     setSelectedSociety(society);
+    let wingsArr: string[] = [];
+    if (Array.isArray(society.wings)) {
+      wingsArr = society.wings.filter((w): w is string => typeof w === 'string');
+    } else if (typeof society.wings === 'string') {
+      try {
+        const parsed = JSON.parse(society.wings);
+        if (Array.isArray(parsed)) {
+          wingsArr = parsed.filter((w): w is string => typeof w === 'string');
+        }
+      } catch {}
+    }
     societyForm.reset({
       name: society.name,
       address: society.address,
       status: society.status,
       manager_id: society.manager_id || 'none',
       branch_id: society.branch_id,
+      wings: wingsArr,
     });
     setIsDialogOpen(true);
   };
@@ -284,6 +303,7 @@ const SocietiesPage = () => {
       status: "active",
       manager_id: 'none',
       branch_id: null,
+      wings: [],
     });
     setIsDialogOpen(true);
   };
@@ -783,6 +803,76 @@ const SocietiesPage = () => {
                         <SelectItem value="inactive">Inactive</SelectItem>
                       </SelectContent>
                     </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              {/* Wings Tag Input */}
+              <FormField
+                control={societyForm.control}
+                name="wings"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Add Wings</FormLabel>
+                    <div
+                      className="flex flex-wrap items-center gap-2 border rounded px-2 py-1 min-h-[40px] bg-background"
+                      onClick={() => {
+                        // Focus input on container click
+                        const input = document.getElementById('wing-input');
+                        if (input) input.focus();
+                      }}
+                    >
+                      {field.value && field.value.map((wing, idx) => (
+                        <div
+                          key={wing + idx}
+                          className="flex items-center bg-primary/10 rounded px-2 py-1 text-sm mr-1 mb-1"
+                        >
+                          <span>{wing}</span>
+                          <button
+                            type="button"
+                            className="ml-1 text-red-500 hover:text-red-700"
+                            onClick={e => {
+                              e.stopPropagation();
+                              const newWings = field.value.filter((w: string, i: number) => i !== idx);
+                              field.onChange(newWings);
+                            }}
+                            aria-label={`Remove ${wing}`}
+                          >
+                            &times;
+                          </button>
+                        </div>
+                      ))}
+                      <input
+                        id="wing-input"
+                        type="text"
+                        className="flex-1 min-w-[100px] border-none outline-none bg-transparent py-1"
+                        placeholder="Type and press Enter or comma"
+                        value={wingInput}
+                        onChange={e => setWingInput(e.target.value)}
+                        onKeyDown={e => {
+                          if (["Enter", ",", "Tab"].includes(e.key)) {
+                            e.preventDefault();
+                            const word = wingInput.trim().replace(/,$/, "");
+                            if (word && !(field.value || []).includes(word)) {
+                              field.onChange([...(field.value || []), word]);
+                            }
+                            setWingInput("");
+                          } else if (e.key === "Backspace" && !wingInput && field.value && field.value.length > 0) {
+                            // Remove last tag on backspace
+                            field.onChange(field.value.slice(0, -1));
+                          }
+                        }}
+                        onBlur={() => {
+                          // Add tag on blur if any
+                          const word = wingInput.trim().replace(/,$/, "");
+                          if (word && !(field.value || []).includes(word)) {
+                            field.onChange([...(field.value || []), word]);
+                          }
+                          setWingInput("");
+                        }}
+                      />
+                    </div>
                     <FormMessage />
                   </FormItem>
                 )}

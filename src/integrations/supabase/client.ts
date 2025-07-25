@@ -591,11 +591,11 @@ export const exportSocietyMembersTemplate = () => {
       member_type: 'owner', // or 'tenant'
       flat_type: '2BHK',
       flat_area_sqft: '1000',
-      maintenance_charge: '1000', // Changed from 'true' to a numeric value
-      parking_charges: '500', // Changed from 'true' to a numeric value
+      maintenance_charge: 'false', // Changed from 'true' to a numeric value
+      parking_charges: 'true', // Changed from 'true' to a numeric value
       four_wheelers: '1',
       two_wheelers: '2',
-      outstanding: '0', // Added numeric value
+      outstanding: 'false', // Added numeric value
       has_share_certificate: 'true',
       has_pet: 'false',
       has_maid: 'true',
