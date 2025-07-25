@@ -157,9 +157,9 @@ const BankAccountList: React.FC<BankAccountListProps> = ({
         </Card>
       ))}
       
-      {accounts.length < 4 && (
+      {accounts.length < 10 && (
         <div className="text-center text-sm text-gray-500 py-2">
-          You can add {4 - accounts.length} more bank account{accounts.length !== 3 ? 's' : ''} for this society
+          You can add {10 - accounts.length} more bank account{accounts.length !== 3 ? 's' : ''} for this society
         </div>
       )}
     </div>

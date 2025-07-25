@@ -179,16 +179,30 @@ export const calculateCombinedBillAmount = (
     totalAmount += amount;
   }
 
+
   // Parking Charge
   if (societyCharges.parking_charge > 0) {
     const isPerSqft = chargePatterns.parking_charge;
     const amount = isPerSqft ? societyCharges.parking_charge * flatArea : societyCharges.parking_charge;
-    
     lineItems.push({
       description: `Parking Charge${isPerSqft ? ` (${flatArea} sq.ft @ ₹${societyCharges.parking_charge}/sq.ft)` : ''}`,
       amount,
       calculation_method: isPerSqft ? 'per_sqft' : 'fixed',
       base_rate: societyCharges.parking_charge,
+      area: isPerSqft ? flatArea : undefined
+    });
+    totalAmount += amount;
+  }
+
+  // Stilt Charge
+  if (societyCharges.stilt_charge > 0) {
+    const isPerSqft = chargePatterns.stilt_charge;
+    const amount = isPerSqft ? societyCharges.stilt_charge * flatArea : societyCharges.stilt_charge;
+    lineItems.push({
+      description: `Stilt Charge${isPerSqft ? ` (${flatArea} sq.ft @ ₹${societyCharges.stilt_charge}/sq.ft)` : ''}`,
+      amount,
+      calculation_method: isPerSqft ? 'per_sqft' : 'fixed',
+      base_rate: societyCharges.stilt_charge,
       area: isPerSqft ? flatArea : undefined
     });
     totalAmount += amount;
