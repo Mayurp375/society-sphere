@@ -473,8 +473,21 @@ export const generateMaintenanceBillPDF = async (
     });
     const otherChargesEndY = (doc as any).lastAutoTable.finalY;
 
-    // Current bill amount row (including other charges and flat maintenance bills)
-    const totalCurrentBillAmount = bill.amount + otherChargesTotal + flatMaintenanceBillsTotal;
+    // Calculate Current Bill Amount (INR): all society charges + custom charges + Personalized Flat Charge + Society Common Billing
+    let societyChargesTotal = 0;
+    if (Array.isArray(tableData)) {
+      societyChargesTotal = tableData.reduce((sum, row) => sum + (parseFloat(row[2]) || 0), 0);
+    }
+    // Find Society Common Billing in combinedOtherCharges (may be missing)
+    const societyCommonBill = combinedOtherCharges.find(c => c.type === 'Society Common Billing');
+    const societyCommonBillAmount = societyCommonBill && typeof societyCommonBill.amount === 'number' ? societyCommonBill.amount : 0;
+    // Find all Personalized Flat Charges (may be missing)
+    const personalizedFlatCharges = combinedOtherCharges.filter(c => c.type === 'Personalized Flat Charge');
+    const personalizedFlatChargesTotal = Array.isArray(personalizedFlatCharges) && personalizedFlatCharges.length > 0
+      ? personalizedFlatCharges.reduce((sum, c) => sum + (c.amount || 0), 0)
+      : 0;
+    // Current Bill Amount = societyChargesTotal + personalizedFlatChargesTotal + societyCommonBillAmount (even if some are 0)
+    const totalCurrentBillAmount = societyChargesTotal + personalizedFlatChargesTotal + societyCommonBillAmount;
     autoTable(doc, {
       startY: otherChargesEndY,
       margin: { left: 10, right: 15 },
