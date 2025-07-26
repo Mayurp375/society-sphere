@@ -258,15 +258,16 @@ const MemberPage = () => {
   const confirmDeleteMember = async () => {
     if (!memberToDelete) return;
 
+    console.log('Deleting member:', memberToDelete);
     try {
       setIsLoading(true);
 
       // Delete from auth_users first if user_id exists
-      if (memberToDelete.user_id) {
+      if (memberToDelete.auth_user_id) {
         const { error: authError } = await supabase
           .from('auth_users')
-          .delete()
-          .eq('id', memberToDelete.user_id);
+          .update({ 'active': false })
+          .eq('id', memberToDelete.auth_user_id);
 
         if (authError) {
           console.error('Error deleting auth user:', authError.message);

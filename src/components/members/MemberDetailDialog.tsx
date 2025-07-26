@@ -234,11 +234,29 @@ const MemberDetailDialog = ({ isOpen, onClose, member, onMemberUpdated }: Member
     if (!member) return;
     setToggleLoading(true);
     try {
-      const { error } = await supabase
-        .from('society_members')
-        .update({ status: !activeStatus ? 'active' : 'inactive' })
-        .eq('id', member.id);
-      if (error) throw error;
+      const { data: updatedMembers, error: memberError } = await supabase
+          .from('society_members')
+          .update({ status: !activeStatus ? 'active' : 'inactive' })
+          .eq('id', member.id)
+          .select('auth_user_id'); // fetch auth_user_id after update
+
+      if (memberError) {
+        console.error('Failed to update society_members:', memberError);
+      } else if (updatedMembers && updatedMembers.length > 0) {
+        const authUserId = updatedMembers[0].auth_user_id;
+
+        // Step 2: Update corresponding auth_users status
+        const { error: authError } = await supabase
+            .from('auth_users')
+            .update({ active: !activeStatus })
+            .eq('id', authUserId);
+
+        if (authError) {
+          console.error('Failed to update auth_users:', authError);
+        }
+      }
+      //auth_user -> active
+      // if (error) throw error;
       setActiveStatus((prev) => !prev);
       if (onMemberUpdated) onMemberUpdated();
       toast.success(`Member ${!activeStatus ? 'activated' : 'deactivated'}`);
