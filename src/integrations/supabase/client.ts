@@ -579,11 +579,16 @@ export const importSocietyMembers = async (societyId: string, membersData: any[]
 };
 
 // Helper function for CSV export of society members template
-export const exportSocietyMembersTemplate = () => {
-  return [
+/**
+ * Returns a template for society members CSV export and dropdown metadata.
+ * Use the dropdowns object in your export logic to set up Excel/Sheets data validation.
+ * @param wings Array of wing names for dropdown selection
+ */
+export const exportSocietyMembersTemplate = (wings: string[] = []) => {
+  const template = [
     {
       flat_number: '101', // Required
-      wing_building_no: 'A',
+      wing_building_no: '', // Leave blank for dropdown
       phone: '9876543210', // Required
       email: 'member@example.com',
       flat_owner_name: 'John Doe',
@@ -591,11 +596,11 @@ export const exportSocietyMembersTemplate = () => {
       member_type: 'owner', // or 'tenant'
       flat_type: '2BHK',
       flat_area_sqft: '1000',
-      maintenance_charge: 'false', // Changed from 'true' to a numeric value
-      parking_charges: 'true', // Changed from 'true' to a numeric value
+      maintenance_charge: '0', // Numeric value
+      parking_charges: '0', // Numeric value
       four_wheelers: '1',
       two_wheelers: '2',
-      outstanding: 'false', // Added numeric value
+      outstanding: '0', // Numeric value
       has_share_certificate: 'true',
       has_pet: 'false',
       has_maid: 'true',
@@ -606,7 +611,6 @@ export const exportSocietyMembersTemplate = () => {
       has_maintenance_receipt: 'true',
       status: 'active', // or 'inactive'
       remarks: 'Sample data',
-      // Tenant-specific fields below
       tenant_name: 'Jane Smith', // Only if member_type is 'tenant'
       tenant_contact: '9876543212', // Only if member_type is 'tenant'
       has_rent_agreement: 'true', // Only if member_type is 'tenant'
@@ -614,6 +618,12 @@ export const exportSocietyMembersTemplate = () => {
       has_noc: 'true' // Only if member_type is 'tenant'
     }
   ];
+  return {
+    template,
+    dropdowns: {
+      wing_building_no: wings
+    }
+  };
 };
 
 // Type-safe helper functions for working with tables

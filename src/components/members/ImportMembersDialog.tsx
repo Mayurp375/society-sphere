@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import {
@@ -32,6 +31,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Download, Upload, AlertCircle, CheckCircle2 } from 'lucide-react';
+import * as XLSX from 'xlsx';
 
 // Define the interface for member CSV data
 interface MemberCsvData {
@@ -146,6 +146,28 @@ const ImportMembersDialog: React.FC<ImportMembersDialogProps> = ({
     }
   };
 
+  // Helper to export template with dropdown for wing_building_no
+  const exportTemplateWithDropdown = (template: any[], wings: string[], filename: string) => {
+    // Prefill first row with first wing value if available
+    if (wings.length > 0 && template.length > 0) {
+      template[0].wing_building_no = wings[0];
+    }
+    const ws = XLSX.utils.json_to_sheet(template);
+    // Set up data validation for wing_building_no column (B column, index 1)
+    ws['!dataValidation'] = [
+      {
+        sqref: 'B2:B1000', // Adjust range as needed
+        type: 'list',
+        formula1: `"${wings.join(',')}"`,
+        allowBlank: true,
+        showDropDown: true,
+      }
+    ];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Members');
+    XLSX.writeFile(wb, `${filename}.xlsx`);
+  };
+
   const downloadTemplate = async () => {
     try {
       // Get society name for the template
@@ -158,8 +180,13 @@ const ImportMembersDialog: React.FC<ImportMembersDialogProps> = ({
       if (societyError) throw societyError;
       
       const societyName = societyData.name || 'Society';
-      const template = exportSocietyMembersTemplate();
-      exportToCSV(template, `${societyName.replace(/\s+/g, '_')}_members_template`);
+      const templateObj = exportSocietyMembersTemplate(societyData.wings || []);
+      // Use XLSX export with dropdown for wing_building_no
+      exportTemplateWithDropdown(
+        templateObj.template,
+        societyData.wings || [],
+        `${societyName.replace(/\s+/g, '_')}_members_template`
+      );
     } catch (error) {
       console.error('Error downloading template:', error);
       toast.error('Failed to download template');
