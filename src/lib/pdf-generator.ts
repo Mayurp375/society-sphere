@@ -165,14 +165,14 @@ export const generateMaintenanceBillPDF = async (
   const firstDayOfMonth = new Date(billMonth.getFullYear(), billMonth.getMonth(), 1);
   const lastDayOfMonth = new Date(billMonth.getFullYear(), billMonth.getMonth() + 1, 0);
 
-  const { data: otherCharges } = await supabase
-    .from('flat_bills')
-    .select('category, particulars, amount, description')
-    .eq('society_id', bill.society_id)
-    .eq('flat_number', memberInfo?.flat_number || '')
-    .gte('bill_month', firstDayOfMonth.toISOString().split('T')[0])
-    .lte('bill_month', lastDayOfMonth.toISOString().split('T')[0])
-    .eq('status', 'pending');
+  // const { data: otherCharges } = await supabase
+  //   .from('flat_bills')
+  //   .select('category, particulars, amount, description')
+  //   .eq('society_id', bill.society_id)
+  //   .eq('flat_number', memberInfo?.flat_number || '')
+  //   .gte('bill_month', firstDayOfMonth.toISOString().split('T')[0])
+  //   .lte('bill_month', lastDayOfMonth.toISOString().split('T')[0])
+  //   .eq('status', 'pending');
 
   // Fetch flat maintenance bills for this specific bill number and flat
   const { data: flatMaintenanceBills } = await supabase
@@ -391,18 +391,18 @@ export const generateMaintenanceBillPDF = async (
   // Combine other charges and flat maintenance bills for display
   const combinedOtherCharges: any[] = [];
   
-  // Add other charges from flat_bills table
-  if (otherCharges && otherCharges.length > 0) {
-    otherCharges.forEach(charge => {
-      otherChargesTotal += charge.amount;
-      combinedOtherCharges.push({
-        type: 'Other Charges',
-        description: `(${charge.category}) ${charge.particulars}`,
-        amount: charge.amount,
-        notes: charge.description
-      });
-    });
-  }
+  // // Add other charges from flat_bills table
+  // if (otherCharges && otherCharges.length > 0) {
+  //   otherCharges.forEach(charge => {
+  //     otherChargesTotal += charge.amount;
+  //     combinedOtherCharges.push({
+  //       type: 'Other Charges',
+  //       description: `(${charge.category}) ${charge.particulars}`,
+  //       amount: charge.amount,
+  //       notes: charge.description
+  //     });
+  //   });
+  // }
 
   // Add flat maintenance bills (these will be shown as "Personalized Flat Charge")
   let lastPersonalizedIndex = -1;
