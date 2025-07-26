@@ -31,7 +31,8 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Download, Upload, AlertCircle, CheckCircle2 } from 'lucide-react';
-import * as XLSX from 'xlsx';
+import ExcelJS from "exceljs";
+import { saveAs } from "file-saver";
 
 // Define the interface for member CSV data
 interface MemberCsvData {
@@ -146,26 +147,48 @@ const ImportMembersDialog: React.FC<ImportMembersDialogProps> = ({
     }
   };
 
-  // Helper to export template with dropdown for wing_building_no
-  const exportTemplateWithDropdown = (template: any[], wings: string[], filename: string) => {
-    // Prefill first row with first wing value if available
-    if (wings.length > 0 && template.length > 0) {
-      template[0].wing_building_no = wings[0];
-    }
-    const ws = XLSX.utils.json_to_sheet(template);
-    // Set up data validation for wing_building_no column (B column, index 1)
-    ws['!dataValidation'] = [
-      {
-        sqref: 'B2:B1000', // Adjust range as needed
-        type: 'list',
-        formula1: `"${wings.join(',')}"`,
-        allowBlank: true,
-        showDropDown: true,
+  // Helper to export template with dropdown for wing_building_no using ExcelJS
+  const exportTemplateWithDropdown = async (template: any[], wings: string[], filename: string) => {
+    const workbook = new ExcelJS.Workbook();
+    const worksheet = workbook.addWorksheet("Members");
+
+    // Define columns based on template keys
+    worksheet.columns = Object.keys(template[0]).map(key => ({
+      header: key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()),
+      key,
+      width: 20
+    }));
+
+    // Add template rows, set "Select Wing" as default value for wing_building_no
+    template.forEach(row => {
+      row.wing_building_no = "Select Wing";
+      worksheet.addRow(row);
+    });
+
+    // Add dropdown validation to wing_building_no column
+    const dropdownOptions = ['Select Wing', ...wings];
+    worksheet.getColumn("wing_building_no").eachCell((cell, rowNumber) => {
+      if (rowNumber > 1) {
+        cell.dataValidation = {
+          type: "list",
+          allowBlank: true,
+          formulae: [`"${dropdownOptions.join(",")}"`],
+          showErrorMessage: true,
+          errorTitle: "Invalid Wing",
+          error: `Please select one of: ${dropdownOptions.join(", ")}`,
+        };
+        // Set default value for new rows if empty
+        if (!cell.value) {
+          cell.value = "Select Wing";
+        }
       }
-    ];
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Members');
-    XLSX.writeFile(wb, `${filename}.xlsx`);
+    });
+
+    const buffer = await workbook.xlsx.writeBuffer();
+    const blob = new Blob([buffer], {
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    });
+    saveAs(blob, `${filename}.xlsx`);
   };
 
   const downloadTemplate = async () => {
@@ -181,8 +204,8 @@ const ImportMembersDialog: React.FC<ImportMembersDialogProps> = ({
       
       const societyName = societyData.name || 'Society';
       const templateObj = exportSocietyMembersTemplate(societyData.wings || []);
-      // Use XLSX export with dropdown for wing_building_no
-      exportTemplateWithDropdown(
+      // Use ExcelJS export with dropdown for wing_building_no
+      await exportTemplateWithDropdown(
         templateObj.template,
         societyData.wings || [],
         `${societyName.replace(/\s+/g, '_')}_members_template`
