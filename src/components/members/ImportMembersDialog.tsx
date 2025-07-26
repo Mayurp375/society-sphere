@@ -313,9 +313,9 @@ const ImportMembersDialog: React.FC<ImportMembersDialogProps> = ({
 
     // Accept row if at least one required field is present and not a header
     const filteredData = data.filter(row => {
-      const isHeader = row.flat_number && row.flat_number.toLowerCase() === "flat number";
-      const hasFlatNumber = row.flat_number && row.flat_number.trim() !== "";
-      const hasPhone = row.phone && row.phone.trim() !== "";
+      const isHeader = row.flat_number && row.flat_number === "flat number";
+      const hasFlatNumber = row.flat_number && row.flat_number!== "";
+      const hasPhone = row.phone && row.phone !== "";
       // Accept row if at least one required field is present and not header
       return !isHeader && (hasFlatNumber || hasPhone);
     });
