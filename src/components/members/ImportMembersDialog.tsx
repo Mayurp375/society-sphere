@@ -11,8 +11,6 @@ import {
 import Papa from 'papaparse';
 import { toast } from 'sonner';
 import { supabase, importSocietyMembers, exportSocietyMembersTemplate, registerMemberAsUser } from '@/integrations/supabase/client';
-import { importFromCSV, exportToCSV } from '@/utils/csvUtils';
-import { SocietyMember } from '@/lib/database.types';
 import {
   Select,
   SelectContent,
@@ -33,6 +31,7 @@ import {
 import { Download, Upload, AlertCircle, CheckCircle2 } from 'lucide-react';
 import ExcelJS from "exceljs";
 import { saveAs } from "file-saver";
+import * as XLSX from "xlsx";
 
 // Define the interface for member CSV data
 interface MemberCsvData {
@@ -131,19 +130,77 @@ const ImportMembersDialog: React.FC<ImportMembersDialogProps> = ({
     if (e.target.files && e.target.files.length > 0) {
       const selectedFile = e.target.files[0];
       setFile(selectedFile);
-      
-      // Parse CSV file to preview
-      Papa.parse<MemberCsvData>(selectedFile, {
-        header: true,
-        skipEmptyLines: true,
-        complete: (results) => {
-          setParsedData(results.data);
-        },
-        error: (error) => {
-          console.error('Error parsing CSV:', error);
-          toast.error('Failed to parse CSV file');
-        }
-      });
+
+      // Mapping from display names to expected keys
+      const keyMap: Record<string, string> = {
+        "Flat Number": "flat_number",
+        "Wing Building No": "wing_building_no",
+        "Phone": "phone",
+        "Email": "email",
+        "Flat Owner Name": "flat_owner_name",
+        "Owner Contact": "owner_contact",
+        "Member Type": "member_type",
+        "Flat Type": "flat_type",
+        "Flat Area Sqft": "flat_area_sqft",
+        "Maintenance Charge": "maintenance_charge",
+        "Parking Charges": "parking_charges",
+        "Four Wheelers": "four_wheelers",
+        "Two Wheelers": "two_wheelers",
+        "Outstanding": "outstanding",
+        "Has Share Certificate": "has_share_certificate",
+        "Has Pet": "has_pet",
+        "Has Maid": "has_maid",
+        "Stilt": "stilt",
+        "Has Property Tax": "has_property_tax",
+        "Has Electricity Bill": "has_electricity_bill",
+        "Has Id Proof": "has_id_proof",
+        "Has Maintenance Receipt": "has_maintenance_receipt",
+        "Status": "status",
+        "Remarks": "remarks",
+        "Tenant Name": "tenant_name",
+        "Tenant Contact": "tenant_contact",
+        "Has Rent Agreement": "has_rent_agreement",
+        "Has Police Verification": "has_police_verification",
+        "Has Noc": "has_noc",
+      };
+
+      // Helper to normalize keys
+      const normalizeRow = (row: Record<string, any>) => {
+        const normalized: Record<string, any> = {};
+        Object.keys(row).forEach((key) => {
+          const mappedKey = keyMap[key] || key;
+          normalized[mappedKey] = row[key];
+        });
+        return normalized;
+      };
+
+      const fileName = selectedFile.name.toLowerCase();
+      if (fileName.endsWith('.xlsx') || fileName.endsWith('.xls')) {
+        // Parse XLSX file
+        const reader = new FileReader();
+        reader.onload = (evt) => {
+          const data = evt.target?.result;
+          const workbook = XLSX.read(data, { type: 'array' });
+          const sheetName = workbook.SheetNames[0];
+          const worksheet = workbook.Sheets[sheetName];
+          const jsonData: MemberCsvData[] = XLSX.utils.sheet_to_json(worksheet, { defval: "" });
+          setParsedData(jsonData.map(normalizeRow) as MemberCsvData[]);
+        };
+        reader.readAsArrayBuffer(selectedFile);
+      } else {
+        // Parse CSV file
+        Papa.parse<MemberCsvData>(selectedFile, {
+          header: true,
+          skipEmptyLines: true,
+          complete: (results) => {
+            setParsedData(results.data.map(normalizeRow) as MemberCsvData[]);
+          },
+          error: (error) => {
+            console.error('Error parsing CSV:', error);
+            toast.error('Failed to parse CSV file');
+          }
+        });
+      }
     }
   };
 
@@ -152,12 +209,38 @@ const ImportMembersDialog: React.FC<ImportMembersDialogProps> = ({
     const workbook = new ExcelJS.Workbook();
     const worksheet = workbook.addWorksheet("Members");
 
-    // Define columns based on template keys
-    worksheet.columns = Object.keys(template[0]).map(key => ({
-      header: key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()),
-      key,
-      width: 20
-    }));
+    // Define columns explicitly to avoid merged column names
+    worksheet.columns = [
+      { header: "Flat Number", key: "flat_number", width: 20 },
+      { header: "Wing Building No", key: "wing_building_no", width: 20 },
+      { header: "Phone", key: "phone", width: 20 },
+      { header: "Email", key: "email", width: 25 },
+      { header: "Flat Owner Name", key: "flat_owner_name", width: 25 },
+      { header: "Owner Contact", key: "owner_contact", width: 20 },
+      { header: "Member Type", key: "member_type", width: 15 },
+      { header: "Flat Type", key: "flat_type", width: 15 },
+      { header: "Flat Area Sqft", key: "flat_area_sqft", width: 15 },
+      { header: "Maintenance Charge", key: "maintenance_charge", width: 20 },
+      { header: "Parking Charges", key: "parking_charges", width: 20 },
+      { header: "Four Wheelers", key: "four_wheelers", width: 15 },
+      { header: "Two Wheelers", key: "two_wheelers", width: 15 },
+      { header: "Outstanding", key: "outstanding", width: 15 },
+      { header: "Has Share Certificate", key: "has_share_certificate", width: 20 },
+      { header: "Has Pet", key: "has_pet", width: 10 },
+      { header: "Has Maid", key: "has_maid", width: 10 },
+      { header: "Stilt", key: "stilt", width: 10 },
+      { header: "Has Property Tax", key: "has_property_tax", width: 20 },
+      { header: "Has Electricity Bill", key: "has_electricity_bill", width: 20 },
+      { header: "Has Id Proof", key: "has_id_proof", width: 15 },
+      { header: "Has Maintenance Receipt", key: "has_maintenance_receipt", width: 20 },
+      { header: "Status", key: "status", width: 10 },
+      { header: "Remarks", key: "remarks", width: 20 },
+      { header: "Tenant Name", key: "tenant_name", width: 20 },
+      { header: "Tenant Contact", key: "tenant_contact", width: 20 },
+      { header: "Has Rent Agreement", key: "has_rent_agreement", width: 20 },
+      { header: "Has Police Verification", key: "has_police_verification", width: 20 },
+      { header: "Has Noc", key: "has_noc", width: 10 },
+    ];
 
     // Add template rows, set "Select Wing" as default value for wing_building_no
     template.forEach(row => {
@@ -224,12 +307,26 @@ const ImportMembersDialog: React.FC<ImportMembersDialogProps> = ({
     const errors: string[] = [];
     
     if (data.length === 0) {
-      errors.push('CSV file is empty');
+      errors.push('CSV/XLSX file is empty');
       return errors;
     }
-    
-    // Check for required fields
-    data.forEach((row, index) => {
+
+    // Accept row if at least one required field is present and not a header
+    const filteredData = data.filter(row => {
+      const isHeader = row.flat_number && row.flat_number.toLowerCase() === "flat number";
+      const hasFlatNumber = row.flat_number && row.flat_number.trim() !== "";
+      const hasPhone = row.phone && row.phone.trim() !== "";
+      // Accept row if at least one required field is present and not header
+      return !isHeader && (hasFlatNumber || hasPhone);
+    });
+
+    // If still no valid rows, try to show the first few rows for debugging
+    if (filteredData.length === 0) {
+      errors.push('No valid member rows found in the file. Please check that your file has a "Flat Number" and "Phone" column and at least one data row.');
+      return errors;
+    }
+
+    filteredData.forEach((row, index) => {
       if (!row.flat_number) {
         errors.push(`Row ${index + 1}: Missing flat number`);
       }
@@ -237,7 +334,7 @@ const ImportMembersDialog: React.FC<ImportMembersDialogProps> = ({
         errors.push(`Row ${index + 1}: Missing phone number`);
       }
     });
-    
+
     return errors;
   };
 
@@ -407,7 +504,7 @@ const ImportMembersDialog: React.FC<ImportMembersDialogProps> = ({
             <div className="border-2 border-dashed rounded-md p-6 text-center">
               <input
                 type="file"
-                accept=".csv"
+                accept=".csv, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                 onChange={handleFileChange}
                 className="hidden"
                 id="csv-upload"
@@ -441,7 +538,7 @@ const ImportMembersDialog: React.FC<ImportMembersDialogProps> = ({
                 <div className="space-y-4">
                   <div className="space-y-2">
                     <p className="text-sm font-medium">
-                      Drag and drop your CSV file, or click to browse
+                      Drag and drop your CSV or XLSX file, or click to browse
                     </p>
                     <p className="text-xs text-muted-foreground">
                       Maximum file size: 5MB
