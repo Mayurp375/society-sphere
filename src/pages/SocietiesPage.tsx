@@ -80,6 +80,7 @@ import { supabase } from '@/integrations/supabase/client';
 interface SocietyFormValues {
   name: string;
   address: string;
+  registration_no: string;
   status: string;
   manager_id?: string | null;
   branch_id?: number | null;
@@ -102,6 +103,9 @@ const societySchema = z.object({
   }),
   address: z.string().min(10, {
     message: "Address must be at least 10 characters.",
+  }),
+  registration_no: z.string().min(2, {
+    message: "Registration No must be at least 2 characters.",
   }),
   status: z.enum(['active', 'inactive']),
   manager_id: z.string().nullable().optional(),
@@ -134,6 +138,7 @@ const SocietiesPage = () => {
     defaultValues: {
       name: "",
       address: "",
+      registration_no: "",
       status: "active",
       manager_id: null,
       branch_id: null,
@@ -230,6 +235,7 @@ const SocietiesPage = () => {
       const societyData = {
         name: formData.name,
         address: formData.address,
+        registration_no: formData.registration_no,
         status: formData.status,
         manager_id: formData.manager_id === 'none' ? null : formData.manager_id || null,
         branch_id: formData.branch_id || null,
@@ -272,6 +278,7 @@ const SocietiesPage = () => {
     societyForm.reset({
       name: society.name,
       address: society.address,
+      registration_no: society.registration_no || "",
       status: society.status,
       manager_id: society.manager_id || 'none',
       branch_id: society.branch_id,
@@ -595,6 +602,7 @@ const SocietiesPage = () => {
                 <TableRow>
                   <TableHead>Name</TableHead>
                   <TableHead>Address</TableHead>
+                  <TableHead>Registration No</TableHead>
                   <TableHead>Manager</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
@@ -605,6 +613,7 @@ const SocietiesPage = () => {
                   <TableRow key={society.id} className="cursor-pointer hover:bg-muted">
                     <TableCell>{society.name}</TableCell>
                     <TableCell>{society.address}</TableCell>
+                    <TableCell>{society.registration_no || '-'}</TableCell>
                     <TableCell>{getManagerName(society.manager_id)}</TableCell>
                     <TableCell>
                       <Badge variant={society.status === 'active' ? 'default' : 'destructive'}>
@@ -756,6 +765,19 @@ const SocietiesPage = () => {
                     <FormLabel>Address</FormLabel>
                     <FormControl>
                       <Textarea placeholder="Society Address" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={societyForm.control}
+                name="registration_no"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Registration No</FormLabel>
+                    <FormControl>
+                      <Input placeholder="Registration Number" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>

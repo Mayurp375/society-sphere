@@ -8,6 +8,7 @@ import dayjs from 'dayjs';
 interface MaintenanceBill {
   id: string;
   society_id: string;
+  registration_no: string;
   flat_number: string | null;
   bill_number: string;
   amount: number;
@@ -22,6 +23,7 @@ interface MaintenanceBill {
 interface SocietyInfo {
   name: string;
   address: string;
+  registration_no?: string | null;
   qr_url?: string;
 }
 
@@ -241,7 +243,7 @@ export const generateMaintenanceBillPDF = async (
 
   doc.setFontSize(8);
   doc.setFont('helvetica', 'normal');
-  doc.text(`Registration No : ${bill.society_id}`, 105, 26, { align: 'center' });
+  doc.text(`Registration No : ${bill.registration_no}`, 105, 26, { align: 'center' });
   doc.text(societyInfo.address, 105, 31, { align: 'center' });
 
   yPosition = 40;

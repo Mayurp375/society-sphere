@@ -29,6 +29,7 @@ export async function addSociety(society: Omit<Society, 'id' | 'created_at'>): P
       .insert({
         name: society.name,
         address: society.address,
+        registration_no: society.registration_no,
         status: society.status,
         branch_id: society.branch_id,
         manager_id: society.manager_id

@@ -2,6 +2,7 @@ export interface Society {
   id: string;
   name: string;
   address: string;
+  registration_no?: string | null;
   manager_id: string | null;
   branch_id: number | null;
   created_at: string | null;
