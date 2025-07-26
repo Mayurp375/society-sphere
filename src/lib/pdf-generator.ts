@@ -37,20 +37,7 @@ interface MemberInfo {
   phone?: string
 }
 
-interface PrimaryBankAccount {
-  bank_name: string;
-  account_number: string;
-  ifsc_code: string;
-  barcode_image?: string;
-  upi_id?: string;
-}
 
-interface BillGenerationSettings {
-  billing_date: string;
-  credit_terms: string;
-  custom_due_date?: string;
-  grace_period: number;
-}
 
 const calculateCreditTermsDueDate = (billingDate: string, creditTerms: string, customDueDate?: string): string => {
   if (creditTerms === 'custom' && customDueDate) {
@@ -153,26 +140,13 @@ export const generateMaintenanceBillPDF = async (
   // Fetch bill generation settings for proper due date calculation
   const { data: billSettings } = await supabase
     .from('bill_generation_settings')
-    .select('billing_date, credit_terms, custom_due_date, grace_period')
+    .select('billing_date, credit_terms, custom_due_date, grace_period ,start_date,end_date')
     .eq('society_id', bill.society_id)
     .eq('is_active', true)
     .order('created_at', { ascending: false })
     .limit(1)
     .single();
 
-  // Fetch other charges from flat_bills for this flat and month
-  const billMonth = new Date(bill.bill_date);
-  const firstDayOfMonth = new Date(billMonth.getFullYear(), billMonth.getMonth(), 1);
-  const lastDayOfMonth = new Date(billMonth.getFullYear(), billMonth.getMonth() + 1, 0);
-
-  // const { data: otherCharges } = await supabase
-  //   .from('flat_bills')
-  //   .select('category, particulars, amount, description')
-  //   .eq('society_id', bill.society_id)
-  //   .eq('flat_number', memberInfo?.flat_number || '')
-  //   .gte('bill_month', firstDayOfMonth.toISOString().split('T')[0])
-  //   .lte('bill_month', lastDayOfMonth.toISOString().split('T')[0])
-  //   .eq('status', 'pending');
 
   // Fetch flat maintenance bills for this specific bill number and flat
   const { data: flatMaintenanceBills } = await supabase
@@ -222,7 +196,6 @@ export const generateMaintenanceBillPDF = async (
   }
 
   // Set up colors as RGB tuples
-  const primaryColor: [number, number, number] = [0, 0, 0]; // Black
   const borderColor: [number, number, number] = [0, 0, 0]; // Black
   // Reduce font sizes for compactness
   let yPosition = 15;
@@ -280,8 +253,8 @@ export const generateMaintenanceBillPDF = async (
   doc.setFontSize(8);
   doc.setFont('helvetica', 'normal');
   const memberName = memberInfo?.member_type === 'tenant' 
-    ? `Shri. ${memberInfo.tenant_name || 'N/A'}` 
-    : `Shri. ${memberInfo?.owner_name || 'N/A'}`;
+    ? `${memberInfo.tenant_name || 'N/A'}` 
+    : `${memberInfo?.owner_name || 'N/A'}`;
 
   doc.text(`MEMBER NAME : ${memberName}`, 13, yPosition + 6); // left margin + 3
 
@@ -308,8 +281,12 @@ export const generateMaintenanceBillPDF = async (
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(8);
-  doc.text(`Bill Period : ${format(new Date(bill.bill_date), 'dd-MM-yyyy')} to ${format(new Date(pdfDueDate), 'dd-MM-yyyy')}`, 13, yPosition + 5);
-  doc.text(`No. of Days : 30`, 195, yPosition + 5, { align: 'right' });
+  doc.text(`Bill Period : ${format(new Date(billSettings.start_date), 'dd-MM-yyyy')} to ${format(new Date(billSettings.end_date), 'dd-MM-yyyy')}`, 13, yPosition + 5);
+  // Calculate number of days between bill.bill_date and pdfDueDate
+  const billStart = dayjs(billSettings.start_date);
+  const billEnd = dayjs(billSettings.end_date);
+  const numDays = billEnd.diff(billStart, 'day') + 1;
+  doc.text(`No. of Days : ${numDays}`, 195, yPosition + 5, { align: 'right' });
 
   yPosition += 11;
 
@@ -385,7 +362,6 @@ export const generateMaintenanceBillPDF = async (
   const tableEndY = (doc as any).lastAutoTable.finalY;
 
   // Calculate totals
-  let otherChargesTotal = 0;
   let flatMaintenanceBillsTotal = 0;
 
   // Combine other charges and flat maintenance bills for display

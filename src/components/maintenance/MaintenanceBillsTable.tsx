@@ -82,17 +82,13 @@ export default function MaintenanceBillsTable({
     return data;
   };
 
-  const { data: bills = [], refetch } = useQuery({
+  const { data: bills = [] } = useQuery({
     queryKey: ['maintenance-bills', societyId, flatNumber, searchQuery, localRefresh],
     queryFn: getBills,
     enabled: !!societyId,
   });
 
   // Make sure the onRefresh function calls our refetch method
-  const handleRefresh = () => {
-    refetch();
-    if (onRefresh) onRefresh();
-  };
 
   // Handler for delete that refreshes after delete
   const handleDelete = async (billId: string) => {
