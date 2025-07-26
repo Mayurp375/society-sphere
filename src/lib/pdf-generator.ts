@@ -127,13 +127,14 @@ export const generateMaintenanceBillPDF = async (
   societyInfo: SocietyInfo,
   memberInfo?: MemberInfo
 ) => {
+
   // Ensure outstanding bills are created for this flat before generating PDF
   if (memberInfo?.flat_number) {
     await ensureOutstandingBills(bill.society_id, memberInfo.flat_number, bill.bill_date);
   }
 
   const doc = new jsPDF();
-  
+
   // Fetch primary bank account details
   const { data: primaryBankAccount } = await supabase
     .from('society_bank_accounts')
@@ -163,7 +164,7 @@ export const generateMaintenanceBillPDF = async (
   const billMonth = new Date(bill.bill_date);
   const firstDayOfMonth = new Date(billMonth.getFullYear(), billMonth.getMonth(), 1);
   const lastDayOfMonth = new Date(billMonth.getFullYear(), billMonth.getMonth() + 1, 0);
-  
+
   const { data: otherCharges } = await supabase
     .from('flat_bills')
     .select('category, particulars, amount, description')
@@ -203,10 +204,21 @@ export const generateMaintenanceBillPDF = async (
       .eq('flat_number', memberInfo.flat_number)
       .lt('bill_month', currentBillMonth)
       .eq('status', 'pending');
-    
+
     if (Array.isArray(outstandingRows)) {
       previousOutstanding = outstandingRows.reduce((sum, row) => sum + (typeof row.outstanding_amount === 'number' ? row.outstanding_amount : 0), 0);
     }
+  }
+
+  // Fetch registration_no from societies table if missing in bill
+  let registrationNo = bill.registration_no;
+  if (!registrationNo) {
+    const { data: societyRow } = await supabase
+      .from('societies')
+      .select('registration_no')
+      .eq('id', bill.society_id)
+      .single();
+    registrationNo = societyRow?.registration_no || '';
   }
 
   // Set up colors as RGB tuples
@@ -243,7 +255,7 @@ export const generateMaintenanceBillPDF = async (
 
   doc.setFontSize(8);
   doc.setFont('helvetica', 'normal');
-  doc.text(`Registration No : ${bill.registration_no}`, 105, 26, { align: 'center' });
+  doc.text(`Registration No : ${registrationNo}`, 105, 26, { align: 'center' });
   doc.text(societyInfo.address, 105, 31, { align: 'center' });
 
   yPosition = 40;
