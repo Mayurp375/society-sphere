@@ -171,7 +171,7 @@ const MaintenancePage = () => {
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="flex-1">
             <p className="text-muted-foreground">
-              Manage maintenance requests and generate combined maintenance bills for your society
+              Manage maintenance requests and generate maintenance bills for your society
             </p>
           </div>
           <div className="flex gap-2">
@@ -181,7 +181,7 @@ const MaintenancePage = () => {
               variant="default"
             >
               <Calculator className="mr-2 h-4 w-4" />
-              Generate Combined Bills
+              Generate Bills
             </Button>
             <Button 
               onClick={() => setIsGenerateBillDialogOpen(true)}

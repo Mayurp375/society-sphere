@@ -420,13 +420,13 @@ export const generateMaintenanceBillPDF = async (
   let flatMaintenanceBillsTotal = 0;
 
   // Combine other charges and flat maintenance bills for display
-  const combinedOtherCharges: any[] = [];
+  const OtherCharges: any[] = [];
   
   // // Add other charges from flat_bills table
   // if (otherCharges && otherCharges.length > 0) {
   //   otherCharges.forEach(charge => {
   //     otherChargesTotal += charge.amount;
-  //     combinedOtherCharges.push({
+  //     OtherCharges.push({
   //       type: 'Other Charges',
   //       description: `(${charge.category}) ${charge.particulars}`,
   //       amount: charge.amount,
@@ -440,7 +440,7 @@ export const generateMaintenanceBillPDF = async (
   if (flatMaintenanceBills && flatMaintenanceBills.length > 0) {
     flatMaintenanceBills.forEach(flatBill => {
       flatMaintenanceBillsTotal += flatBill.amount;
-      combinedOtherCharges.push({
+      OtherCharges.push({
         type: 'Personalized Flat Charge',
         description: `(${flatBill.category}) ${flatBill.particulars}`,
         amount: flatBill.amount,
@@ -448,7 +448,7 @@ export const generateMaintenanceBillPDF = async (
       });
     });
     // Find the last index of Personalized Flat Charge
-    lastPersonalizedIndex = combinedOtherCharges.map(c => c.type).lastIndexOf('Personalized Flat Charge');
+    lastPersonalizedIndex = OtherCharges.map(c => c.type).lastIndexOf('Personalized Flat Charge');
   }
 
   // Fetch Society Common Billing for the month (from maintenance_society_bill by month_id)
@@ -472,19 +472,19 @@ export const generateMaintenanceBillPDF = async (
       };
       // Insert after last Personalized Flat Charge, or at end if none
       if (lastPersonalizedIndex >= 0) {
-        combinedOtherCharges.splice(lastPersonalizedIndex + 1, 0, societyCommonBillObj);
+        OtherCharges.splice(lastPersonalizedIndex + 1, 0, societyCommonBillObj);
       } else {
-        combinedOtherCharges.push(societyCommonBillObj);
+        OtherCharges.push(societyCommonBillObj);
       }
     }
   }
 
   // Add Other Charges section if there are any
-  if (combinedOtherCharges.length > 0) {
+  if (OtherCharges.length > 0) {
     const otherChargesData: [string, string, string][] = [];
     
-    // Add all combined charges
-    combinedOtherCharges.forEach(charge => {
+    // Add all charges
+    OtherCharges.forEach(charge => {
       let description = charge.description;
       if (charge.notes) {
         description += ` - ${charge.notes}`;
@@ -523,11 +523,11 @@ export const generateMaintenanceBillPDF = async (
     if (Array.isArray(tableData)) {
       societyChargesTotal = tableData.reduce((sum, row) => sum + (parseFloat(row[2]) || 0), 0);
     }
-    // Find Society Common Billing in combinedOtherCharges (may be missing)
-    const societyCommonBill = combinedOtherCharges.find(c => c.type === 'Society Common Billing');
+    // Find Society Common Billing in OtherCharges (may be missing)
+    const societyCommonBill = OtherCharges.find(c => c.type === 'Society Common Billing');
     const societyCommonBillAmount = societyCommonBill && typeof societyCommonBill.amount === 'number' ? societyCommonBill.amount : 0;
     // Find all Personalized Flat Charges (may be missing)
-    const personalizedFlatCharges = combinedOtherCharges.filter(c => c.type === 'Personalized Flat Charge');
+    const personalizedFlatCharges = OtherCharges.filter(c => c.type === 'Personalized Flat Charge');
     const personalizedFlatChargesTotal = Array.isArray(personalizedFlatCharges) && personalizedFlatCharges.length > 0
       ? personalizedFlatCharges.reduce((sum, c) => sum + (c.amount || 0), 0)
       : 0;

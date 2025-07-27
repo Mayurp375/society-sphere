@@ -154,7 +154,7 @@ export const calculateActualDueDate = (billingDate: string, creditTerms: string,
   return actualDueDate;
 };
 
-export const calculateCombinedBillAmount = (
+export const calculateBillAmount = (
   member: SocietyMember,
   societyCharges: SocietyCharges
 ): { totalAmount: number; lineItems: BillLineItem[] } => {
@@ -280,12 +280,12 @@ export const generateBillNumber = (settings: BillGenerationSettings, currentCoun
   return `${settings.prefix}${currentCounter.toString().padStart(4, '0')}${settings.suffix}`;
 };
 
-export const createCombinedBillDescription = (lineItems: BillLineItem[], period: string, year: string): string => {
+export const createBillDescription = (lineItems: BillLineItem[], period: string, year: string): string => {
   const descriptions = lineItems.map(item => `• ${item.description}: ₹${item.amount.toFixed(2)}`);
-  return `Combined Maintenance Bill for ${period} ${year}\n\nCharges Breakdown:\n${descriptions.join('\n')}`;
+  return `Maintenance Bill for ${period} ${year}\n\nCharges Breakdown:\n${descriptions.join('\n')}`;
 };
 
-export const generateCombinedMaintenanceBills = async (
+export const generateMaintenanceBills = async (
   societyId: string,
   userId: string,
   onProgress?: (current: number, total: number) => void
@@ -320,16 +320,16 @@ export const generateCombinedMaintenanceBills = async (
     let currentCounter = settings.counter;
     let billsGenerated = 0;
 
-    // Generate combined bills for each member
+    // Generate bills for each member
     for (let i = 0; i < members.length; i++) {
       const member = members[i];
       onProgress?.(i + 1, members.length);
 
-      const { totalAmount, lineItems } = calculateCombinedBillAmount(member, societyCharges);
+      const { totalAmount, lineItems } = calculateBillAmount(member, societyCharges);
       
       if (totalAmount > 0) {
         const billNumber = generateBillNumber(settings, currentCounter);
-        const description = createCombinedBillDescription(lineItems, settings.period, settings.year);
+        const description = createBillDescription(lineItems, settings.period, settings.year);
         
         const { error } = await supabase
           .from('maintenance_bills')
@@ -343,6 +343,7 @@ export const generateCombinedMaintenanceBills = async (
             category: 'Maintenance',
             particulars: `Maintenance charges for ${settings.period} ${settings.year}`,
             description: description,
+            status: 'unpaid',
             created_by: userId,
             month_id: getMonthIdFromDate(settings.billing_date)
           });
@@ -396,7 +397,7 @@ export const scheduleMonthlyBillGeneration = async (societyId: string): Promise<
     
     if (!existingBills || existingBills.length === 0) {
       // Generate bills for this month
-      await generateCombinedMaintenanceBills(societyId, 'system-auto');
+      await generateMaintenanceBills(societyId, 'system-auto');
     }
   }
 };

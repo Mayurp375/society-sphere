@@ -157,14 +157,14 @@ const AttendanceHistory = ({ refreshTrigger }: AttendanceHistoryProps) => {
         }
       });
       
-      // Create a combined record
+      // Create a record
       return {
         ...sortedRecords[0], // Base properties from the first record
         id: sortedRecords[0].id, // Keep the ID of the first record
         clock_in: firstCheckIn, // First check-in of the day
         clock_out: lastCheckOut, // Last check-out of the day
         total_minutes_worked: totalMinutesWorked, // Total minutes worked
-        multiple_entries: true // Flag to indicate this is a combined record
+        multiple_entries: true // Flag to indicate this is a record
       } as ExtendedAttendance;
     });
   };

@@ -108,7 +108,7 @@ export default function AutoGenerateBillDialog({
             particulars: `Interest on overdue amount (${daysOverdue} days @ ${interestRate}% p.a.)`,
             description: `Interest charge for overdue bill ${bill.bill_number}`,
             created_by: user?.id || '',
-            status: 'pending'
+            status: 'pending',
           });
         }
       }

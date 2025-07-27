@@ -10,7 +10,7 @@ import {
 } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
 import { Calculator } from 'lucide-react';
-import { generateCombinedMaintenanceBills } from '@/lib/bill-generation-utils';
+import { generateMaintenanceBills } from '@/lib/bill-generation-utils';
 
 interface AutoBillGenerationDialogProps {
   open: boolean;
@@ -37,7 +37,7 @@ export default function AutoBillGenerationDialog({
     setProgress({ current: 0, total: 0 });
 
     try {
-      const result = await generateCombinedMaintenanceBills(
+      const result = await generateMaintenanceBills(
         societyId,
         user.id,
         (current, total) => {
@@ -78,14 +78,14 @@ export default function AutoBillGenerationDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Calculator className="h-5 w-5" />
-            Generate Combined Maintenance Bills
+            Generate Maintenance Bills
           </DialogTitle>
         </DialogHeader>
 
         <div className="space-y-6">
           <div className="text-center space-y-4">
             <p className="text-muted-foreground">
-              This will generate combined maintenance bills for all active members in your society based on the current bill generation settings.
+              This will generate maintenance bills for all active members in your society based on the current bill generation settings.
             </p>
             
             {isGenerating && progress.total > 0 && (

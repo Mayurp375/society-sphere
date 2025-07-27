@@ -15,7 +15,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Settings } from 'lucide-react';
 import dayjs from 'dayjs';
 import { useSociety } from '@/contexts/SocietyContext';
-import { generateCombinedMaintenanceBills } from '@/lib/bill-generation-utils';
+import { generateMaintenanceBills } from '@/lib/bill-generation-utils';
 
 interface GenerateBillDialogProps {
   open: boolean;
@@ -193,8 +193,8 @@ export default function GenerateBillDialog({
 
       console.log('Bill settings saved successfully:', data);
 
-      // Generate combined bills using the new settings
-      const result = await generateCombinedMaintenanceBills(
+      // Generate bills using the new settings
+      const result = await generateMaintenanceBills(
         societyId,
         user.id,
         (current, total) => {
