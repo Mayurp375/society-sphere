@@ -222,35 +222,20 @@ export const generateMaintenanceBillPDF = async (
     );
   }
 
-  // Calculate Previous Outstanding: if last month's bill (by month_id) is pending/unpaid, use its amount, else fallback to sum of outstanding_bills
+  // Calculate Previous Outstanding: sum all unpaid/pending bills from all previous months
   let previousOutstanding = 0;
   if (memberInfo?.flat_number) {
     const currentBillMonth = dayjs(bill.bill_date).format('YYYY-MM');
-    const lastMonthId = dayjs(bill.bill_date).subtract(1, 'month').format('YYYY-MM');
-    // Try to get last month's bill with status pending/unpaid
-    const { data: lastMonthBill } = await supabase
+    // Sum all unpaid/pending maintenance bills from all previous months
+    const { data: unpaidBills } = await supabase
       .from('maintenance_bills')
-      .select('amount')
+      .select('amount, paid_amount')
       .eq('society_id', bill.society_id)
       .eq('flat_number', memberInfo.flat_number)
-      .eq('month_id', lastMonthId)
-      .in('status', ['pending', 'unpaid'])
-      .limit(1)
-      .maybeSingle();
-    if (lastMonthBill && typeof lastMonthBill.amount === 'number') {
-      previousOutstanding = lastMonthBill.amount;
-    } else {
-      // Fallback to sum of outstanding_bills
-      const { data: outstandingRows } = await supabase
-        .from('outstanding_bills')
-        .select('outstanding_amount')
-        .eq('society_id', bill.society_id)
-        .eq('flat_number', memberInfo.flat_number)
-        .lt('bill_month', currentBillMonth)
-        .eq('status', 'pending');
-      if (Array.isArray(outstandingRows)) {
-        previousOutstanding = outstandingRows.reduce((sum, row) => sum + (typeof row.outstanding_amount === 'number' ? row.outstanding_amount : 0), 0);
-      }
+      .lt('month_id', currentBillMonth)
+      .in('status', ['pending', 'unpaid']);
+    if (Array.isArray(unpaidBills)) {
+      previousOutstanding = unpaidBills.reduce((sum, bill) => sum + ((typeof bill.amount === 'number' ? bill.amount : 0) - (typeof bill.paid_amount === 'number' ? bill.paid_amount : 0)), 0);
     }
   }
 
@@ -583,10 +568,24 @@ export const generateMaintenanceBillPDF = async (
       bill: MaintenanceBill,
       memberInfo?: MemberInfo
     ): Promise<number> {
-      // Calculate Interest Amount Brought Forward based on previous outstanding amount
-      const interestBroughtForward = memberInfo?.flat_number 
-        ? await calculateInterestBroughtForward(bill.society_id, memberInfo.flat_number, bill.bill_date, interestRate)
-        : 0.00;
+      // Calculate Interest Amount Brought Forward based on previous outstanding amount (all unpaid/pending bills from all previous months)
+      let interestBroughtForward = 0.00;
+      if (memberInfo?.flat_number) {
+        const currentBillMonth = dayjs(bill.bill_date).format('YYYY-MM');
+        const { data: unpaidBills } = await supabase
+          .from('maintenance_bills')
+          .select('amount, paid_amount')
+          .eq('society_id', bill.society_id)
+          .eq('flat_number', memberInfo.flat_number)
+          .lt('month_id', currentBillMonth)
+          .in('status', ['pending', 'unpaid']);
+        let totalOutstanding = 0;
+        if (Array.isArray(unpaidBills)) {
+          totalOutstanding = unpaidBills.reduce((sum, bill) => sum + ((typeof bill.amount === 'number' ? bill.amount : 0) - (typeof bill.paid_amount === 'number' ? bill.paid_amount : 0)), 0);
+        }
+        const monthlyInterestRate = interestRate / 12 / 100;
+        interestBroughtForward = Math.round(totalOutstanding * monthlyInterestRate * 100) / 100;
+      }
       
       const chequeDishonourCharges = 0.00;
       
