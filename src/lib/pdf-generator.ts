@@ -1,4 +1,3 @@
-
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { format } from 'date-fns';
@@ -518,65 +517,66 @@ export const generateMaintenanceBillPDF = async (
     // Use society charges interest rate or fallback to 21%
     const interestRate = societyCharges?.interest_rate || 21;
 
-    // Additional charges with calculated previous outstanding
-    // Calculate interest on Previous Outstanding for one month
-    const monthlyInterestRate = interestRate / 12;
-    const interestOnPrincipal = (previousOutstanding * monthlyInterestRate) / 100;
-    const additionalCharges = [
-      ['Previous Outstanding', previousOutstanding.toFixed(2)],
-      ['Interest Amount Brought Forward', '93.00'],
-      ['Cheque Dishonour Charges (INR)', '0.00'],
-      [`INTEREST @ ${interestRate}% on the Principal Amount`, interestOnPrincipal.toFixed(2)]
-    ];
-    
-    autoTable(doc, {
-      startY: currentBillEndY,
-      margin: { left: 10, right: 15 },
-      body: additionalCharges,
-      theme: 'grid',
-      bodyStyles: {
-        fontSize: 8,
-        textColor: [0, 0, 0],
-        halign: 'right'
-      },
-      columnStyles: {
-        0: { cellWidth: 160, halign: 'right' },
-        1: { cellWidth: 30, halign: 'right' }
-      },
-      styles: {
-        lineColor: [0, 0, 0],
-        lineWidth: 0.5
-      }
-    });
-    const additionalEndY = (doc as any).lastAutoTable.finalY;
+    // Helper to render additional charges and payable amount
+    function renderAdditionalChargesAndPayableAmount(doc: jsPDF, startY: number, previousOutstanding: number, interestRate: number, billAmount: number): number {
+      // Calculate interest on Previous Outstanding for one month
+      const monthlyInterestRate = interestRate / 12;
+      const interestOnPrincipal = (previousOutstanding * monthlyInterestRate) / 100;
+      const interestBroughtForward = 93.00;
+      const chequeDishonourCharges = 0.00;
+      const additionalCharges = [
+        ['Previous Outstanding', previousOutstanding.toFixed(2)],
+        ['Interest Amount Brought Forward', interestBroughtForward.toFixed(2)],
+        ['Cheque Dishonour Charges (INR)', chequeDishonourCharges.toFixed(2)],
+        [`INTEREST @ ${interestRate}% on the Principal Amount`, interestOnPrincipal.toFixed(2)]
+      ];
+      autoTable(doc, {
+        startY,
+        margin: { left: 10, right: 15 },
+        body: additionalCharges,
+        theme: 'grid',
+        bodyStyles: {
+          fontSize: 8,
+          textColor: [0, 0, 0],
+          halign: 'right'
+        },
+        columnStyles: {
+          0: { cellWidth: 160, halign: 'right' },
+          1: { cellWidth: 30, halign: 'right' }
+        },
+        styles: {
+          lineColor: [0, 0, 0],
+          lineWidth: 0.5
+        }
+      });
+      const additionalEndY = (doc as any).lastAutoTable.finalY;
+      // Calculate total amount
+      const totalAmount = billAmount + previousOutstanding + interestBroughtForward + chequeDishonourCharges + interestOnPrincipal;
+      autoTable(doc, {
+        startY: additionalEndY,
+        margin: { left: 10, right: 15 },
+        body: [['Payable Amount (INR)', totalAmount.toFixed(2)]],
+        theme: 'grid',
+        bodyStyles: {
+          fontSize: 10,
+          fontStyle: 'bold',
+          fillColor: [220, 220, 220],
+          halign: 'right'
+        },
+        columnStyles: {
+          0: { cellWidth: 160, halign: 'right' },
+          1: { cellWidth: 30, halign: 'right' }
+        },
+        styles: {
+          lineColor: [0, 0, 0],
+          lineWidth: 0.5
+        }
+      });
+      return (doc as any).lastAutoTable.finalY + 10;
+    }
 
-    // Calculate total amount (bill amount + other charges + flat maintenance bills + additional charges)
-    const interestBroughtForward = 93.00;
-    const chequeDishonourCharges = 0.00;
-    const totalAmount = totalCurrentBillAmount + previousOutstanding + interestBroughtForward + chequeDishonourCharges + interestOnPrincipal;
-
-    // Payable amount
-    autoTable(doc, {
-      startY: additionalEndY,
-      margin: { left: 10, right: 15 },
-      body: [['Payable Amount (INR)', totalAmount.toFixed(2)]],
-      theme: 'grid',
-      bodyStyles: {
-        fontSize: 10,
-        fontStyle: 'bold',
-        fillColor: [220, 220, 220],
-        halign: 'right'
-      },
-      columnStyles: {
-        0: { cellWidth: 160, halign: 'right' },
-        1: { cellWidth: 30, halign: 'right' }
-      },
-      styles: {
-        lineColor: [0, 0, 0],
-        lineWidth: 0.5
-      }
-    });
-    let finalY = (doc as any).lastAutoTable.finalY + 10;
+    // Additional charges and payable amount section
+    let finalY: number = renderAdditionalChargesAndPayableAmount(doc, currentBillEndY, previousOutstanding, interestRate, bill.amount);
 
     // Amount in words
     doc.setFontSize(9);
@@ -637,36 +637,31 @@ export const generateMaintenanceBillPDF = async (
     });
     finalY = notesY;
 
-    // Move receipt section to next page
-    doc.addPage();
-    finalY = 15;
-
-    // Receipt header
+    // Receipt section (keep on same page, below notes)
+    finalY += 5;
     doc.setDrawColor(...borderColor);
-    doc.rect(10, finalY, 190, 15);
+    doc.rect(10, finalY, 190, 12);
     doc.setFillColor(240, 240, 240);
-    doc.rect(10, finalY, 190, 15, 'F');
+    doc.rect(10, finalY, 190, 12, 'F');
 
-    doc.setFontSize(12);
+    doc.setFontSize(10);
     doc.setFont('helvetica', 'bold');
-    doc.text('RECEIPT', 105, finalY + 10, { align: 'center' });
+    doc.text('RECEIPT', 105, finalY + 8, { align: 'center' });
 
-    finalY += 25;
-
-    // Receipt details
+    finalY += 14;
+    doc.setFontSize(8);
+    doc.setFont('helvetica', 'normal');
     doc.text(`Receipt No : ${bill.bill_number}`, 13, finalY);
-    finalY += 10;
+    finalY += 7;
     const memberName2 = memberInfo?.member_type === 'tenant' 
       ? `Shri. ${memberInfo.tenant_name || 'N/A'}` 
       : `Shri. ${memberInfo?.owner_name || 'N/A'}`;
     doc.text(`Received with thanks from ${memberName2}`, 13, finalY);
-    finalY += 7;
+    finalY += 6;
     doc.text(`Flat No: ${flatDisplay}`, 13, finalY);
     doc.text('Previous Payment Details', 130, finalY);
 
-    finalY += 10;
-
-    // Payment details table
+    finalY += 7;
     autoTable(doc, {
       startY: finalY,
       margin: { left: 13, right: 15 },
@@ -676,12 +671,12 @@ export const generateMaintenanceBillPDF = async (
       headStyles: {
         fillColor: [240, 240, 240],
         textColor: [0, 0, 0],
-        fontSize: 9,
+        fontSize: 8,
         fontStyle: 'bold'
       },
       bodyStyles: {
-        fontSize: 9,
-        minCellHeight: 8
+        fontSize: 8,
+        minCellHeight: 6
       },
       columnStyles: {
         0: { cellWidth: 47.5 },
@@ -694,13 +689,10 @@ export const generateMaintenanceBillPDF = async (
         lineWidth: 0.5
       }
     });
-    
-    const receiptEndY = (doc as any).lastAutoTable.finalY + 10;
-    
-    doc.setFontSize(10);
+    const receiptEndY = (doc as any).lastAutoTable.finalY + 5;
+    doc.setFontSize(9);
     doc.setFont('helvetica', 'bold');
     doc.text(societyInfo.name.toUpperCase(), 150, receiptEndY, { align: 'center' });
-    
     return doc;
   } else {
     // Current bill amount row (without other charges)
@@ -729,64 +721,66 @@ export const generateMaintenanceBillPDF = async (
     // Use society charges interest rate or fallback to 21%
     const interestRate = societyCharges?.interest_rate || 21;
 
-    // Calculate interest on Previous Outstanding for one month
-    const monthlyInterestRate = interestRate / 12;
-    const interestOnPrincipal = (previousOutstanding * monthlyInterestRate) / 100;
-    const additionalCharges = [
-      ['Previous Outstanding', previousOutstanding.toFixed(2)],
-      ['Interest Amount Brought Forward', '93.00'],
-      ['Cheque Dishonour Charges (INR)', '0.00'],
-      [`INTEREST @ ${interestRate}% on the Principal Amount`, interestOnPrincipal.toFixed(2)]
-    ];
-    
-    autoTable(doc, {
-      startY: currentBillEndY,
-      margin: { left: 10, right: 15 },
-      body: additionalCharges,
-      theme: 'grid',
-      bodyStyles: {
-        fontSize: 8,
-        textColor: [0, 0, 0],
-        halign: 'right'
-      },
-      columnStyles: {
-        0: { cellWidth: 160, halign: 'right' },
-        1: { cellWidth: 30, halign: 'right' }
-      },
-      styles: {
-        lineColor: [0, 0, 0],
-        lineWidth: 0.5
-      }
-    });
-    const additionalEndY = (doc as any).lastAutoTable.finalY;
+    // Helper to render additional charges and payable amount
+    function renderAdditionalChargesAndPayableAmount(doc: jsPDF, startY: number, previousOutstanding: number, interestRate: number, billAmount: number): number {
+      // Calculate interest on Previous Outstanding for one month
+      const monthlyInterestRate = interestRate / 12;
+      const interestOnPrincipal = (previousOutstanding * monthlyInterestRate) / 100;
+      const interestBroughtForward = 93.00;
+      const chequeDishonourCharges = 0.00;
+      const additionalCharges = [
+        ['Previous Outstanding', previousOutstanding.toFixed(2)],
+        ['Interest Amount Brought Forward', interestBroughtForward.toFixed(2)],
+        ['Cheque Dishonour Charges (INR)', chequeDishonourCharges.toFixed(2)],
+        [`INTEREST @ ${interestRate}% on the Principal Amount`, interestOnPrincipal.toFixed(2)]
+      ];
+      autoTable(doc, {
+        startY,
+        margin: { left: 10, right: 15 },
+        body: additionalCharges,
+        theme: 'grid',
+        bodyStyles: {
+          fontSize: 8,
+          textColor: [0, 0, 0],
+          halign: 'right'
+        },
+        columnStyles: {
+          0: { cellWidth: 160, halign: 'right' },
+          1: { cellWidth: 30, halign: 'right' }
+        },
+        styles: {
+          lineColor: [0, 0, 0],
+          lineWidth: 0.5
+        }
+      });
+      const additionalEndY = (doc as any).lastAutoTable.finalY;
+      // Calculate total amount
+      const totalAmount = billAmount + previousOutstanding + interestBroughtForward + chequeDishonourCharges + interestOnPrincipal;
+      autoTable(doc, {
+        startY: additionalEndY,
+        margin: { left: 10, right: 15 },
+        body: [['Payable Amount (INR)', totalAmount.toFixed(2)]],
+        theme: 'grid',
+        bodyStyles: {
+          fontSize: 10,
+          fontStyle: 'bold',
+          fillColor: [220, 220, 220],
+          halign: 'right'
+        },
+        columnStyles: {
+          0: { cellWidth: 160, halign: 'right' },
+          1: { cellWidth: 30, halign: 'right' }
+        },
+        styles: {
+          lineColor: [0, 0, 0],
+          lineWidth: 0.5
+        }
+      });
+      return (doc as any).lastAutoTable.finalY + 10;
+    }
 
-    // Calculate total amount (bill amount + additional charges)
-    const interestBroughtForward = 93.00;
-    const chequeDishonourCharges = 0.00;
-    const totalAmount = bill.amount + previousOutstanding + interestBroughtForward + chequeDishonourCharges + interestOnPrincipal;
-
-    // Payable amount
-    autoTable(doc, {
-      startY: additionalEndY,
-      margin: { left: 10, right: 15 },
-      body: [['Payable Amount (INR)', totalAmount.toFixed(2)]],
-      theme: 'grid',
-      bodyStyles: {
-        fontSize: 10,
-        fontStyle: 'bold',
-        fillColor: [220, 220, 220],
-        halign: 'right'
-      },
-      columnStyles: {
-        0: { cellWidth: 160, halign: 'right' },
-        1: { cellWidth: 30, halign: 'right' }
-      },
-      styles: {
-        lineColor: [0, 0, 0],
-        lineWidth: 0.5
-      }
-    });
-    let finalY = (doc as any).lastAutoTable.finalY + 10;
+    // Additional charges and payable amount section
+    let finalY: number = renderAdditionalChargesAndPayableAmount(doc, currentBillEndY, previousOutstanding, interestRate, bill.amount);
 
     // Amount in words
     doc.setFontSize(9);
