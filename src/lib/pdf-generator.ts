@@ -167,20 +167,35 @@ export const generateMaintenanceBillPDF = async (
     );
   }
 
-  // Calculate Previous Outstanding from outstanding_bills table
+  // Calculate Previous Outstanding: if last month's bill (by month_id) is pending/unpaid, use its amount, else fallback to sum of outstanding_bills
   let previousOutstanding = 0;
   if (memberInfo?.flat_number) {
     const currentBillMonth = dayjs(bill.bill_date).format('YYYY-MM');
-    const { data: outstandingRows } = await supabase
-      .from('outstanding_bills')
-      .select('outstanding_amount')
+    const lastMonthId = dayjs(bill.bill_date).subtract(1, 'month').format('YYYY-MM');
+    // Try to get last month's bill with status pending/unpaid
+    const { data: lastMonthBill } = await supabase
+      .from('maintenance_bills')
+      .select('amount')
       .eq('society_id', bill.society_id)
       .eq('flat_number', memberInfo.flat_number)
-      .lt('bill_month', currentBillMonth)
-      .eq('status', 'pending');
-
-    if (Array.isArray(outstandingRows)) {
-      previousOutstanding = outstandingRows.reduce((sum, row) => sum + (typeof row.outstanding_amount === 'number' ? row.outstanding_amount : 0), 0);
+      .eq('month_id', lastMonthId)
+      .in('status', ['pending', 'unpaid'])
+      .limit(1)
+      .maybeSingle();
+    if (lastMonthBill && typeof lastMonthBill.amount === 'number') {
+      previousOutstanding = lastMonthBill.amount;
+    } else {
+      // Fallback to sum of outstanding_bills
+      const { data: outstandingRows } = await supabase
+        .from('outstanding_bills')
+        .select('outstanding_amount')
+        .eq('society_id', bill.society_id)
+        .eq('flat_number', memberInfo.flat_number)
+        .lt('bill_month', currentBillMonth)
+        .eq('status', 'pending');
+      if (Array.isArray(outstandingRows)) {
+        previousOutstanding = outstandingRows.reduce((sum, row) => sum + (typeof row.outstanding_amount === 'number' ? row.outstanding_amount : 0), 0);
+      }
     }
   }
 
@@ -504,11 +519,14 @@ export const generateMaintenanceBillPDF = async (
     const interestRate = societyCharges?.interest_rate || 21;
 
     // Additional charges with calculated previous outstanding
+    // Calculate interest on Previous Outstanding for one month
+    const monthlyInterestRate = interestRate / 12;
+    const interestOnPrincipal = (previousOutstanding * monthlyInterestRate) / 100;
     const additionalCharges = [
       ['Previous Outstanding', previousOutstanding.toFixed(2)],
       ['Interest Amount Brought Forward', '93.00'],
       ['Cheque Dishonour Charges (INR)', '0.00'],
-      [`INTEREST @ ${interestRate}% on the Principal Amount`, '54.00']
+      [`INTEREST @ ${interestRate}% on the Principal Amount`, interestOnPrincipal.toFixed(2)]
     ];
     
     autoTable(doc, {
@@ -535,7 +553,6 @@ export const generateMaintenanceBillPDF = async (
     // Calculate total amount (bill amount + other charges + flat maintenance bills + additional charges)
     const interestBroughtForward = 93.00;
     const chequeDishonourCharges = 0.00;
-    const interestOnPrincipal = 54.00;
     const totalAmount = totalCurrentBillAmount + previousOutstanding + interestBroughtForward + chequeDishonourCharges + interestOnPrincipal;
 
     // Payable amount
@@ -712,12 +729,14 @@ export const generateMaintenanceBillPDF = async (
     // Use society charges interest rate or fallback to 21%
     const interestRate = societyCharges?.interest_rate || 21;
 
-    // Additional charges with calculated previous outstanding
+    // Calculate interest on Previous Outstanding for one month
+    const monthlyInterestRate = interestRate / 12;
+    const interestOnPrincipal = (previousOutstanding * monthlyInterestRate) / 100;
     const additionalCharges = [
       ['Previous Outstanding', previousOutstanding.toFixed(2)],
       ['Interest Amount Brought Forward', '93.00'],
       ['Cheque Dishonour Charges (INR)', '0.00'],
-      [`INTEREST @ ${interestRate}% on the Principal Amount`, '54.00']
+      [`INTEREST @ ${interestRate}% on the Principal Amount`, interestOnPrincipal.toFixed(2)]
     ];
     
     autoTable(doc, {
@@ -744,7 +763,6 @@ export const generateMaintenanceBillPDF = async (
     // Calculate total amount (bill amount + additional charges)
     const interestBroughtForward = 93.00;
     const chequeDishonourCharges = 0.00;
-    const interestOnPrincipal = 54.00;
     const totalAmount = bill.amount + previousOutstanding + interestBroughtForward + chequeDishonourCharges + interestOnPrincipal;
 
     // Payable amount
