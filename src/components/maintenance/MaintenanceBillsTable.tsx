@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Edit, Trash2, Eye } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Edit, Trash2, Eye, ChevronDown, ChevronRight } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { format } from 'date-fns';
 import { Button } from '@/components/ui/button';
@@ -73,7 +73,18 @@ export default function MaintenanceBillsTable({
     }
 
     if (searchQuery) {
-      query = query.or(`bill_number.ilike.%${searchQuery}%,description.ilike.%${searchQuery}%`);
+      let orFilters = [
+        `bill_number.ilike.%${searchQuery}%`,
+        `description.ilike.%${searchQuery}%`,
+        `flat_number.ilike.%${searchQuery}%`,
+        `category.ilike.%${searchQuery}%`
+      ];
+      if (searchQuery.toLowerCase() === 'paid' || searchQuery.toLowerCase() === 'unpaid') {
+        orFilters.push(`status.eq.${searchQuery.toLowerCase()}`);
+      } else {
+        orFilters.push(`status.ilike.%${searchQuery}%`);
+      }
+      query = query.or(orFilters.join(','));
     }
     
     const { data, error } = await query.order('bill_date', { ascending: false });
@@ -87,6 +98,31 @@ export default function MaintenanceBillsTable({
     queryFn: getBills,
     enabled: !!societyId,
   });
+
+  // Helper to get flat owner name from bill (using memberData from PDF preview logic)
+  const [ownerNames, setOwnerNames] = useState<Record<string, string>>({});
+  // Fetch owner names when bills change
+  // import { useEffect } from 'react'; // Moved to top
+  useEffect(() => {
+    async function fetchOwnerNames() {
+      const names: Record<string, string> = {};
+      for (const bill of bills) {
+        if (bill.flat_number) {
+          const { data } = await supabase
+            .from('society_members')
+            .select('flat_owner_name')
+            .eq('society_id', societyId)
+            .eq('flat_number', bill.flat_number)
+            .single();
+          names[bill.id] = data?.flat_owner_name || '';
+        } else {
+          names[bill.id] = '';
+        }
+      }
+      setOwnerNames(names);
+    }
+    if (bills.length > 0) fetchOwnerNames();
+  }, [bills, societyId]);
 
   // Make sure the onRefresh function calls our refetch method
 
@@ -196,6 +232,23 @@ export default function MaintenanceBillsTable({
     setEditBill(null);
   };
 
+  // Group bills by flat_number
+  const groupedBills: Record<string, MaintenanceBill[]> = {};
+  bills.forEach(bill => {
+    const key = bill.flat_number || 'Society';
+    if (!groupedBills[key]) groupedBills[key] = [];
+    groupedBills[key].push(bill);
+  });
+
+  // Track collapsed state for each flat
+  const [collapsedFlats, setCollapsedFlats] = useState<Record<string, boolean>>({});
+  const toggleCollapse = (flatNo: string) => {
+    setCollapsedFlats(prev => ({
+      ...prev,
+      [flatNo]: !prev[flatNo]
+    }));
+  };
+
   return (
     <div>
       <div className="mb-4 flex justify-between items-center">
@@ -212,6 +265,7 @@ export default function MaintenanceBillsTable({
           <TableRow>
             <TableHead>Bill Number</TableHead>
             {!flatNumber && <TableHead>Flat Number</TableHead>}
+            <TableHead>Flat Owner Name</TableHead>
             <TableHead>Category</TableHead>
             <TableHead>Particulars</TableHead>
             <TableHead>Amount</TableHead>
@@ -222,74 +276,89 @@ export default function MaintenanceBillsTable({
           </TableRow>
         </TableHeader>
         <TableBody>
-          {bills.map((bill) => (
-            <TableRow key={bill.id}>
-              <TableCell>
-                <button
-                  onClick={() => handlePreviewBill(bill)}
-                  className="text-blue-600 hover:text-blue-800 hover:underline cursor-pointer font-semibold"
-                  style={{ fontSize: '1rem' }}
-                >
-                  {bill.bill_number}
-                </button>
-              </TableCell>
-              {!flatNumber && <TableCell className="font-medium">{bill.flat_number || 'Society'}</TableCell>}
-              <TableCell className="capitalize text-sm text-gray-700">{bill.category || '-'}</TableCell>
-              <TableCell className="text-xs text-gray-600">{bill.particulars || '-'}</TableCell>
-              <TableCell className="font-bold text-right text-blue-900">₹{bill.amount}</TableCell>
-              <TableCell className="text-xs text-gray-500">{format(new Date(bill.bill_date), 'dd/MM/yyyy')}</TableCell>
-              <TableCell className="text-xs text-gray-500">{format(new Date(bill.due_date), 'dd/MM/yyyy')}</TableCell>
-              <TableCell>
-                <select
-                  value={bill.status}
-                  className={
-                    'px-2 py-1 rounded border w-24 ' +
-                    (bill.status === 'paid'
-                      ? 'bg-green-100 text-green-800 border-green-400'
-                      : 'bg-gray-100 text-gray-800 border-gray-300')
-                  }
-                  onChange={async (e) => {
-                    const newStatus = e.target.value;
-                    const { error } = await supabase
-                      .from('maintenance_bills')
-                      .update({ status: newStatus })
-                      .eq('id', bill.id);
-                    if (!error) {
-                      setLocalRefresh((prev) => prev + 1);
-                    }
-                  }}
-                >
-                  <option value="unpaid">Unpaid</option>
-                  <option value="paid">Paid</option>
-                </select>
-              </TableCell>
-              <TableCell className="flex gap-2 items-center">
-                <Button 
-                  variant="outline" 
-                  size="icon" 
-                  onClick={() => handlePreviewBill(bill)}
-                  title="Preview PDF"
-                  className="hover:bg-blue-100"
-                >
-                  <Eye className="h-4 w-4 text-blue-700" />
-                </Button>
-                <Button variant="outline" size="icon" onClick={() => handleEditOpen(bill)} className="hover:bg-yellow-100">
-                  <Edit className="h-4 w-4 text-yellow-700" />
-                </Button>
-                <Button
-                  variant="outline"
-                  size="icon"
-                  onClick={() => handleDelete(bill.id)}
-                  className="hover:bg-red-100"
-                >
-                  <Trash2 className="h-4 w-4 text-red-700" />
-                </Button>
-              </TableCell>
-            </TableRow>
+          {Object.entries(groupedBills).map(([flatNo, billsArr]) => (
+            <React.Fragment key={flatNo}>
+              {/* Collapsible Flat member header row */}
+              <TableRow>
+                <TableCell colSpan={10} className="bg-gray-50 font-bold text-blue-900 cursor-pointer" onClick={() => toggleCollapse(flatNo)}>
+                  <span className="flex items-center">
+                    {collapsedFlats[flatNo] ? <ChevronRight className="mr-2 h-4 w-4" /> : <ChevronDown className="mr-2 h-4 w-4" />}
+                    Flat: {flatNo} &nbsp;|&nbsp; Owner: {ownerNames[billsArr[0].id] || '-'}
+                  </span>
+                </TableCell>
+              </TableRow>
+              {/* Bills for this flat, shown only if not collapsed */}
+              {!collapsedFlats[flatNo] && billsArr.map((bill) => (
+                <TableRow key={bill.id}>
+                  <TableCell>
+                    <button
+                      onClick={() => handlePreviewBill(bill)}
+                      className="text-blue-600 hover:text-blue-800 hover:underline cursor-pointer font-semibold"
+                      style={{ fontSize: '1rem' }}
+                    >
+                      {bill.bill_number}
+                    </button>
+                  </TableCell>
+                  {!flatNumber && <TableCell className="font-medium">{bill.flat_number || 'Society'}</TableCell>}
+                  <TableCell className="text-sm text-gray-700">{ownerNames[bill.id] || '-'}</TableCell>
+                  <TableCell className="capitalize text-sm text-gray-700">{bill.category || '-'}</TableCell>
+                  <TableCell className="text-xs text-gray-600">{bill.particulars || '-'}</TableCell>
+                  <TableCell className="font-bold text-right text-blue-900">₹{bill.amount}</TableCell>
+                  <TableCell className="text-xs text-gray-500">{format(new Date(bill.bill_date), 'dd/MM/yyyy')}</TableCell>
+                  <TableCell className="text-xs text-gray-500">{format(new Date(bill.due_date), 'dd/MM/yyyy')}</TableCell>
+                  <TableCell>
+                    <select
+                      value={bill.status}
+                      className={
+                        'px-2 py-1 rounded border w-24 ' +
+                        (bill.status === 'paid'
+                          ? 'bg-green-100 text-green-800 border-green-400'
+                          : 'bg-gray-100 text-gray-800 border-gray-300')
+                      }
+                      onChange={async (e) => {
+                        const newStatus = e.target.value;
+                        const { error } = await supabase
+                          .from('maintenance_bills')
+                          .update({ status: newStatus })
+                          .eq('id', bill.id);
+                        if (!error) {
+                          setLocalRefresh((prev) => prev + 1);
+                        }
+                      }}
+                    >
+                      <option value="unpaid">Unpaid</option>
+                      <option value="paid">Paid</option>
+                    </select>
+                  </TableCell>
+                  <TableCell className="flex gap-2 items-center">
+                    <Button 
+                      variant="outline" 
+                      size="icon" 
+                      onClick={() => handlePreviewBill(bill)}
+                      title="Preview PDF"
+                      className="hover:bg-blue-100"
+                    >
+                      <Eye className="h-4 w-4 text-blue-700" />
+                    </Button>
+                    <Button variant="outline" size="icon" onClick={() => handleEditOpen(bill)} className="hover:bg-yellow-100">
+                      <Edit className="h-4 w-4 text-yellow-700" />
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      onClick={() => handleDelete(bill.id)}
+                      className="hover:bg-red-100"
+                    >
+                      <Trash2 className="h-4 w-4 text-red-700" />
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </React.Fragment>
           ))}
           {bills.length === 0 && (
             <TableRow>
-              <TableCell colSpan={flatNumber ? 8 : 9} className="text-center">
+              <TableCell colSpan={flatNumber ? 8 : 10} className="text-center">
                 No bills found
               </TableCell>
             </TableRow>
