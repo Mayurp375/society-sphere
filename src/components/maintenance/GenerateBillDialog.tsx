@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
@@ -70,6 +69,14 @@ export default function GenerateBillDialog({
       }
     }
   }, [period, year]);
+
+  // Auto-select last date of month when startDate changes
+  useEffect(() => {
+    if (startDate) {
+      const lastDay = dayjs(startDate).endOf('month').format('YYYY-MM-DD');
+      setEndDate(lastDay);
+    }
+  }, [startDate]);
 
   // If creditTerms is not custom, clear and disable customDueDate
   useEffect(() => {
@@ -430,8 +437,6 @@ export default function GenerateBillDialog({
                   placeholder="10001"
                   min={1}
                   max={10000}
-                  readOnly
-                  className="bg-gray-100 text-gray-500 cursor-not-allowed"
                 />
               </div>
               

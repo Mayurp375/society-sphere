@@ -146,7 +146,7 @@ const calculateInterestBroughtForward = async (
       .eq('society_id', societyId)
       .eq('flat_number', flatNumber)
       .lt('bill_month', currentBillMonth)
-      .eq('status', 'pending');
+      .eq('status', 'Unpaid');
     
     if (Array.isArray(outstandingRows)) {
       previousOutstandingAmount = outstandingRows.reduce((sum, row) => sum + (typeof row.outstanding_amount === 'number' ? row.outstanding_amount : 0), 0);
@@ -568,39 +568,51 @@ export const generateMaintenanceBillPDF = async (
       bill: MaintenanceBill,
       memberInfo?: MemberInfo
     ): Promise<number> {
-      // Calculate Interest Amount Brought Forward based on previous outstanding amount (all unpaid/pending bills from all previous months)
+      // Enhanced logic for Interest Amount Brought Forward and INTEREST @ X% on Principal Amount
       let interestBroughtForward = 0.00;
+      let interestOnPrincipal = 0.00;
       if (memberInfo?.flat_number) {
         const currentBillMonth = dayjs(bill.bill_date).format('YYYY-MM');
+        // Get all unpaid bills from previous months
         const { data: unpaidBills } = await supabase
           .from('maintenance_bills')
-          .select('amount, paid_amount')
+          .select('amount, paid_amount, month_id')
           .eq('society_id', bill.society_id)
           .eq('flat_number', memberInfo.flat_number)
           .lt('month_id', currentBillMonth)
           .in('status', ['pending', 'unpaid']);
-        let totalOutstanding = 0;
-        if (Array.isArray(unpaidBills)) {
-          totalOutstanding = unpaidBills.reduce((sum, bill) => sum + ((typeof bill.amount === 'number' ? bill.amount : 0) - (typeof bill.paid_amount === 'number' ? bill.paid_amount : 0)), 0);
-        }
         const monthlyInterestRate = interestRate / 12 / 100;
-        interestBroughtForward = Math.round(totalOutstanding * monthlyInterestRate * 100) / 100;
+        let totalOutstanding = 0;
+        let interestHistory: number[] = [];
+        if (Array.isArray(unpaidBills)) {
+          unpaidBills.forEach(billRow => {
+            const principal = (typeof billRow.amount === 'number' ? billRow.amount : 0) - (typeof billRow.paid_amount === 'number' ? billRow.paid_amount : 0);
+            if (principal > 0) {
+              // For each month since bill was issued and still unpaid, accumulate interest
+              const billMonth = dayjs(billRow.month_id, 'YYYY-MM');
+              const monthsUnpaid = dayjs(currentBillMonth, 'YYYY-MM').diff(billMonth, 'month');
+              // For each month, add interest for that month
+              for (let i = 0; i < monthsUnpaid; i++) {
+                interestHistory[i] = (interestHistory[i] || 0) + principal * monthlyInterestRate;
+              }
+              totalOutstanding += principal;
+            }
+          });
+        }
+        // Interest Amount Brought Forward: sum of all previous months' interest except current month
+        interestBroughtForward = interestHistory.slice(0, -1).reduce((sum, val) => sum + val, 0);
+        // INTEREST @ X% on Principal Amount: interest for current month only
+        interestOnPrincipal = interestHistory.length > 0 ? interestHistory[interestHistory.length - 1] : 0;
+        // Round to 2 decimals
+        interestBroughtForward = Math.round(interestBroughtForward * 100) / 100;
+        interestOnPrincipal = Math.round(interestOnPrincipal * 100) / 100;
       }
-      
       const chequeDishonourCharges = 0.00;
-      
-      // Calculate interest on Previous Outstanding for one month (this should be the same as interestBroughtForward)
-      const monthlyInterestRate = interestRate / 12;
-      const interestOnPrincipal = (previousOutstanding * monthlyInterestRate) / 100;
-      
-      // Use the same value for both interest calculations to ensure consistency
-      const finalInterestAmount = Math.max(interestBroughtForward, interestOnPrincipal);
-      
       const additionalCharges = [
         ['Previous Outstanding', previousOutstanding.toFixed(2)],
-        ['Interest Amount Brought Forward', finalInterestAmount.toFixed(2)],
+        ['Interest Amount Brought Forward', interestBroughtForward.toFixed(2)],
         ['Cheque Dishonour Charges (INR)', chequeDishonourCharges.toFixed(2)],
-        [`INTEREST @ ${interestRate}% on the Principal Amount`, finalInterestAmount.toFixed(2)]
+        [`INTEREST @ ${interestRate}% on the Principal Amount`, interestOnPrincipal.toFixed(2)]
       ];
       autoTable(doc, {
         startY,
@@ -624,9 +636,9 @@ export const generateMaintenanceBillPDF = async (
       const additionalEndY = (doc as any).lastAutoTable.finalY;
       
       // Calculate total payable amount
-      // Payable Amount = Current Bill Amount + Previous Outstanding + Interest Brought Forward + Cheque Dishonour Charges
+      // Payable Amount = Current Bill Amount + Previous Outstanding + Interest Amount Brought Forward + Cheque Dishonour Charges
       // Note: Interest Amount Brought Forward and INTEREST @ X% on Principal Amount are the same value, so only count once
-      const totalAmount = currentBillAmount + previousOutstanding + finalInterestAmount + chequeDishonourCharges;
+      const totalAmount = currentBillAmount + previousOutstanding + interestOnPrincipal + chequeDishonourCharges;
       
       autoTable(doc, {
         startY: additionalEndY,
