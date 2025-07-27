@@ -108,6 +108,62 @@ const ensureOutstandingBills = async (societyId: string, flatNumber: string, cur
   }
 };
 
+// Function to calculate Interest Amount Brought Forward based on previous outstanding amount
+// This calculates interest on the last month's unpaid bill amount
+// The logic is:
+// 1. Get the previous outstanding amount (last month's unpaid bill)
+// 2. Calculate one month's interest on that amount
+// 3. This represents the "Interest Amount Brought Forward" from the previous month
+const calculateInterestBroughtForward = async (
+  societyId: string, 
+  flatNumber: string, 
+  currentBillDate: string, 
+  interestRate: number
+): Promise<number> => {
+  const currentBillMonth = dayjs(currentBillDate).format('YYYY-MM');
+  const lastMonthId = dayjs(currentBillDate).subtract(1, 'month').format('YYYY-MM');
+  
+  // Get last month's bill with status pending/unpaid (same logic as previousOutstanding)
+  const { data: lastMonthBill } = await supabase
+    .from('maintenance_bills')
+    .select('amount')
+    .eq('society_id', societyId)
+    .eq('flat_number', flatNumber)
+    .eq('month_id', lastMonthId)
+    .in('status', ['pending', 'unpaid'])
+    .limit(1)
+    .maybeSingle();
+
+  let previousOutstandingAmount = 0;
+  
+  if (lastMonthBill && typeof lastMonthBill.amount === 'number') {
+    previousOutstandingAmount = lastMonthBill.amount;
+  } else {
+    // Fallback to sum of outstanding_bills (same logic as previousOutstanding)
+    const { data: outstandingRows } = await supabase
+      .from('outstanding_bills')
+      .select('outstanding_amount')
+      .eq('society_id', societyId)
+      .eq('flat_number', flatNumber)
+      .lt('bill_month', currentBillMonth)
+      .eq('status', 'pending');
+    
+    if (Array.isArray(outstandingRows)) {
+      previousOutstandingAmount = outstandingRows.reduce((sum, row) => sum + (typeof row.outstanding_amount === 'number' ? row.outstanding_amount : 0), 0);
+    }
+  }
+
+  if (previousOutstandingAmount === 0) {
+    return 0;
+  }
+
+  // Calculate one month's interest on the previous outstanding amount
+  const monthlyInterestRate = interestRate / 12 / 100; // Convert to decimal
+  const interestBroughtForward = previousOutstandingAmount * monthlyInterestRate;
+
+  return Math.round(interestBroughtForward * 100) / 100; // Round to 2 decimal places
+};
+
 export const generateMaintenanceBillPDF = async (
   bill: MaintenanceBill,
   societyInfo: SocietyInfo,
@@ -518,17 +574,34 @@ export const generateMaintenanceBillPDF = async (
     const interestRate = societyCharges?.interest_rate || 21;
 
     // Helper to render additional charges and payable amount
-    function renderAdditionalChargesAndPayableAmount(doc: jsPDF, startY: number, previousOutstanding: number, interestRate: number, billAmount: number): number {
-      // Calculate interest on Previous Outstanding for one month
+    async function renderAdditionalChargesAndPayableAmount(
+      doc: jsPDF, 
+      startY: number, 
+      previousOutstanding: number, 
+      interestRate: number, 
+      currentBillAmount: number,
+      bill: MaintenanceBill,
+      memberInfo?: MemberInfo
+    ): Promise<number> {
+      // Calculate Interest Amount Brought Forward based on previous outstanding amount
+      const interestBroughtForward = memberInfo?.flat_number 
+        ? await calculateInterestBroughtForward(bill.society_id, memberInfo.flat_number, bill.bill_date, interestRate)
+        : 0.00;
+      
+      const chequeDishonourCharges = 0.00;
+      
+      // Calculate interest on Previous Outstanding for one month (this should be the same as interestBroughtForward)
       const monthlyInterestRate = interestRate / 12;
       const interestOnPrincipal = (previousOutstanding * monthlyInterestRate) / 100;
-      const interestBroughtForward = 93.00;
-      const chequeDishonourCharges = 0.00;
+      
+      // Use the same value for both interest calculations to ensure consistency
+      const finalInterestAmount = Math.max(interestBroughtForward, interestOnPrincipal);
+      
       const additionalCharges = [
         ['Previous Outstanding', previousOutstanding.toFixed(2)],
-        ['Interest Amount Brought Forward', interestBroughtForward.toFixed(2)],
+        ['Interest Amount Brought Forward', finalInterestAmount.toFixed(2)],
         ['Cheque Dishonour Charges (INR)', chequeDishonourCharges.toFixed(2)],
-        [`INTEREST @ ${interestRate}% on the Principal Amount`, interestOnPrincipal.toFixed(2)]
+        [`INTEREST @ ${interestRate}% on the Principal Amount`, finalInterestAmount.toFixed(2)]
       ];
       autoTable(doc, {
         startY,
@@ -550,8 +623,12 @@ export const generateMaintenanceBillPDF = async (
         }
       });
       const additionalEndY = (doc as any).lastAutoTable.finalY;
-      // Calculate total amount
-      const totalAmount = billAmount + previousOutstanding + interestBroughtForward + chequeDishonourCharges + interestOnPrincipal;
+      
+      // Calculate total payable amount
+      // Payable Amount = Current Bill Amount + Previous Outstanding + Interest Brought Forward + Cheque Dishonour Charges
+      // Note: Interest Amount Brought Forward and INTEREST @ X% on Principal Amount are the same value, so only count once
+      const totalAmount = currentBillAmount + previousOutstanding + finalInterestAmount + chequeDishonourCharges;
+      
       autoTable(doc, {
         startY: additionalEndY,
         margin: { left: 10, right: 15 },
@@ -576,7 +653,7 @@ export const generateMaintenanceBillPDF = async (
     }
 
     // Additional charges and payable amount section
-    let finalY: number = renderAdditionalChargesAndPayableAmount(doc, currentBillEndY, previousOutstanding, interestRate, bill.amount);
+    let finalY: number = await renderAdditionalChargesAndPayableAmount(doc, currentBillEndY, previousOutstanding, interestRate, totalCurrentBillAmount, bill, memberInfo);
 
     // Amount in words
     doc.setFontSize(9);
@@ -722,17 +799,34 @@ export const generateMaintenanceBillPDF = async (
     const interestRate = societyCharges?.interest_rate || 21;
 
     // Helper to render additional charges and payable amount
-    function renderAdditionalChargesAndPayableAmount(doc: jsPDF, startY: number, previousOutstanding: number, interestRate: number, billAmount: number): number {
-      // Calculate interest on Previous Outstanding for one month
+    async function renderAdditionalChargesAndPayableAmount(
+      doc: jsPDF, 
+      startY: number, 
+      previousOutstanding: number, 
+      interestRate: number, 
+      currentBillAmount: number,
+      bill: MaintenanceBill,
+      memberInfo?: MemberInfo
+    ): Promise<number> {
+      // Calculate Interest Amount Brought Forward based on previous outstanding amount
+      const interestBroughtForward = memberInfo?.flat_number 
+        ? await calculateInterestBroughtForward(bill.society_id, memberInfo.flat_number, bill.bill_date, interestRate)
+        : 0.00;
+      
+      const chequeDishonourCharges = 0.00;
+      
+      // Calculate interest on Previous Outstanding for one month (this should be the same as interestBroughtForward)
       const monthlyInterestRate = interestRate / 12;
       const interestOnPrincipal = (previousOutstanding * monthlyInterestRate) / 100;
-      const interestBroughtForward = 93.00;
-      const chequeDishonourCharges = 0.00;
+      
+      // Use the same value for both interest calculations to ensure consistency
+      const finalInterestAmount = Math.max(interestBroughtForward, interestOnPrincipal);
+      
       const additionalCharges = [
         ['Previous Outstanding', previousOutstanding.toFixed(2)],
-        ['Interest Amount Brought Forward', interestBroughtForward.toFixed(2)],
+        ['Interest Amount Brought Forward', finalInterestAmount.toFixed(2)],
         ['Cheque Dishonour Charges (INR)', chequeDishonourCharges.toFixed(2)],
-        [`INTEREST @ ${interestRate}% on the Principal Amount`, interestOnPrincipal.toFixed(2)]
+        [`INTEREST @ ${interestRate}% on the Principal Amount`, finalInterestAmount.toFixed(2)]
       ];
       autoTable(doc, {
         startY,
@@ -754,8 +848,12 @@ export const generateMaintenanceBillPDF = async (
         }
       });
       const additionalEndY = (doc as any).lastAutoTable.finalY;
-      // Calculate total amount
-      const totalAmount = billAmount + previousOutstanding + interestBroughtForward + chequeDishonourCharges + interestOnPrincipal;
+      
+      // Calculate total payable amount
+      // Payable Amount = Current Bill Amount + Previous Outstanding + Interest Brought Forward + Cheque Dishonour Charges
+      // Note: Interest Amount Brought Forward and INTEREST @ X% on Principal Amount are the same value, so only count once
+      const totalAmount = currentBillAmount + previousOutstanding + finalInterestAmount + chequeDishonourCharges;
+      
       autoTable(doc, {
         startY: additionalEndY,
         margin: { left: 10, right: 15 },
@@ -780,7 +878,7 @@ export const generateMaintenanceBillPDF = async (
     }
 
     // Additional charges and payable amount section
-    let finalY: number = renderAdditionalChargesAndPayableAmount(doc, currentBillEndY, previousOutstanding, interestRate, bill.amount);
+    let finalY: number = await renderAdditionalChargesAndPayableAmount(doc, currentBillEndY, previousOutstanding, interestRate, bill.amount, bill, memberInfo);
 
     // Amount in words
     doc.setFontSize(9);
