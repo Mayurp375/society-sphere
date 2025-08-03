@@ -109,6 +109,85 @@ const ensureOutstandingBills = async (societyId: string, flatNumber: string, cur
       }
     }
   }
+
+  // Handle outstanding Personalized Flat Charges
+  const { data: unpaidFlatBills } = await supabase
+    .from('maintenance_flat_bill')
+    .select('*')
+    .eq('society_id', societyId)
+    .eq('flat_number', flatNumber)
+    .lt('bill_date', currentMonth)
+    .eq('status', 'pending');
+
+  if (unpaidFlatBills && unpaidFlatBills.length > 0 && memberData) {
+    for (const bill of unpaidFlatBills) {
+      // Check if outstanding bill already exists
+      const { data: existingOutstanding } = await supabase
+        .from('outstanding_bills')
+        .select('id')
+        .eq('original_bill_id', bill.id)
+        .eq('bill_type', 'flat_bill')
+        .single();
+
+      if (!existingOutstanding) {
+        // Create outstanding bill entry
+        await supabase
+          .from('outstanding_bills')
+          .insert({
+            society_id: societyId,
+            member_id: memberData.id,
+            flat_number: flatNumber,
+            wing_building_no: memberData.wing_building_no || '',
+            bill_month: bill.bill_date,
+            bill_type: 'flat_bill',
+            original_bill_id: bill.id,
+            outstanding_amount: bill.amount,
+            due_date: bill.due_date,
+            interest_on_principal: 0,
+            month_id: dayjs(bill.bill_date).format('YYYY-MM')
+          });
+      }
+    }
+  }
+
+  // Handle outstanding Society Common Billing
+  const { data: unpaidSocietyBills } = await supabase
+    .from('maintenance_society_bill')
+    .select('*')
+    .eq('society_id', societyId)
+    .lt('bill_date', currentMonth)
+    .eq('status', 'pending');
+
+  if (unpaidSocietyBills && unpaidSocietyBills.length > 0 && memberData) {
+    for (const bill of unpaidSocietyBills) {
+      // Check if outstanding bill already exists
+      const { data: existingOutstanding } = await supabase
+        .from('outstanding_bills')
+        .select('id')
+        .eq('original_bill_id', bill.id)
+        .eq('bill_type', 'society_bill')
+        .single();
+
+      if (!existingOutstanding) {
+        // Create outstanding bill entry
+        await supabase
+          .from('outstanding_bills')
+          .insert({
+            society_id: societyId,
+            member_id: memberData.id,
+            flat_number: flatNumber,
+            wing_building_no: memberData.wing_building_no || '',
+            bill_month: bill.bill_date,
+            bill_type: 'society_bill',
+            original_bill_id: bill.id,
+            outstanding_amount: bill.amount,
+            due_date: bill.due_date,
+            interest_on_principal: 0,
+            month_id: dayjs(bill.bill_date).format('YYYY-MM')
+          });
+      }
+    }
+  }
 };
 
 // Function to calculate Interest Amount Brought Forward based on previous outstanding amount
@@ -154,6 +233,33 @@ const calculateInterestBroughtForward = async (
     if (Array.isArray(outstandingRows)) {
       previousOutstandingAmount = outstandingRows.reduce((sum, row) => sum + (typeof row.outstanding_amount === 'number' ? row.outstanding_amount : 0), 0);
     }
+  }
+
+  // Add outstanding Personalized Flat Charges from last month
+  const { data: lastMonthFlatBills } = await supabase
+    .from('maintenance_flat_bill')
+    .select('amount')
+    .eq('society_id', societyId)
+    .eq('flat_number', flatNumber)
+    .eq('month_id', lastMonthId)
+    .eq('status', 'pending');
+
+  if (Array.isArray(lastMonthFlatBills)) {
+    const flatBillsOutstanding = lastMonthFlatBills.reduce((sum, bill) => sum + (bill.amount || 0), 0);
+    previousOutstandingAmount += flatBillsOutstanding;
+  }
+
+  // Add outstanding Society Common Billing from last month
+  const { data: lastMonthSocietyBills } = await supabase
+    .from('maintenance_society_bill')
+    .select('amount')
+    .eq('society_id', societyId)
+    .eq('month_id', lastMonthId)
+    .eq('status', 'pending');
+
+  if (Array.isArray(lastMonthSocietyBills)) {
+    const societyBillsOutstanding = lastMonthSocietyBills.reduce((sum, bill) => sum + (bill.amount || 0), 0);
+    previousOutstandingAmount += societyBillsOutstanding;
   }
 
   if (previousOutstandingAmount === 0) {
@@ -239,6 +345,33 @@ export const generateMaintenanceBillPDF = async (
       .in('status', ['pending', 'unpaid']);
     if (Array.isArray(unpaidBills)) {
       previousOutstanding = unpaidBills.reduce((sum, bill) => sum + ((typeof bill.amount === 'number' ? bill.amount : 0) - (typeof bill.paid_amount === 'number' ? bill.paid_amount : 0)), 0);
+    }
+
+    // Add outstanding Personalized Flat Charges for this flat
+    const { data: outstandingFlatBills } = await supabase
+      .from('maintenance_flat_bill')
+      .select('amount')
+      .eq('society_id', bill.society_id)
+      .eq('flat_number', memberInfo.flat_number)
+      .lt('month_id', currentBillMonth)
+      .eq('status', 'pending');
+    
+    if (Array.isArray(outstandingFlatBills)) {
+      const flatBillsOutstanding = outstandingFlatBills.reduce((sum, bill) => sum + (bill.amount || 0), 0);
+      previousOutstanding += flatBillsOutstanding;
+    }
+
+    // Add outstanding Society Common Billing for this society
+    const { data: outstandingSocietyBills } = await supabase
+      .from('maintenance_society_bill')
+      .select('amount')
+      .eq('society_id', bill.society_id)
+      .lt('month_id', currentBillMonth)
+      .eq('status', 'pending');
+    
+    if (Array.isArray(outstandingSocietyBills)) {
+      const societyBillsOutstanding = outstandingSocietyBills.reduce((sum, bill) => sum + (bill.amount || 0), 0);
+      previousOutstanding += societyBillsOutstanding;
     }
   }
 
@@ -536,27 +669,7 @@ export const generateMaintenanceBillPDF = async (
       : 0;
     // Current Bill Amount = societyChargesTotal + personalizedFlatChargesTotal + societyCommonBillAmount (even if some are 0)
     const totalCurrentBillAmount = societyChargesTotal + personalizedFlatChargesTotal + societyCommonBillAmount;
-    autoTable(doc, {
-      startY: otherChargesEndY,
-      margin: { left: 10, right: 15 },
-      body: [['Current Bill Amount (INR)', totalCurrentBillAmount.toFixed(2)]],
-      theme: 'grid',
-      bodyStyles: {
-        fontSize: 9,
-        fontStyle: 'bold',
-        fillColor: [240, 240, 240],
-        halign: 'right'
-      },
-      columnStyles: {
-        0: { cellWidth: 160, halign: 'right' },
-        1: { cellWidth: 30, halign: 'right' }
-      },
-      styles: {
-        lineColor: [0, 0, 0],
-        lineWidth: 0.5
-      }
-    });
-    const currentBillEndY = (doc as any).lastAutoTable.finalY;
+    const currentBillEndY = otherChargesEndY;
 
     // Use society charges interest rate or fallback to 21%
     const interestRate = societyCharges?.interest_rate || 21;
@@ -616,11 +729,18 @@ export const generateMaintenanceBillPDF = async (
       }
 
       const chequeDishonourCharges = 0.00;
+      
+      // Calculate Total Bill Amount (Current Bill Amount + Previous Outstanding)
+      const totalBillAmount = currentBillAmount + previousOutstanding;
+      
+      // Arrange rows in the specified order
       const additionalCharges = [
+        ['Total Bill Amount', totalBillAmount.toFixed(2)],
+        [`INTEREST @ ${interestRate}% on the Principal Amount`, interestOnPrincipal.toFixed(2)],
+        ['Current Bill Amount (INR)', currentBillAmount.toFixed(2)],
         ['Previous Outstanding', previousOutstanding.toFixed(2)],
         ['Interest Amount Brought Forward', interestBroughtForward.toFixed(2)],
-        ['Cheque Dishonour Charges (INR)', chequeDishonourCharges.toFixed(2)],
-        [`INTEREST @ ${interestRate}% on the Principal Amount`, interestOnPrincipal.toFixed(2)]
+        ['Cheque Dishonour Charges (INR)', chequeDishonourCharges.toFixed(2)]
       ];
       autoTable(doc, {
         startY,
@@ -639,13 +759,20 @@ export const generateMaintenanceBillPDF = async (
         styles: {
           lineColor: [0, 0, 0],
           lineWidth: 0.5
+        },
+        didParseCell: function(data) {
+          // Make "Total Bill Amount" row bold and highlighted
+          if (data.row.index === 0) {
+            data.cell.styles.fontStyle = 'bold';
+            data.cell.styles.fillColor = [240, 240, 240];
+          }
         }
       });
       const additionalEndY = (doc as any).lastAutoTable.finalY;
 
       // Calculate total payable amount
-      // Payable Amount = Current Bill Amount + Previous Outstanding + Interest Amount Brought Forward + Cheque Dishonour Charges + INTEREST @ X% on Principal Amount
-      const totalAmount = currentBillAmount + previousOutstanding + interestBroughtForward + interestOnPrincipal + chequeDishonourCharges;
+      // Payable Amount = Total Bill Amount + Interest Amount Brought Forward + Cheque Dishonour Charges + INTEREST @ X% on Principal Amount
+      const totalAmount = totalBillAmount + interestBroughtForward + interestOnPrincipal + chequeDishonourCharges;
 
       autoTable(doc, {
         startY: additionalEndY,
@@ -846,12 +973,17 @@ export const generateMaintenanceBillPDF = async (
       // Ensure it's not negative
       const formattedInterestBroughtForward = Math.max(0, interestBroughtForwardLastMonth);
 
-      // Prepare for display
+      // Calculate Total Bill Amount (Current Bill Amount + Previous Outstanding)
+      const totalBillAmount = currentBillAmount + previousOutstanding;
+      
+      // Prepare for display - Arrange rows in the specified order
       const additionalCharges = [
+        ['Total Bill Amount', totalBillAmount.toFixed(2)],
+        [`INTEREST @ ${interestRate}% on the Principal Amount`, finalInterestAmount.toFixed(2)],
+        ['Current Bill Amount (INR)', currentBillAmount.toFixed(2)],
         ['Previous Outstanding', previousOutstanding.toFixed(2)],
         ['Interest Amount Brought Forward', formattedInterestBroughtForward.toFixed(2)],
-        ['Cheque Dishonour Charges (INR)', chequeDishonourCharges.toFixed(2)],
-        [`INTEREST @ ${interestRate}% on the Principal Amount`, finalInterestAmount.toFixed(2)],
+        ['Cheque Dishonour Charges (INR)', chequeDishonourCharges.toFixed(2)]
       ];
 
       console.log('Interest Brought Forward:', formattedInterestBroughtForward);
@@ -874,14 +1006,21 @@ export const generateMaintenanceBillPDF = async (
         styles: {
           lineColor: [0, 0, 0],
           lineWidth: 0.5
+        },
+        didParseCell: function(data) {
+          // Make "Total Bill Amount" row bold and highlighted
+          if (data.row.index === 0) {
+            data.cell.styles.fontStyle = 'bold';
+            data.cell.styles.fillColor = [240, 240, 240];
+          }
         }
       });
       const additionalEndY = (doc as any).lastAutoTable.finalY;
 
       // Calculate total payable amount
-      // Payable Amount = Current Bill Amount + Previous Outstanding + Interest Brought Forward + Cheque Dishonour Charges
+      // Payable Amount = Total Bill Amount + Interest Brought Forward + Cheque Dishonour Charges
       // Note: Interest Amount Brought Forward and INTEREST @ X% on Principal Amount are the same value, so only count once
-      const totalAmount = currentBillAmount + previousOutstanding + finalInterestAmount + chequeDishonourCharges;
+      const totalAmount = totalBillAmount + finalInterestAmount + chequeDishonourCharges;
 
       autoTable(doc, {
         startY: additionalEndY,

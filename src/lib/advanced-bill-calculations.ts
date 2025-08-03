@@ -58,6 +58,8 @@ export interface ComprehensiveBillData {
     fines: number;
     customCharges: Record<string, number>;
     total: number;
+    personalizedFlatCharges: number;
+    societyCommonBilling: number;
   };
   
   // Previous outstanding
@@ -154,6 +156,63 @@ export const calculatePreviousOutstanding = async (
         monthsPastDue: Math.max(0, monthsPastDue)
       };
     });
+
+    // Add outstanding Personalized Flat Charges for this flat
+    const { data: outstandingFlatBills } = await supabase
+      .from('maintenance_flat_bill')
+      .select('amount, bill_date, due_date, bill_number')
+      .eq('society_id', societyId)
+      .eq('flat_number', flatNumber)
+      .lt('bill_date', currentBillDate)
+      .eq('status', 'pending');
+
+    if (outstandingFlatBills && outstandingFlatBills.length > 0) {
+      const flatBillsOutstanding = outstandingFlatBills.reduce((sum, bill) => {
+        const monthsPastDue = dayjs(currentBillDate).diff(dayjs(bill.due_date), 'month');
+        totalOutstanding += bill.amount;
+        
+        bills.push({
+          billId: `flat-${bill.bill_number}`,
+          billNumber: bill.bill_number,
+          originalAmount: bill.amount,
+          paidAmount: 0,
+          outstandingAmount: bill.amount,
+          billDate: bill.bill_date,
+          dueDate: bill.due_date,
+          monthsPastDue: Math.max(0, monthsPastDue)
+        });
+        
+        return sum + bill.amount;
+      }, 0);
+    }
+
+    // Add outstanding Society Common Billing for this society
+    const { data: outstandingSocietyBills } = await supabase
+      .from('maintenance_society_bill')
+      .select('amount, bill_date, due_date, bill_number')
+      .eq('society_id', societyId)
+      .lt('bill_date', currentBillDate)
+      .eq('status', 'pending');
+
+    if (outstandingSocietyBills && outstandingSocietyBills.length > 0) {
+      const societyBillsOutstanding = outstandingSocietyBills.reduce((sum, bill) => {
+        const monthsPastDue = dayjs(currentBillDate).diff(dayjs(bill.due_date), 'month');
+        totalOutstanding += bill.amount;
+        
+        bills.push({
+          billId: `society-${bill.bill_number}`,
+          billNumber: bill.bill_number,
+          originalAmount: bill.amount,
+          paidAmount: 0,
+          outstandingAmount: bill.amount,
+          billDate: bill.bill_date,
+          dueDate: bill.due_date,
+          monthsPastDue: Math.max(0, monthsPastDue)
+        });
+        
+        return sum + bill.amount;
+      }, 0);
+    }
 
     return {
       memberId,
@@ -331,20 +390,57 @@ export const generateComprehensiveBill = async (
 
     const totalDishonourCharges = dishonourCharges.reduce((sum, charge) => sum + charge.chargeAmount, 0);
 
+    // Get current month's Personalized Flat Charges
+    const monthId = dayjs(billDate).format('YYYY-MM');
+    let personalizedFlatChargesTotal = 0;
+    
+    const { data: currentFlatBills } = await supabase
+      .from('maintenance_flat_bill')
+      .select('amount')
+      .eq('society_id', societyId)
+      .eq('flat_number', flatNumber)
+      .eq('month_id', monthId)
+      .eq('status', 'pending');
+
+    if (currentFlatBills && currentFlatBills.length > 0) {
+      personalizedFlatChargesTotal = currentFlatBills.reduce((sum, bill) => sum + (bill.amount || 0), 0);
+    }
+
+    // Get current month's Society Common Billing
+    let societyCommonBillingTotal = 0;
+    
+    const { data: currentSocietyBill } = await supabase
+      .from('maintenance_society_bill')
+      .select('amount')
+      .eq('society_id', societyId)
+      .eq('month_id', monthId)
+      .eq('status', 'pending')
+      .single();
+
+    if (currentSocietyBill) {
+      societyCommonBillingTotal = currentSocietyBill.amount || 0;
+    }
+
+    // Update current charges to include the additional charges
+    const updatedCurrentCharges = {
+      ...currentCharges,
+      personalizedFlatCharges: personalizedFlatChargesTotal,
+      societyCommonBilling: societyCommonBillingTotal,
+      total: currentCharges.total + personalizedFlatChargesTotal + societyCommonBillingTotal
+    };
+
     // Calculate grand total
-    const grandTotal = currentCharges.total + 
+    const grandTotal = updatedCurrentCharges.total + 
                       outstandingData.totalOutstanding + 
                       interestData.totalInterest + 
                       totalDishonourCharges;
-
-    const monthId = dayjs(billDate).format('YYYY-MM');
 
     const comprehensiveBillData: ComprehensiveBillData = {
       memberId,
       flatNumber,
       wingBuildingNo,
       memberName,
-      currentCharges,
+      currentCharges: updatedCurrentCharges,
       previousOutstanding: outstandingData.totalOutstanding,
       interestOnPrincipal: interestData.interestAmount,
       interestAmountBroughtForward: interestData.broughtForwardInterest,
@@ -363,6 +459,8 @@ export const generateComprehensiveBill = async (
           { description: 'Sinking Fund', amount: currentCharges.sinking },
           { description: 'Repair & Maintenance', amount: currentCharges.repairing },
           { description: 'Fines & Penalties', amount: currentCharges.fines },
+          { description: 'Personalized Flat Charges', amount: personalizedFlatChargesTotal },
+          { description: 'Society Common Billing', amount: societyCommonBillingTotal },
           ...Object.entries(currentCharges.customCharges).map(([key, value]) => ({
             description: key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()),
             amount: value
@@ -540,6 +638,45 @@ export const generateComprehensiveBillsForSociety = async (
           });
         }
 
+        // Get current month's Personalized Flat Charges
+        const monthId = dayjs(billDate).format('YYYY-MM');
+        let personalizedFlatChargesTotal = 0;
+        
+        const { data: currentFlatBills } = await supabase
+          .from('maintenance_flat_bill')
+          .select('amount')
+          .eq('society_id', societyId)
+          .eq('flat_number', member.flat_number)
+          .eq('month_id', monthId)
+          .eq('status', 'pending');
+
+        if (currentFlatBills && currentFlatBills.length > 0) {
+          personalizedFlatChargesTotal = currentFlatBills.reduce((sum, bill) => sum + (bill.amount || 0), 0);
+        }
+
+        // Get current month's Society Common Billing
+        let societyCommonBillingTotal = 0;
+        
+        const { data: currentSocietyBill } = await supabase
+          .from('maintenance_society_bill')
+          .select('amount')
+          .eq('society_id', societyId)
+          .eq('month_id', monthId)
+          .eq('status', 'pending')
+          .single();
+
+        if (currentSocietyBill) {
+          societyCommonBillingTotal = currentSocietyBill.amount || 0;
+        }
+
+        // Update current charges to include the additional charges
+        const updatedCurrentCharges = {
+          ...currentCharges,
+          personalizedFlatCharges: personalizedFlatChargesTotal,
+          societyCommonBilling: societyCommonBillingTotal,
+          total: currentCharges.total + personalizedFlatChargesTotal + societyCommonBillingTotal
+        };
+
         // Generate comprehensive bill
         await generateComprehensiveBill(
           societyId,
@@ -547,7 +684,7 @@ export const generateComprehensiveBillsForSociety = async (
           member.flat_number,
           member.wing_building_no,
           member.flat_owner_name || member.tenant_name || 'Unknown',
-          currentCharges,
+          updatedCurrentCharges,
           billDate,
           dueDate,
           billNumber,
@@ -574,5 +711,162 @@ export const generateComprehensiveBillsForSociety = async (
       message: 'Failed to generate comprehensive bills',
       billsGenerated: 0
     };
+  }
+};
+
+/**
+ * Utility function to debug bill calculations for a specific flat
+ */
+export const debugBillCalculations = async (
+  societyId: string,
+  flatNumber: string,
+  billDate: string
+): Promise<{
+  currentCharges: any;
+  previousOutstanding: any;
+  interestCalculations: any;
+  totalBreakdown: any;
+}> => {
+  try {
+    // Get member info
+    const { data: member } = await supabase
+      .from('society_members')
+      .select('*')
+      .eq('society_id', societyId)
+      .eq('flat_number', flatNumber)
+      .single();
+
+    if (!member) {
+      throw new Error('Member not found');
+    }
+
+    // Get society charges
+    const { data: societyCharges } = await supabase
+      .from('society_charges')
+      .select('*')
+      .eq('society_id', societyId)
+      .single();
+
+    // Calculate current charges
+    const flatArea = member.flat_area_sqft || 0;
+    const currentCharges = {
+      maintenance: flatArea * (societyCharges?.sqft_rate || 0),
+      parking: (societyCharges?.parking_charge || 0),
+      stilt: member.stilt ? (societyCharges?.stilt_charge || 0) : 0,
+      sinking: (societyCharges?.sinking_charge || 0),
+      repairing: (societyCharges?.repairing_charge || 0),
+      fines: (societyCharges?.fine_charge || 0),
+      customCharges: societyCharges?.custom_charges || {},
+      total: 0
+    };
+
+    // Calculate total current charges
+    currentCharges.total = currentCharges.maintenance + currentCharges.parking + 
+                          currentCharges.stilt + currentCharges.sinking + 
+                          currentCharges.repairing + currentCharges.fines;
+
+    // Add custom charges to total
+    if (societyCharges?.custom_charges) {
+      Object.values(societyCharges.custom_charges).forEach(value => {
+        if (typeof value === 'number') {
+          currentCharges.total += value;
+        }
+      });
+    }
+
+    // Get current month's Personalized Flat Charges
+    const monthId = dayjs(billDate).format('YYYY-MM');
+    let personalizedFlatChargesTotal = 0;
+    
+    const { data: currentFlatBills } = await supabase
+      .from('maintenance_flat_bill')
+      .select('amount, category, particulars')
+      .eq('society_id', societyId)
+      .eq('flat_number', flatNumber)
+      .eq('month_id', monthId)
+      .eq('status', 'pending');
+
+    if (currentFlatBills && currentFlatBills.length > 0) {
+      personalizedFlatChargesTotal = currentFlatBills.reduce((sum, bill) => sum + (bill.amount || 0), 0);
+    }
+
+    // Get current month's Society Common Billing
+    let societyCommonBillingTotal = 0;
+    
+    const { data: currentSocietyBill } = await supabase
+      .from('maintenance_society_bill')
+      .select('amount, description')
+      .eq('society_id', societyId)
+      .eq('month_id', monthId)
+      .eq('status', 'pending')
+      .single();
+
+    if (currentSocietyBill) {
+      societyCommonBillingTotal = currentSocietyBill.amount || 0;
+    }
+
+    // Update current charges to include the additional charges
+    const updatedCurrentCharges = {
+      ...currentCharges,
+      personalizedFlatCharges: personalizedFlatChargesTotal,
+      societyCommonBilling: societyCommonBillingTotal,
+      total: currentCharges.total + personalizedFlatChargesTotal + societyCommonBillingTotal
+    };
+
+    // Calculate previous outstanding
+    const outstandingData = await calculatePreviousOutstanding(
+      societyId,
+      member.id,
+      flatNumber,
+      billDate
+    );
+
+    // Calculate interest charges
+    const interestData = await calculateInterestCharges(
+      societyId,
+      member.id,
+      flatNumber,
+      billDate,
+      outstandingData
+    );
+
+    // Calculate cheque dishonour charges
+    const dishonourCharges = await calculateChequeDishonourCharges(
+      societyId,
+      member.id,
+      flatNumber,
+      billDate
+    );
+
+    const totalDishonourCharges = dishonourCharges.reduce((sum, charge) => sum + charge.chargeAmount, 0);
+
+    // Calculate grand total
+    const grandTotal = updatedCurrentCharges.total + 
+                      outstandingData.totalOutstanding + 
+                      interestData.totalInterest + 
+                      totalDishonourCharges;
+
+    return {
+      currentCharges: {
+        ...updatedCurrentCharges,
+        flatBills: currentFlatBills || [],
+        societyBill: currentSocietyBill
+      },
+      previousOutstanding: outstandingData,
+      interestCalculations: {
+        ...interestData,
+        dishonourCharges: dishonourCharges
+      },
+      totalBreakdown: {
+        currentChargesTotal: updatedCurrentCharges.total,
+        previousOutstanding: outstandingData.totalOutstanding,
+        totalInterest: interestData.totalInterest,
+        dishonourCharges: totalDishonourCharges,
+        grandTotal
+      }
+    };
+  } catch (error) {
+    console.error('Error debugging bill calculations:', error);
+    throw error;
   }
 };
