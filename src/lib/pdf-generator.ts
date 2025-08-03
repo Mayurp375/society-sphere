@@ -280,73 +280,73 @@ export const generateMaintenanceBillPDF = async (
   }
 
   // Society name and details (center)
-  doc.setFontSize(11);
+  doc.setFontSize(13);
   doc.setFont('helvetica', 'bold');
   doc.text(societyInfo.name.toUpperCase(), 105, 20, { align: 'center' });
 
-  doc.setFontSize(7);
+  doc.setFontSize(8);
   doc.setFont('helvetica', 'normal');
-  doc.text(`Registration No : ${registrationNo}`, 105, 25, { align: 'center' });
-  doc.text(societyInfo.address, 105, 29, { align: 'center' });
+  doc.text(`Registration No : ${registrationNo}`, 105, 26, { align: 'center' });
+  doc.text(societyInfo.address, 105, 31, { align: 'center' });
 
-  yPosition = 35;
+  yPosition = 40;
 
   // Maintenance Bill Invoice header
   doc.setDrawColor(...borderColor);
-  doc.rect(10, yPosition, 190, 8); // left=10, right=200
+  doc.rect(10, yPosition, 190, 10); // left=10, right=200
   doc.setFillColor(240, 240, 240);
-  doc.rect(10, yPosition, 190, 8, 'F');
+  doc.rect(10, yPosition, 190, 10, 'F');
 
-  doc.setFontSize(9);
+  doc.setFontSize(10);
   doc.setFont('helvetica', 'bold');
-  doc.text('MAINTENANCE BILL INVOICE', 105, yPosition + 5, { align: 'center' });
+  doc.text('MAINTENANCE BILL INVOICE', 105, yPosition + 7, { align: 'center' });
 
-  yPosition += 10;
+  yPosition += 13;
 
   // Member and bill details section
   doc.setDrawColor(...borderColor);
-  doc.rect(10, yPosition, 190, 24); // left=10, right=200
+  doc.rect(10, yPosition, 190, 28); // left=10, right=200
 
   // Left column - Member details
-  doc.setFontSize(7);
+  doc.setFontSize(8);
   doc.setFont('helvetica', 'normal');
   const memberName = memberInfo?.member_type === 'tenant'
     ? `${memberInfo.tenant_name || 'N/A'}`
     : `${memberInfo?.owner_name || 'N/A'}`;
 
-  doc.text(`MEMBER NAME : ${memberName}`, 13, yPosition + 5); // left margin + 3
+  doc.text(`MEMBER NAME : ${memberName}`, 13, yPosition + 6); // left margin + 3
 
   const flatDisplay = memberInfo?.wing_building_no
     ? `${memberInfo.wing_building_no}-${memberInfo.flat_number}`
     : memberInfo?.flat_number || 'N/A';
-  doc.text(`FLAT NO. : ${flatDisplay}`, 13, yPosition + 9);
-  doc.text(`MOBILE NO. : ${memberInfo.phone}`, 13, yPosition + 13);
-  doc.text(`E-MAIL : ${memberInfo?.email || ''}`, 13, yPosition + 17);
+  doc.text(`FLAT NO. : ${flatDisplay}`, 13, yPosition + 12);
+  doc.text(`MOBILE NO. : ${memberInfo.phone}`, 13, yPosition + 18);
+  doc.text(`E-MAIL : ${memberInfo?.email || ''}`, 13, yPosition + 24);
 
   // Right column - Invoice details
-  doc.text(`INVOICE DATE : ${format(new Date(bill.bill_date), 'dd-MM-yyyy')}`, 130, yPosition + 5);
-  doc.text(`INVOICE NO. : ${bill.bill_number}`, 130, yPosition + 9);
+  doc.text(`INVOICE DATE : ${format(new Date(bill.bill_date), 'dd-MM-yyyy')}`, 130, yPosition + 6);
+  doc.text(`INVOICE NO. : ${bill.bill_number}`, 130, yPosition + 12);
   // Use the credit terms due date for PDF display
-  doc.text(`DUE DATE : ${format(new Date(pdfDueDate), 'dd-MM-yyyy')}`, 130, yPosition + 13);
+  doc.text(`DUE DATE : ${format(new Date(pdfDueDate), 'dd-MM-yyyy')}`, 130, yPosition + 18);
 
-  yPosition += 26;
+  yPosition += 32;
 
   // Bill period section
   doc.setDrawColor(...borderColor);
-  doc.rect(10, yPosition, 190, 7); // left=10, right=200
+  doc.rect(10, yPosition, 190, 8); // left=10, right=200
   doc.setFillColor(240, 240, 240);
-  doc.rect(10, yPosition, 190, 7, 'F');
+  doc.rect(10, yPosition, 190, 8, 'F');
 
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(7);
-  doc.text(`Bill Period : ${format(new Date(billSettings.start_date), 'dd-MM-yyyy')} to ${format(new Date(billSettings.end_date), 'dd-MM-yyyy')}`, 13, yPosition + 4);
+  doc.setFontSize(8);
+  doc.text(`Bill Period : ${format(new Date(billSettings.start_date), 'dd-MM-yyyy')} to ${format(new Date(billSettings.end_date), 'dd-MM-yyyy')}`, 13, yPosition + 5);
   // Calculate number of days between bill.bill_date and pdfDueDate
   const billStart = dayjs(billSettings.start_date);
   const billEnd = dayjs(billSettings.end_date);
   const numDays = billEnd.diff(billStart, 'day') + 1;
-  doc.text(`No. of Days : ${numDays}`, 195, yPosition + 4, { align: 'right' });
+  doc.text(`No. of Days : ${numDays}`, 195, yPosition + 5, { align: 'right' });
 
-  yPosition += 9;
+  yPosition += 11;
 
   // Bill details table - Use society charges breakdown
   let tableData: [string, string, string][] = [];
@@ -399,12 +399,12 @@ export const generateMaintenanceBillPDF = async (
     headStyles: {
       fillColor: [240, 240, 240],
       textColor: [0, 0, 0],
-      fontSize: 7,
+      fontSize: 9,
       fontStyle: 'bold',
       halign: 'center'
     },
     bodyStyles: {
-      fontSize: 7,
+      fontSize: 8,
       textColor: [0, 0, 0]
     },
     columnStyles: {
@@ -506,7 +506,7 @@ export const generateMaintenanceBillPDF = async (
       body: otherChargesData,
       theme: 'grid',
       bodyStyles: {
-        fontSize: 7,
+        fontSize: 8,
         textColor: [0, 0, 0]
       },
       columnStyles: {
@@ -542,7 +542,7 @@ export const generateMaintenanceBillPDF = async (
       body: [['Current Bill Amount (INR)', totalCurrentBillAmount.toFixed(2)]],
       theme: 'grid',
       bodyStyles: {
-        fontSize: 8,
+        fontSize: 9,
         fontStyle: 'bold',
         fillColor: [240, 240, 240],
         halign: 'right'
@@ -628,7 +628,7 @@ export const generateMaintenanceBillPDF = async (
         body: additionalCharges,
         theme: 'grid',
         bodyStyles: {
-          fontSize: 7,
+          fontSize: 8,
           textColor: [0, 0, 0],
           halign: 'right'
         },
@@ -653,7 +653,7 @@ export const generateMaintenanceBillPDF = async (
         body: [['Payable Amount (INR)', totalAmount.toFixed(2)]],
         theme: 'grid',
         bodyStyles: {
-          fontSize: 9,
+          fontSize: 10,
           fontStyle: 'bold',
           fillColor: [220, 220, 220],
           halign: 'right'
@@ -667,18 +667,18 @@ export const generateMaintenanceBillPDF = async (
           lineWidth: 0.5
         }
       });
-      return (doc as any).lastAutoTable.finalY + 5;
+      return (doc as any).lastAutoTable.finalY + 10;
     }
 
     // Additional charges and payable amount section
     let finalY: number = await renderAdditionalChargesAndPayableAmount(doc, currentBillEndY, previousOutstanding, interestRate, totalCurrentBillAmount, bill, memberInfo);
 
     // Amount in words
-    doc.setFontSize(8);
+    doc.setFontSize(9);
     doc.setFont('helvetica', 'bold');
     doc.text('Amount in words : Three Thousand Three Hundred Seventy Nine Rupees Only', 13, finalY);
 
-    finalY += 7;
+    finalY += 10;
 
     // Notes section with primary bank account details
     doc.setFont('helvetica', 'bold');
@@ -706,10 +706,10 @@ export const generateMaintenanceBillPDF = async (
       notes.push({ pre: '10. UPI ID : ', bold: primaryBankAccount.upi_id });
     }
 
-    doc.setFontSize(7);
+    doc.setFontSize(8);
     let notesY = finalY;
     notes.forEach((noteObj) => {
-      notesY += 4;
+      notesY += 5;
       if (noteObj.bold) {
         // Print pre-text in normal, bold part in bold, post-text in normal
         let x = 13;
@@ -735,28 +735,28 @@ export const generateMaintenanceBillPDF = async (
     // Receipt section (keep on same page, below notes)
     finalY += 5;
     doc.setDrawColor(...borderColor);
-    doc.rect(10, finalY, 190, 10);
+    doc.rect(10, finalY, 190, 12);
     doc.setFillColor(240, 240, 240);
-    doc.rect(10, finalY, 190, 10, 'F');
+    doc.rect(10, finalY, 190, 12, 'F');
 
-    doc.setFontSize(9);
+    doc.setFontSize(10);
     doc.setFont('helvetica', 'bold');
-    doc.text('RECEIPT', 105, finalY + 6, { align: 'center' });
+    doc.text('RECEIPT', 105, finalY + 8, { align: 'center' });
 
-    finalY += 12;
-    doc.setFontSize(7);
+    finalY += 14;
+    doc.setFontSize(8);
     doc.setFont('helvetica', 'normal');
     doc.text(`Receipt No : ${bill.bill_number}`, 13, finalY);
-    finalY += 5;
+    finalY += 7;
     const memberName2 = memberInfo?.member_type === 'tenant'
       ? `Shri. ${memberInfo.tenant_name || 'N/A'}`
       : `Shri. ${memberInfo?.owner_name || 'N/A'}`;
     doc.text(`Received with thanks from ${memberName2}`, 13, finalY);
-    finalY += 5;
+    finalY += 6;
     doc.text(`Flat No: ${flatDisplay}`, 13, finalY);
     doc.text('Previous Payment Details', 130, finalY);
 
-    finalY += 5;
+    finalY += 7;
     autoTable(doc, {
       startY: finalY,
       margin: { left: 13, right: 15 },
@@ -766,12 +766,12 @@ export const generateMaintenanceBillPDF = async (
       headStyles: {
         fillColor: [240, 240, 240],
         textColor: [0, 0, 0],
-        fontSize: 7,
+        fontSize: 8,
         fontStyle: 'bold'
       },
       bodyStyles: {
-        fontSize: 7,
-        minCellHeight: 5
+        fontSize: 8,
+        minCellHeight: 6
       },
       columnStyles: {
         0: { cellWidth: 47.5 },
