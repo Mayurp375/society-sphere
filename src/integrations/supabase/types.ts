@@ -1394,7 +1394,9 @@ export type Database = {
           due_date: string
           flat_number: string
           id: string
+          interest_on_principal: number | null
           member_id: string
+          month_id: string | null
           original_bill_id: string
           outstanding_amount: number
           resolved_at: string | null
@@ -1410,7 +1412,9 @@ export type Database = {
           due_date: string
           flat_number: string
           id?: string
+          interest_on_principal?: number | null
           member_id: string
+          month_id?: string | null
           original_bill_id: string
           outstanding_amount: number
           resolved_at?: string | null
@@ -1426,7 +1430,9 @@ export type Database = {
           due_date?: string
           flat_number?: string
           id?: string
+          interest_on_principal?: number | null
           member_id?: string
+          month_id?: string | null
           original_bill_id?: string
           outstanding_amount?: number
           resolved_at?: string | null
@@ -1533,7 +1539,9 @@ export type Database = {
           id: string
           manager_id: string | null
           name: string
+          registration_no: string | null
           status: string
+          wings: Json[] | null
         }
         Insert: {
           address: string
@@ -1542,7 +1550,9 @@ export type Database = {
           id?: string
           manager_id?: string | null
           name: string
+          registration_no?: string | null
           status?: string
+          wings?: Json[] | null
         }
         Update: {
           address?: string
@@ -1551,7 +1561,9 @@ export type Database = {
           id?: string
           manager_id?: string | null
           name?: string
+          registration_no?: string | null
           status?: string
+          wings?: Json[] | null
         }
         Relationships: [
           {

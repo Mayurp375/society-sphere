@@ -33,7 +33,8 @@ interface MemberInfo {
   tenant_name?: string;
   member_type?: string;
   email?: string;
-  phone?: string
+  phone?: string;
+  member_id?: string;
 }
 
 
@@ -101,7 +102,9 @@ const ensureOutstandingBills = async (societyId: string, flatNumber: string, cur
             bill_type: 'maintenance',
             original_bill_id: bill.id,
             outstanding_amount: bill.amount - (bill.paid_amount || 0),
-            due_date: bill.due_date
+            due_date: bill.due_date,
+            interest_on_principal: 0, // Initialize with 0, will be updated when current bill is generated
+            month_id: dayjs(bill.bill_date).format('YYYY-MM')
           });
       }
     }
@@ -575,20 +578,20 @@ export const generateMaintenanceBillPDF = async (
       if (memberInfo?.flat_number) {
         const lastMonthId = dayjs(bill.bill_date).subtract(1, 'month').format('YYYY-MM');
         
-        // Fetch last month's bill to get the interest that was applied
-        const { data: lastMonthBill } = await supabase
-          .from('maintenance_bills')
+        // Fetch last month's interest from outstanding_bills
+        const { data: lastMonthOutstanding } = await supabase
+          .from('outstanding_bills')
           .select('interest_on_principal')
           .eq('society_id', bill.society_id)
           .eq('flat_number', memberInfo.flat_number)
           .eq('month_id', lastMonthId)
-          .in('status', ['pending', 'unpaid'])
+          .eq('bill_type', 'maintenance')
           .limit(1)
           .maybeSingle();
 
         // Interest Amount Brought Forward = Last month's "INTEREST @ 20% on Principal Amount"
-        if (lastMonthBill && typeof lastMonthBill.interest_on_principal === 'number') {
-          interestBroughtForward = lastMonthBill.interest_on_principal;
+        if (lastMonthOutstanding && typeof lastMonthOutstanding.interest_on_principal === 'number') {
+          interestBroughtForward = lastMonthOutstanding.interest_on_principal;
         }
 
         // Calculate current month's INTEREST @ 20% on Principal Amount
@@ -598,6 +601,29 @@ export const generateMaintenanceBillPDF = async (
           // Apply interest on the total outstanding amount (Previous Outstanding + Interest Brought Forward)
           const totalOutstandingForInterest = previousOutstanding + interestBroughtForward;
           interestOnPrincipal = Math.round(totalOutstandingForInterest * monthlyInterestRate * 100) / 100;
+        }
+
+        // Store current month's interest in outstanding_bills for future use
+        if (memberInfo?.flat_number && interestOnPrincipal > 0) {
+          const currentMonthId = dayjs(bill.bill_date).format('YYYY-MM');
+          // Update or insert current month's outstanding bill with interest
+          await supabase
+            .from('outstanding_bills')
+            .upsert({
+              society_id: bill.society_id,
+              member_id: memberInfo.member_id,
+              flat_number: memberInfo.flat_number,
+              wing_building_no: memberInfo.wing_building_no || '',
+              bill_month: bill.bill_date,
+              bill_type: 'maintenance',
+              original_bill_id: bill.id,
+              outstanding_amount: previousOutstanding,
+              due_date: bill.due_date,
+              interest_on_principal: interestOnPrincipal,
+              month_id: currentMonthId
+            }, {
+              onConflict: 'original_bill_id,bill_type'
+            });
         }
       }
 

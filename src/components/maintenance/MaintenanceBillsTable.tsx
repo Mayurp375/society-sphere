@@ -149,7 +149,7 @@ export default function MaintenanceBillsTable({
       if (bill.flat_number) {
         const { data } = await supabase
           .from('society_members')
-          .select('flat_number, wing_building_no, flat_owner_name, tenant_name, member_type , email ,phone')
+          .select('id, flat_number, wing_building_no, flat_owner_name, tenant_name, member_type , email ,phone')
           .eq('society_id', societyId)
           .eq('flat_number', bill.flat_number)
           .single();
@@ -169,6 +169,7 @@ export default function MaintenanceBillsTable({
         member_type: memberData.member_type,
         email: memberData.email ? memberData.email : 'N/A',
         phone: memberData.phone ? memberData.phone : 'N/A',
+        member_id: memberData.id,
 
       } : undefined;
 
