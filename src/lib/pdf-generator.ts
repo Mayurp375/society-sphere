@@ -44,7 +44,7 @@ const calculateCreditTermsDueDate = (billingDate: string, creditTerms: string, c
   }
 
   const billing = dayjs(billingDate);
-  
+
   switch (creditTerms) {
     case '1 week':
       return billing.add(1, 'week').format('YYYY-MM-DD');
@@ -60,7 +60,7 @@ const calculateCreditTermsDueDate = (billingDate: string, creditTerms: string, c
 // Function to ensure outstanding bills are created for unpaid previous bills
 const ensureOutstandingBills = async (societyId: string, flatNumber: string, currentBillDate: string) => {
   const currentMonth = dayjs(currentBillDate).startOf('month').format('YYYY-MM-DD');
-  
+
   // Find unpaid maintenance bills from previous months
   const { data: unpaidBills } = await supabase
     .from('maintenance_bills')
@@ -115,14 +115,14 @@ const ensureOutstandingBills = async (societyId: string, flatNumber: string, cur
 // 2. Calculate one month's interest on that amount
 // 3. This represents the "Interest Amount Brought Forward" from the previous month
 const calculateInterestBroughtForward = async (
-  societyId: string, 
-  flatNumber: string, 
-  currentBillDate: string, 
+  societyId: string,
+  flatNumber: string,
+  currentBillDate: string,
   interestRate: number
 ): Promise<number> => {
   const currentBillMonth = dayjs(currentBillDate).format('YYYY-MM');
   const lastMonthId = dayjs(currentBillDate).subtract(1, 'month').format('YYYY-MM');
-  
+
   // Get last month's bill with status pending/unpaid (same logic as previousOutstanding)
   const { data: lastMonthBill } = await supabase
     .from('maintenance_bills')
@@ -135,7 +135,7 @@ const calculateInterestBroughtForward = async (
     .maybeSingle();
 
   let previousOutstandingAmount = 0;
-  
+
   if (lastMonthBill && typeof lastMonthBill.amount === 'number') {
     previousOutstandingAmount = lastMonthBill.amount;
   } else {
@@ -147,7 +147,7 @@ const calculateInterestBroughtForward = async (
       .eq('flat_number', flatNumber)
       .lt('bill_month', currentBillMonth)
       .eq('status', 'Unpaid');
-    
+
     if (Array.isArray(outstandingRows)) {
       previousOutstandingAmount = outstandingRows.reduce((sum, row) => sum + (typeof row.outstanding_amount === 'number' ? row.outstanding_amount : 0), 0);
     }
@@ -307,13 +307,13 @@ export const generateMaintenanceBillPDF = async (
   // Left column - Member details
   doc.setFontSize(8);
   doc.setFont('helvetica', 'normal');
-  const memberName = memberInfo?.member_type === 'tenant' 
-    ? `${memberInfo.tenant_name || 'N/A'}` 
+  const memberName = memberInfo?.member_type === 'tenant'
+    ? `${memberInfo.tenant_name || 'N/A'}`
     : `${memberInfo?.owner_name || 'N/A'}`;
 
   doc.text(`MEMBER NAME : ${memberName}`, 13, yPosition + 6); // left margin + 3
 
-  const flatDisplay = memberInfo?.wing_building_no 
+  const flatDisplay = memberInfo?.wing_building_no
     ? `${memberInfo.wing_building_no}-${memberInfo.flat_number}`
     : memberInfo?.flat_number || 'N/A';
   doc.text(`FLAT NO. : ${flatDisplay}`, 13, yPosition + 12);
@@ -347,7 +347,7 @@ export const generateMaintenanceBillPDF = async (
 
   // Bill details table - Use society charges breakdown
   let tableData: [string, string, string][] = [];
-  
+
   if (societyCharges) {
     // Create rows based on society charges structure - ensure all have exactly 3 string elements
     const chargeRows: [string, string, string][] = [
@@ -358,7 +358,7 @@ export const generateMaintenanceBillPDF = async (
       ['Repairing Fund', '', (societyCharges.repairing_charge || 0).toFixed(2)],
       ['Fine Charges', '', (societyCharges.fine_charge || 0).toFixed(2)]
     ];
-    
+
     // Add custom charges if they exist
     if (societyCharges.custom_charges && typeof societyCharges.custom_charges === 'object') {
       const customCharges = societyCharges.custom_charges as Record<string, any>;
@@ -370,11 +370,11 @@ export const generateMaintenanceBillPDF = async (
         }
       });
     }
-    
+
     // Filter out zero charges for cleaner display
     tableData = chargeRows.filter(row => parseFloat(row[2]) > 0);
   }
-  
+
   // If no society charges found, use fallback structure
   if (tableData.length === 0) {
     tableData = [
@@ -385,7 +385,7 @@ export const generateMaintenanceBillPDF = async (
       ['Insurance Charges', '', '25.00'],
     ];
   }
-  
+
   // Bill details table
   autoTable(doc, {
     startY: yPosition,
@@ -421,7 +421,7 @@ export const generateMaintenanceBillPDF = async (
 
   // Combine other charges and payable amount
   const OtherCharges: any[] = [];
-  
+
   // // Add other charges from flat_bills table
   // if (otherCharges && otherCharges.length > 0) {
   //   otherCharges.forEach(charge => {
@@ -482,14 +482,14 @@ export const generateMaintenanceBillPDF = async (
   // Add Other Charges section if there are any
   if (OtherCharges.length > 0) {
     const otherChargesData: [string, string, string][] = [];
-    
+
     // Add all charges
     OtherCharges.forEach(charge => {
       let description = charge.description;
       if (charge.notes) {
         description += ` - ${charge.notes}`;
       }
-      
+
       otherChargesData.push([
         charge.type,
         description,
@@ -560,10 +560,10 @@ export const generateMaintenanceBillPDF = async (
 
     // Helper to render additional charges and payable amount
     async function renderAdditionalChargesAndPayableAmount(
-      doc: jsPDF, 
-      startY: number, 
-      previousOutstanding: number, 
-      interestRate: number, 
+      doc: jsPDF,
+      startY: number,
+      previousOutstanding: number,
+      interestRate: number,
       currentBillAmount: number,
       bill: MaintenanceBill,
       memberInfo?: MemberInfo
@@ -596,6 +596,7 @@ export const generateMaintenanceBillPDF = async (
         if (previousOutstanding > 0) {
           const monthlyInterestRate = interestRate / 12 / 100;
           interestOnPrincipal = Math.round(previousOutstanding * monthlyInterestRate * 100) / 100;
+          interestBroughtForward = interestOnPrincipal - monthlyInterestRate;
         } else {
           interestOnPrincipal = 0;
         }
@@ -633,11 +634,11 @@ export const generateMaintenanceBillPDF = async (
         }
       });
       const additionalEndY = (doc as any).lastAutoTable.finalY;
-      
+
       // Calculate total payable amount
       // Payable Amount = Current Bill Amount + Previous Outstanding + Interest Amount Brought Forward + Cheque Dishonour Charges + INTEREST @ X% on Principal Amount
       const totalAmount = currentBillAmount + previousOutstanding + interestBroughtForward + interestOnPrincipal + chequeDishonourCharges;
-      
+
       autoTable(doc, {
         startY: additionalEndY,
         margin: { left: 10, right: 15 },
@@ -674,7 +675,7 @@ export const generateMaintenanceBillPDF = async (
     // Notes section with primary bank account details
     doc.setFont('helvetica', 'bold');
     doc.text('NOTE:', 13, finalY);
-    
+
     const bankName = primaryBankAccount?.bank_name || 'THE THANE DISTRICT CENTRAL CO-OP. BANK LTD. VASAI ROAD (W) BRANCH';
     const accountNumber = primaryBankAccount?.account_number || '000010100090361';
     const ifscCode = primaryBankAccount?.ifsc_code || 'TDCC0000001';
@@ -691,7 +692,7 @@ export const generateMaintenanceBillPDF = async (
       { pre: '8. BANK A/C NO. : ', bold: accountNumber },
       { pre: '9. BANK IFSC CODE : ', bold: ifscCode }
     ];
-    
+
     // Add UPI ID if available
     if (primaryBankAccount?.upi_id) {
       notes.push({ pre: '10. UPI ID : ', bold: primaryBankAccount.upi_id });
@@ -739,8 +740,8 @@ export const generateMaintenanceBillPDF = async (
     doc.setFont('helvetica', 'normal');
     doc.text(`Receipt No : ${bill.bill_number}`, 13, finalY);
     finalY += 7;
-    const memberName2 = memberInfo?.member_type === 'tenant' 
-      ? `Shri. ${memberInfo.tenant_name || 'N/A'}` 
+    const memberName2 = memberInfo?.member_type === 'tenant'
+      ? `Shri. ${memberInfo.tenant_name || 'N/A'}`
       : `Shri. ${memberInfo?.owner_name || 'N/A'}`;
     doc.text(`Received with thanks from ${memberName2}`, 13, finalY);
     finalY += 6;
@@ -809,34 +810,45 @@ export const generateMaintenanceBillPDF = async (
 
     // Helper to render additional charges and payable amount
     async function renderAdditionalChargesAndPayableAmount(
-      doc: jsPDF, 
-      startY: number, 
-      previousOutstanding: number, 
-      interestRate: number, 
+      doc: jsPDF,
+      startY: number,
+      previousOutstanding: number,
+      interestRate: number,
       currentBillAmount: number,
       bill: MaintenanceBill,
       memberInfo?: MemberInfo
     ): Promise<number> {
       // Calculate Interest Amount Brought Forward based on previous outstanding amount
-      const interestBroughtForward = memberInfo?.flat_number 
+      const interestBroughtForward = memberInfo?.flat_number
         ? await calculateInterestBroughtForward(bill.society_id, memberInfo.flat_number, bill.bill_date, interestRate)
         : 0.00;
-      
+
       const chequeDishonourCharges = 0.00;
-      
+
       // Calculate interest on Previous Outstanding for one month (this should be the same as interestBroughtForward)
       const monthlyInterestRate = interestRate / 12;
       const interestOnPrincipal = (previousOutstanding * monthlyInterestRate) / 100;
-      
-      // Use the same value for both interest calculations to ensure consistency
+
+      // Get the higher of the two interest values
       const finalInterestAmount = Math.max(interestBroughtForward, interestOnPrincipal);
-      
+
+      // Subtract the monthly interest amount from the final interest to get the "brought forward" portion
+      const interestBroughtForwardLastMonth = finalInterestAmount - interestOnPrincipal;
+
+      // Ensure it's not negative
+      const formattedInterestBroughtForward = Math.max(0, interestBroughtForwardLastMonth);
+
+      // Prepare for display
       const additionalCharges = [
         ['Previous Outstanding', previousOutstanding.toFixed(2)],
-        ['Interest Amount Brought Forward', finalInterestAmount.toFixed(2)],
+        ['Interest Amount Brought Forward', formattedInterestBroughtForward.toFixed(2)],
         ['Cheque Dishonour Charges (INR)', chequeDishonourCharges.toFixed(2)],
-        [`INTEREST @ ${interestRate}% on the Principal Amount`, finalInterestAmount.toFixed(2)]
+        [`INTEREST @ ${interestRate}% on the Principal Amount`, finalInterestAmount.toFixed(2)],
       ];
+
+      console.log('Interest Brought Forward:', formattedInterestBroughtForward);
+
+
       autoTable(doc, {
         startY,
         margin: { left: 10, right: 15 },
@@ -857,12 +869,12 @@ export const generateMaintenanceBillPDF = async (
         }
       });
       const additionalEndY = (doc as any).lastAutoTable.finalY;
-      
+
       // Calculate total payable amount
       // Payable Amount = Current Bill Amount + Previous Outstanding + Interest Brought Forward + Cheque Dishonour Charges
       // Note: Interest Amount Brought Forward and INTEREST @ X% on Principal Amount are the same value, so only count once
       const totalAmount = currentBillAmount + previousOutstanding + finalInterestAmount + chequeDishonourCharges;
-      
+
       autoTable(doc, {
         startY: additionalEndY,
         margin: { left: 10, right: 15 },
@@ -899,7 +911,7 @@ export const generateMaintenanceBillPDF = async (
     // Notes section with primary bank account details
     doc.setFont('helvetica', 'bold');
     doc.text('NOTE:', 13, finalY);
-    
+
     const bankName = primaryBankAccount?.bank_name || 'THE THANE DISTRICT CENTRAL CO-OP. BANK LTD. VASAI ROAD (W) BRANCH';
     const accountNumber = primaryBankAccount?.account_number || '000010100090361';
     const ifscCode = primaryBankAccount?.ifsc_code || 'TDCC0000001';
@@ -916,7 +928,7 @@ export const generateMaintenanceBillPDF = async (
       { pre: '8. BANK A/C NO. : ', bold: accountNumber },
       { pre: '9. BANK IFSC CODE : ', bold: ifscCode }
     ];
-    
+
     // Add UPI ID if available
     if (primaryBankAccount?.upi_id) {
       notes.push({ pre: '10. UPI ID : ', bold: primaryBankAccount.upi_id });
@@ -967,8 +979,8 @@ export const generateMaintenanceBillPDF = async (
     // Receipt details
     doc.text(`Receipt No : ${bill.bill_number}`, 13, finalY);
     finalY += 10;
-    const memberName2 = memberInfo?.member_type === 'tenant' 
-      ? `Shri. ${memberInfo.tenant_name || 'N/A'}` 
+    const memberName2 = memberInfo?.member_type === 'tenant'
+      ? `Shri. ${memberInfo.tenant_name || 'N/A'}`
       : `Shri. ${memberInfo?.owner_name || 'N/A'}`;
     doc.text(`Received with thanks from ${memberName2}`, 13, finalY);
     finalY += 7;
@@ -1005,13 +1017,13 @@ export const generateMaintenanceBillPDF = async (
         lineWidth: 0.5
       }
     });
-    
+
     const receiptEndY = (doc as any).lastAutoTable.finalY + 10;
-    
+
     doc.setFontSize(10);
     doc.setFont('helvetica', 'bold');
     doc.text(societyInfo.name.toUpperCase(), 150, receiptEndY, { align: 'center' });
-    
+
     return doc;
   }
 };

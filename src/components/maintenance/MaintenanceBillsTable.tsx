@@ -69,7 +69,7 @@ export default function MaintenanceBillsTable({
       .eq('society_id', societyId);
       
     if (flatNumber) {
-      query = query.eq('flat_number', flatNumber);
+      query = query.or(`flat_number.eq.${flatNumber}`);
     }
 
     if (searchQuery) {
