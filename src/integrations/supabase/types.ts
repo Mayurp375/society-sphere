@@ -1081,6 +1081,7 @@ export type Database = {
           amount: number
           bill_date: string
           bill_number: string
+          bill_type: string | null
           category: string
           created_at: string | null
           created_by: string
@@ -1088,10 +1089,14 @@ export type Database = {
           due_date: string
           flat_number: string | null
           id: string
+          interest_amount_brought_forward: number | null
+          interest_on_principal: number | null
+          member_id: string | null
           month_id: string
           outstanding_amount: number | null
           paid_amount: number | null
           particulars: string
+          resolved_at: string | null
           society_id: string
           status: string | null
           updated_at: string | null
@@ -1100,6 +1105,7 @@ export type Database = {
           amount: number
           bill_date: string
           bill_number: string
+          bill_type?: string | null
           category?: string
           created_at?: string | null
           created_by: string
@@ -1107,10 +1113,14 @@ export type Database = {
           due_date: string
           flat_number?: string | null
           id?: string
+          interest_amount_brought_forward?: number | null
+          interest_on_principal?: number | null
+          member_id?: string | null
           month_id: string
           outstanding_amount?: number | null
           paid_amount?: number | null
           particulars?: string
+          resolved_at?: string | null
           society_id: string
           status?: string | null
           updated_at?: string | null
@@ -1119,6 +1129,7 @@ export type Database = {
           amount?: number
           bill_date?: string
           bill_number?: string
+          bill_type?: string | null
           category?: string
           created_at?: string | null
           created_by?: string
@@ -1126,10 +1137,14 @@ export type Database = {
           due_date?: string
           flat_number?: string | null
           id?: string
+          interest_amount_brought_forward?: number | null
+          interest_on_principal?: number | null
+          member_id?: string | null
           month_id?: string
           outstanding_amount?: number | null
           paid_amount?: number | null
           particulars?: string
+          resolved_at?: string | null
           society_id?: string
           status?: string | null
           updated_at?: string | null

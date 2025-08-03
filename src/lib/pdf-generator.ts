@@ -578,20 +578,20 @@ export const generateMaintenanceBillPDF = async (
       if (memberInfo?.flat_number) {
         const lastMonthId = dayjs(bill.bill_date).subtract(1, 'month').format('YYYY-MM');
         
-        // Fetch last month's interest from outstanding_bills
-        const { data: lastMonthOutstanding } = await supabase
-          .from('outstanding_bills')
-          .select('interest_on_principal')
+        // Fetch last month's interest from maintenance_bills
+        const { data: lastMonthBill } = await supabase
+          .from('maintenance_bills')
+          .select('interest_on_principal, interest_amount_brought_forward')
           .eq('society_id', bill.society_id)
           .eq('flat_number', memberInfo.flat_number)
           .eq('month_id', lastMonthId)
-          .eq('bill_type', 'maintenance')
+          .eq('status', 'unpaid')
           .limit(1)
           .maybeSingle();
 
         // Interest Amount Brought Forward = Last month's "INTEREST @ 20% on Principal Amount"
-        if (lastMonthOutstanding && typeof lastMonthOutstanding.interest_on_principal === 'number') {
-          interestBroughtForward = lastMonthOutstanding.interest_on_principal;
+        if (lastMonthBill && typeof lastMonthBill.interest_on_principal === 'number') {
+          interestBroughtForward = lastMonthBill.interest_on_principal;
         }
 
         // Calculate current month's INTEREST @ 20% on Principal Amount
@@ -603,27 +603,15 @@ export const generateMaintenanceBillPDF = async (
           interestOnPrincipal = Math.round(totalOutstandingForInterest * monthlyInterestRate * 100) / 100;
         }
 
-        // Store current month's interest in outstanding_bills for future use
-        if (memberInfo?.flat_number && interestOnPrincipal > 0) {
-          const currentMonthId = dayjs(bill.bill_date).format('YYYY-MM');
-          // Update or insert current month's outstanding bill with interest
+        // Update current bill with interest information in maintenance_bills
+        if (memberInfo?.flat_number && (interestOnPrincipal > 0 || interestBroughtForward > 0)) {
           await supabase
-            .from('outstanding_bills')
-            .upsert({
-              society_id: bill.society_id,
-              member_id: memberInfo.member_id,
-              flat_number: memberInfo.flat_number,
-              wing_building_no: memberInfo.wing_building_no || '',
-              bill_month: bill.bill_date,
-              bill_type: 'maintenance',
-              original_bill_id: bill.id,
-              outstanding_amount: previousOutstanding,
-              due_date: bill.due_date,
+            .from('maintenance_bills')
+            .update({
               interest_on_principal: interestOnPrincipal,
-              month_id: currentMonthId
-            }, {
-              onConflict: 'original_bill_id,bill_type'
-            });
+              interest_amount_brought_forward: interestBroughtForward
+            })
+            .eq('id', bill.id);
         }
       }
 
