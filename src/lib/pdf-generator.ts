@@ -568,12 +568,14 @@ export const generateMaintenanceBillPDF = async (
       bill: MaintenanceBill,
       memberInfo?: MemberInfo
     ): Promise<number> {
-      // Fetch last month's bill's INTEREST @ 20% on the Principal Amount
+      // Interest Amount Brought Forward: Interest applied in last month that's being carried forward
       let interestBroughtForward = 0.00;
       let interestOnPrincipal = 0.00;
+      
       if (memberInfo?.flat_number) {
         const lastMonthId = dayjs(bill.bill_date).subtract(1, 'month').format('YYYY-MM');
-        // Fetch last month's bill
+        
+        // Fetch last month's bill to get the interest that was applied
         const { data: lastMonthBill } = await supabase
           .from('maintenance_bills')
           .select('interest_on_principal')
@@ -584,26 +586,18 @@ export const generateMaintenanceBillPDF = async (
           .limit(1)
           .maybeSingle();
 
-        // If last month's INTEREST @ 20% on Principal Amount is 0, then brought forward is 0
+        // Interest Amount Brought Forward = Last month's "INTEREST @ 20% on Principal Amount"
         if (lastMonthBill && typeof lastMonthBill.interest_on_principal === 'number') {
           interestBroughtForward = lastMonthBill.interest_on_principal;
-        } else {
-          interestBroughtForward = 0;
         }
 
         // Calculate current month's INTEREST @ 20% on Principal Amount
-        // If previousOutstanding is 0, interestOnPrincipal is 0
+        // This is calculated on the total outstanding amount (including brought forward interest)
         if (previousOutstanding > 0) {
           const monthlyInterestRate = interestRate / 12 / 100;
-          interestOnPrincipal = Math.round(previousOutstanding * monthlyInterestRate * 100) / 100;
-          interestBroughtForward = interestOnPrincipal - monthlyInterestRate;
-        } else {
-          interestOnPrincipal = 0;
-        }
-
-        // If interestOnPrincipal is 0, then interestBroughtForward must also be 0
-        if (interestOnPrincipal === 0) {
-          interestBroughtForward = 0;
+          // Apply interest on the total outstanding amount (Previous Outstanding + Interest Brought Forward)
+          const totalOutstandingForInterest = previousOutstanding + interestBroughtForward;
+          interestOnPrincipal = Math.round(totalOutstandingForInterest * monthlyInterestRate * 100) / 100;
         }
       }
 
