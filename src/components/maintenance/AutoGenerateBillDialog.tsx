@@ -15,6 +15,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Calculator } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
 import type { CheckedState } from '@radix-ui/react-checkbox';
+import { generateComprehensiveBillsForSociety } from '@/lib/advanced-bill-calculations';
 
 interface AutoGenerateBillDialogProps {
   open: boolean;
@@ -122,267 +123,36 @@ export default function AutoGenerateBillDialog({
 
     setIsGenerating(true);
     try {
-      // Calculate interest for existing overdue bills first
-      await calculateInterestForOverdueBills();
-
-      // Fetch society charges
-      const { data: societyCharges, error: chargesError } = await supabase
-        .from('society_charges')
-        .select('*')
-        .eq('society_id', societyId)
-        .single();
-
-      if (chargesError) {
-        throw new Error('Failed to fetch society charges: ' + chargesError.message);
-      }
-
-      if (!societyCharges) {
-        throw new Error('No society charges configured for this society');
-      }
-
-      // Create a generation batch
-      const generationMonth = new Date(billDate);
-      generationMonth.setDate(1); // Set to first day of month
-      const batchName = `${billPrefix}-${generationMonth.getFullYear()}-${String(generationMonth.getMonth() + 1).padStart(2, '0')}`;
-      
-      const { data: batch, error: batchError } = await supabase
-        .from('bill_generation_batches')
-        .insert({
-          society_id: societyId,
-          generation_month: generationMonth.toISOString().split('T')[0],
-          batch_name: batchName,
-          generated_by: user.id,
-          status: 'in_progress'
-        })
-        .select()
-        .single();
-
-      if (batchError || !batch) {
-        throw new Error('Failed to create generation batch: ' + batchError?.message);
-      }
-
-      const billsToInsert = [];
-      const chargesData = [];
-      let billCounter = 1;
-      let totalMonthlyAmount = 0;
-
-      // Generate bills for each member
-      for (const member of members) {
-        if (member.status !== 'active') continue;
-
-        const billNumber = `${billPrefix}-${new Date(billDate).getFullYear()}-${String(billCounter).padStart(4, '0')}`;
-        
-        // Calculate maintenance charge based on flat area and sqft rate
-        const flatArea = member.flat_area_sqft || 0;
-        const sqftRate = societyCharges.sqft_rate || 0;
-        const baseMaintenanceCharge = flatArea * sqftRate;
-        
-        // Add other charges
-        const parkingCharge = (member.four_wheelers || 0) * (societyCharges.parking_charge || 0) + 
-                             (member.two_wheelers || 0) * ((societyCharges.parking_charge || 0) * 0.5);
-        const stiltCharge = member.stilt ? (societyCharges.stilt_charge || 0) : 0;
-        const fineCharge = societyCharges.fine_charge || 0;
-        const outstandingCharge = member.outstanding ? (societyCharges.outstanding_charge || 0) : 0;
-        const sinkingCharge = societyCharges.sinking_charge || 0;
-        const repairingCharge = societyCharges.repairing_charge || 0;
-
-        // Add custom charges from the society_charges custom_charges field
-        let customChargesTotal = 0;
-        let customChargesBreakdown: Record<string, number> = {};
-        if (societyCharges.custom_charges && typeof societyCharges.custom_charges === 'object') {
-          const customCharges = societyCharges.custom_charges as Record<string, unknown>;
-          Object.entries(customCharges).forEach(([key, value]) => {
-            const numValue = parseCustomChargesValue(value);
-            if (numValue > 0) {
-              customChargesBreakdown[key] = numValue;
-              customChargesTotal += numValue;
-            }
-          });
+      // Use the new comprehensive bill generation system
+      const result = await generateComprehensiveBillsForSociety(
+        societyId,
+        billDate,
+        dueDate,
+        billPrefix,
+        user.id,
+        (current, total) => {
+          // Progress callback - could be used to show progress
+          console.log(`Generating bill ${current} of ${total}`);
         }
+      );
 
-        const totalAmount = baseMaintenanceCharge + parkingCharge + stiltCharge + fineCharge + 
-                           outstandingCharge + sinkingCharge + repairingCharge + customChargesTotal;
-        
-        totalMonthlyAmount += totalAmount;
-
-        // Insert comprehensive bill record
-        const billData = {
-          society_id: societyId,
-          member_id: member.id,
-          flat_number: member.flat_number,
-          wing_building_no: member.wing_building_no,
-          bill_number: billNumber,
-          generation_month: generationMonth.toISOString().split('T')[0],
-          bill_date: billDate,
-          due_date: dueDate,
-          
-          // Individual charge breakdown
-          maintenance_charge: baseMaintenanceCharge,
-          parking_charge: parkingCharge,
-          stilt_charge: stiltCharge,
-          sinking_charge: sinkingCharge,
-          repairing_charge: repairingCharge,
-          fine_charge: fineCharge,
-          outstanding_amount: outstandingCharge,
-          interest_amount: 0,
-          custom_charges: customChargesBreakdown,
-          
-          total_amount: totalAmount,
-          generated_by: user.id,
-          generation_batch_id: batch.id,
-          status: 'generated' as const
-        };
-
-        billsToInsert.push(billData);
-
-        // Prepare detailed charge breakdown for auto_generated_bill_charges table
-        if (baseMaintenanceCharge > 0) {
-          chargesData.push({
-            charge_type: 'maintenance',
-            charge_name: `Monthly Maintenance (${flatArea} sq.ft @ ₹${sqftRate}/sq.ft)`,
-            amount: baseMaintenanceCharge,
-            calculation_basis: 'per_sqft',
-            calculation_value: sqftRate
-          });
-        }
-
-        if (parkingCharge > 0) {
-          chargesData.push({
-            charge_type: 'parking',
-            charge_name: `Parking (${member.four_wheelers || 0} four-wheeler, ${member.two_wheelers || 0} two-wheeler)`,
-            amount: parkingCharge,
-            calculation_basis: 'vehicle_count',
-            calculation_value: societyCharges.parking_charge
-          });
-        }
-
-        if (stiltCharge > 0) {
-          chargesData.push({
-            charge_type: 'stilt',
-            charge_name: 'Stilt Parking',
-            amount: stiltCharge,
-            calculation_basis: 'flat_rate',
-            calculation_value: stiltCharge
-          });
-        }
-
-        if (sinkingCharge > 0) {
-          chargesData.push({
-            charge_type: 'sinking',
-            charge_name: 'Sinking Fund',
-            amount: sinkingCharge,
-            calculation_basis: 'flat_rate',
-            calculation_value: sinkingCharge
-          });
-        }
-
-        if (repairingCharge > 0) {
-          chargesData.push({
-            charge_type: 'repairing',
-            charge_name: 'Repair & Maintenance Fund',
-            amount: repairingCharge,
-            calculation_basis: 'flat_rate',
-            calculation_value: repairingCharge
-          });
-        }
-
-        if (fineCharge > 0) {
-          chargesData.push({
-            charge_type: 'fine',
-            charge_name: 'Fines & Penalties',
-            amount: fineCharge,
-            calculation_basis: 'flat_rate',
-            calculation_value: fineCharge
-          });
-        }
-
-        if (outstandingCharge > 0) {
-          chargesData.push({
-            charge_type: 'outstanding',
-            charge_name: 'Outstanding Amount',
-            amount: outstandingCharge,
-            calculation_basis: 'flat_rate',
-            calculation_value: outstandingCharge
-          });
-        }
-
-        // Add custom charges
-        Object.entries(customChargesBreakdown).forEach(([key, amount]) => {
-          chargesData.push({
-            charge_type: 'custom',
-            charge_name: key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()),
-            amount: amount,
-            calculation_basis: 'custom',
-            calculation_value: amount
-          });
-        });
-
-        billCounter++;
-      }
-
-      if (billsToInsert.length === 0) {
-        throw new Error('No bills to generate. Please check society charges configuration.');
-      }
-
-      // Insert all bills into auto_generated_bills table
-      const { data: insertedBills, error: insertError } = await supabase
-        .from('auto_generated_bills')
-        .insert(billsToInsert)
-        .select();
-
-      if (insertError) {
-        throw new Error('Failed to generate bills: ' + insertError.message);
-      }
-
-      // Insert detailed charge breakdown
-      if (insertedBills && chargesData.length > 0) {
-        const chargesWithBillIds = chargesData.map((charge, index) => ({
-          ...charge,
-          bill_id: insertedBills[Math.floor(index / (chargesData.length / insertedBills.length))].id
-        }));
-
-        await supabase.from('auto_generated_bill_charges').insert(chargesWithBillIds);
-      }
-
-      // Update batch status
-      await supabase
-        .from('bill_generation_batches')
-        .update({
-          status: 'completed',
-          total_bills_generated: billsToInsert.length,
-          total_amount: totalMonthlyAmount,
-          completed_at: new Date().toISOString()
-        })
-        .eq('id', batch.id);
-
-      // Create finance transaction for total monthly maintenance
-      const financeDueDate = new Date(billDate);
-      financeDueDate.setDate(financeDueDate.getDate() + 15); // Add 15 days
-
-      const { error: financeError } = await supabase
-        .from('finance_in_out')
-        .insert({
-          society_id: societyId,
-          amount: totalMonthlyAmount,
-          description: `Monthly Maintenance Bills - ${new Date(billDate).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}`,
-          category: 'Maintenance Charges',
-          date: billDate,
-          payment_method: 'Multiple',
-          reference_number: batchName,
-          status: 'Unpaid'
-        });
-
-      if (financeError) {
-        console.error('Failed to create finance transaction:', financeError);
+      if (!result.success) {
+        throw new Error(result.message);
       }
 
       // If monthly generation is enabled, set up the schedule
       if (scheduleMonthly) {
+        const { data: societyCharges } = await supabase
+          .from('society_charges')
+          .select('custom_charges')
+          .eq('society_id', societyId)
+          .single();
+
         const { error: scheduleError } = await supabase
           .from('society_charges')
           .update({
             custom_charges: {
-              ...societyCharges.custom_charges,
+              ...societyCharges?.custom_charges,
               monthly_auto_generation: true,
               bill_prefix: billPrefix,
               last_generation_date: billDate
@@ -397,32 +167,17 @@ export default function AutoGenerateBillDialog({
 
       toast({
         title: 'Success',
-        description: `Generated ${billsToInsert.length} comprehensive maintenance bills with detailed charge breakdown (₹${totalMonthlyAmount.toFixed(2)})`,
+        description: result.message,
       });
 
       onSuccess?.();
       onOpenChange(false);
     } catch (error: any) {
-      console.error('Error generating bills:', error);
-
-      // Update batch status to failed if batch was created
-      try {
-        await supabase
-          .from('bill_generation_batches')
-          .update({
-            status: 'failed',
-            error_message: error.message,
-            completed_at: new Date().toISOString()
-          })
-          .eq('society_id', societyId)
-          .eq('status', 'in_progress');
-      } catch (batchUpdateError) {
-        console.error('Failed to update batch status:', batchUpdateError);
-      }
+      console.error('Error generating comprehensive bills:', error);
 
       toast({
         title: 'Error',
-        description: error.message || 'Failed to generate bills',
+        description: error.message || 'Failed to generate comprehensive bills',
         variant: 'destructive',
       });
     } finally {
@@ -488,11 +243,13 @@ export default function AutoGenerateBillDialog({
           </div>
 
           <div className="bg-muted p-4 rounded-lg">
-            <h4 className="font-medium mb-2">Bills will be generated for:</h4>
+            <h4 className="font-medium mb-2">Comprehensive Bills will include:</h4>
             <ul className="text-sm space-y-1">
-              <li>• Maintenance charges (based on flat area × sqft rate)</li>
-              <li>• Parking charges (based on vehicle count)</li>
-              <li>• Stilt parking (if applicable)</li>
+              <li>• Current Month Charges (maintenance, parking, stilt, etc.)</li>
+              <li>• Previous Outstanding Amounts</li>
+              <li>• Interest @ 20% on Principal Amount</li>
+              <li>• Interest Amount Brought Forward</li>
+              <li>• Cheque Dishonour Charges (if any)</li>
               <li>• Outstanding amounts (if any)</li>
               <li>• Fines/penalties (if configured)</li>
               <li>• Custom charge categories (if any)</li>
