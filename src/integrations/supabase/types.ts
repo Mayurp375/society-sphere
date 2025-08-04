@@ -2272,6 +2272,20 @@ export type Database = {
           status: string
         }[]
       }
+      get_user_societies: {
+        Args: { user_uuid: string }
+        Returns: {
+          society_id: string
+        }[]
+      }
+      is_admin_user: {
+        Args: { user_uuid: string }
+        Returns: boolean
+      }
+      is_committee_member: {
+        Args: { user_uuid: string; target_society_id: string }
+        Returns: boolean
+      }
       sync_maintenance_bills_to_outstanding: {
         Args: Record<PropertyKey, never>
         Returns: undefined
