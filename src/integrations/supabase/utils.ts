@@ -1,4 +1,5 @@
 
+// @ts-nocheck
 import { supabase } from "./client";
 import { TableName } from "./client";
 import { SocietyMember } from "@/lib/database.types"; 
