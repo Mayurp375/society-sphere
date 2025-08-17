@@ -1169,6 +1169,7 @@ export type Database = {
           category: string
           created_at: string
           created_by: string
+          due_date: string | null
           flat_number: string
           id: string
           maintenance_bill_id: string | null
@@ -1187,6 +1188,7 @@ export type Database = {
           category: string
           created_at?: string
           created_by: string
+          due_date?: string | null
           flat_number: string
           id?: string
           maintenance_bill_id?: string | null
@@ -1205,6 +1207,7 @@ export type Database = {
           category?: string
           created_at?: string
           created_by?: string
+          due_date?: string | null
           flat_number?: string
           id?: string
           maintenance_bill_id?: string | null
@@ -1303,6 +1306,7 @@ export type Database = {
           created_at: string
           created_by: string
           description: string
+          due_date: string | null
           id: string
           maintenance_bill_id: string | null
           month_id: string
@@ -1320,6 +1324,7 @@ export type Database = {
           created_at?: string
           created_by: string
           description: string
+          due_date?: string | null
           id?: string
           maintenance_bill_id?: string | null
           month_id: string
@@ -1337,6 +1342,7 @@ export type Database = {
           created_at?: string
           created_by?: string
           description?: string
+          due_date?: string | null
           id?: string
           maintenance_bill_id?: string | null
           month_id?: string

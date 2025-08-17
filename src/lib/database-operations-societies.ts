@@ -103,7 +103,7 @@ export async function getSocietyMembers(societyId: string): Promise<SocietyMembe
       throw error;
     }
     
-    return data as SocietyMember[];
+    return data as any as SocietyMember[];
   } catch (error) {
     console.error('Error in getSocietyMembers:', error);
     throw error;
@@ -114,7 +114,7 @@ export async function addSocietyMember(member: Omit<SocietyMember, 'id' | 'creat
   try {
     const { data, error } = await supabase
       .from('society_members')
-      .insert(member)
+      .insert(member as any)
       .select()
       .single();
       
@@ -123,7 +123,7 @@ export async function addSocietyMember(member: Omit<SocietyMember, 'id' | 'creat
       throw error;
     }
     
-    return data as SocietyMember;
+    return data as any as SocietyMember;
   } catch (error) {
     console.error('Error in addSocietyMember:', error);
     throw error;
@@ -134,7 +134,7 @@ export async function updateSocietyMember(id: string, updateData: Partial<Societ
   try {
     const { data, error } = await supabase
       .from('society_members')
-      .update(updateData)
+      .update(updateData as any)
       .eq('id', id)
       .select()
       .single();
@@ -144,7 +144,7 @@ export async function updateSocietyMember(id: string, updateData: Partial<Societ
       throw error;
     }
     
-    return data as SocietyMember;
+    return data as any as SocietyMember;
   } catch (error) {
     console.error('Error in updateSocietyMember:', error);
     throw error;
