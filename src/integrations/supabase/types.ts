@@ -224,7 +224,7 @@ export type Database = {
           id: string
           last_login: string | null
           name: string
-          password: string
+          password_hash: string
           phone: string | null
           role: string
         }
@@ -236,7 +236,7 @@ export type Database = {
           id?: string
           last_login?: string | null
           name: string
-          password: string
+          password_hash: string
           phone?: string | null
           role: string
         }
@@ -248,7 +248,7 @@ export type Database = {
           id?: string
           last_login?: string | null
           name?: string
-          password?: string
+          password_hash?: string
           phone?: string | null
           role?: string
         }

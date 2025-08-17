@@ -119,7 +119,7 @@ const Login = () => {
             <div className="bg-blue-50 border border-blue-200 rounded-md p-3 flex items-start">
               <Info className="h-5 w-5 text-blue-500 mt-0.5 mr-2 flex-shrink-0" />
               <p className="text-xs text-blue-800">
-                <span className="font-medium">New members:</span> If you've been added by an administrator, your default password is <span className="font-bold">Pass@123</span>
+                <span className="font-medium">New members:</span> If you've been added by an administrator, you'll receive secure login credentials
               </p>
             </div>
           </CardContent>

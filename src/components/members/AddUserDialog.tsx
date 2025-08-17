@@ -1,6 +1,7 @@
 
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
+import { generateSecurePassword } from '@/utils/passwordSecurity';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { toast } from '@/hooks/use-toast';
@@ -66,7 +67,7 @@ const AddUserDialog = ({ isOpen, onClose, onUserAdded }: AddUserDialogProps) => 
       society_id: '',
       flat_number: '',
       wing_building_no: '',
-      password: 'Pass@123', // Default password
+      password: generateSecurePassword(), // Generated secure password
     }
   });
 
@@ -316,7 +317,7 @@ const AddUserDialog = ({ isOpen, onClose, onUserAdded }: AddUserDialogProps) => 
                   <FormControl>
                     <Input 
                       type="password" 
-                      placeholder="Enter password (default: Pass@123)" 
+                      placeholder="Enter secure password" 
                       {...field} 
                     />
                   </FormControl>

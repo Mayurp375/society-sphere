@@ -1,3 +1,4 @@
+import { generateSecurePassword } from '@/utils/passwordSecurity';
 import { supabase } from '@/integrations/supabase/client';
 import type { 
   FamilyMember, 
@@ -881,7 +882,7 @@ export async function loginSocietyMember(email: string, password: string) {
   }
 }
 
-export async function memberLogin(email: string, password: string = 'Pass@123') {
+export async function memberLogin(email: string, password: string = generateSecurePassword()) {
   try {
     const { data: memberData, error: memberError } = await supabase
       .from('society_members')

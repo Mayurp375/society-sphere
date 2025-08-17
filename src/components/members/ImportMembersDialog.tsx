@@ -427,7 +427,7 @@ const ImportMembersDialog: React.FC<ImportMembersDialogProps> = ({
       toast.success(`Successfully imported ${parsedData.length} members!`);
       
       if (createdCount > 0) {
-        toast.info(`Created ${createdCount} member login accounts with default password: Pass@123`);
+        toast.info(`Created ${createdCount} member login accounts with secure passwords`);
       }
       
       if (skippedCount > 0) {
@@ -578,7 +578,7 @@ const ImportMembersDialog: React.FC<ImportMembersDialogProps> = ({
               <p>Bulk import will:</p>
               <ul className="list-disc pl-5 space-y-1">
                 <li>Add all members from the CSV to this society</li>
-                <li>For members with email addresses, create login accounts automatically with password: Pass@123</li>
+                <li>For members with email addresses, create login accounts automatically with secure passwords</li>
                 <li>Skip duplicates if they exist</li>
               </ul>
             </div>

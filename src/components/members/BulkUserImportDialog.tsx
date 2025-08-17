@@ -1,5 +1,6 @@
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
+import { generateSecurePassword } from '@/utils/passwordSecurity';
 import { toast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import { useQuery } from '@tanstack/react-query';
@@ -120,7 +121,7 @@ const BulkUserImportDialog = ({ isOpen, onClose, onUsersImported, societyId }: B
             name: user.name,
             phone: user.phone,
             role: user.role || 'MEMBER',
-            password: user.password || 'Pass@123',
+            password: user.password || generateSecurePassword(),
             active: true,
             branch_id: userData?.branch_id || null
           }])
@@ -173,8 +174,8 @@ const BulkUserImportDialog = ({ isOpen, onClose, onUsersImported, societyId }: B
     
     const csvContent = [
       "name,email,phone,role,wing_building_no,flat_number,password",
-      `John Doe,john@example.com,9876543210,MEMBER,A,101,Pass@123`,
-      `Jane Smith,jane@example.com,9876543211,MEMBER,B,202,Pass@123`
+      `John Doe,john@example.com,9876543210,MEMBER,A,101,${generateSecurePassword()}`,
+      `Jane Smith,jane@example.com,9876543211,MEMBER,B,202,${generateSecurePassword()}`
     ].join('\n');
     
     const blob = new Blob([

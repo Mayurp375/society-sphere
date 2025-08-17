@@ -1,6 +1,6 @@
 
 import React, { useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
@@ -146,7 +146,7 @@ const CreateMemberDialog: React.FC<CreateMemberDialogProps> = ({
             .insert({
               email: values.email.trim().toLowerCase(),
               name: values.flat_owner_name || values.tenant_name || `Member ${values.flat_number}`,
-              password: 'Pass@123', // Default password
+              password: generateSecurePassword(), // Generated secure password
               role: userRole,
               branch_id: societyData.branch_id,
               active: true
@@ -199,7 +199,7 @@ const CreateMemberDialog: React.FC<CreateMemberDialogProps> = ({
       
       if (values.email) {
         if (authUserId) {
-          toast.success('Member created with login access! Default password: Pass@123');
+          toast.success('Member created with login access! A secure password has been generated.');
         } else {
           toast.warning('Member created but login account could not be created');
         }
