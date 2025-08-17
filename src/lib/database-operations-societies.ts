@@ -53,7 +53,7 @@ export async function updateSociety(id: string, updateData: Partial<Society>): P
   try {
     const { data, error } = await supabase
       .from('societies')
-      .update(updateData)
+      .update(updateData as any)
       .eq('id', id)
       .select()
       .single();

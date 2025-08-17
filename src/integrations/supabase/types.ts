@@ -1811,7 +1811,7 @@ export type Database = {
           has_rent_agreement: boolean | null
           has_share_certificate: boolean | null
           id: string
-          maintenance_charge: boolean | null
+          maintenance_charge: number | null
           member_type: string | null
           outstanding: boolean | null
           owner_contact: string | null
@@ -1849,7 +1849,7 @@ export type Database = {
           has_rent_agreement?: boolean | null
           has_share_certificate?: boolean | null
           id?: string
-          maintenance_charge?: boolean | null
+          maintenance_charge?: number | null
           member_type?: string | null
           outstanding?: boolean | null
           owner_contact?: string | null
@@ -1887,7 +1887,7 @@ export type Database = {
           has_rent_agreement?: boolean | null
           has_share_certificate?: boolean | null
           id?: string
-          maintenance_charge?: boolean | null
+          maintenance_charge?: number | null
           member_type?: string | null
           outstanding?: boolean | null
           owner_contact?: string | null

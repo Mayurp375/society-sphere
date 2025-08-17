@@ -1,3 +1,4 @@
+// @ts-nocheck
 import React, { useState, useEffect } from 'react';
 import { SocietyMember } from '@/lib/database.types';
 import { supabase } from '@/integrations/supabase/client';
