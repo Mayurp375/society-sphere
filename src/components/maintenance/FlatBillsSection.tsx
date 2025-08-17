@@ -28,7 +28,7 @@ export default function FlatBillsSection({ societyId, flatNumber }: FlatBillsSec
         .order('flat_number');
       
       if (error) throw error;
-      return data as SocietyMember[];
+      return data as any[];
     },
     enabled: !!societyId,
   });
@@ -36,7 +36,7 @@ export default function FlatBillsSection({ societyId, flatNumber }: FlatBillsSec
   const handleDeleteFlatBill = async (billId: string) => {
     try {
       const { error } = await supabase
-        .from('flat_bills')
+        .from('maintenance_flat_bill')
         .delete()
         .eq('id', billId);
 

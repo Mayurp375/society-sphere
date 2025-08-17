@@ -33,7 +33,7 @@ export default function FlatBillsTable({
 
   const getFlatBills = async () => {
     let query = supabase
-      .from('flat_bills')
+      .from('maintenance_flat_bill')
       .select(`
         *,
         society_members!inner(
@@ -140,8 +140,8 @@ export default function FlatBillsTable({
               </TableCell>
               <TableCell>₹{bill.amount.toFixed(2)}</TableCell>
               <TableCell>{getStatusBadge(bill.status)}</TableCell>
-              <TableCell className="max-w-xs truncate" title={bill.description || ''}>
-                {bill.description || '-'}
+              <TableCell className="max-w-xs truncate" title={bill.additional_notes || ''}>
+                {bill.additional_notes || '-'}
               </TableCell>
               <TableCell className="flex gap-2">
                 <Button variant="outline" size="icon" title="Edit">

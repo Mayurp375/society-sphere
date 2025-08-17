@@ -108,8 +108,9 @@ export default function AutoGenerateBillDialog({
             category: 'Interest Charge',
             particulars: `Interest on overdue amount (${daysOverdue} days @ ${interestRate}% p.a.)`,
             description: `Interest charge for overdue bill ${bill.bill_number}`,
-            created_by: user?.id || '',
-            status: 'pending',
+            created_by: user.id,
+            month_id: new Date().toISOString().split('T')[0].slice(0, 7),
+            status: 'pending'
           });
         }
       }
@@ -151,8 +152,12 @@ export default function AutoGenerateBillDialog({
         const { error: scheduleError } = await supabase
           .from('society_charges')
           .update({
-            custom_charges: {
-              ...societyCharges?.custom_charges,
+            custom_charges: societyCharges?.custom_charges ? {
+              ...societyCharges.custom_charges,
+              monthly_auto_generation: true,
+              bill_prefix: billPrefix,
+              last_generation_date: billDate
+            } : {
               monthly_auto_generation: true,
               bill_prefix: billPrefix,
               last_generation_date: billDate

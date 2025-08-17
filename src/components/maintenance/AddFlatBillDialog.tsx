@@ -104,25 +104,23 @@ export default function AddFlatBillDialog({
 
       // Save directly to maintenance_flat_bill without creating maintenance bill
       const insertData = {
-        maintenance_bill_id: null, // No maintenance bill reference
+        maintenance_bill_id: null,
         society_id: societyId,
         flat_number: data.flatNumber,
-        wing_building_no: member?.wing_building_no || null,
+        wing_building_no: member?.wing_building_no || '',
         particulars: data.particulars,
         amount: data.amount,
-        additional_notes: data.description || null,
-        created_by: user.id
+        additional_notes: data.description || '',
+        created_by: user.id,
+        bill_date: new Date().toISOString().split('T')[0],
+        bill_number: `FB-${Date.now()}`,
+        category: 'Maintenance'
       };
-      
-      console.log('Insert data:', insertData);
       
       const { data: result, error } = await supabase
         .from('maintenance_flat_bill')
         .insert(insertData)
         .select();
-
-      console.log('Supabase result:', result);
-      console.log('Supabase error:', error);
       
       if (error) throw error;
 
