@@ -1,4 +1,3 @@
-// @ts-nocheck
 import React, { useState, useEffect } from 'react';
 import { toast } from 'sonner';
 import { Plus, CreditCard, Loader } from 'lucide-react';
@@ -151,9 +150,11 @@ const SocietiesPage = () => {
   const [wingInput, setWingInput] = useState("");
 
   const fetchSocieties = async () => {
+    console.log('fetchSocieties called');
     setIsSocietyLoading(true);
     try {
       const societies = await getSocieties();
+      console.log('Societies fetched:', societies);
       setSocieties(societies);
     } catch (error) {
       console.error('Error fetching societies:', error);
@@ -205,11 +206,11 @@ const SocietiesPage = () => {
         // Combine predefined charges with custom charges (excluding the removed fields)
         const allCharges = {
           ...predefinedCharges,
-          ...(custom_charges || {})
+          ...(custom_charges as Record<string, number> || {})
         };
         
         setSocietyCharges(allCharges);
-        setChargePatterns(charge_patterns || {});
+        setChargePatterns((charge_patterns as ChargePatterns) || {});
       } else {
         // Set default charges if no data exists (excluding maintenance_charge, outstanding_charge and sqft_rate)
         setSocietyCharges({
