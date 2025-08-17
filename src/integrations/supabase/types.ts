@@ -7,7 +7,7 @@ export type Json =
   | Json[]
 
 export type Database = {
-  // Allows to automatically instanciate createClient with right options
+  // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
     PostgrestVersion: "12.2.3 (519615d)"
@@ -2217,45 +2217,45 @@ export type Database = {
     Functions: {
       add_collection: {
         Args: {
-          p_society_id: string
           p_amount: number
-          p_description: string
-          p_transaction_date: string
-          p_payment_method: string
-          p_reference_number: string
           p_created_by: string
+          p_description: string
           p_flat_number?: string
           p_member_name?: string
           p_metadata?: Json
+          p_payment_method: string
+          p_reference_number: string
+          p_society_id: string
+          p_transaction_date: string
         }
         Returns: string
       }
       add_fixed_deposit: {
         Args: {
-          p_society_id: string
-          p_amount: number
-          p_description: string
-          p_transaction_date: string
-          p_created_by: string
-          p_bank_name: string
           p_account_number: string
+          p_amount: number
+          p_bank_name: string
+          p_created_by: string
+          p_description: string
           p_interest_rate: number
           p_maturity_date: string
-          p_reference_number?: string
           p_metadata?: Json
+          p_reference_number?: string
+          p_society_id: string
+          p_transaction_date: string
         }
         Returns: string
       }
       add_society_expense: {
         Args: {
-          p_society_id: string
           p_amount: number
+          p_created_by: string
           p_description: string
-          p_transaction_date: string
+          p_metadata?: Json
           p_payment_method: string
           p_reference_number: string
-          p_created_by: string
-          p_metadata?: Json
+          p_society_id: string
+          p_transaction_date: string
         }
         Returns: string
       }
@@ -2266,9 +2266,9 @@ export type Database = {
       get_member_data: {
         Args: { user_id: string }
         Returns: {
-          society_id: string
-          member_type: string
           flat_number: string
+          member_type: string
+          society_id: string
           status: string
         }[]
       }
@@ -2283,7 +2283,7 @@ export type Database = {
         Returns: boolean
       }
       is_committee_member: {
-        Args: { user_uuid: string; target_society_id: string }
+        Args: { target_society_id: string; user_uuid: string }
         Returns: boolean
       }
       sync_maintenance_bills_to_outstanding: {
