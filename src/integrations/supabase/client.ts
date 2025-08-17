@@ -317,7 +317,7 @@ export const registerMemberAsUser = async (
       .insert([{
         email: normalizedEmail,
         name: memberData.name,
-        password: defaultPassword,
+        password_hash: defaultPassword,
         role: memberData.role || 'MEMBER',
         branch_id: memberData.branch_id,
         active: true,

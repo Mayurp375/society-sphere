@@ -121,7 +121,7 @@ const BulkUserImportDialog = ({ isOpen, onClose, onUsersImported, societyId }: B
             name: user.name,
             phone: user.phone,
             role: user.role || 'MEMBER',
-            password: user.password || generateSecurePassword(),
+            password_hash: user.password || generateSecurePassword(),
             active: true,
             branch_id: userData?.branch_id || null
           }])

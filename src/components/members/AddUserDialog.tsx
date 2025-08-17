@@ -118,7 +118,7 @@ const AddUserDialog = ({ isOpen, onClose, onUserAdded }: AddUserDialogProps) => 
           name: values.name,
           phone: values.phone,
           role: values.role,
-          password: values.password,
+          password_hash: values.password,
           active: true,
           branch_id: userData?.branch_id || null
         }])
