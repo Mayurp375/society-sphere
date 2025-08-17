@@ -88,10 +88,13 @@ const ManagersPage = () => {
               .from('auth_users')
               .select('branch_id')
               .eq('id', user.id)
-              .single();
+              .maybeSingle(); // Use maybeSingle instead of single to handle 0 rows
             
-            if (error) throw error;
-            setAdminBranchId(data.branch_id);
+            if (error) {
+              console.error('Error fetching branch_id:', error);
+              return;
+            }
+            setAdminBranchId(data?.branch_id || null);
           } else if (user.role === UserRole.SUPER_ADMIN) {
             setAdminBranchId(user.branchId);
           } else if (user.branchId) {
