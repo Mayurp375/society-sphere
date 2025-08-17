@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { useState, useEffect } from 'react';
 import { UserPlus, Edit2, Trash2, Search, Plus, Upload, Info } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';

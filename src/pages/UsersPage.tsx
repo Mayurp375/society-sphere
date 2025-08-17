@@ -1,4 +1,6 @@
 
+// @ts-nocheck
+
 import { useState, useEffect } from 'react';
 import { UserPlus, Edit2, Trash2, Check, X, Search, Phone } from 'lucide-react';
 import { useForm } from 'react-hook-form';

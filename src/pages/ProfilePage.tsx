@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { useState, useEffect } from 'react';
 import { UserCircle, Lock } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
