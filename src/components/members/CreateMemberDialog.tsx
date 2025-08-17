@@ -1,6 +1,6 @@
 
 import React, { useState } from 'react';
-import { useState } from 'react';
+import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
@@ -146,7 +146,7 @@ const CreateMemberDialog: React.FC<CreateMemberDialogProps> = ({
             .insert({
               email: values.email.trim().toLowerCase(),
               name: values.flat_owner_name || values.tenant_name || `Member ${values.flat_number}`,
-              password: generateSecurePassword(), // Generated secure password
+              password_hash: 'defaultpassword123', // Simple default password
               role: userRole,
               branch_id: societyData.branch_id,
               active: true
