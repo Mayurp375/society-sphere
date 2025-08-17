@@ -32,34 +32,26 @@ const Login = () => {
     setError(null);
     
     try {
-      const trimmedEmail = email.trim(); // Trim whitespace from email
-      console.log("Attempting login with:", { email: trimmedEmail, password });
+      const trimmedEmail = email.trim();
       
       // First try the regular login
       const success = await login(trimmedEmail, password);
       
       if (success) {
-        // Login successful - navigation will be handled in AuthContext
-        console.log("Login successful via AuthContext");
         toast.success('Login successful');
       } else {
         // If regular login failed, try society member login
-        console.log("Regular login failed, trying society member login");
         const societyMemberLoginSuccess = await loginSocietyMember(trimmedEmail, password);
         
         if (societyMemberLoginSuccess) {
-          console.log("Society member login successful");
           toast.success('Login successful as society member');
-          // Refresh the page to update the auth state
           window.location.href = '/dashboard';
         } else {
-          // If both login methods failed
           setError('Invalid credentials. Please try again.');
           toast.error('Invalid credentials. Please try again.');
         }
       }
     } catch (error: any) {
-      console.error('Login error:', error);
       setError(error?.message || 'An error occurred during login. Please try again.');
       toast.error(error?.message || 'An error occurred during login. Please try again.');
     } finally {

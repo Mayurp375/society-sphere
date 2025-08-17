@@ -31,16 +31,8 @@ interface AuthContextType {
 // Create the auth context
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-// Mock users for legacy support
-const mockUsers = [
-  { id: 1, userId: 'AbhiVD', password: 'Abhi@321', name: 'Abhi VD', role: UserRole.SUPER_ADMIN },
-  { id: 2, userId: 'MayurVP', password: 'Mayur@321', name: 'Mayur VP', role: UserRole.SUPER_ADMIN },
-  { id: 3, userId: 'Admin1', password: '1', name: 'Admin User', role: UserRole.ADMIN },
-  { id: 4, userId: 'Manager1', password: '1', name: 'Manager One', role: UserRole.MANAGER },
-  { id: 5, userId: 'SCT1', password: '1', name: 'SCT User', role: UserRole.SCT },
-  { id: 6, userId: 'Committee1', password: '1', name: 'Committee Member', role: UserRole.COMMITTEE },
-  { id: 7, userId: 'Member1', password: '1', name: 'Regular Member', role: UserRole.MEMBER },
-];
+// WARNING: Mock users removed for security - use Supabase authentication only
+// All users should be created in the auth_users table with proper password hashing
 
 // Helper function to convert string role to UserRole enum
 const mapStringToUserRole = (role: string): UserRole => {
@@ -75,11 +67,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           
           // Validate the user data has required association fields
           if (!userData.branchId && !userData.societyId && userData.role !== 'SUPER_ADMIN') {
-            console.warn('User missing association data, fetching updated information');
+            // Fetch updated association data for security
             
-            // For legacy users who might not have the association data
+            // For users who need society association data
             if (userData.role === 'MEMBER' || userData.role === 'COMMITTEE' || userData.role === 'SCT') {
-              // Fetch society member data to get society ID using the new relationship
               const { data: memberData } = await supabase
                 .rpc('get_member_data', { user_id: userData.id });
                 
@@ -87,7 +78,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 userData.societyId = memberData[0].society_id;
                 userData.memberType = memberData[0].member_type;
                 userData.flatNumber = memberData[0].flat_number;
-                console.log("Updated user with society member data:", userData);
               }
             } else if (userData.role === 'ADMIN' || userData.role === 'MANAGER') {
               // Fetch auth user data to get branch ID
@@ -99,7 +89,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 
               if (authData) {
                 userData.branchId = authData.branch_id;
-                console.log("Updated user with branch ID:", userData.branchId);
               }
             }
             
@@ -140,38 +129,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       : 'Showing data from all branches');
   };
 
-  // Login function - supports both legacy and new authentication
+  // Login function - secure Supabase authentication only
   const login = async (userIdOrEmail: string, password: string): Promise<boolean> => {
     setIsLoading(true);
     
     try {
-      console.log("Login attempt for:", userIdOrEmail);
-      
-      // First, try legacy login (case-insensitive for user ID)
-      const foundUserByLegacy = mockUsers.find(
-        u => u.userId.toLowerCase() === userIdOrEmail.toLowerCase() && u.password === password
-      );
-      
-      if (foundUserByLegacy) {
-        console.log("Found legacy user by ID:", foundUserByLegacy);
-        // Create a user object without password
-        const userInfo = {
-          id: foundUserByLegacy.id.toString(),
-          userId: foundUserByLegacy.userId,
-          name: foundUserByLegacy.name,
-          role: foundUserByLegacy.role
-        };
-        
-        // Store user in state and localStorage
-        setUser(userInfo);
-        localStorage.setItem('user', JSON.stringify(userInfo));
-        
-        toast.success(`Welcome back, ${userInfo.name}!`);
-        navigate('/dashboard'); // Force navigation after login
-        return true;
-      }
-      
-      // If not found by legacy, try Supabase login
+      // Only use Supabase authentication - no hardcoded credentials
+      // WARNING: This still uses plaintext password comparison - needs to be updated to use hashed passwords
       const { data: initialData, error: initialError } = await supabase
         .from('auth_users')
         .select('*')
@@ -184,8 +148,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       let userData = initialData;
       
       if (initialError || !initialData) {
-        console.error("Initial Supabase login failed:", initialError);
-        
         // Try a more lenient search for the email (case insensitive)
         const { data: lenientData, error: lenientError } = await supabase
           .from('auth_users')
@@ -196,14 +158,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           .single();
           
         if (lenientError || !lenientData) {
-          console.error("Lenient email search also failed:", lenientError);
           return false;
         }
         
-        console.log("Found user with case-insensitive email search:", lenientData);
         userData = lenientData;
-      } else {
-        console.log("Supabase login successful:", initialData);
       }
       
       // Find if user is associated with a society as a member using the new relationship
@@ -213,11 +171,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const { data: memberInfo, error: memberError } = await supabase
         .rpc('get_member_data', { user_id: userData.id });
         
-      if (memberError) {
-        console.error("Error fetching member data:", memberError);
-      } else if (memberInfo && memberInfo.length > 0) {
+      if (!memberError && memberInfo && memberInfo.length > 0) {
         memberData = memberInfo[0];
-        console.log("Found member data:", memberData);
       }
       
       // Update last login timestamp
@@ -251,7 +206,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       navigate('/dashboard'); // Force navigation after login
       return true;
     } catch (error) {
-      console.error('Login error:', error);
       return false;
     } finally {
       setIsLoading(false);

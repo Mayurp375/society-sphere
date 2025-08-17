@@ -2290,6 +2290,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: undefined
       }
+      user_can_access_maintenance: {
+        Args: { target_society_id: string; user_uuid: string }
+        Returns: boolean
+      }
     }
     Enums: {
       transaction_category: "society_expense" | "collection" | "fixed_deposit"

@@ -104,7 +104,6 @@ const ProfilePage = () => {
         if (!memberError && societyMember) {
           memberData = societyMember;
           societyData = societyMember.societies;
-          console.log("Found member data via auth_user_id:", memberData);
         } else {
           // Fallback to the old method for legacy data
           const { data: legacyMember, error: legacyError } = await supabase
@@ -122,7 +121,6 @@ const ProfilePage = () => {
           if (!legacyError && legacyMember) {
             memberData = legacyMember;
             societyData = legacyMember.societies;
-            console.log("Found member data via email match:", memberData);
           }
         }
       }
@@ -157,7 +155,6 @@ const ProfilePage = () => {
         user.role = userData.role as UserRole;
       }
     } catch (error) {
-      console.error('Error loading profile data:', error);
       toast.error('Failed to load profile data');
     } finally {
       setIsLoading(false);
@@ -195,7 +192,6 @@ const ProfilePage = () => {
       setDialogOpen(false);
       form.reset();
     } catch (error) {
-      console.error('Error changing password:', error);
       toast.error('Failed to update password');
     } finally {
       setPasswordChangeLoading(false);
