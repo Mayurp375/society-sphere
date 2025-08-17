@@ -21,7 +21,7 @@ interface MaintenanceBill {
   society_id: string;
   flat_number: string | null;
   bill_number: string;
-  registration_no: string;
+  registration_no?: string;
   amount: number;
   bill_date: string;
   due_date: string;
@@ -173,7 +173,7 @@ export default function MaintenanceBillsTable({
 
       } : undefined;
 
-      await openBillPDF(bill, societyInfo, memberInfo);
+      await openBillPDF(bill as any, societyInfo, memberInfo);
     } catch (error) {
       console.error('Error generating PDF:', error);
       alert('Failed to generate PDF preview');
@@ -217,7 +217,7 @@ export default function MaintenanceBillsTable({
     setEditFields({
       flat_number: bill.flat_number,
       bill_number: bill.bill_number,
-      registration_no: bill.registration_no,
+      registration_no: bill.registration_no || '',
       amount: bill.amount,
       bill_date: bill.bill_date,
       due_date: bill.due_date,

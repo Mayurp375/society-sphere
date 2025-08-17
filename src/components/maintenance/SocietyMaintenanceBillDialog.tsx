@@ -137,7 +137,8 @@ export default function SocietyMaintenanceBillDialog({
           particulars: 'Common',
           description: data.description || 'Society Common Bill (Common)',
           created_by: user.id,
-          status: 'pending'
+          status: 'pending',
+          month_id: data.selectedMonth || new Date().toISOString().slice(0, 7)
         };
 
         const { error } = await supabase.from('maintenance_bills').insert(billData);
@@ -210,7 +211,8 @@ export default function SocietyMaintenanceBillDialog({
               particulars: 'Common',
               description: data.description || 'Society Common Bill (Common)',
               created_by: user.id,
-              status: 'pending'
+              status: 'pending',
+              month_id: data.selectedMonth || new Date().toISOString().slice(0, 7)
             })
             .select()
             .single();
@@ -223,9 +225,13 @@ export default function SocietyMaintenanceBillDialog({
             .insert({
               maintenance_bill_id: maintenanceBill.id,
               society_id: societyId,
+              bill_number: data.billNumber,
               particulars: 'Common',
+              category: 'Common',
               amount: data.amount,
-              additional_notes: data.description || 'Society Common Bill (Common)',
+              bill_date: data.billDate,
+              month_id: data.selectedMonth || new Date().toISOString().slice(0, 7),
+              description: data.description || 'Society Common Bill (Common)',
               created_by: user.id
             });
 

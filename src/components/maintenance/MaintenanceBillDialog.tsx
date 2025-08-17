@@ -98,10 +98,12 @@ export default function MaintenanceBillDialog({
           flat_number: member.flat_number,
           amount: data.amount,
           bill_date: data.billDate,
+          bill_month: data.billDate,
           category: selectedCategory,
           particulars: selectedParticular,
           description: data.description || 'Society Common Bill (Common)',
-          created_by: user.id
+          created_by: user.id,
+          month_id: data.selectedMonth || new Date().toISOString().slice(0, 7)
         };
 
         const { error } = await supabase.from('maintenance_society_bill').insert(billData);
