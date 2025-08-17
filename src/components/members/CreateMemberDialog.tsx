@@ -138,7 +138,7 @@ const CreateMemberDialog: React.FC<CreateMemberDialogProps> = ({
         if (!existingUserError && existingUser) {
           // User exists, use their ID
           authUserId = existingUser.id;
-          console.log("Using existing auth user:", authUserId);
+          // Using existing auth user
         } else {
           // Create new auth user
           const { data: newUser, error: newUserError } = await supabase
@@ -156,7 +156,7 @@ const CreateMemberDialog: React.FC<CreateMemberDialogProps> = ({
             
           if (newUserError) throw newUserError;
           authUserId = newUser.id;
-          console.log("Created new auth user:", authUserId);
+          // Created new auth user
         }
       }
       

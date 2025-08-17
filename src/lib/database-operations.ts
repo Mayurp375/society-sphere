@@ -821,7 +821,7 @@ export async function getQAScores() {
 
 export async function loginSocietyMember(email: string, password: string) {
   try {
-    console.log("Attempting to login society member with email:", email);
+    // Attempting to login society member
     
     const { data: memberData, error: memberError } = await supabase
       .from('society_members')
@@ -834,7 +834,7 @@ export async function loginSocietyMember(email: string, password: string) {
       return false;
     }
     
-    console.log("Found society member:", memberData);
+    // Found society member
     
     const { data: userData, error: userError } = await supabase
       .from('auth_users')
@@ -847,7 +847,7 @@ export async function loginSocietyMember(email: string, password: string) {
       return false;
     }
     
-    console.log("Found auth user:", userData);
+    // Found auth user
     
     if (userData.password !== password) {
       console.error("Invalid password");

@@ -39,10 +39,6 @@ const ProtectedRoute = ({
     return <Navigate to={redirectPath} replace />;
   }
 
-  // For debugging purposes, log what we're checking
-  console.log('Checking societyId requirement:', requiresSocietyId);
-  console.log('User societyId:', user?.societyId);
-  
   // Check for emergency page (allow access regardless of societyId)
   const isEmergencyPage = location.pathname === '/emergency';
   

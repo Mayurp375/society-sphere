@@ -40,7 +40,7 @@ export const ContactForm = ({ onSuccess }: ContactFormProps) => {
   const onSubmit = async (data: ContactFormData) => {
     try {
       // Here you would typically send the data to your backend
-      console.log('Contact form data:', data);
+      // Form submitted successfully
       
       toast({
         title: "Message Sent Successfully!",

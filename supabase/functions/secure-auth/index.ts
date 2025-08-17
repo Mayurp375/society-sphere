@@ -1,18 +1,12 @@
-import "https://deno.land/x/xhr@0.1.0/mod.ts";
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import * as bcrypt from "https://deno.land/x/bcrypt@v0.4.1/mod.ts";
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
+import { crypto } from 'https://deno.land/std@0.208.0/crypto/mod.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
-const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
-const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY')!;
-const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
-
-serve(async (req) => {
+Deno.serve(async (req) => {
   // Handle CORS preflight requests
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
@@ -21,8 +15,12 @@ serve(async (req) => {
   try {
     const { action, email, password, newPassword, currentPassword } = await req.json();
     
-    // Create Supabase client with service role for admin operations
-    const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey);
+    const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
+    const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY')!;
+    const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+    
+    // Create Supabase clients
+    const supabaseServiceRole = createClient(supabaseUrl, supabaseServiceKey);
     const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
     // Get client IP and user agent for audit logging
@@ -31,16 +29,16 @@ serve(async (req) => {
 
     switch (action) {
       case 'login': {
-        // First get the user with plain password (for migration period)
-        const { data: authUser, error: userError } = await supabaseAdmin
+        // Get user data
+        const { data: userData, error: userError } = await supabaseServiceRole
           .from('auth_users')
           .select('*')
           .eq('email', email)
           .single();
 
-        if (userError || !authUser) {
+        if (userError || !userData) {
           // Log failed login attempt
-          await supabaseAdmin.rpc('log_security_event', {
+          await supabaseServiceRole.rpc('log_security_event', {
             p_user_id: null,
             p_action: 'failed_login_attempt',
             p_resource_type: 'auth',
@@ -55,51 +53,45 @@ serve(async (req) => {
           );
         }
 
-        // Check if password is hashed (starts with $2) or plain text
-        let passwordMatch = false;
-        if (authUser.password.startsWith('$2')) {
-          // Hashed password - use bcrypt
-          passwordMatch = await bcrypt.compare(password, authUser.password);
-        } else {
-          // Plain text password - direct comparison (for migration)
-          passwordMatch = password === authUser.password;
-          
-          // If login successful with plain text, hash and update the password
-          if (passwordMatch) {
-            const hashedPassword = await bcrypt.hash(password, 12);
-            await supabaseAdmin
+        // Compare password
+        const isValidPassword = await verifyPassword(password, userData.password_hash);
+
+        if (!isValidPassword) {
+          // For legacy plain text passwords, try direct comparison and migrate
+          if (password === userData.password_hash) {
+            // Hash and update to secure hash if it's plain text
+            const hashedPassword = await hashPassword(password);
+            await supabaseServiceRole
               .from('auth_users')
-              .update({ password: hashedPassword })
-              .eq('id', authUser.id);
+              .update({ password_hash: hashedPassword })
+              .eq('id', userData.id);
+          } else {
+            // Log failed login attempt
+            await supabaseServiceRole.rpc('log_security_event', {
+              p_user_id: userData.id,
+              p_action: 'failed_login_attempt',
+              p_resource_type: 'auth',
+              p_details: { email, reason: 'invalid_password' },
+              p_ip_address: clientIP,
+              p_user_agent: userAgent
+            });
+            
+            return new Response(
+              JSON.stringify({ error: 'Invalid credentials' }),
+              { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+            );
           }
         }
 
-        if (!passwordMatch) {
-          // Log failed login attempt
-          await supabaseAdmin.rpc('log_security_event', {
-            p_user_id: authUser.id,
-            p_action: 'failed_login_attempt',
-            p_resource_type: 'auth',
-            p_details: { email, reason: 'invalid_password' },
-            p_ip_address: clientIP,
-            p_user_agent: userAgent
-          });
-          
-          return new Response(
-            JSON.stringify({ error: 'Invalid credentials' }),
-            { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-          );
-        }
-
         // Update last login
-        await supabaseAdmin
+        await supabaseServiceRole
           .from('auth_users')
           .update({ last_login: new Date().toISOString() })
-          .eq('id', authUser.id);
+          .eq('id', userData.id);
 
         // Log successful login
-        await supabaseAdmin.rpc('log_security_event', {
-          p_user_id: authUser.id,
+        await supabaseServiceRole.rpc('log_security_event', {
+          p_user_id: userData.id,
           p_action: 'successful_login',
           p_resource_type: 'auth',
           p_details: { email },
@@ -108,18 +100,18 @@ serve(async (req) => {
         });
 
         // Get member data
-        const { data: memberData } = await supabaseAdmin.rpc('get_member_data', {
-          user_id: authUser.id
+        const { data: memberData } = await supabaseServiceRole.rpc('get_member_data', {
+          user_id: userData.id
         });
 
         return new Response(
           JSON.stringify({
             user: {
-              id: authUser.id,
-              email: authUser.email,
-              name: authUser.name,
-              role: authUser.role,
-              branchId: authUser.branch_id,
+              id: userData.id,
+              email: userData.email,
+              name: userData.name,
+              role: userData.role,
+              branchId: userData.branch_id,
               societyId: memberData?.society_id || null,
               memberType: memberData?.member_type || null,
               flatNumber: memberData?.flat_number || null,
@@ -140,7 +132,7 @@ serve(async (req) => {
           );
         }
 
-        // Extract user from token (simplified - in production use proper JWT validation)
+        // Extract user from token
         const { data: { user }, error: userError } = await supabase.auth.getUser(
           authHeader.replace('Bearer ', '')
         );
@@ -152,14 +144,14 @@ serve(async (req) => {
           );
         }
 
-        // Get user from database
-        const { data: authUser, error: dbUserError } = await supabaseAdmin
+        // Get user record from database
+        const { data: userRecord, error: dbUserError } = await supabaseServiceRole
           .from('auth_users')
           .select('*')
           .eq('email', user.email)
           .single();
 
-        if (dbUserError || !authUser) {
+        if (dbUserError || !userRecord) {
           return new Response(
             JSON.stringify({ error: 'User not found' }),
             { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
@@ -167,17 +159,12 @@ serve(async (req) => {
         }
 
         // Verify current password
-        let currentPasswordMatch = false;
-        if (authUser.password.startsWith('$2')) {
-          currentPasswordMatch = await bcrypt.compare(currentPassword, authUser.password);
-        } else {
-          currentPasswordMatch = currentPassword === authUser.password;
-        }
+        const isCurrentPasswordValid = await verifyPassword(currentPassword, userRecord.password_hash);
 
-        if (!currentPasswordMatch) {
+        if (!isCurrentPasswordValid) {
           // Log failed password change attempt
-          await supabaseAdmin.rpc('log_security_event', {
-            p_user_id: authUser.id,
+          await supabaseServiceRole.rpc('log_security_event', {
+            p_user_id: userRecord.id,
             p_action: 'failed_password_change',
             p_resource_type: 'auth',
             p_details: { reason: 'invalid_current_password' },
@@ -192,13 +179,13 @@ serve(async (req) => {
         }
 
         // Hash new password
-        const hashedNewPassword = await bcrypt.hash(newPassword, 12);
+        const hashedNewPassword = await hashPassword(newPassword);
 
         // Update password
-        const { error: updateError } = await supabaseAdmin
+        const { error: updateError } = await supabaseServiceRole
           .from('auth_users')
-          .update({ password: hashedNewPassword })
-          .eq('id', authUser.id);
+          .update({ password_hash: hashedNewPassword })
+          .eq('id', userRecord.id);
 
         if (updateError) {
           return new Response(
@@ -208,8 +195,8 @@ serve(async (req) => {
         }
 
         // Log successful password change
-        await supabaseAdmin.rpc('log_security_event', {
-          p_user_id: authUser.id,
+        await supabaseServiceRole.rpc('log_security_event', {
+          p_user_id: userRecord.id,
           p_action: 'password_changed',
           p_resource_type: 'auth',
           p_details: {},
@@ -230,10 +217,62 @@ serve(async (req) => {
         );
     }
   } catch (error) {
-    console.error('Error in secure-auth function:', error);
-    return new Response(
-      JSON.stringify({ error: 'Internal server error' }),
-      { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-    );
+    return new Response(JSON.stringify({ error: 'Internal server error' }), {
+      status: 500,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    });
   }
 });
+
+// Secure password hashing using Web Crypto API with salt
+async function hashPassword(password: string): Promise<string> {
+  const encoder = new TextEncoder();
+  
+  // Generate a random salt
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  
+  // Combine password and salt
+  const passwordBytes = encoder.encode(password);
+  const combined = new Uint8Array(salt.length + passwordBytes.length);
+  combined.set(salt);
+  combined.set(passwordBytes, salt.length);
+  
+  // Hash the combined data
+  const hashBuffer = await crypto.subtle.digest('SHA-256', combined);
+  const hashArray = Array.from(new Uint8Array(hashBuffer));
+  const saltArray = Array.from(salt);
+  
+  // Return salt + hash as hex string
+  return saltArray.concat(hashArray).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+// Secure password verification
+async function verifyPassword(password: string, storedHash: string): Promise<boolean> {
+  if (!storedHash || storedHash.length < 64) return false;
+  
+  try {
+    const encoder = new TextEncoder();
+    
+    // Extract salt (first 32 hex chars = 16 bytes)
+    const saltHex = storedHash.substring(0, 32);
+    const hashHex = storedHash.substring(32);
+    
+    // Convert salt from hex
+    const salt = new Uint8Array(saltHex.match(/.{2}/g)!.map(byte => parseInt(byte, 16)));
+    
+    // Combine password and salt
+    const passwordBytes = encoder.encode(password);
+    const combined = new Uint8Array(salt.length + passwordBytes.length);
+    combined.set(salt);
+    combined.set(passwordBytes, salt.length);
+    
+    // Hash the combined data
+    const hashBuffer = await crypto.subtle.digest('SHA-256', combined);
+    const hashArray = Array.from(new Uint8Array(hashBuffer));
+    const computedHash = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+    
+    return computedHash === hashHex;
+  } catch {
+    return false;
+  }
+}
