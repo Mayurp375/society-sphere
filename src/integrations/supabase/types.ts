@@ -1546,6 +1546,42 @@ export type Database = {
           },
         ]
       }
+      security_audit_log: {
+        Row: {
+          action: string
+          details: Json | null
+          id: string
+          ip_address: unknown | null
+          resource_id: string | null
+          resource_type: string | null
+          timestamp: string | null
+          user_agent: string | null
+          user_id: string | null
+        }
+        Insert: {
+          action: string
+          details?: Json | null
+          id?: string
+          ip_address?: unknown | null
+          resource_id?: string | null
+          resource_type?: string | null
+          timestamp?: string | null
+          user_agent?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          action?: string
+          details?: Json | null
+          id?: string
+          ip_address?: unknown | null
+          resource_id?: string | null
+          resource_type?: string | null
+          timestamp?: string | null
+          user_agent?: string | null
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       societies: {
         Row: {
           address: string
@@ -2278,6 +2314,10 @@ export type Database = {
           society_id: string
         }[]
       }
+      hash_password: {
+        Args: { password: string }
+        Returns: string
+      }
       is_admin_user: {
         Args: { user_uuid: string }
         Returns: boolean
@@ -2285,6 +2325,18 @@ export type Database = {
       is_committee_member: {
         Args: { target_society_id: string; user_uuid: string }
         Returns: boolean
+      }
+      log_security_event: {
+        Args: {
+          p_action: string
+          p_details?: Json
+          p_ip_address?: unknown
+          p_resource_id?: string
+          p_resource_type?: string
+          p_user_agent?: string
+          p_user_id: string
+        }
+        Returns: string
       }
       sync_maintenance_bills_to_outstanding: {
         Args: Record<PropertyKey, never>

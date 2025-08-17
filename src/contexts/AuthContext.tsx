@@ -59,48 +59,50 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setIsLoading(true);
       
       try {
-        // Check for stored user in localStorage
-        const storedUser = localStorage.getItem('user');
+        // Check for stored user in sessionStorage first, then localStorage for migration
+        const storedUser = sessionStorage.getItem('user') || localStorage.getItem('user');
         
         if (storedUser) {
           const userData = JSON.parse(storedUser);
           
-          // Validate the user data has required association fields
-          if (!userData.branchId && !userData.societyId && userData.role !== 'SUPER_ADMIN') {
-            // Fetch updated association data for security
-            
-            // For users who need society association data
-            if (userData.role === 'MEMBER' || userData.role === 'COMMITTEE' || userData.role === 'SCT') {
-              const { data: memberData } = await supabase
-                .rpc('get_member_data', { user_id: userData.id });
-                
-              if (memberData && memberData.length > 0) {
-                userData.societyId = memberData[0].society_id;
-                userData.memberType = memberData[0].member_type;
-                userData.flatNumber = memberData[0].flat_number;
-              }
-            } else if (userData.role === 'ADMIN' || userData.role === 'MANAGER') {
-              // Fetch auth user data to get branch ID
-              const { data: authData } = await supabase
-                .from('auth_users')
-                .select('branch_id')
-                .eq('id', userData.id)
-                .single();
-                
-              if (authData) {
-                userData.branchId = authData.branch_id;
-              }
-            }
-            
-            // Update localStorage with the updated user data
-            localStorage.setItem('user', JSON.stringify(userData));
-          }
+          // Validate the user still exists and is active (security check)
+          const { data: authData, error } = await supabase
+            .from('auth_users')
+            .select('id, email, name, role, active')
+            .eq('id', userData.id)
+            .eq('active', true)
+            .single();
           
-          setUser(userData);
+          if (!error && authData) {
+            // Update with latest data from database
+            const updatedUser = {
+              ...userData,
+              name: authData.name,
+              role: mapStringToUserRole(authData.role)
+            };
+            
+            setUser(updatedUser);
+            
+            // Migrate from localStorage to sessionStorage if needed
+            if (localStorage.getItem('user')) {
+              localStorage.removeItem('user');
+              sessionStorage.setItem('user', JSON.stringify({
+                id: updatedUser.id,
+                userId: updatedUser.userId,
+                name: updatedUser.name,
+                role: updatedUser.role,
+                societyId: updatedUser.societyId
+              }));
+            }
+          } else {
+            // Clear invalid session data
+            sessionStorage.removeItem('user');
+            localStorage.removeItem('user');
+          }
         }
       } catch (error) {
-        console.error("Error checking authentication:", error);
-        // Clear any potentially corrupted data
+        // Remove sensitive logging - just clear invalid data
+        sessionStorage.removeItem('user');
         localStorage.removeItem('user');
       } finally {
         setIsLoading(false);
@@ -122,88 +124,62 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     
     // Update state and storage
     setUser(updatedUser);
-    localStorage.setItem('user', JSON.stringify(updatedUser));
+    sessionStorage.setItem('user', JSON.stringify(updatedUser));
     
     toast.success(branchId 
       ? `Filtering data for Branch ID: ${branchId}` 
       : 'Showing data from all branches');
   };
 
-  // Login function - secure Supabase authentication only
+  // Login function - secure Supabase authentication using edge function
   const login = async (userIdOrEmail: string, password: string): Promise<boolean> => {
     setIsLoading(true);
     
     try {
-      // Only use Supabase authentication - no hardcoded credentials
-      // WARNING: This still uses plaintext password comparison - needs to be updated to use hashed passwords
-      const { data: initialData, error: initialError } = await supabase
-        .from('auth_users')
-        .select('*')
-        .or(`email.eq.${userIdOrEmail},phone.eq.${userIdOrEmail}`)
-        .eq('password', password)
-        .eq('active', true)
-        .single();
-      
-      // Initialize userData variable to store the final user data
-      let userData = initialData;
-      
-      if (initialError || !initialData) {
-        // Try a more lenient search for the email (case insensitive)
-        const { data: lenientData, error: lenientError } = await supabase
-          .from('auth_users')
-          .select('*')
-          .ilike('email', userIdOrEmail)
-          .eq('password', password)
-          .eq('active', true)
-          .single();
-          
-        if (lenientError || !lenientData) {
-          return false;
+      // Use secure authentication edge function
+      const { data, error } = await supabase.functions.invoke('secure-auth', {
+        body: {
+          action: 'login',
+          email: userIdOrEmail,
+          password
         }
-        
-        userData = lenientData;
+      });
+
+      if (error) {
+        return false;
       }
-      
-      // Find if user is associated with a society as a member using the new relationship
-      let memberData = null;
-      
-      // Use the new RPC function to get member data
-      const { data: memberInfo, error: memberError } = await supabase
-        .rpc('get_member_data', { user_id: userData.id });
-        
-      if (!memberError && memberInfo && memberInfo.length > 0) {
-        memberData = memberInfo[0];
+
+      if (data.error) {
+        return false;
       }
-      
-      // Update last login timestamp
-      await supabase
-        .from('auth_users')
-        .update({ last_login: new Date().toISOString() })
-        .eq('id', userData.id);
-      
+
       // Create a user object, converting string role to UserRole enum
       const userInfo = {
-        id: userData.id,
-        userId: userData.email,
-        name: userData.name,
-        role: mapStringToUserRole(userData.role),
-        branchId: userData.branch_id,
-        societyId: memberData?.society_id || null,
-        flatNumber: memberData?.flat_number || null,
-        memberType: memberData?.member_type || null
+        id: data.user.id,
+        userId: data.user.email,
+        name: data.user.name,
+        role: mapStringToUserRole(data.user.role),
+        branchId: data.user.branchId,
+        societyId: data.user.societyId,
+        flatNumber: data.user.flatNumber,
+        memberType: data.user.memberType
       };
       
-      // Store user in state and localStorage
+      // Store user in state and secure storage
       setUser(userInfo);
-      localStorage.setItem('user', JSON.stringify(userInfo));
       
-      // If this is the first login with the default password, suggest changing it
-      if (password === 'Pass@123') {
-        toast.info('You are using the default password. Please change it in your profile.');
-      }
+      // Use sessionStorage for better security (cleared when browser closes)
+      const safeUserData = {
+        id: userInfo.id,
+        userId: userInfo.userId,
+        name: userInfo.name,
+        role: userInfo.role,
+        societyId: userInfo.societyId
+      };
+      sessionStorage.setItem('user', JSON.stringify(safeUserData));
       
       toast.success(`Welcome back, ${userInfo.name}!`);
-      navigate('/dashboard'); // Force navigation after login
+      navigate('/dashboard');
       return true;
     } catch (error) {
       return false;
@@ -214,7 +190,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   // Logout function
   const logout = () => {
-    localStorage.removeItem('user');
+    sessionStorage.removeItem('user');
+    localStorage.removeItem('user'); // Remove legacy data
     setUser(null);
     toast.info('You have been logged out');
     navigate('/login');

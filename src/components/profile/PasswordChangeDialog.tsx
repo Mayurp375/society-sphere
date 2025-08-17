@@ -78,31 +78,17 @@ export const PasswordChangeDialog = () => {
     setIsLoading(true);
 
     try {
-      // Verify current password first
-      const { data: userData, error: verifyError } = await supabase
-        .from('auth_users')
-        .select('password')
-        .eq('id', user.id)
-        .single();
+      // Use secure authentication edge function for password change
+      const { data, error } = await supabase.functions.invoke('secure-auth', {
+        body: {
+          action: 'change_password',
+          currentPassword,
+          newPassword
+        }
+      });
 
-      if (verifyError || !userData) {
-        toast.error('Failed to verify current password');
-        return;
-      }
-
-      if (userData.password !== currentPassword) {
-        toast.error('Current password is incorrect');
-        return;
-      }
-
-      // Update password (WARNING: Still using plaintext - needs hashing in production)
-      const { error: updateError } = await supabase
-        .from('auth_users')
-        .update({ password: newPassword })
-        .eq('id', user.id);
-
-      if (updateError) {
-        toast.error('Failed to update password');
+      if (error || data?.error) {
+        toast.error(data?.error || error?.message || 'Failed to update password');
         return;
       }
 
