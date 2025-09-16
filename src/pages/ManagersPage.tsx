@@ -181,7 +181,7 @@ const ManagersPage = () => {
         .insert({
           name: values.name,
           email: values.email,
-          password: values.password,
+          password_hash: values.password,
           phone: values.phone,
           role: 'MANAGER',
           branch_id: adminBranchId,

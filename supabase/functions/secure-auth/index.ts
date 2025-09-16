@@ -1,5 +1,8 @@
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
-import { crypto } from 'https://deno.land/std@0.208.0/crypto/mod.ts';
+import { createClient } from '@supabase/supabase-js';
+// The Web Crypto API is available globally as 'crypto' in Deno, no import needed.
+
+// Import Deno namespace for environment access
+declare const Deno: typeof globalThis.Deno;
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',

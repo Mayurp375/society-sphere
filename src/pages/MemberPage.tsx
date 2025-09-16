@@ -413,7 +413,7 @@ const MemberPage = () => {
           .insert({
             email: values.email.trim().toLowerCase(),
             name: values.name,
-            password: values.password,
+            password_hash: values.password,
             phone: values.phone,
             role: authUserRole,
             branch_id: societyData.branch_id,
