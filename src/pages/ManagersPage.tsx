@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { useState, useEffect } from 'react';
 import { UserCog, Plus, User, Info, Edit, Trash } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -89,10 +88,13 @@ const ManagersPage = () => {
               .from('auth_users')
               .select('branch_id')
               .eq('id', user.id)
-              .single();
+              .maybeSingle(); // Use maybeSingle instead of single to handle 0 rows
             
-            if (error) throw error;
-            setAdminBranchId(data.branch_id);
+            if (error) {
+              console.error('Error fetching branch_id:', error);
+              return;
+            }
+            setAdminBranchId(data?.branch_id || null);
           } else if (user.role === UserRole.SUPER_ADMIN) {
             setAdminBranchId(user.branchId);
           } else if (user.branchId) {
@@ -108,18 +110,22 @@ const ManagersPage = () => {
   }, [user]);
 
   const fetchManagers = async () => {
+    console.log('fetchManagers called, adminBranchId:', adminBranchId);
     try {
       setIsLoading(true);
       
       if (isSuperAdmin && !adminBranchId) {
+        console.log('Fetching all managers for super admin');
         const { data, error } = await supabase
           .from('auth_users')
           .select('*')
           .eq('role', 'MANAGER');
         
         if (error) throw error;
+        console.log('All managers fetched:', data);
         setManagers(data || []);
       } else if (adminBranchId) {
+        console.log('Fetching managers for branch:', adminBranchId);
         const { data, error } = await getBranchUsers(adminBranchId);
         
         if (error) throw error;
@@ -181,7 +187,7 @@ const ManagersPage = () => {
         .insert({
           name: values.name,
           email: values.email,
-          password_hash: values.password,
+          password_hash: values.password, // Using password_hash instead of password
           phone: values.phone,
           role: 'MANAGER',
           branch_id: adminBranchId,
@@ -213,7 +219,7 @@ const ManagersPage = () => {
         .update({
           name: values.name,
           email: values.email,
-          password: values.password,
+          password_hash: values.password, // Using password_hash instead of password
           phone: values.phone,
         })
         .eq('id', selectedManager.id);
