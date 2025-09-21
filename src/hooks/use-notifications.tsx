@@ -39,16 +39,32 @@ export const useNotifications = () => {
       setError(null);
 
       try {
+        console.log('Fetching notifications for user:', user.id);
+        
         const { data, error } = await supabase
           .from('notifications')
           .select('*')
-          .or(`user_id.eq.${user.id},target_users.cs.{${user.id}}`)
+          .or(`user_id.eq.${user.id},target_users.cs.["${user.id}"]`)
           .order('created_at', { ascending: false });
 
-        if (error) throw error;
+        if (error) {
+          console.error('Supabase error fetching notifications:', error);
+          throw error;
+        }
 
-        // If we have user role information, filter by that as well
-        const filteredNotifications = data as Notification[];
+        console.log('Fetched notifications:', data);
+        
+        // Filter notifications based on user role if target_roles is set
+        const filteredNotifications = (data as Notification[]).filter(notification => {
+          // If notification has no target_roles or user_id, it's for everyone
+          if (!notification.target_roles || notification.target_roles.length === 0) {
+            return true;
+          }
+          
+          // Check if user's role is in target_roles
+          return notification.target_roles.includes(user.role || '');
+        });
+        
         setNotifications(filteredNotifications);
         setUnreadCount(filteredNotifications.filter(n => !n.is_read).length);
       } catch (err) {
@@ -78,20 +94,27 @@ export const useNotifications = () => {
         { 
           event: 'INSERT', 
           schema: 'public', 
-          table: 'notifications',
-          filter: `user_id=eq.${user.id}` 
+          table: 'notifications'
         }, 
         (payload) => {
-          // Handle new notification
+          console.log('New notification received:', payload.new);
           const newNotification = payload.new as Notification;
-          setNotifications(prev => [newNotification, ...prev]);
-          setUnreadCount(prev => prev + 1);
           
-          // Show a toast for the new notification
-          toast({
-            title: newNotification.title,
-            description: newNotification.message,
-          });
+          // Check if this notification is for the current user
+          const isForUser = newNotification.user_id === user.id || 
+                           (newNotification.target_users && newNotification.target_users.includes(user.id)) ||
+                           (newNotification.target_roles && newNotification.target_roles.includes(user.role || ''));
+          
+          if (isForUser) {
+            setNotifications(prev => [newNotification, ...prev]);
+            setUnreadCount(prev => prev + 1);
+            
+            // Show a toast for the new notification
+            toast({
+              title: newNotification.title,
+              description: newNotification.message,
+            });
+          }
         }
       )
       .on('postgres_changes',
@@ -101,21 +124,30 @@ export const useNotifications = () => {
           table: 'notifications'
         },
         (payload) => {
-          // Handle notification updates
+          console.log('Notification updated:', payload.new);
           const updatedNotification = payload.new as Notification;
-          setNotifications(prev => 
-            prev.map(notification => 
-              notification.id === updatedNotification.id 
-                ? updatedNotification 
-                : notification
-            )
-          );
           
-          // Update unread count
-          setNotifications(currentNotifications => {
-            setUnreadCount(currentNotifications.filter(n => !n.is_read).length);
-            return currentNotifications;
-          });
+          // Check if this notification is for the current user
+          const isForUser = updatedNotification.user_id === user.id || 
+                           (updatedNotification.target_users && updatedNotification.target_users.includes(user.id)) ||
+                           (updatedNotification.target_roles && updatedNotification.target_roles.includes(user.role || ''));
+          
+          if (isForUser) {
+            setNotifications(prev => 
+              prev.map(notification => 
+                notification.id === updatedNotification.id 
+                  ? updatedNotification 
+                  : notification
+              )
+            );
+            
+            // Recalculate unread count
+            setNotifications(currentNotifications => {
+              const newCount = currentNotifications.filter(n => !n.is_read).length;
+              setUnreadCount(newCount);
+              return currentNotifications;
+            });
+          }
         }
       )
       .subscribe();
@@ -159,11 +191,12 @@ export const useNotifications = () => {
     try {
       if (!user) return;
 
+      // Update all notifications where the user is the target
       const { error } = await supabase
         .from('notifications')
         .update({ is_read: true })
-        .eq('user_id', user.id)
-        .is('is_read', false);
+        .or(`user_id.eq.${user.id},target_users.cs.["${user.id}"]`)
+        .eq('is_read', false);
 
       if (error) throw error;
 
