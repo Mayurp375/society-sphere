@@ -91,6 +91,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 userId: updatedUser.userId,
                 name: updatedUser.name,
                 role: updatedUser.role,
+                branchId: updatedUser.branchId,
                 societyId: updatedUser.societyId
               }));
             }
@@ -174,6 +175,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         userId: userInfo.userId,
         name: userInfo.name,
         role: userInfo.role,
+        branchId: userInfo.branchId,
         societyId: userInfo.societyId
       };
       sessionStorage.setItem('user', JSON.stringify(safeUserData));

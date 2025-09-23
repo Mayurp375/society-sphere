@@ -185,11 +185,17 @@ const Dashboard = () => {
         if (isAdminOrManager) {
           try {
             if (isAdmin) {
-              const { data: managers, error: managersError } = await supabase
+              let managersQuery = supabase
                 .from('auth_users')
                 .select('id, name')
-                .eq('role', 'MANAGER')
-                .eq('branch_id', user.branchId);
+                .eq('role', 'MANAGER');
+              
+              // Only filter by branch_id if user has a valid branchId
+              if (user.branchId !== null && user.branchId !== undefined) {
+                managersQuery = managersQuery.eq('branch_id', user.branchId);
+              }
+              
+              const { data: managers, error: managersError } = await managersQuery;
                 
               if (managersError) {
                 console.error('Error fetching branch managers:', managersError);
