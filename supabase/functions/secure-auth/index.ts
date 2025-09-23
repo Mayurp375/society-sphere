@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 // The Web Crypto API is available globally as 'crypto' in Deno, no import needed.
 
 // Import Deno namespace for environment access
