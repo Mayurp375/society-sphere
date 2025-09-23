@@ -16,7 +16,8 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const { action, email, password, newPassword, currentPassword } = await req.json();
+    const requestBody = await req.json();
+    const { action, email, password, newPassword, currentPassword, name, phone, role, branch_id } = requestBody;
     
     const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
     const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY')!;
@@ -121,6 +122,70 @@ Deno.serve(async (req) => {
               status: memberData?.status || null
             }
           }),
+          { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+
+      case 'create_user': {
+        // Create a new user with hashed password
+        if (!email || !password || !name) {
+          return new Response(
+            JSON.stringify({ error: 'Missing required fields' }),
+            { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+          );
+        }
+
+        // Check if user already exists
+        const { data: existingUser } = await supabaseServiceRole
+          .from('auth_users')
+          .select('id')
+          .eq('email', email)
+          .single();
+
+        if (existingUser) {
+          return new Response(
+            JSON.stringify({ error: 'User with this email already exists' }),
+            { status: 409, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+          );
+        }
+
+        // Hash the password
+        const hashedPassword = await hashPassword(password);
+
+        // Create the user
+        const { data: newUser, error: createError } = await supabaseServiceRole
+          .from('auth_users')
+          .insert({
+            email: email,
+            name,
+            phone,
+            role: role || 'MEMBER',
+            password_hash: hashedPassword,
+            branch_id,
+            active: true
+          })
+          .select()
+          .single();
+
+        if (createError) {
+          return new Response(
+            JSON.stringify({ error: 'Failed to create user' }),
+            { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+          );
+        }
+
+        // Log user creation
+        await supabaseServiceRole.rpc('log_security_event', {
+          p_user_id: newUser.id,
+          p_action: 'user_created',
+          p_resource_type: 'auth',
+          p_details: { email: email, name },
+          p_ip_address: clientIP,
+          p_user_agent: userAgent
+        });
+
+        return new Response(
+          JSON.stringify({ user: newUser }),
           { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         );
       }

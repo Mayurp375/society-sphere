@@ -110,27 +110,24 @@ const AddUserDialog = ({ isOpen, onClose, onUserAdded }: AddUserDialogProps) => 
     try {
       setIsLoading(true);
       
-      // 1. Create auth user
-      const { data: authUserData, error: authUserError } = await supabase
-        .from('auth_users')
-        .insert([{
-          email: values.email,
+      // 1. Create auth user using secure endpoint
+      const { data: authResponse, error: authError } = await supabase.functions.invoke('secure-auth', {
+        body: {
+          action: 'create_user',
           name: values.name,
+          email: values.email,
           phone: values.phone,
+          password: values.password,
           role: values.role,
-          password_hash: values.password,
-          active: true,
           branch_id: userData?.branch_id || null
-        }])
-        .select();
-        
-      if (authUserError) throw authUserError;
+        }
+      });
       
-      if (!authUserData || authUserData.length === 0) {
-        throw new Error('Failed to create user account');
+      if (authError || !authResponse?.user) {
+        throw new Error(authError?.message || 'Failed to create user account');
       }
       
-      const authUserId = authUserData[0].id;
+      const authUserId = authResponse.user.id;
       
       // 2. Create society member
       const { error: memberError } = await supabase

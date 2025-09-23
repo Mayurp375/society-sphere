@@ -408,22 +408,24 @@ const MemberPage = () => {
 
         if (societyError) throw societyError;
 
-        const { data: newUser, error: newUserError } = await supabase
-          .from('auth_users')
-          .insert({
-            email: values.email.trim().toLowerCase(),
+        // Use secure-auth function to create user with hashed password
+        const { data: authResponse, error: authError } = await supabase.functions.invoke('secure-auth', {
+          body: {
+            action: 'create_user',
             name: values.name,
-            password_hash: values.password,
+            email: values.email.trim().toLowerCase(),
             phone: values.phone,
+            password: values.password,
             role: authUserRole,
-            branch_id: societyData.branch_id,
-            active: true
-          })
-          .select()
-          .single();
+            branch_id: societyData.branch_id
+          }
+        });
 
-        if (newUserError) throw newUserError;
-        authUserId = newUser.id;
+        if (authError || !authResponse?.user) {
+          throw new Error(authError?.message || 'Failed to create user account');
+        }
+
+        authUserId = authResponse.user.id;
         console.log("Created new auth user:", authUserId);
       }
 
