@@ -196,21 +196,19 @@ const UsersPage = () => {
       }
       
       // Map the selected role from the form to the correct role value for auth_users
-      // This ensures the role is properly assigned based on who's creating the user
       let assignedRole = data.role;
       
       // If user is being added by a manager, ensure proper role assignment
       if (user?.role === UserRole.MANAGER) {
-        // Managers can only add MEMBER, COMMITTEE, or SCT users
         if (!['MEMBER', 'COMMITTEE', 'SCT'].includes(assignedRole)) {
-          assignedRole = 'MEMBER'; // Default to member if invalid role selected
+          assignedRole = 'MEMBER';
           toast.info('Managers can only add members, committee members, or SCT users. Role set to MEMBER.');
         }
       }
       
       // If user is being added by an admin, ensure they can't add SUPER_ADMINs
       if (user?.role === UserRole.ADMIN && assignedRole === 'SUPER_ADMIN') {
-        assignedRole = 'ADMIN'; // Downgrade to admin if admin tries to create a super admin
+        assignedRole = 'ADMIN';
         toast.info('Admins cannot create Super Admin users. Role set to ADMIN.');
       }
       
@@ -224,28 +222,31 @@ const UsersPage = () => {
         phone: data.phone || null
       });
       
-      const { data: newUser, error } = await supabase
-        .from('auth_users')
-        .insert([{
+      // Use the secure edge function to create the user
+      const { data: response, error } = await supabase.functions.invoke('secure-auth', {
+        body: {
+          action: 'create_user',
           email: data.email,
           name: data.name,
           password: data.password,
           role: assignedRole,
           branch_id: branch_id_value,
-          active: data.active,
           phone: data.phone || null
-        }])
-        .select()
-        .single();
+        }
+      });
       
       if (error) {
         console.error('API Error creating user:', error);
         throw error;
       }
       
+      if (response.error) {
+        throw new Error(response.error);
+      }
+      
       const typedUser: AuthUser = {
-        ...newUser,
-        role: mapStringToUserRole(newUser.role)
+        ...response.user,
+        role: mapStringToUserRole(response.user.role)
       };
       
       setUsers(prev => [typedUser, ...prev]);
@@ -311,10 +312,7 @@ const UsersPage = () => {
         phone: data.phone || null
       };
       
-      if (data.password) {
-        updates.password = data.password;
-      }
-      
+      // Use direct database update for non-password fields
       const { data: updatedUser, error } = await supabase
         .from('auth_users')
         .update(updates)
