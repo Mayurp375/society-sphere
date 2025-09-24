@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "12.2.3 (519615d)"
+    PostgrestVersion: "13.0.4"
   }
   public: {
     Tables: {
@@ -2318,6 +2318,24 @@ export type Database = {
           status: string
         }[]
       }
+      get_society_branch_id: {
+        Args: { target_society_id: string }
+        Returns: number
+      }
+      get_user_branch_id: {
+        Args: { user_uuid: string }
+        Returns: number
+      }
+      get_user_managed_societies: {
+        Args: { user_uuid: string }
+        Returns: {
+          society_id: string
+        }[]
+      }
+      get_user_role: {
+        Args: { user_uuid: string }
+        Returns: string
+      }
       get_user_societies: {
         Args: { user_uuid: string }
         Returns: {
@@ -2353,6 +2371,14 @@ export type Database = {
         Returns: undefined
       }
       user_can_access_maintenance: {
+        Args: { target_society_id: string; user_uuid: string }
+        Returns: boolean
+      }
+      user_can_access_society: {
+        Args: { target_society_id: string; user_uuid: string }
+        Returns: boolean
+      }
+      user_can_manage_society: {
         Args: { target_society_id: string; user_uuid: string }
         Returns: boolean
       }

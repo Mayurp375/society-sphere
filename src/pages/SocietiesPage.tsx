@@ -166,10 +166,17 @@ const SocietiesPage = () => {
 
   const fetchManagers = async () => {
     try {
-      const { data, error } = await supabase
+      let query = supabase
         .from('auth_users')
         .select('id, name, email')
         .eq('role', 'MANAGER');
+      
+      // Filter managers by branch for admin users
+      if (user?.role === 'ADMIN' && user.branchId) {
+        query = query.eq('branch_id', user.branchId);
+      }
+      
+      const { data, error } = await query;
       
       if (error) {
         console.error('Error fetching managers:', error);
@@ -234,13 +241,20 @@ const SocietiesPage = () => {
   const handleSocietySave = async (formData: SocietyFormValues) => {
     setIsSocietyLoading(true);
     try {
+      // Auto-set branch ID for admins when creating new society
+      let branchId = formData.branch_id;
+      
+      if (!selectedSociety && user?.role === 'ADMIN' && !branchId && user.branchId) {
+        branchId = user.branchId;
+      }
+      
       const societyData = {
         name: formData.name,
         address: formData.address,
         registration_no: formData.registration_no,
         status: formData.status,
         manager_id: formData.manager_id === 'none' ? null : formData.manager_id || null,
-        branch_id: formData.branch_id || null,
+        branch_id: branchId,
         wings: formData.wings || [],
       };
 
@@ -306,12 +320,16 @@ const SocietiesPage = () => {
 
   const handleAddSociety = () => {
     setSelectedSociety(null);
+    
+    // Pre-set branch ID for admin users
+    const defaultBranchId = (user?.role === 'ADMIN' && user.branchId) ? user.branchId : null;
+    
     societyForm.reset({
       name: "",
       address: "",
       status: "active",
       manager_id: 'none',
-      branch_id: null,
+      branch_id: defaultBranchId,
       wings: [],
     });
     setIsDialogOpen(true);
