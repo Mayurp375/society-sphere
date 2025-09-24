@@ -5,9 +5,6 @@ import type { Society, SocietyMember } from './database.types';
 // Society operations
 export async function getSocieties(): Promise<Society[]> {
   try {
-    // NOTE: Prefer filtering at the call site to enforce role-based access.
-    // This function now returns all societies as a generic helper and should be used
-    // only when the caller has already applied correct scoping.
     const { data, error } = await supabase
       .from('societies')
       .select('*')

@@ -148,27 +148,14 @@ const TicketsPage = () => {
         `);
       
       // Apply filtering based on user role and permissions
-      if (user?.role === UserRole.ADMIN) {
-        if (user.branchId !== null && user.branchId !== undefined) {
-          // Admin: Filter by branch ID (get all tickets from societies belonging to the branch)
-          const { data: societyIds } = await getSocietiesTable()
-            .select('id')
-            .eq('branch_id', user.branchId);
-            
-          if (societyIds && societyIds.length > 0) {
-            query = query.in('society_id', societyIds.map(s => s.id));
-          } else {
-            setTickets([]);
-            setFilteredTickets([]);
-            setIsLoading(false);
-            return;
-          }
-        } else {
-          // Admin without branch should not see cross-branch data
-          setTickets([]);
-          setFilteredTickets([]);
-          setIsLoading(false);
-          return;
+      if (user?.role === UserRole.ADMIN && user.branchId) {
+        // Admin: Filter by branch ID (get all tickets from societies belonging to the branch)
+        const { data: societyIds } = await getSocietiesTable()
+          .select('id')
+          .eq('branch_id', user.branchId);
+          
+        if (societyIds && societyIds.length > 0) {
+          query = query.in('society_id', societyIds.map(s => s.id));
         }
       } else if (user?.role === UserRole.MANAGER) {
         // Manager: Get tickets from societies they have access to
