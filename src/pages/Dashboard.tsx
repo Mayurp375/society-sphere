@@ -94,18 +94,21 @@ const Dashboard = () => {
       setIsLoading(true);
       try {
         let query = supabase.from('societies').select('id', { count: 'exact', head: true });
-        if (user.role !== UserRole.SUPER_ADMIN) {
-          if (user.role === UserRole.ADMIN || user.role === UserRole.MANAGER) {
+        // Enforce hierarchy scoping: SUPER_ADMIN (optional branch filter), ADMIN (own branch), MANAGER (assigned societies), Members (own society)
+        if (user.role === UserRole.SUPER_ADMIN) {
+          if (user.branchId !== null && user.branchId !== undefined) {
             query = query.eq('branch_id', user.branchId);
           }
-          if (
-            [UserRole.SCT, UserRole.COMMITTEE, UserRole.MEMBER, UserRole.TENANT].includes(user.role) // <-- Allow TENANT same as MEMBER
-            && user.societyId
-          ) {
-            query = query.eq('id', user.societyId);
+        } else if (user.role === UserRole.ADMIN) {
+          if (user.branchId !== null && user.branchId !== undefined) {
+            query = query.eq('branch_id', user.branchId);
           }
-        } else if (user.branchId) {
-          query = query.eq('branch_id', user.branchId);
+        } else if (user.role === UserRole.MANAGER) {
+          query = query.eq('manager_id', user.id);
+        } else if (
+          [UserRole.SCT, UserRole.COMMITTEE, UserRole.MEMBER, UserRole.TENANT].includes(user.role) && user.societyId
+        ) {
+          query = query.eq('id', user.societyId);
         }
         
         const { count: societiesCount, error: societiesError } = await query;
@@ -117,17 +120,29 @@ const Dashboard = () => {
         let membersQuery = supabase.from('society_members').select('id', { count: 'exact', head: true });
         if (user.societyId) {
           membersQuery = membersQuery.eq('society_id', user.societyId);
-        } else if (user.role === UserRole.ADMIN || user.role === UserRole.MANAGER) {
-          const { data: branchSocieties } = await supabase
+        } else if (user.role === UserRole.ADMIN) {
+          if (user.branchId !== null && user.branchId !== undefined) {
+            const { data: branchSocieties } = await supabase
+              .from('societies')
+              .select('id')
+              .eq('branch_id', user.branchId);
+            
+            if (branchSocieties && branchSocieties.length > 0) {
+              const societyIds = branchSocieties.map(s => s.id);
+              membersQuery = membersQuery.in('society_id', societyIds);
+            }
+          }
+        } else if (user.role === UserRole.MANAGER) {
+          const { data: managedSocieties } = await supabase
             .from('societies')
             .select('id')
-            .eq('branch_id', user.branchId);
-            
-          if (branchSocieties && branchSocieties.length > 0) {
-            const societyIds = branchSocieties.map(s => s.id);
+            .eq('manager_id', user.id);
+          
+          if (managedSocieties && managedSocieties.length > 0) {
+            const societyIds = managedSocieties.map(s => s.id);
             membersQuery = membersQuery.in('society_id', societyIds);
           }
-        } else if (user.role === UserRole.SUPER_ADMIN && user.branchId) {
+        } else if (user.role === UserRole.SUPER_ADMIN && user.branchId !== null && user.branchId !== undefined) {
           const { data: branchSocieties } = await supabase
             .from('societies')
             .select('id')
@@ -148,17 +163,29 @@ const Dashboard = () => {
         let eventsQuery = supabase.from('events').select('id', { count: 'exact', head: true });
         if (user.societyId) {
           eventsQuery = eventsQuery.eq('society_id', user.societyId);
-        } else if (user.role === UserRole.ADMIN || user.role === UserRole.MANAGER) {
-          const { data: branchSocieties } = await supabase
+        } else if (user.role === UserRole.ADMIN) {
+          if (user.branchId !== null && user.branchId !== undefined) {
+            const { data: branchSocieties } = await supabase
+              .from('societies')
+              .select('id')
+              .eq('branch_id', user.branchId);
+              
+            if (branchSocieties && branchSocieties.length > 0) {
+              const societyIds = branchSocieties.map(s => s.id);
+              eventsQuery = eventsQuery.in('society_id', societyIds);
+            }
+          }
+        } else if (user.role === UserRole.MANAGER) {
+          const { data: managedSocieties } = await supabase
             .from('societies')
             .select('id')
-            .eq('branch_id', user.branchId);
+            .eq('manager_id', user.id);
             
-          if (branchSocieties && branchSocieties.length > 0) {
-            const societyIds = branchSocieties.map(s => s.id);
+          if (managedSocieties && managedSocieties.length > 0) {
+            const societyIds = managedSocieties.map(s => s.id);
             eventsQuery = eventsQuery.in('society_id', societyIds);
           }
-        } else if (user.role === UserRole.SUPER_ADMIN && user.branchId) {
+        } else if (user.role === UserRole.SUPER_ADMIN && user.branchId !== null && user.branchId !== undefined) {
           const { data: branchSocieties } = await supabase
             .from('societies')
             .select('id')

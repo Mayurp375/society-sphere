@@ -153,9 +153,28 @@ const SocietiesPage = () => {
     console.log('fetchSocieties called');
     setIsSocietyLoading(true);
     try {
-      const societies = await getSocieties();
-      console.log('Societies fetched:', societies);
-      setSocieties(societies);
+      // Enforce branch/assignment scoping
+      let query = supabase
+        .from('societies')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (user?.role === 'ADMIN') {
+        if (user.branchId !== null && user.branchId !== undefined) {
+          query = query.eq('branch_id', user.branchId);
+        } else {
+          // Admin without branch should see nothing
+          setSocieties([]);
+          return;
+        }
+      } else if (user?.role === 'MANAGER') {
+        // Managers only see societies they manage
+        query = query.eq('manager_id', user.id);
+      }
+
+      const { data, error } = await query;
+      if (error) throw error;
+      setSocieties((data as any) || []);
     } catch (error) {
       console.error('Error fetching societies:', error);
       toast.error('Failed to load societies');
