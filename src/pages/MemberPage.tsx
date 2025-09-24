@@ -104,7 +104,8 @@ const MemberPage = () => {
             user.role === UserRole.MEMBER ||
             user.role === UserRole.COMMITTEE ||
             user.role === UserRole.SCT ||
-            user.role === UserRole.TENANT
+            user.role === UserRole.TENANT ||
+            user.role === UserRole.ADMIN
           ) {
             if (user.societyId) {
               query = query.eq('id', user.societyId);
