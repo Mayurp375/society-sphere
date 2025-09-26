@@ -1793,7 +1793,6 @@ export type Database = {
       society_members: {
         Row: {
           auth_user_id: string | null
-          branch_id: number | null
           created_at: string | null
           email: string | null
           flat_area_sqft: number | null
@@ -1832,7 +1831,6 @@ export type Database = {
         }
         Insert: {
           auth_user_id?: string | null
-          branch_id?: number | null
           created_at?: string | null
           email?: string | null
           flat_area_sqft?: number | null
@@ -1871,7 +1869,6 @@ export type Database = {
         }
         Update: {
           auth_user_id?: string | null
-          branch_id?: number | null
           created_at?: string | null
           email?: string | null
           flat_area_sqft?: number | null
@@ -1914,13 +1911,6 @@ export type Database = {
             columns: ["auth_user_id"]
             isOneToOne: false
             referencedRelation: "auth_users"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "society_members_branch_id_fkey"
-            columns: ["branch_id"]
-            isOneToOne: false
-            referencedRelation: "branches"
             referencedColumns: ["id"]
           },
           {
