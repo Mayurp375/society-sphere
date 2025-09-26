@@ -52,7 +52,7 @@ export interface SystemRules {
   };
   manager: {
     added_by: 'admin';
-    assigned_societies: 'up to 4';
+    assigned_societies: 'up to 4' | 'up to 50';
   };
   members: {
     added_by: 'admin';
@@ -77,7 +77,7 @@ export const DEFAULT_SYSTEM_RULES: SystemRules = {
   },
   manager: {
     added_by: 'admin',
-    assigned_societies: 'up to 4'
+    assigned_societies: 'up to 50'
   },
   members: {
     added_by: 'admin',

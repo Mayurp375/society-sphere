@@ -51,6 +51,7 @@ const Dashboard = () => {
   const [projectionData, setProjectionData] = useState([]);
   const [isLoadingFinance, setIsLoadingFinance] = useState(false);
   const [isLoadingProjections, setIsLoadingProjections] = useState(false);
+  const [branchStats, setBranchStats] = useState([]);
   
   const canSeeAMCWidget = user && [UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.MANAGER, UserRole.SCT].includes(user.role);
   const isAdminOrManager = user && [UserRole.ADMIN, UserRole.MANAGER].includes(user.role);
@@ -590,6 +591,58 @@ const Dashboard = () => {
     return options;
   };
 
+  useEffect(() => {
+    const fetchBranchStats = async () => {
+      if (!user || user.role !== UserRole.SUPER_ADMIN) return;
+      try {
+        const { data: branches } = await supabase.from('branches').select('id, name');
+        if (!branches) return;
+
+        const statsPromises = branches.map(async (branch) => {
+          // Admin count
+          const { count: adminCount } = await supabase
+            .from('auth_users')
+            .select('id', { count: 'exact', head: true })
+            .eq('role', 'ADMIN')
+            .eq('branch_id', branch.id);
+
+          // Society count
+          const { count: societyCount } = await supabase
+            .from('societies')
+            .select('id', { count: 'exact', head: true })
+            .eq('branch_id', branch.id);
+
+          // Users count
+          const { count: userCount } = await supabase
+            .from('auth_users')
+            .select('id', { count: 'exact', head: true })
+            .eq('branch_id', branch.id);
+
+          // Tickets count
+          const { count: ticketCount }: { count: number | null } = await supabase
+            .from('tickets')
+            .select('id', { count: 'exact', head: true })
+            .eq('branch_id', branch.id);
+
+          return {
+            branchName: branch.name,
+            adminCount: adminCount || 0,
+            societyCount: societyCount || 0,
+            userCount: userCount || 0,
+            ticketCount: ticketCount || 0,
+          };
+        });
+
+        const stats = await Promise.all(statsPromises);
+        setBranchStats(stats);
+      } catch (error) {
+        console.error('Error fetching branch stats:', error);
+      }
+    };
+
+    fetchBranchStats();
+  }, [user]);
+
   return (
     <PageLayout title="Dashboard" icon={<Home className="h-6 w-6" />}>
       <div className="space-y-6">
@@ -603,83 +656,128 @@ const Dashboard = () => {
         )}
         
         {/* Statistics Overview and Daily Attendance side by side */}
-        <div className="flex flex-col lg:flex-row gap-4">
-          {/* Statistics Overview */}
-          <div className={isManager ? "flex-1" : "flex-1 w-full"}>
-            <Card className="bg-card rounded-lg border">
-              <CardHeader className="pb-2">
-                <div className="flex flex-col">
-                  <CardDescription>Current data for your properties</CardDescription>
-                  <div className="flex w-full">
-                    <span className="flex-1 text-lg font-semibold text-primary">Statistics Overview</span>
-                    <span className="w-[120px] text-center font-medium text-muted-foreground">Societies</span>
-                    <span className="w-[120px] text-center font-medium text-muted-foreground">Members</span>
-                    <span className="w-[120px] text-center font-medium text-muted-foreground">Events</span>
-                    <span className="h-8 border-l border-muted-foreground/30 mx-2" /> {/* Vertical divider */}
-                    <span className="w-[120px] text-center font-medium text-muted-foreground">Tickets Open</span>
-                    <span className="w-[120px] text-center font-medium text-muted-foreground">Resolved</span>
-
-                  </div>
-                </div>
-              </CardHeader>
-              <CardContent className="pt-0">
-                <div className="flex w-full items-center border-t border-muted-foreground/10 pt-4">
-                  <span className="flex-1 text-muted-foreground font-medium">Overview</span>
-                  <span className="w-[120px] text-center text-2xl font-bold text-primary">
-                    {isLoading ? (
-                      <div className="h-6 w-6 rounded-full border-2 border-primary border-t-transparent animate-spin mx-auto" />
-                    ) : (
-                      stats.societies
-                    )}
-                  </span>
-                  <span className="w-[120px] text-center text-2xl font-bold text-primary">
-                    {isLoading ? (
-                      <div className="h-6 w-6 rounded-full border-2 border-primary border-t-transparent animate-spin mx-auto" />
-                    ) : (
-                      stats.members
-                    )}
-                  </span>
-                  <span className="w-[120px] text-center text-2xl font-bold text-primary">
-                    {isLoading ? (
-                      <div className="h-6 w-6 rounded-full border-2 border-primary border-t-transparent animate-spin mx-auto" />
-                    ) : (
-                      stats.events
-                    )}
-                  </span>
-                  <span className="h-8 border-l border-muted-foreground/30 mx-2" /> {/* Vertical divider */}
-                  <span className="w-[120px] text-center text-2xl font-bold text-primary">
-                    {isLoading ? (
-                      <div className="h-6 w-6 rounded-full border-2 border-primary border-t-transparent animate-spin mx-auto" />
-                    ) : (
-                      ticketsByStatus.find(t => t.status === 'Open')?.count || 0
-                    )}
-                  </span>
-                  <span className="w-[120px] text-center text-2xl font-bold text-primary">
-                    {isLoading ? (
-                      <div className="h-6 w-6 rounded-full border-2 border-primary border-t-transparent animate-spin mx-auto" />
-                    ) : (
-                      ticketsByStatus.find(t => t.status === 'Resolved')?.count || 0
-                    )}
-                  </span>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-          {/* Daily Attendance for Manager on right */}
-          {isManager && (
-            <div className="flex-shrink-0 w-full lg:w-[350px]">
-              <Card className="bg-card rounded-lg border h-full flex flex-col">
+        {user && user.role === UserRole.SUPER_ADMIN ? (
+          <Card className="bg-card rounded-lg border">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-lg text-primary">Statistics Overview (Branch Wise)</CardTitle>
+              <CardDescription>Branch-wise summary of Admins, Societies, Users, and Tickets</CardDescription>
+            </CardHeader>
+            <CardContent className="pt-0">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Branch Name</TableHead>
+                    <TableHead>Admins</TableHead>
+                    <TableHead>Societies</TableHead>
+                    <TableHead>Users</TableHead>
+                    <TableHead>Total Tickets</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {branchStats.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={5} className="text-center py-4">
+                        {isLoading ? (
+                          <div className="h-6 w-6 rounded-full border-2 border-primary border-t-transparent animate-spin mx-auto" />
+                        ) : (
+                          "No branch data found"
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    branchStats.map((stat, idx) => (
+                      <TableRow key={idx}>
+                        <TableCell>{stat.branchName}</TableCell>
+                        <TableCell>{stat.adminCount}</TableCell>
+                        <TableCell>{stat.societyCount}</TableCell>
+                        <TableCell>{stat.userCount}</TableCell>
+                        <TableCell>{stat.ticketCount}</TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="flex flex-col lg:flex-row gap-4">
+            {/* Statistics Overview */}
+            <div className={isManager ? "flex-1" : "flex-1 w-full"}>
+              <Card className="bg-card rounded-lg border">
                 <CardHeader className="pb-2">
-                  <CardTitle className="text-lg text-primary">Daily Attendance</CardTitle>
-                  <CardDescription>Check in and out for your daily attendance</CardDescription>
+                  <div className="flex flex-col">
+                    <CardDescription>Current data for your properties</CardDescription>
+                    <div className="flex w-full">
+                      <span className="flex-1 text-lg font-semibold text-primary">Statistics Overview</span>
+                      <span className="w-[120px] text-center font-medium text-muted-foreground">Societies</span>
+                      <span className="w-[120px] text-center font-medium text-muted-foreground">Members</span>
+                      <span className="w-[120px] text-center font-medium text-muted-foreground">Events</span>
+                      <span className="h-8 border-l border-muted-foreground/30 mx-2" /> {/* Vertical divider */}
+                      <span className="w-[120px] text-center font-medium text-muted-foreground">Tickets Open</span>
+                      <span className="w-[120px] text-center font-medium text-muted-foreground">Resolved</span>
+
+                    </div>
+                  </div>
                 </CardHeader>
-                <CardContent className="flex-1 flex items-center justify-center">
-                  <ClockInOutButton onSuccess={() => {}} compact={false} />
+                <CardContent className="pt-0">
+                  <div className="flex w-full items-center border-t border-muted-foreground/10 pt-4">
+                    <span className="flex-1 text-muted-foreground font-medium">Overview</span>
+                    <span className="w-[120px] text-center text-2xl font-bold text-primary">
+                      {isLoading ? (
+                        <div className="h-6 w-6 rounded-full border-2 border-primary border-t-transparent animate-spin mx-auto" />
+                      ) : (
+                        stats.societies
+                      )}
+                    </span>
+                    <span className="w-[120px] text-center text-2xl font-bold text-primary">
+                      {isLoading ? (
+                        <div className="h-6 w-6 rounded-full border-2 border-primary border-t-transparent animate-spin mx-auto" />
+                      ) : (
+                        stats.members
+                      )}
+                    </span>
+                    <span className="w-[120px] text-center text-2xl font-bold text-primary">
+                      {isLoading ? (
+                        <div className="h-6 w-6 rounded-full border-2 border-primary border-t-transparent animate-spin mx-auto" />
+                      ) : (
+                        stats.events
+                      )}
+                    </span>
+                    <span className="h-8 border-l border-muted-foreground/30 mx-2" /> {/* Vertical divider */}
+                    <span className="w-[120px] text-center text-2xl font-bold text-primary">
+                      {isLoading ? (
+                        <div className="h-6 w-6 rounded-full border-2 border-primary border-t-transparent animate-spin mx-auto" />
+                      ) : (
+                        ticketsByStatus.find(t => t.status === 'Open')?.count || 0
+                      )}
+                    </span>
+                    <span className="w-[120px] text-center text-2xl font-bold text-primary">
+                      {isLoading ? (
+                        <div className="h-6 w-6 rounded-full border-2 border-primary border-t-transparent animate-spin mx-auto" />
+                      ) : (
+                        ticketsByStatus.find(t => t.status === 'Resolved')?.count || 0
+                      )}
+                    </span>
+                  </div>
                 </CardContent>
               </Card>
             </div>
-          )}
-        </div>
+            {/* Daily Attendance for Manager on right */}
+            {isManager && (
+              <div className="flex-shrink-0 w-full lg:w-[350px]">
+                <Card className="bg-card rounded-lg border h-full flex flex-col">
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-lg text-primary">Daily Attendance</CardTitle>
+                    <CardDescription>Check in and out for your daily attendance</CardDescription>
+                  </CardHeader>
+                  <CardContent className="flex-1 flex items-center justify-center">
+                    <ClockInOutButton onSuccess={() => {}} compact={false} />
+                  </CardContent>
+                </Card>
+              </div>
+            )}
+          </div>
+        )}
         
         {/* Account Overview */}
         {canSeeFinanceData && (

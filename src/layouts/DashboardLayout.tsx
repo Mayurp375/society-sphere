@@ -293,7 +293,7 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
             <Menu className="h-5 w-5" />
           </Button>
           {/* Society Selection Dropdown for Admins/Managers */}
-          {(user?.role === UserRole.SUPER_ADMIN || user?.role === UserRole.ADMIN || user?.role === UserRole.MANAGER) && (
+          {(user?.role === UserRole.ADMIN || user?.role === UserRole.MANAGER) && (
             <div className="flex items-center ml-2">
               <Select
                 value={selectedSocietyId}

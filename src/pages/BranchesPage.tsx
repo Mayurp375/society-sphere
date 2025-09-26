@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
@@ -45,7 +44,6 @@ import { Branch } from '@/lib/types';
 import { Separator } from '@/components/ui/separator';
 import { useToast } from '@/hooks/use-toast';
 import { supabase, deleteBranchWithValidation } from '@/integrations/supabase/client';
-import { Layout } from '@/components/layout/Layout';
 
 const BranchesPage: React.FC = () => {
   const navigate = useNavigate();
@@ -299,154 +297,152 @@ const BranchesPage: React.FC = () => {
   };
 
   return (
-    <Layout>
-      <div className="container px-4 py-6 max-w-7xl mx-auto">
-        <div className="flex justify-between items-center mb-6">
-          <h1 className="text-2xl font-bold">Branch Management</h1>
-          <div className="flex items-center gap-4">
-            <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
-              <DialogTrigger asChild>
-                <Button className="flex items-center gap-1">
-                  <Plus size={16} />
-                  <span>Add Branch</span>
-                </Button>
-              </DialogTrigger>
-              <DialogContent>
-                <DialogHeader>
-                  <DialogTitle>Add New Branch</DialogTitle>
-                  <DialogDescription>
-                    Create a new branch to expand your organization.
-                  </DialogDescription>
-                </DialogHeader>
-                <div className="grid gap-4 py-4">
-                  <div className="grid gap-2">
-                    <Label htmlFor="id">Branch ID</Label>
-                    <Input
-                      id="id"
-                      type="number" 
-                      value={newBranch.id}
-                      onChange={(e) => setNewBranch({ ...newBranch, id: e.target.value })}
-                      placeholder="Enter branch ID (numbers only)"
-                    />
-                  </div>
-                  <div className="grid gap-2">
-                    <Label htmlFor="name">Branch Name</Label>
-                    <Input
-                      id="name"
-                      value={newBranch.name}
-                      onChange={(e) => setNewBranch({ ...newBranch, name: e.target.value })}
-                      placeholder="Enter branch name"
-                    />
-                  </div>
-                  <div className="grid gap-2">
-                    <Label htmlFor="client_name">Client Name</Label>
-                    <Input
-                      id="client_name"
-                      value={newBranch.client_name}
-                      onChange={(e) => setNewBranch({ ...newBranch, client_name: e.target.value })}
-                      placeholder="Enter client name"
-                    />
-                  </div>
-                  <div className="grid gap-2">
-                    <Label htmlFor="purchase_date">Purchase Date</Label>
-                    <Input
-                      id="purchase_date"
-                      type="date"
-                      value={newBranch.purchase_date}
-                      onChange={(e) => {
-                        const purchase_date = e.target.value;
-                        const expiry_date = calculateExpiryDate(purchase_date, newBranch.tenure);
-                        setNewBranch({ ...newBranch, purchase_date, expiry_date });
-                      }}
-                    />
-                  </div>
-                  <div className="grid gap-2">
-                    <Label htmlFor="tenure">Subscription Tenure</Label>
-                    <select
-                      id="tenure"
-                      value={newBranch.tenure}
-                      onChange={(e) => {
-                        const tenure = e.target.value;
-                        const expiry_date = calculateExpiryDate(newBranch.purchase_date, tenure);
-                        setNewBranch({ ...newBranch, tenure, expiry_date });
-                      }}
-                      className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-base ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm"
-                    >
-                      <option value="6m">6 months</option>
-                      <option value="12m">12 months</option>
-                      <option value="24m">24 months</option>
-                      <option value="36m">36 months</option>
-                      <option value="60m">60 months</option>
-                    </select>
-                  </div>
-                  <div className="grid gap-2">
-                    <Label htmlFor="expiry_date">Expiry Date</Label>
-                    <Input
-                      id="expiry_date"
-                      type="date"
-                      value={newBranch.expiry_date}
-                      readOnly
-                      className="bg-gray-100"
-                    />
-                  </div>
+    <div className="container px-4 py-6 max-w-7xl mx-auto">
+      <div className="flex justify-between items-center mb-6">
+        <h1 className="text-2xl font-bold">Branch Management</h1>
+        <div className="flex items-center gap-4">
+          <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
+            <DialogTrigger asChild>
+              <Button className="flex items-center gap-1">
+                <Plus size={16} />
+                <span>Add Branch</span>
+              </Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Add New Branch</DialogTitle>
+                <DialogDescription>
+                  Create a new branch to expand your organization.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="grid gap-4 py-4">
+                <div className="grid gap-2">
+                  <Label htmlFor="id">Branch ID</Label>
+                  <Input
+                    id="id"
+                    type="number" 
+                    value={newBranch.id}
+                    onChange={(e) => setNewBranch({ ...newBranch, id: e.target.value })}
+                    placeholder="Enter branch ID (numbers only)"
+                  />
                 </div>
-                <DialogFooter>
-                  <Button variant="outline" onClick={() => setIsAddDialogOpen(false)}>Cancel</Button>
-                  <Button onClick={handleAddBranch}>Create Branch</Button>
-                </DialogFooter>
-              </DialogContent>
-            </Dialog>
-          </div>
+                <div className="grid gap-2">
+                  <Label htmlFor="name">Branch Name</Label>
+                  <Input
+                    id="name"
+                    value={newBranch.name}
+                    onChange={(e) => setNewBranch({ ...newBranch, name: e.target.value })}
+                    placeholder="Enter branch name"
+                  />
+                </div>
+                <div className="grid gap-2">
+                  <Label htmlFor="client_name">Client Name</Label>
+                  <Input
+                    id="client_name"
+                    value={newBranch.client_name}
+                    onChange={(e) => setNewBranch({ ...newBranch, client_name: e.target.value })}
+                    placeholder="Enter client name"
+                  />
+                </div>
+                <div className="grid gap-2">
+                  <Label htmlFor="purchase_date">Purchase Date</Label>
+                  <Input
+                    id="purchase_date"
+                    type="date"
+                    value={newBranch.purchase_date}
+                    onChange={(e) => {
+                      const purchase_date = e.target.value;
+                      const expiry_date = calculateExpiryDate(purchase_date, newBranch.tenure);
+                      setNewBranch({ ...newBranch, purchase_date, expiry_date });
+                    }}
+                  />
+                </div>
+                <div className="grid gap-2">
+                  <Label htmlFor="tenure">Subscription Tenure</Label>
+                  <select
+                    id="tenure"
+                    value={newBranch.tenure}
+                    onChange={(e) => {
+                      const tenure = e.target.value;
+                      const expiry_date = calculateExpiryDate(newBranch.purchase_date, tenure);
+                      setNewBranch({ ...newBranch, tenure, expiry_date });
+                    }}
+                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-base ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm"
+                  >
+                    <option value="6m">6 months</option>
+                    <option value="12m">12 months</option>
+                    <option value="24m">24 months</option>
+                    <option value="36m">36 months</option>
+                    <option value="60m">60 months</option>
+                  </select>
+                </div>
+                <div className="grid gap-2">
+                  <Label htmlFor="expiry_date">Expiry Date</Label>
+                  <Input
+                    id="expiry_date"
+                    type="date"
+                    value={newBranch.expiry_date}
+                    readOnly
+                    className="bg-gray-100"
+                  />
+                </div>
+              </div>
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setIsAddDialogOpen(false)}>Cancel</Button>
+                <Button onClick={handleAddBranch}>Create Branch</Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
         </div>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Branches</CardTitle>
-            <CardDescription>
-              Manage your organization's branches and their status.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Tabs defaultValue="all">
-              <TabsList className="mb-4">
-                <TabsTrigger value="all">All Branches</TabsTrigger>
-                <TabsTrigger value="active">Active</TabsTrigger>
-                <TabsTrigger value="inactive">Inactive</TabsTrigger>
-              </TabsList>
-
-              {isLoading ? (
-                <div className="py-8 text-center text-muted-foreground">Loading branches...</div>
-              ) : (
-                <>
-                  <TabsContent value="all">
-                    <BranchTable
-                      branches={branches}
-                      toggleStatus={toggleBranchStatus}
-                      deleteBranch={confirmDeleteBranch}
-                    />
-                  </TabsContent>
-
-                  <TabsContent value="active">
-                    <BranchTable
-                      branches={branches.filter(b => b.status === 'active')}
-                      toggleStatus={toggleBranchStatus}
-                      deleteBranch={confirmDeleteBranch}
-                    />
-                  </TabsContent>
-
-                  <TabsContent value="inactive">
-                    <BranchTable
-                      branches={branches.filter(b => b.status === 'inactive')}
-                      toggleStatus={toggleBranchStatus}
-                      deleteBranch={confirmDeleteBranch}
-                    />
-                  </TabsContent>
-                </>
-              )}
-            </Tabs>
-          </CardContent>
-        </Card>
       </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Branches</CardTitle>
+          <CardDescription>
+            Manage your organization's branches and their status.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Tabs defaultValue="all">
+            <TabsList className="mb-4">
+              <TabsTrigger value="all">All Branches</TabsTrigger>
+              <TabsTrigger value="active">Active</TabsTrigger>
+              <TabsTrigger value="inactive">Inactive</TabsTrigger>
+            </TabsList>
+
+            {isLoading ? (
+              <div className="py-8 text-center text-muted-foreground">Loading branches...</div>
+            ) : (
+              <>
+                <TabsContent value="all">
+                  <BranchTable
+                    branches={branches}
+                    toggleStatus={toggleBranchStatus}
+                    deleteBranch={confirmDeleteBranch}
+                  />
+                </TabsContent>
+
+                <TabsContent value="active">
+                  <BranchTable
+                    branches={branches.filter(b => b.status === 'active')}
+                    toggleStatus={toggleBranchStatus}
+                    deleteBranch={confirmDeleteBranch}
+                  />
+                </TabsContent>
+
+                <TabsContent value="inactive">
+                  <BranchTable
+                    branches={branches.filter(b => b.status === 'inactive')}
+                    toggleStatus={toggleBranchStatus}
+                    deleteBranch={confirmDeleteBranch}
+                  />
+                </TabsContent>
+              </>
+            )}
+          </Tabs>
+        </CardContent>
+      </Card>
 
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
         <AlertDialogContent>
@@ -469,7 +465,7 @@ const BranchesPage: React.FC = () => {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </Layout>
+    </div>
   );
 };
 

@@ -1978,6 +1978,7 @@ export type Database = {
           location_of_issue: string | null
           priority: string
           society_id: string | null
+          branch_id: number | null
           status: string
           title: string
           updated_at: string | null
@@ -1994,6 +1995,7 @@ export type Database = {
           location_of_issue?: string | null
           priority?: string
           society_id?: string | null
+          branch_id?: number | null
           status?: string
           title: string
           updated_at?: string | null
@@ -2010,6 +2012,7 @@ export type Database = {
           location_of_issue?: string | null
           priority?: string
           society_id?: string | null
+          branch_id?: number | null
           status?: string
           title?: string
           updated_at?: string | null
@@ -2037,6 +2040,15 @@ export type Database = {
             referencedRelation: "societies"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "tickets_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          }
+
+
         ]
       }
       timesheets: {
