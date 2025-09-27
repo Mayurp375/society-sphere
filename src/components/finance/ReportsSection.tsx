@@ -349,7 +349,7 @@ const ReportsSection = ({ societies, selectedSociety, onSocietyChange }: Reports
             Society Financial Reports
           </CardTitle>
           
-          {/* Society selector */}
+          {/* Society selector
           <div className="flex flex-wrap gap-2 w-full sm:w-auto">
             <Select
               value={selectedSociety || ''}
@@ -367,7 +367,7 @@ const ReportsSection = ({ societies, selectedSociety, onSocietyChange }: Reports
                 ))}
               </SelectContent>
             </Select>
-          </div>
+          </div> */}
         </div>
       </CardHeader>
       <CardContent>

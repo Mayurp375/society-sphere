@@ -92,6 +92,28 @@ const PaymentsPage = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [activeTab, setActiveTab] = useState('all');
 
+  // Helper to fetch payments
+  const fetchPayments = async () => {
+    setIsLoading(true);
+    try {
+      const { data: paymentsData, error: paymentsError } = await supabase
+        .from('subscription_payments')
+        .select('id, branch_id, amount, payment_date, valid_until, payment_status, payment_method, transaction_id, notes')
+        .order('payment_date', { ascending: false });
+      if (paymentsError) throw paymentsError;
+      const typedPayments: Payment[] = (paymentsData || []).map(payment => ({
+        ...payment,
+        payment_status: mapToPaymentStatus(payment.payment_status)
+      }));
+      setPayments(typedPayments);
+    } catch (error) {
+      console.error('Error fetching payments:', error);
+      toast.error('Failed to load payments');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   const form = useForm<z.infer<typeof paymentSchema>>({
     resolver: zodResolver(paymentSchema),
     defaultValues: {
@@ -110,25 +132,11 @@ const PaymentsPage = () => {
     const fetchData = async () => {
       setIsLoading(true);
       try {
-        const { data: paymentsData, error: paymentsError } = await supabase
-          .from('subscription_payments')
-          .select('*')
-          .order('payment_date', { ascending: false });
-        
-        if (paymentsError) throw paymentsError;
-        
-        const typedPayments: Payment[] = (paymentsData || []).map(payment => ({
-          ...payment,
-          payment_status: mapToPaymentStatus(payment.payment_status)
-        }));
-        
-        setPayments(typedPayments);
-        
+        await fetchPayments();
         const { data: branchesData, error: branchesError } = await supabase
           .from('branches')
           .select('id, name')
           .order('name', { ascending: true });
-        
         if (branchesError) throw branchesError;
         setBranches(branchesData || []);
       } catch (error) {
@@ -138,13 +146,12 @@ const PaymentsPage = () => {
         setIsLoading(false);
       }
     };
-    
     fetchData();
   }, []);
 
   const handleAddPayment = async (data: z.infer<typeof paymentSchema>) => {
     try {
-      const { data: newPayment, error } = await supabase
+      const { error } = await supabase
         .from('subscription_payments')
         .insert({
           branch_id: data.branch_id,
@@ -155,18 +162,9 @@ const PaymentsPage = () => {
           payment_method: data.payment_method || null,
           transaction_id: data.transaction_id || null,
           notes: data.notes || null
-        })
-        .select()
-        .single();
-      
+        });
       if (error) throw error;
-      
-      const typedPayment: Payment = {
-        ...newPayment,
-        payment_status: mapToPaymentStatus(newPayment.payment_status)
-      };
-      
-      setPayments(prev => [typedPayment, ...prev]);
+      await fetchPayments();
       setIsAddDialogOpen(false);
       form.reset();
       toast.success('Payment record added successfully');
@@ -520,3 +518,4 @@ const PaymentsPage = () => {
 };
 
 export default PaymentsPage;
+
