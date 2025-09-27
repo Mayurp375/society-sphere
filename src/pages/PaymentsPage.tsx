@@ -92,6 +92,20 @@ const PaymentsPage = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [activeTab, setActiveTab] = useState('all');
 
+  const form = useForm<z.infer<typeof paymentSchema>>({
+    resolver: zodResolver(paymentSchema),
+    defaultValues: {
+      branch_id: undefined,
+      amount: undefined,
+      payment_date: new Date().toISOString().split('T')[0],
+      valid_until: new Date(new Date().setMonth(new Date().getMonth() + 6)).toISOString().split('T')[0],
+      payment_status: 'completed',
+      payment_method: '',
+      transaction_id: '',
+      notes: ''
+    }
+  });
+
   // Helper to fetch payments
   const fetchPayments = async () => {
     setIsLoading(true);
@@ -114,20 +128,6 @@ const PaymentsPage = () => {
     }
   };
 
-  const form = useForm<z.infer<typeof paymentSchema>>({
-    resolver: zodResolver(paymentSchema),
-    defaultValues: {
-      branch_id: undefined,
-      amount: undefined,
-      payment_date: new Date().toISOString().split('T')[0],
-      valid_until: new Date(new Date().setMonth(new Date().getMonth() + 6)).toISOString().split('T')[0],
-      payment_status: 'completed',
-      payment_method: '',
-      transaction_id: '',
-      notes: ''
-    }
-  });
-
   useEffect(() => {
     const fetchData = async () => {
       setIsLoading(true);
@@ -137,8 +137,7 @@ const PaymentsPage = () => {
           .from('branches')
           .select('id, name')
           .order('name', { ascending: true });
-        if (branchesError) throw branchesError;
-        setBranches(branchesData || []);
+        if (branchesData) setBranches(branchesData);
       } catch (error) {
         console.error('Error fetching data:', error);
         toast.error('Failed to load data');
