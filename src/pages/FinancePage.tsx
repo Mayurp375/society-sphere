@@ -399,6 +399,7 @@ const FinancePage = () => {
   }
 
   return (
+    // Finance page with tabs in top right corner
     <PageLayout title="Finance" icon={<BriefcaseBusiness className="h-6 w-6" />}>
       <div className="space-y-6">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
@@ -406,23 +407,23 @@ const FinancePage = () => {
             <p className="text-muted-foreground">
               Manage financial records, transactions, and reports.
             </p>
-            <div className="mt-2">
-              <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as 'transactions' | 'reports')}>
-                <TabsList>
-                  <TabsTrigger value="transactions">Transactions</TabsTrigger>
-                  <TabsTrigger value="reports">Reports</TabsTrigger>
-                </TabsList>
-              </Tabs>
-            </div>
           </div>
 
-          {activeTab === 'transactions' && canAddTransactions && (
-            <Dialog open={openTransactionDialog} onOpenChange={setOpenTransactionDialog}>
-              <DialogTrigger asChild>
-                <Button onClick={() => setOpenTransactionDialog(true)}>
-                  <Plus className="h-4 w-4 mr-2" /> Add New Transaction
-                </Button>
-              </DialogTrigger>
+          <div className="flex flex-col items-end gap-3">
+            <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as 'transactions' | 'reports')}>
+              <TabsList>
+                <TabsTrigger value="transactions">Transactions</TabsTrigger>
+                <TabsTrigger value="reports">Reports</TabsTrigger>
+              </TabsList>
+            </Tabs>
+            
+            {activeTab === 'transactions' && canAddTransactions && (
+              <Dialog open={openTransactionDialog} onOpenChange={setOpenTransactionDialog}>
+                <DialogTrigger asChild>
+                  <Button onClick={() => setOpenTransactionDialog(true)}>
+                    <Plus className="h-4 w-4 mr-2" /> Add New Transaction
+                  </Button>
+                </DialogTrigger>
               <DialogContent
                 className="sm:max-w-[500px]"
                 aria-describedby="add-transaction-description"
@@ -614,6 +615,7 @@ const FinancePage = () => {
               </DialogContent>
             </Dialog>
           )}
+          </div>
         </div>
 
         <Tabs value={activeTab} className="w-full">
