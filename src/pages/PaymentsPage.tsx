@@ -148,6 +148,12 @@ const PaymentsPage = () => {
     fetchData();
   }, []);
 
+  const getBranchName = (branchId: number | null) => {
+    if (!branchId) return 'N/A';
+    const branch = branches.find(b => b.id === branchId);
+    return branch ? branch.name : 'Unknown';
+  };
+
   const handleAddPayment = async (data: z.infer<typeof paymentSchema>) => {
     try {
       const { error } = await supabase
@@ -186,12 +192,6 @@ const PaymentsPage = () => {
     if (activeTab === 'all') return matchesSearch;
     return matchesSearch && payment.payment_status === activeTab;
   });
-
-  const getBranchName = (branchId: number | null) => {
-    if (!branchId) return 'N/A';
-    const branch = branches.find(b => b.id === branchId);
-    return branch ? branch.name : 'Unknown';
-  };
 
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleDateString();
