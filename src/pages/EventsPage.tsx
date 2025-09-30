@@ -582,11 +582,13 @@ const EventsPage = () => {
                         </FormControl>
                         <SelectContent>
                           {/* <SelectItem value="none">General Event</SelectItem> */}
-                          {societies.map((society) => (
-                            <SelectItem key={society.id} value={society.id}>
-                              {society.name}
-                            </SelectItem>
-                          ))}
+                          {societies
+                            .filter((society) => society.id && society.id.trim() !== '')
+                            .map((society) => (
+                              <SelectItem key={society.id} value={society.id}>
+                                {society.name}
+                              </SelectItem>
+                            ))}
                         </SelectContent>
                       </Select>
                     )}

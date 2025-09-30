@@ -306,9 +306,11 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
                   <SelectValue placeholder="Select Society" />
                 </SelectTrigger>
                 <SelectContent>
-                  {societies.map(soc => (
-                    <SelectItem key={soc.id} value={soc.id}>{soc.name}</SelectItem>
-                  ))}
+                  {societies
+                    .filter(soc => soc.id && soc.id.trim() !== '')
+                    .map(soc => (
+                      <SelectItem key={soc.id} value={soc.id}>{soc.name}</SelectItem>
+                    ))}
                 </SelectContent>
               </Select>
             </div>

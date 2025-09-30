@@ -176,11 +176,13 @@ export default function VendorServiceDialog({
                   <SelectValue placeholder="Select vendor from AMC" />
                 </SelectTrigger>
                 <SelectContent>
-                  {amcVendors.map((vendor) => (
-                    <SelectItem key={vendor.id} value={vendor.vendor_name}>
-                      {vendor.vendor_name}
-                    </SelectItem>
-                  ))}
+                  {amcVendors
+                    .filter((vendor) => vendor.vendor_name && vendor.vendor_name.trim() !== '')
+                    .map((vendor) => (
+                      <SelectItem key={vendor.id} value={vendor.vendor_name}>
+                        {vendor.vendor_name}
+                      </SelectItem>
+                    ))}
                 </SelectContent>
               </Select>
             </div>
