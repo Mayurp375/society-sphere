@@ -225,14 +225,16 @@ const MaintenancePage = () => {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">All Flats</SelectItem>
-                    {members.map((member) => (
-                      <SelectItem key={member.id} value={member.flat_number}>
-                        {member.wing_building_no 
-                          ? `${member.wing_building_no}-${member.flat_number}`
-                          : member.flat_number
-                        }
-                      </SelectItem>
-                    ))}
+                    {members
+                      .filter((member) => member.flat_number && member.flat_number.trim() !== '')
+                      .map((member) => (
+                        <SelectItem key={member.id} value={member.flat_number}>
+                          {member.wing_building_no 
+                            ? `${member.wing_building_no}-${member.flat_number}`
+                            : member.flat_number
+                          }
+                        </SelectItem>
+                      ))}
                   </SelectContent>
                 </Select>
                 
