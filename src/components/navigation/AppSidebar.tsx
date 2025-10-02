@@ -48,7 +48,10 @@ export const AppSidebar: React.FC = () => {
   const location = useLocation();
   const { user, logout } = useAuth();
   const { setOpen, isMobile } = useSidebar();
-  const [isFinanceOpen, setIsFinanceOpen] = React.useState(false);
+  
+  // Auto-expand Finance dropdown when on finance pages
+  const isOnFinancePage = location.pathname.startsWith('/finance');
+  const [isFinanceOpen, setIsFinanceOpen] = React.useState(isOnFinancePage);
 
   // Check if the current path matches the given path
   const isActive = (path: string) => {
@@ -306,16 +309,20 @@ export const AppSidebar: React.FC = () => {
                   
                   {/* Finance Dropdown - Only for Admin and Manager */}
                   {user && [UserRole.ADMIN, UserRole.MANAGER].includes(user.role) && (
-                    <Collapsible open={isFinanceOpen} onOpenChange={setIsFinanceOpen}>
+                    <Collapsible 
+                      open={isFinanceOpen} 
+                      onOpenChange={setIsFinanceOpen}
+                      defaultOpen={isOnFinancePage}
+                    >
                       <SidebarMenuItem>
                         <CollapsibleTrigger asChild>
                           <SidebarMenuButton 
-                            isActive={isActive('/finance')}
+                            isActive={isOnFinancePage}
                             tooltip="Finance"
                           >
                             <FileText />
                             <span>Finance</span>
-                            <ChevronDown className={`ml-auto transition-transform ${isFinanceOpen ? 'rotate-180' : ''}`} />
+                            <ChevronDown className={`ml-auto h-4 w-4 transition-transform ${isFinanceOpen ? 'rotate-180' : ''}`} />
                           </SidebarMenuButton>
                         </CollapsibleTrigger>
                         <CollapsibleContent>
