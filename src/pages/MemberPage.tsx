@@ -478,6 +478,21 @@ const MemberPage = () => {
     user?.role === UserRole.SCT ||
     user?.role === UserRole.TENANT;
 
+  // Show message when no society is selected
+  if (!selectedSocietyId) {
+    return (
+      <PageLayout title="Society Members" icon={<UserPlus className="h-6 w-6" />}>
+        <div className="flex flex-col items-center justify-center h-64 text-center">
+          <UserPlus className="h-12 w-12 text-muted-foreground mb-4" />
+          <h3 className="text-lg font-medium text-muted-foreground mb-2">No Society Selected</h3>
+          <p className="text-sm text-muted-foreground">
+            Please select a society from the header to view members.
+          </p>
+        </div>
+      </PageLayout>
+    );
+  }
+
   return (
     <PageLayout title="Society Members" icon={<UserPlus className="h-6 w-6" />}>
       <div className="space-y-6">

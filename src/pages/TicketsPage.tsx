@@ -138,6 +138,14 @@ const TicketsPage = () => {
   const form = isAdmin ? adminForm : memberForm;
 
   const fetchTickets = async () => {
+    // Don't fetch if admin/manager without selected society
+    if ((user?.role === UserRole.ADMIN || user?.role === UserRole.MANAGER) && !selectedSocietyId) {
+      setTickets([]);
+      setFilteredTickets([]);
+      setIsLoading(false);
+      return;
+    }
+
     try {
       setIsLoading(true);
       
@@ -406,6 +414,21 @@ const TicketsPage = () => {
   const isOpenTicket = (status: string) => {
     return status === 'open' || status === 'in-progress';
   };
+
+  // Show message when no society is selected (for admin/manager roles)
+  if (!selectedSocietyId && (user?.role === UserRole.ADMIN || user?.role === UserRole.MANAGER)) {
+    return (
+      <PageLayout title="Tickets" icon={<Ticket className="h-6 w-6" />}>
+        <div className="flex flex-col items-center justify-center h-64 text-center">
+          <Ticket className="h-12 w-12 text-muted-foreground mb-4" />
+          <h3 className="text-lg font-medium text-muted-foreground mb-2">No Society Selected</h3>
+          <p className="text-sm text-muted-foreground">
+            Please select a society from the header to view tickets.
+          </p>
+        </div>
+      </PageLayout>
+    );
+  }
 
   return (
     <PageLayout title="Tickets" icon={<Ticket className="h-6 w-6" />}>
