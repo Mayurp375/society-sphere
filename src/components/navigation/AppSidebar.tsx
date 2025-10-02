@@ -15,10 +15,7 @@ import {
   CreditCard,
   Database,
   Clock,
-  Megaphone,
-  ChevronDown,
-  DollarSign,
-  Landmark
+  Megaphone
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/lib/types';
@@ -34,13 +31,9 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-  SidebarMenuSub,
-  SidebarMenuSubItem,
-  SidebarMenuSubButton,
   SidebarSeparator,
   useSidebar
 } from '@/components/ui/sidebar';
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { ThemeToggle } from '@/components/ui/theme-toggle';
 
 export const AppSidebar: React.FC = () => {
@@ -48,10 +41,6 @@ export const AppSidebar: React.FC = () => {
   const location = useLocation();
   const { user, logout } = useAuth();
   const { setOpen, isMobile } = useSidebar();
-  
-  // Auto-expand Finance dropdown when on finance pages
-  const isOnFinancePage = location.pathname.startsWith('/finance');
-  const [isFinanceOpen, setIsFinanceOpen] = React.useState(isOnFinancePage);
 
   // Check if the current path matches the given path
   const isActive = (path: string) => {
@@ -163,6 +152,12 @@ export const AppSidebar: React.FC = () => {
         title: 'Maintenance',
         path: '/maintenance',
         icon: Settings,
+        roles: [UserRole.ADMIN, UserRole.MANAGER]
+      },
+      {
+        title: 'Finance',
+        path: '/finance',
+        icon: FileText,
         roles: [UserRole.ADMIN, UserRole.MANAGER]
       },
       {
@@ -306,50 +301,6 @@ export const AppSidebar: React.FC = () => {
                       </SidebarMenuButton>
                     </SidebarMenuItem>
                   ))}
-                  
-                  {/* Finance Dropdown - Only for Admin and Manager */}
-                  {user && [UserRole.ADMIN, UserRole.MANAGER].includes(user.role) && (
-                    <Collapsible 
-                      open={isFinanceOpen} 
-                      onOpenChange={setIsFinanceOpen}
-                      defaultOpen={isOnFinancePage}
-                    >
-                      <SidebarMenuItem>
-                        <CollapsibleTrigger asChild>
-                          <SidebarMenuButton 
-                            isActive={isOnFinancePage}
-                            tooltip="Finance"
-                          >
-                            <FileText />
-                            <span>Finance</span>
-                            <ChevronDown className={`ml-auto h-4 w-4 transition-transform ${isFinanceOpen ? 'rotate-180' : ''}`} />
-                          </SidebarMenuButton>
-                        </CollapsibleTrigger>
-                        <CollapsibleContent>
-                          <SidebarMenuSub>
-                            <SidebarMenuSubItem>
-                              <SidebarMenuSubButton
-                                isActive={isActive('/finance/cash-book')}
-                                onClick={() => handleNavigate('/finance/cash-book')}
-                              >
-                                <DollarSign className="h-4 w-4" />
-                                <span>Cash Book</span>
-                              </SidebarMenuSubButton>
-                            </SidebarMenuSubItem>
-                            <SidebarMenuSubItem>
-                              <SidebarMenuSubButton
-                                isActive={isActive('/finance/bank-book')}
-                                onClick={() => handleNavigate('/finance/bank-book')}
-                              >
-                                <Landmark className="h-4 w-4" />
-                                <span>Bank Book</span>
-                              </SidebarMenuSubButton>
-                            </SidebarMenuSubItem>
-                          </SidebarMenuSub>
-                        </CollapsibleContent>
-                      </SidebarMenuItem>
-                    </Collapsible>
-                  )}
                 </SidebarMenu>
               </SidebarGroupContent>
             </SidebarGroup>
