@@ -7,7 +7,8 @@ export interface Society {
   branch_id: number | null;
   created_at: string | null;
   status: string;
-  wings:string[];
+  wings: string[];
+  flats_and_shops?: string | null;
 }
 
 export interface SocietyMember {

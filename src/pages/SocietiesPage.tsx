@@ -82,6 +82,7 @@ import {
 import BankAccountDialog from '@/components/societies/BankAccountDialog';
 import AddChargeCategoryDialog from '@/components/societies/AddChargeCategoryDialog';
 import SocietyChargesTable from '@/components/societies/SocietyChargesTable';
+import WingsFlatsShopsTable from '@/components/societies/WingsFlatsShopsTable';
 import { supabase } from '@/integrations/supabase/client';
 import { UserRole } from '@/lib/types';
 import { mapStringToUserRole } from '@/lib/utils';
@@ -798,24 +799,17 @@ const SocietiesPage = () => {
                                 <TabsTrigger value="info">Society Info</TabsTrigger>
                               </TabsList>
                               <TabsContent value="wings">
-                                {/* Wings & Flats UI */}
-                                <div>
-                                  <div className="font-semibold mb-2">Wings</div>
-                                  <div className="flex flex-wrap gap-2">
-                                    {Array.isArray(society.wings) && society.wings.length > 0 ? (
-                                      society.wings.map((wing, idx) => (
-                                        <Badge key={wing + idx} variant="secondary">
-                                          {wing}
-                                        </Badge>
-                                      ))
-                                    ) : (
-                                      <span className="text-muted-foreground">No wings added</span>
-                                    )}
-                                  </div>
-                                  {/* Flats UI placeholder */}
-                                  <div className="mt-4 font-semibold mb-2">Flats</div>
-                                  <span className="text-muted-foreground">Flat details integration here</span>
-                                </div>
+                                <WingsFlatsShopsTable
+                                  wings={society.wings || []}
+                                  flatsAndShops={society.flats_and_shops}
+                                  onSave={async (flatsAndShops) => {
+                                    await updateSociety(society.id, {
+                                      flats_and_shops: flatsAndShops,
+                                      wings: flatsAndShops.split(',').map(entry => entry.split(':')[0])
+                                    });
+                                    await fetchSocieties();
+                                  }}
+                                />
                               </TabsContent>
                               <TabsContent value="charges">
                                 {/* Society Charges UI */}
