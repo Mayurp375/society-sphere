@@ -170,11 +170,11 @@ const MaintenancePage = () => {
       <div className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="flex-1">
-            <p className="text-muted-foreground">
+            {/* <p className="text-muted-foreground">
               Manage maintenance requests and generate maintenance bills for your society
-            </p>
+            </p> */}
           </div>
-          <div className="flex gap-2">
+          {/* <div className="flex gap-2">
             <Button 
               onClick={() => setIsAutoBillGenerationDialogOpen(true)}
               disabled={!selectedSocietyId}
@@ -191,7 +191,7 @@ const MaintenancePage = () => {
               <Settings className="mr-2 h-4 w-4" />
               Bill Generation Settings
             </Button>
-          </div>
+          </div> */}
         </div>
         
         <Tabs defaultValue="bills" className="w-full">
@@ -214,41 +214,59 @@ const MaintenancePage = () => {
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 gap-4">
               <h2 className="text-xl font-semibold">Maintenance Bills</h2>
               
-              <div className="flex flex-wrap gap-3 items-center">
-                <Select 
-                  value={selectedFlatNumber} 
-                  onValueChange={handleFlatChange}
-                  disabled={!selectedSocietyId || members.length === 0}
-                >
-                  <SelectTrigger className="w-[180px]">
-                    <SelectValue placeholder="Filter by Flat" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All Flats</SelectItem>
-                    {members.map((member) => (
-                      <SelectItem key={member.id} value={member.flat_number}>
-                        {member.wing_building_no 
-                          ? `${member.wing_building_no}-${member.flat_number}`
-                          : member.flat_number
-                        }
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                
-                <Button onClick={() => setIsBillDialogOpen(true)} variant="outline">
-                  <Plus className="mr-2 h-4 w-4" />
-                  Add Society Bill
-                </Button>
-                
-                <Button 
-                  onClick={() => setIsFlatBillDialogOpen(true)}
-                  disabled={!selectedSocietyId}
-                  variant="outline"
-                >
-                  <Plus className="mr-2 h-4 w-4" />
-                  Add Flat Bill
-                </Button>
+              <div className="flex flex-wrap gap-3 items-center w-full sm:w-auto justify-between">
+                <div className="flex gap-3 items-center">
+                  <Select 
+                    value={selectedFlatNumber} 
+                    onValueChange={handleFlatChange}
+                    disabled={!selectedSocietyId || members.length === 0}
+                  >
+                    <SelectTrigger className="w-[180px]">
+                      <SelectValue placeholder="Filter by Flat" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Flats</SelectItem>
+                      {members.map((member) => (
+                        <SelectItem key={member.id} value={member.flat_number}>
+                          {member.wing_building_no 
+                            ? `${member.wing_building_no}-${member.flat_number}`
+                            : member.flat_number
+                          }
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Button onClick={() => setIsBillDialogOpen(true)} variant="outline">
+                    <Plus className="mr-2 h-4 w-4" />
+                    Add Society Bill
+                  </Button>
+                  <Button 
+                    onClick={() => setIsFlatBillDialogOpen(true)}
+                    disabled={!selectedSocietyId}
+                    variant="outline"
+                  >
+                    <Plus className="mr-2 h-4 w-4" />
+                    Add Flat Bill
+                  </Button>
+                </div>
+                <div className="flex gap-2 items-center ml-auto">
+                  <Button 
+                    onClick={() => setIsAutoBillGenerationDialogOpen(true)}
+                    disabled={!selectedSocietyId}
+                    variant="default"
+                  >
+                    <Calculator className="mr-2 h-4 w-4" />
+                    Generate Bills
+                  </Button>
+                  <Button 
+                    onClick={() => setIsGenerateBillDialogOpen(true)}
+                    disabled={!selectedSocietyId}
+                    variant="outline"
+                  >
+                    <Settings className="mr-2 h-4 w-4" />
+                    Bill Generation Settings
+                  </Button>
+                </div>
               </div>
             </div>
             
