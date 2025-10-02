@@ -363,9 +363,11 @@ const LedgerReportSection = () => {
                 <SelectValue placeholder="Select a society" />
               </SelectTrigger>
               <SelectContent>
-                {societies.map(society => (
-                  <SelectItem key={society.id} value={society.id}>{society.name}</SelectItem>
-                ))}
+                {societies
+                  .filter(society => society.id && society.id.trim() !== '')
+                  .map(society => (
+                    <SelectItem key={society.id} value={society.id}>{society.name}</SelectItem>
+                  ))}
               </SelectContent>
             </Select>
           </div>
@@ -378,9 +380,11 @@ const LedgerReportSection = () => {
                   <SelectValue placeholder="Select a flat number" />
                 </SelectTrigger>
                 <SelectContent>
-                  {flatNumbers.map(flatNumber => (
-                    <SelectItem key={flatNumber} value={flatNumber}>{flatNumber}</SelectItem>
-                  ))}
+                  {flatNumbers
+                    .filter(flatNumber => flatNumber && flatNumber.trim() !== '')
+                    .map(flatNumber => (
+                      <SelectItem key={flatNumber} value={flatNumber}>{flatNumber}</SelectItem>
+                    ))}
                 </SelectContent>
               </Select>
             </div>
@@ -393,9 +397,11 @@ const LedgerReportSection = () => {
                   <SelectValue placeholder="Select a vendor" />
                 </SelectTrigger>
                 <SelectContent>
-                  {vendorNames.map(vendor => (
-                    <SelectItem key={vendor} value={vendor}>{vendor}</SelectItem>
-                  ))}
+                  {vendorNames
+                    .filter(vendor => vendor && vendor.trim() !== '')
+                    .map(vendor => (
+                      <SelectItem key={vendor} value={vendor}>{vendor}</SelectItem>
+                    ))}
                 </SelectContent>
               </Select>
             </div>

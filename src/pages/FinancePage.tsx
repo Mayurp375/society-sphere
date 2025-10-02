@@ -496,11 +496,13 @@ const FinancePage = () => {
                               </SelectTrigger>
                             </FormControl>
                             <SelectContent>
-                              {(form.getValues('type') === 'income' ? incomeCategories : expenseCategories).map((category) => (
-                                <SelectItem key={category} value={category}>
-                                  {category}
-                                </SelectItem>
-                              ))}
+                              {(form.getValues('type') === 'income' ? incomeCategories : expenseCategories)
+                                .filter((category) => category && category.trim() !== '')
+                                .map((category) => (
+                                  <SelectItem key={category} value={category}>
+                                    {category}
+                                  </SelectItem>
+                                ))}
                             </SelectContent>
                           </Select>
                           <FormMessage />

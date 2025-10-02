@@ -216,8 +216,8 @@ const MaintenancePage = () => {
               
               <div className="flex flex-wrap gap-3 items-center w-full sm:w-auto justify-between">
                 <div className="flex gap-3 items-center">
-                  <Select 
-                    value={selectedFlatNumber} 
+                  <Select
+                    value={selectedFlatNumber}
                     onValueChange={handleFlatChange}
                     disabled={!selectedSocietyId || members.length === 0}
                   >
@@ -228,7 +228,7 @@ const MaintenancePage = () => {
                       <SelectItem value="all">All Flats</SelectItem>
                       {members.map((member) => (
                         <SelectItem key={member.id} value={member.flat_number}>
-                          {member.wing_building_no 
+                          {member.wing_building_no
                             ? `${member.wing_building_no}-${member.flat_number}`
                             : member.flat_number
                           }
@@ -240,7 +240,7 @@ const MaintenancePage = () => {
                     <Plus className="mr-2 h-4 w-4" />
                     Add Society Bill
                   </Button>
-                  <Button 
+                  <Button
                     onClick={() => setIsFlatBillDialogOpen(true)}
                     disabled={!selectedSocietyId}
                     variant="outline"
@@ -250,7 +250,7 @@ const MaintenancePage = () => {
                   </Button>
                 </div>
                 <div className="flex gap-2 items-center ml-auto">
-                  <Button 
+                  <Button
                     onClick={() => setIsAutoBillGenerationDialogOpen(true)}
                     disabled={!selectedSocietyId}
                     variant="default"
@@ -258,7 +258,7 @@ const MaintenancePage = () => {
                     <Calculator className="mr-2 h-4 w-4" />
                     Generate Bills
                   </Button>
-                  <Button 
+                  <Button
                     onClick={() => setIsGenerateBillDialogOpen(true)}
                     disabled={!selectedSocietyId}
                     variant="outline"

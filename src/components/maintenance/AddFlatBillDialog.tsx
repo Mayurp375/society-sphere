@@ -166,12 +166,14 @@ export default function AddFlatBillDialog({
                         <SelectValue placeholder="Select flat number" />
                       </SelectTrigger>
                       <SelectContent>
-                        {members.map((member) => (
-                          <SelectItem key={member.id} value={member.flat_number}>
-                            {member.wing_building_no ? `${member.wing_building_no}-${member.flat_number}` : member.flat_number}
-                            {member.flat_owner_name && ` (${member.flat_owner_name})`}
-                          </SelectItem>
-                        ))}
+                        {members
+                          .filter((member) => member.flat_number && member.flat_number.trim() !== '')
+                          .map((member) => (
+                            <SelectItem key={member.id} value={member.flat_number}>
+                              {member.wing_building_no ? `${member.wing_building_no}-${member.flat_number}` : member.flat_number}
+                              {member.flat_owner_name && ` (${member.flat_owner_name})`}
+                            </SelectItem>
+                          ))}
                       </SelectContent>
                     </Select>
                   </FormControl>

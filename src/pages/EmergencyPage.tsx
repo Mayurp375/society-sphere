@@ -573,11 +573,13 @@ const EmergencyPage = () => {
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        {societies.map((society) => (
-                          <SelectItem key={society.id} value={society.id}>
-                            {society.name}
-                          </SelectItem>
-                        ))}
+                        {societies
+                          .filter((society) => society.id && society.id.trim() !== '')
+                          .map((society) => (
+                            <SelectItem key={society.id} value={society.id}>
+                              {society.name}
+                            </SelectItem>
+                          ))}
                       </SelectContent>
                     </Select>
                     <FormMessage />
@@ -734,11 +736,13 @@ const EmergencyPage = () => {
                         </FormControl>
                         <SelectContent>
                           <SelectItem value="all_societies">All Societies</SelectItem>
-                          {societies.map((society) => (
-                            <SelectItem key={society.id} value={society.id}>
-                              {society.name}
-                            </SelectItem>
-                          ))}
+                          {societies
+                            .filter((society) => society.id && society.id.trim() !== '')
+                            .map((society) => (
+                              <SelectItem key={society.id} value={society.id}>
+                                {society.name}
+                              </SelectItem>
+                            ))}
                         </SelectContent>
                       </Select>
                       <FormMessage />

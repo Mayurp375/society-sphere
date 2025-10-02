@@ -817,11 +817,13 @@ const SocietiesPage = () => {
                       </FormControl>
                       <SelectContent>
                         <SelectItem value="none">No Manager</SelectItem>
-                        {managers.map((manager) => (
-                          <SelectItem key={manager.id} value={manager.id}>
-                            {manager.name} ({manager.email})
-                          </SelectItem>
-                        ))}
+                        {managers
+                          .filter((manager) => manager.id && manager.id.trim() !== '')
+                          .map((manager) => (
+                            <SelectItem key={manager.id} value={manager.id}>
+                              {manager.name} ({manager.email})
+                            </SelectItem>
+                          ))}
                       </SelectContent>
                     </Select>
                     <FormMessage />

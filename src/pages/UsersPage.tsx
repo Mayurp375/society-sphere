@@ -654,11 +654,13 @@ const UsersPage = () => {
                         {user?.role === UserRole.SUPER_ADMIN && (
                           <SelectItem value="none">No branch (Super Admin)</SelectItem>
                         )}
-                        {branches.map((branch) => (
-                          <SelectItem key={branch.id} value={branch.id.toString()}>
-                            {branch.name}
-                          </SelectItem>
-                        ))}
+                        {branches
+                          .filter((branch) => branch.id && branch.id.toString().trim() !== '')
+                          .map((branch) => (
+                            <SelectItem key={branch.id} value={branch.id.toString()}>
+                              {branch.name}
+                            </SelectItem>
+                          ))}
                       </SelectContent>
                     </Select>
                     {user?.role === UserRole.ADMIN && currentAdminBranchId && (
@@ -834,11 +836,13 @@ const UsersPage = () => {
                         {user?.role === UserRole.SUPER_ADMIN && (
                           <SelectItem value="none">No branch (Super Admin)</SelectItem>
                         )}
-                        {branches.map((branch) => (
-                          <SelectItem key={branch.id} value={branch.id.toString()}>
-                            {branch.name}
-                          </SelectItem>
-                        ))}
+                        {branches
+                          .filter((branch) => branch.id && branch.id.toString().trim() !== '')
+                          .map((branch) => (
+                            <SelectItem key={branch.id} value={branch.id.toString()}>
+                              {branch.name}
+                            </SelectItem>
+                          ))}
                       </SelectContent>
                     </Select>
                     {user?.role === UserRole.ADMIN && currentUser?.role !== UserRole.SUPER_ADMIN && currentAdminBranchId && (

@@ -360,11 +360,13 @@ const ReportsSection = ({ societies, selectedSociety, onSocietyChange }: Reports
                 <SelectValue placeholder="Select Society" />
               </SelectTrigger>
               <SelectContent>
-                {societies.map((society) => (
-                  <SelectItem key={society.id} value={society.id}>
-                    {society.name}
-                  </SelectItem>
-                ))}
+                {societies
+                  .filter((society) => society.id && society.id.trim() !== '')
+                  .map((society) => (
+                    <SelectItem key={society.id} value={society.id}>
+                      {society.name}
+                    </SelectItem>
+                  ))}
               </SelectContent>
             </Select>
           </div> */}
@@ -497,11 +499,13 @@ const ReportsSection = ({ societies, selectedSociety, onSocietyChange }: Reports
                                   {societyMembers.length === 0 ? (
                                     <SelectItem value="no-members" disabled>No members found</SelectItem>
                                   ) : (
-                                    societyMembers.map((member) => (
-                                      <SelectItem key={member.id} value={member.id}>
-                                        {member.display_name}
-                                      </SelectItem>
-                                    ))
+                                    societyMembers
+                                      .filter((member) => member.id && member.id.trim() !== '')
+                                      .map((member) => (
+                                        <SelectItem key={member.id} value={member.id}>
+                                          {member.display_name}
+                                        </SelectItem>
+                                      ))
                                   )}
                                 </SelectContent>
                               </Select>

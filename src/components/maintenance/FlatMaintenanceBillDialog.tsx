@@ -239,11 +239,13 @@ export default function FlatMaintenanceBillDialog({
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
-                      {existingBills.map((bill) => (
-                        <SelectItem key={bill.id} value={bill.bill_number}>
-                          {formatBillDisplayText(bill)}
-                        </SelectItem>
-                      ))}
+                      {existingBills
+                        .filter((bill) => bill.bill_number && bill.bill_number.trim() !== '')
+                        .map((bill) => (
+                          <SelectItem key={bill.id} value={bill.bill_number}>
+                            {formatBillDisplayText(bill)}
+                          </SelectItem>
+                        ))}
                     </SelectContent>
                   </Select>
                   <FormMessage />
