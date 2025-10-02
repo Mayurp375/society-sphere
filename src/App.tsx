@@ -34,6 +34,8 @@ import UsersPage from "./pages/UsersPage";
 import PaymentsPage from "./pages/PaymentsPage";
 import MemberPage from "./pages/MemberPage";
 import NotificationsPage from './pages/NotificationsPage';
+import CashBookPage from './pages/CashBookPage';
+import BankBookPage from './pages/BankBookPage';
 
 // Create a new QueryClient instance
 const queryClient = new QueryClient();
@@ -197,6 +199,8 @@ const App = () => {
                         <Route path="/members" element={<MemberPage />} />
                         <Route path="/maintenance" element={<MaintenancePage />} />
                         <Route path="/finance" element={<FinancePage />} />
+                        <Route path="/finance/cash-book" element={<CashBookPage />} />
+                        <Route path="/finance/bank-book" element={<BankBookPage />} />
                         <Route path="/administration" element={<AdministrationPage />} />
                       </Route>
                       

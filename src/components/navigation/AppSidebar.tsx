@@ -15,7 +15,10 @@ import {
   CreditCard,
   Database,
   Clock,
-  Megaphone
+  Megaphone,
+  ChevronDown,
+  DollarSign,
+  Landmark
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/lib/types';
@@ -31,9 +34,13 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarMenuSub,
+  SidebarMenuSubItem,
+  SidebarMenuSubButton,
   SidebarSeparator,
   useSidebar
 } from '@/components/ui/sidebar';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { ThemeToggle } from '@/components/ui/theme-toggle';
 
 export const AppSidebar: React.FC = () => {
@@ -41,6 +48,7 @@ export const AppSidebar: React.FC = () => {
   const location = useLocation();
   const { user, logout } = useAuth();
   const { setOpen, isMobile } = useSidebar();
+  const [isFinanceOpen, setIsFinanceOpen] = React.useState(false);
 
   // Check if the current path matches the given path
   const isActive = (path: string) => {
@@ -152,12 +160,6 @@ export const AppSidebar: React.FC = () => {
         title: 'Maintenance',
         path: '/maintenance',
         icon: Settings,
-        roles: [UserRole.ADMIN, UserRole.MANAGER]
-      },
-      {
-        title: 'Finance',
-        path: '/finance',
-        icon: FileText,
         roles: [UserRole.ADMIN, UserRole.MANAGER]
       },
       {
@@ -301,6 +303,46 @@ export const AppSidebar: React.FC = () => {
                       </SidebarMenuButton>
                     </SidebarMenuItem>
                   ))}
+                  
+                  {/* Finance Dropdown - Only for Admin and Manager */}
+                  {user && [UserRole.ADMIN, UserRole.MANAGER].includes(user.role) && (
+                    <Collapsible open={isFinanceOpen} onOpenChange={setIsFinanceOpen}>
+                      <SidebarMenuItem>
+                        <CollapsibleTrigger asChild>
+                          <SidebarMenuButton 
+                            isActive={isActive('/finance')}
+                            tooltip="Finance"
+                          >
+                            <FileText />
+                            <span>Finance</span>
+                            <ChevronDown className={`ml-auto transition-transform ${isFinanceOpen ? 'rotate-180' : ''}`} />
+                          </SidebarMenuButton>
+                        </CollapsibleTrigger>
+                        <CollapsibleContent>
+                          <SidebarMenuSub>
+                            <SidebarMenuSubItem>
+                              <SidebarMenuSubButton
+                                isActive={isActive('/finance/cash-book')}
+                                onClick={() => handleNavigate('/finance/cash-book')}
+                              >
+                                <DollarSign className="h-4 w-4" />
+                                <span>Cash Book</span>
+                              </SidebarMenuSubButton>
+                            </SidebarMenuSubItem>
+                            <SidebarMenuSubItem>
+                              <SidebarMenuSubButton
+                                isActive={isActive('/finance/bank-book')}
+                                onClick={() => handleNavigate('/finance/bank-book')}
+                              >
+                                <Landmark className="h-4 w-4" />
+                                <span>Bank Book</span>
+                              </SidebarMenuSubButton>
+                            </SidebarMenuSubItem>
+                          </SidebarMenuSub>
+                        </CollapsibleContent>
+                      </SidebarMenuItem>
+                    </Collapsible>
+                  )}
                 </SidebarMenu>
               </SidebarGroupContent>
             </SidebarGroup>
