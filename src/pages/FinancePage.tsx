@@ -25,6 +25,8 @@ import { toast } from '@/hooks/use-toast';
 import { Separator } from '@/components/ui/separator';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import ReportsSection from '@/components/finance/ReportsSection';
+import CashBookReport from '@/components/finance/CashBookReport';
+import BankBookReport from '@/components/finance/BankBookReport';
 import { useQuery } from '@tanstack/react-query';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
@@ -754,27 +756,17 @@ const FinancePage = () => {
           </TabsContent>
 
           <TabsContent value="cashbook">
-            <div className="bg-card rounded-lg border p-6">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-lg font-semibold">Cash Book</h3>
-              </div>
-              <div className="text-center p-12 text-muted-foreground">
-                <p className="mb-2">Cash Book records will appear here.</p>
-                <p className="text-sm">Track all cash transactions for the society.</p>
-              </div>
-            </div>
+            <CashBookReport 
+              societyId={selectedSocietyId} 
+              societyName={societies.find(s => s.id === selectedSocietyId)?.name}
+            />
           </TabsContent>
 
           <TabsContent value="bankbook">
-            <div className="bg-card rounded-lg border p-6">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-lg font-semibold">Bank Book</h3>
-              </div>
-              <div className="text-center p-12 text-muted-foreground">
-                <p className="mb-2">Bank Book records will appear here.</p>
-                <p className="text-sm">Track all bank transactions for the society.</p>
-              </div>
-            </div>
+            <BankBookReport 
+              societyId={selectedSocietyId}
+              societyName={societies.find(s => s.id === selectedSocietyId)?.name}
+            />
           </TabsContent>
         </Tabs>
       </div>
