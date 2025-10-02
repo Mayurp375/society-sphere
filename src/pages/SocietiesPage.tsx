@@ -82,7 +82,6 @@ import {
 import BankAccountDialog from '@/components/societies/BankAccountDialog';
 import AddChargeCategoryDialog from '@/components/societies/AddChargeCategoryDialog';
 import SocietyChargesTable from '@/components/societies/SocietyChargesTable';
-import { WingsFlatsTable } from '@/components/societies/WingsFlatsTable';
 import { supabase } from '@/integrations/supabase/client';
 import { UserRole } from '@/lib/types';
 import { mapStringToUserRole } from '@/lib/utils';
@@ -141,13 +140,6 @@ const SocietiesPage = () => {
   const [isChargesLoading, setIsChargesLoading] = useState(false);
   const [expandedSocietyId, setExpandedSocietyId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<string>("wings");
-  const [wingFlatsData, setWingFlatsData] = useState<{
-    wings: string[];
-    flats: string[];
-  }>({
-    wings: ['Wing A'],
-    flats: ['Flat 1', 'Flat 2'],
-  });
 
   const { user } = useAuth();
   const { selectedSocietyId, setSelectedSocietyId } = useSociety();
@@ -167,6 +159,11 @@ const SocietiesPage = () => {
 
   // Tag input state for wings
   const [wingInput, setWingInput] = useState("");
+
+  // Add this helper for generating flat numbers (for demo)
+  function generateFlats(num: number) {
+    return Array.from({ length: num }, (_, i) => `Flat ${i + 1}`);
+  }
 
   const fetchSocieties = async () => {
     console.log('fetchSocieties called');
@@ -665,62 +662,33 @@ const SocietiesPage = () => {
   // Get current society from selectedSocietyId
   const currentSociety = societies.find(s => s.id === selectedSocietyId);
 
-  // Sync wingFlatsData with currentSociety wings when society changes
-  useEffect(() => {
-    if (currentSociety?.wings && currentSociety.wings.length > 0) {
-      setWingFlatsData((prev) => ({
-        wings: currentSociety.wings as string[],
-        flats: prev.flats.length ? prev.flats : ['Flat 1', 'Flat 2'],
-      }));
-    }
-  }, [currentSociety?.id]);
+  const [wingTable, setWingTable] = useState<{ wings: string[]; flats: string[] }>(() => ({
+    wings: currentSociety?.wings || [],
+    flats: generateFlats(2), // Start with 2 rows
+  }));
 
-  const handleAddWing = () => {
-    if (wingFlatsData.wings.length < 15) {
-      setWingFlatsData((prev) => ({
+  // Sync wingTable with currentSociety wings
+  useEffect(() => {
+    setWingTable((prev) => ({
+      wings: currentSociety?.wings || [],
+      flats: prev.flats.length ? prev.flats : generateFlats(2),
+    }));
+  }, [currentSociety?.wings]);
+
+  const handleAddWingColumn = () => {
+    if (wingTable.wings.length < 15) {
+      setWingTable((prev) => ({
         ...prev,
-        wings: [...prev.wings, `Wing ${String.fromCharCode(65 + prev.wings.length)}`],
+        wings: [...prev.wings, `Wing ${prev.wings.length + 1}`],
       }));
     }
   };
 
-  const handleAddFlat = () => {
-    setWingFlatsData((prev) => ({
+  const handleAddFlatRow = () => {
+    setWingTable((prev) => ({
       ...prev,
       flats: [...prev.flats, `Flat ${prev.flats.length + 1}`],
     }));
-  };
-
-  const handleUpdateWing = (index: number, value: string) => {
-    setWingFlatsData((prev) => ({
-      ...prev,
-      wings: prev.wings.map((w, i) => (i === index ? value : w)),
-    }));
-  };
-
-  const handleUpdateFlat = (index: number, value: string) => {
-    setWingFlatsData((prev) => ({
-      ...prev,
-      flats: prev.flats.map((f, i) => (i === index ? value : f)),
-    }));
-  };
-
-  const handleRemoveWing = (index: number) => {
-    if (wingFlatsData.wings.length > 1) {
-      setWingFlatsData((prev) => ({
-        ...prev,
-        wings: prev.wings.filter((_, i) => i !== index),
-      }));
-    }
-  };
-
-  const handleRemoveFlat = (index: number) => {
-    if (wingFlatsData.flats.length > 1) {
-      setWingFlatsData((prev) => ({
-        ...prev,
-        flats: prev.flats.filter((_, i) => i !== index),
-      }));
-    }
   };
 
   return (
@@ -830,16 +798,24 @@ const SocietiesPage = () => {
                                 <TabsTrigger value="info">Society Info</TabsTrigger>
                               </TabsList>
                               <TabsContent value="wings">
-                                <WingsFlatsTable
-                                  wings={wingFlatsData.wings}
-                                  flats={wingFlatsData.flats}
-                                  onAddWing={handleAddWing}
-                                  onAddFlat={handleAddFlat}
-                                  onUpdateWing={handleUpdateWing}
-                                  onUpdateFlat={handleUpdateFlat}
-                                  onRemoveWing={handleRemoveWing}
-                                  onRemoveFlat={handleRemoveFlat}
-                                />
+                                {/* Wings & Flats UI */}
+                                <div>
+                                  <div className="font-semibold mb-2">Wings</div>
+                                  <div className="flex flex-wrap gap-2">
+                                    {Array.isArray(society.wings) && society.wings.length > 0 ? (
+                                      society.wings.map((wing, idx) => (
+                                        <Badge key={wing + idx} variant="secondary">
+                                          {wing}
+                                        </Badge>
+                                      ))
+                                    ) : (
+                                      <span className="text-muted-foreground">No wings added</span>
+                                    )}
+                                  </div>
+                                  {/* Flats UI placeholder */}
+                                  <div className="mt-4 font-semibold mb-2">Flats</div>
+                                  <span className="text-muted-foreground">Flat details integration here</span>
+                                </div>
                               </TabsContent>
                               <TabsContent value="charges">
                                 {/* Society Charges UI */}
