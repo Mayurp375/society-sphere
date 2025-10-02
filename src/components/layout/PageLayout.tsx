@@ -10,7 +10,7 @@ interface PageLayoutProps {
 
 const PageLayout: React.FC<PageLayoutProps> = ({ title, icon, children }) => {
   return (
-    <div className="container mx-auto">
+    <div className="w-full">
       <Card className="border-none shadow-none">
         <CardHeader className="pb-2">
           <div className="flex items-center gap-2">
