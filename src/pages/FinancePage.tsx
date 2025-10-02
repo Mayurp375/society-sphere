@@ -73,7 +73,7 @@ const FinancePage = () => {
   const [filter, setFilter] = useState<'all' | 'income' | 'expense'>('all');
   const [societies, setSocieties] = useState<{ id: string, name: string }[]>([]);
   const [openTransactionDialog, setOpenTransactionDialog] = useState(false);
-  const [activeTab, setActiveTab] = useState<'transactions' | 'reports'>('transactions');
+  const [activeTab, setActiveTab] = useState<'transactions' | 'reports' | 'cashbook' | 'bankbook'>('transactions');
   const [members, setMembers] = useState<SocietyMember[]>([]);
   const [maintenanceOutstanding, setMaintenanceOutstanding] = useState(0);
 
@@ -410,10 +410,12 @@ const FinancePage = () => {
           </div>
 
           <div className="flex flex-col items-end gap-3">
-            <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as 'transactions' | 'reports')}>
+            <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as 'transactions' | 'reports' | 'cashbook' | 'bankbook')}>
               <TabsList>
                 <TabsTrigger value="transactions">Transactions</TabsTrigger>
                 <TabsTrigger value="reports">Reports</TabsTrigger>
+                <TabsTrigger value="cashbook">Cash Book</TabsTrigger>
+                <TabsTrigger value="bankbook">Bank Book</TabsTrigger>
               </TabsList>
             </Tabs>
             
@@ -749,6 +751,30 @@ const FinancePage = () => {
               selectedSociety={selectedSocietyId}
               onSocietyChange={() => {}} // Society selection is handled by the header context
             />
+          </TabsContent>
+
+          <TabsContent value="cashbook">
+            <div className="bg-card rounded-lg border p-6">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-lg font-semibold">Cash Book</h3>
+              </div>
+              <div className="text-center p-12 text-muted-foreground">
+                <p className="mb-2">Cash Book records will appear here.</p>
+                <p className="text-sm">Track all cash transactions for the society.</p>
+              </div>
+            </div>
+          </TabsContent>
+
+          <TabsContent value="bankbook">
+            <div className="bg-card rounded-lg border p-6">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-lg font-semibold">Bank Book</h3>
+              </div>
+              <div className="text-center p-12 text-muted-foreground">
+                <p className="mb-2">Bank Book records will appear here.</p>
+                <p className="text-sm">Track all bank transactions for the society.</p>
+              </div>
+            </div>
           </TabsContent>
         </Tabs>
       </div>
