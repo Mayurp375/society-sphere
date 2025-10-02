@@ -82,7 +82,7 @@ import {
 import BankAccountDialog from '@/components/societies/BankAccountDialog';
 import AddChargeCategoryDialog from '@/components/societies/AddChargeCategoryDialog';
 import SocietyChargesTable from '@/components/societies/SocietyChargesTable';
-import { WingsFlatsShopsTable } from '@/components/societies/WingsFlatsShopsTable';
+import { WingsFlatsTable } from '@/components/societies/WingsFlatsTable';
 import { supabase } from '@/integrations/supabase/client';
 import { UserRole } from '@/lib/types';
 import { mapStringToUserRole } from '@/lib/utils';
@@ -141,9 +141,13 @@ const SocietiesPage = () => {
   const [isChargesLoading, setIsChargesLoading] = useState(false);
   const [expandedSocietyId, setExpandedSocietyId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<string>("wings");
-  const [wingsData, setWingsData] = useState<Array<{ name: string; flatsCount: number; shopsCount: number }>>([
-    { name: 'Wing A', flatsCount: 0, shopsCount: 0 }
-  ]);
+  const [wingFlatsData, setWingFlatsData] = useState<{
+    wings: string[];
+    flats: string[];
+  }>({
+    wings: ['Wing A'],
+    flats: ['Flat 1', 'Flat 2'],
+  });
 
   const { user } = useAuth();
   const { selectedSocietyId, setSelectedSocietyId } = useSociety();
@@ -275,7 +279,7 @@ const SocietiesPage = () => {
         status: formData.status,
         manager_id: formData.manager_id === 'none' ? null : formData.manager_id || null,
         branch_id: branchId,
-        wings: wingsData as any,
+        wings: formData.wings || [],
       };
 
       if (selectedSociety) {
@@ -661,33 +665,62 @@ const SocietiesPage = () => {
   // Get current society from selectedSocietyId
   const currentSociety = societies.find(s => s.id === selectedSocietyId);
 
-  // Sync wingsData with currentSociety wings when society changes
+  // Sync wingFlatsData with currentSociety wings when society changes
   useEffect(() => {
-    if (currentSociety?.wings) {
-      try {
-        const parsedWings = typeof currentSociety.wings === 'string' 
-          ? JSON.parse(currentSociety.wings) 
-          : currentSociety.wings;
-        
-        if (Array.isArray(parsedWings) && parsedWings.length > 0) {
-          if (typeof parsedWings[0] === 'object' && 'name' in parsedWings[0]) {
-            setWingsData(parsedWings);
-          } else {
-            setWingsData(parsedWings.map((wing: string) => ({ 
-              name: wing, 
-              flatsCount: 0, 
-              shopsCount: 0 
-            })));
-          }
-        }
-      } catch (e) {
-        console.error('Error parsing wings data:', e);
-      }
+    if (currentSociety?.wings && currentSociety.wings.length > 0) {
+      setWingFlatsData((prev) => ({
+        wings: currentSociety.wings as string[],
+        flats: prev.flats.length ? prev.flats : ['Flat 1', 'Flat 2'],
+      }));
     }
   }, [currentSociety?.id]);
 
-  const handleWingsUpdate = (updatedWings: Array<{ name: string; flatsCount: number; shopsCount: number }>) => {
-    setWingsData(updatedWings);
+  const handleAddWing = () => {
+    if (wingFlatsData.wings.length < 15) {
+      setWingFlatsData((prev) => ({
+        ...prev,
+        wings: [...prev.wings, `Wing ${String.fromCharCode(65 + prev.wings.length)}`],
+      }));
+    }
+  };
+
+  const handleAddFlat = () => {
+    setWingFlatsData((prev) => ({
+      ...prev,
+      flats: [...prev.flats, `Flat ${prev.flats.length + 1}`],
+    }));
+  };
+
+  const handleUpdateWing = (index: number, value: string) => {
+    setWingFlatsData((prev) => ({
+      ...prev,
+      wings: prev.wings.map((w, i) => (i === index ? value : w)),
+    }));
+  };
+
+  const handleUpdateFlat = (index: number, value: string) => {
+    setWingFlatsData((prev) => ({
+      ...prev,
+      flats: prev.flats.map((f, i) => (i === index ? value : f)),
+    }));
+  };
+
+  const handleRemoveWing = (index: number) => {
+    if (wingFlatsData.wings.length > 1) {
+      setWingFlatsData((prev) => ({
+        ...prev,
+        wings: prev.wings.filter((_, i) => i !== index),
+      }));
+    }
+  };
+
+  const handleRemoveFlat = (index: number) => {
+    if (wingFlatsData.flats.length > 1) {
+      setWingFlatsData((prev) => ({
+        ...prev,
+        flats: prev.flats.filter((_, i) => i !== index),
+      }));
+    }
   };
 
   return (
@@ -797,9 +830,15 @@ const SocietiesPage = () => {
                                 <TabsTrigger value="info">Society Info</TabsTrigger>
                               </TabsList>
                               <TabsContent value="wings">
-                                <WingsFlatsShopsTable
-                                  wings={wingsData}
-                                  onUpdate={handleWingsUpdate}
+                                <WingsFlatsTable
+                                  wings={wingFlatsData.wings}
+                                  flats={wingFlatsData.flats}
+                                  onAddWing={handleAddWing}
+                                  onAddFlat={handleAddFlat}
+                                  onUpdateWing={handleUpdateWing}
+                                  onUpdateFlat={handleUpdateFlat}
+                                  onRemoveWing={handleRemoveWing}
+                                  onRemoveFlat={handleRemoveFlat}
                                 />
                               </TabsContent>
                               <TabsContent value="charges">
