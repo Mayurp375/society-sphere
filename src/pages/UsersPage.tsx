@@ -186,10 +186,10 @@ const UsersPage = () => {
     try {
       let branch_id_value = null;
       
-      if (user?.role === UserRole.ADMIN && data.role === 'MANAGER' && currentAdminBranchId) {
+      if ((mapStringToUserRole(user?.role)) === UserRole.ADMIN && data.role === UserRole.MANAGER && currentAdminBranchId) {
         branch_id_value = currentAdminBranchId;
         console.log('Auto-assigning manager to admin branch:', currentAdminBranchId);
-      } else if (user?.role === UserRole.ADMIN && currentAdminBranchId) {
+      } else if ((mapStringToUserRole(user?.role)) === UserRole.ADMIN && currentAdminBranchId) {
         branch_id_value = currentAdminBranchId;
       } else if (data.branch_id && data.branch_id !== "none") {
         branch_id_value = parseInt(data.branch_id);
@@ -199,7 +199,7 @@ const UsersPage = () => {
       let assignedRole = data.role;
       
       // If user is being added by a manager, ensure proper role assignment
-      if (user?.role === UserRole.MANAGER) {
+      if ((mapStringToUserRole(user?.role)) === UserRole.MANAGER) {
         if (!['MEMBER', 'COMMITTEE', 'SCT'].includes(assignedRole)) {
           assignedRole = 'MEMBER';
           toast.info('Managers can only add members, committee members, or SCT users. Role set to MEMBER.');
@@ -207,8 +207,8 @@ const UsersPage = () => {
       }
       
       // If user is being added by an admin, ensure they can't add SUPER_ADMINs
-      if (user?.role === UserRole.ADMIN && assignedRole === 'SUPER_ADMIN') {
-        assignedRole = 'ADMIN';
+      if ((mapStringToUserRole(user?.role)) === UserRole.ADMIN && assignedRole === UserRole.SUPER_ADMIN) {
+        assignedRole = UserRole.ADMIN;
         toast.info('Admins cannot create Super Admin users. Role set to ADMIN.');
       }
       
@@ -265,11 +265,11 @@ const UsersPage = () => {
     try {
       let branch_id_value = null;
       
-      if (user?.role === UserRole.ADMIN && 
-          data.role === 'MANAGER' && 
+      if (mapStringToUserRole(user?.role) === UserRole.ADMIN && 
+          data.role === UserRole.MANAGER && 
           currentAdminBranchId) {
         branch_id_value = currentAdminBranchId;
-      } else if (user?.role === UserRole.ADMIN && 
+      } else if (mapStringToUserRole(user?.role) === UserRole.ADMIN && 
           currentUser.role !== UserRole.SUPER_ADMIN && 
           currentAdminBranchId) {
         branch_id_value = currentAdminBranchId;
@@ -281,7 +281,7 @@ const UsersPage = () => {
       let assignedRole = data.role;
       
       // If user is being edited by a manager, ensure proper role assignment
-      if (user?.role === UserRole.MANAGER) {
+      if (mapStringToUserRole(user?.role) === UserRole.MANAGER) {
         // Managers can only assign MEMBER, COMMITTEE, or SCT roles
         if (!['MEMBER', 'COMMITTEE', 'SCT'].includes(assignedRole)) {
           assignedRole = 'MEMBER'; // Default to member if invalid role selected
@@ -290,16 +290,16 @@ const UsersPage = () => {
       }
       
       // If user is being edited by an admin, ensure they can't assign SUPER_ADMIN role
-      if (user?.role === UserRole.ADMIN && assignedRole === 'SUPER_ADMIN') {
-        assignedRole = 'ADMIN'; // Downgrade to admin if admin tries to assign super admin role
+      if (mapStringToUserRole(user?.role) === UserRole.ADMIN && assignedRole === UserRole.SUPER_ADMIN) {
+        assignedRole = UserRole.ADMIN; // Downgrade to admin if admin tries to assign super admin role
         toast.info('Admins cannot assign Super Admin role. Role set to ADMIN.');
       }
       
       // Prevent downgrading a SUPER_ADMIN unless you're a SUPER_ADMIN yourself
       if (currentUser.role === UserRole.SUPER_ADMIN && 
-          user?.role !== UserRole.SUPER_ADMIN && 
-          assignedRole !== 'SUPER_ADMIN') {
-        assignedRole = 'SUPER_ADMIN'; // Keep as super admin
+          mapStringToUserRole(user?.role) !== UserRole.SUPER_ADMIN && 
+          assignedRole !== UserRole.SUPER_ADMIN) {
+        assignedRole = UserRole.SUPER_ADMIN.toString; // Keep as super admin
         toast.info('You cannot change the role of a Super Admin user.');
       }
       
@@ -428,7 +428,7 @@ const UsersPage = () => {
           </div>
           
           <Button onClick={() => {
-            const defaultBranchId = user?.role === UserRole.ADMIN && currentAdminBranchId 
+            const defaultBranchId = mapStringToUserRole(user?.role) === UserRole.ADMIN && currentAdminBranchId 
               ? currentAdminBranchId.toString() 
               : 'none';
               
@@ -617,10 +617,10 @@ const UsersPage = () => {
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        {user?.role === UserRole.SUPER_ADMIN && (
+                        {mapStringToUserRole(user?.role) === UserRole.SUPER_ADMIN && (
                           <SelectItem value="SUPER_ADMIN">Super Admin</SelectItem>
                         )}
-                        {(user?.role === UserRole.SUPER_ADMIN || user?.role === UserRole.ADMIN) && (
+                        {(mapStringToUserRole(user?.role) === UserRole.SUPER_ADMIN || mapStringToUserRole(user?.role) === UserRole.ADMIN) && (
                           <SelectItem value="ADMIN">Admin</SelectItem>
                         )}
                         <SelectItem value="MANAGER">Manager</SelectItem>
@@ -643,15 +643,15 @@ const UsersPage = () => {
                     <Select 
                       onValueChange={field.onChange} 
                       defaultValue={field.value?.toString() || "none"}
-                      disabled={user?.role === UserRole.ADMIN}
+                      disabled={mapStringToUserRole(user?.role) === UserRole.ADMIN}
                     >
                       <FormControl>
                         <SelectTrigger>
-                          <SelectValue placeholder={user?.role === UserRole.ADMIN ? "Using your branch" : "Select a branch (optional for Super Admin)"} />
+                          <SelectValue placeholder={mapStringToUserRole(user?.role) === UserRole.ADMIN ? "Using your branch" : "Select a branch (optional for Super Admin)"} />
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        {user?.role === UserRole.SUPER_ADMIN && (
+                        {mapStringToUserRole(user?.role) === UserRole.SUPER_ADMIN && (
                           <SelectItem value="none">No branch (Super Admin)</SelectItem>
                         )}
                         {branches
@@ -663,7 +663,7 @@ const UsersPage = () => {
                           ))}
                       </SelectContent>
                     </Select>
-                    {user?.role === UserRole.ADMIN && currentAdminBranchId && (
+                    {mapStringToUserRole(user?.role) === UserRole.ADMIN && currentAdminBranchId && (
                       <p className="text-sm text-muted-foreground mt-1">
                         {form.watch('role') === 'MANAGER' 
                           ? 'Managers will be automatically assigned to your branch: ' 
@@ -789,10 +789,10 @@ const UsersPage = () => {
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        {user?.role === UserRole.SUPER_ADMIN && (
+                        {mapStringToUserRole(user?.role) === UserRole.SUPER_ADMIN && (
                           <SelectItem value="SUPER_ADMIN">Super Admin</SelectItem>
                         )}
-                        {(user?.role === UserRole.SUPER_ADMIN || user?.role === UserRole.ADMIN) && (
+                        {[UserRole.SUPER_ADMIN,UserRole.ADMIN].includes(user?.role)  && (
                           <SelectItem value="ADMIN">Admin</SelectItem>
                         )}
                         <SelectItem value="MANAGER">Manager</SelectItem>
@@ -801,7 +801,7 @@ const UsersPage = () => {
                         <SelectItem value="MEMBER">Member</SelectItem>
                       </SelectContent>
                     </Select>
-                    {user?.role === UserRole.ADMIN && form.watch('role') === 'MANAGER' && currentAdminBranchId && (
+                    {(mapStringToUserRole(user?.role)) === UserRole.ADMIN && form.watch('role') === 'MANAGER' && currentAdminBranchId && (
                       <p className="text-sm text-muted-foreground mt-1">
                         Managers must be assigned to your branch: {getBranchName(currentAdminBranchId)}
                       </p>
@@ -820,20 +820,20 @@ const UsersPage = () => {
                     <Select 
                       onValueChange={field.onChange} 
                       value={field.value?.toString() || "none"}
-                      disabled={user?.role === UserRole.ADMIN && (currentUser?.role !== UserRole.SUPER_ADMIN || form.watch('role') === 'MANAGER')}
+                      disabled={(mapStringToUserRole(user?.role)) === UserRole.ADMIN && (currentmapStringToUserRole(user?.role) !== UserRole.SUPER_ADMIN || form.watch('role') === 'MANAGER')}
                     >
                       <FormControl>
                         <SelectTrigger>
                           <SelectValue placeholder={
-                            (user?.role === UserRole.ADMIN && currentUser?.role !== UserRole.SUPER_ADMIN) || 
-                            (user?.role === UserRole.ADMIN && form.watch('role') === 'MANAGER')
+                            (mapStringToUserRole(user?.role) === UserRole.ADMIN && currentmapStringToUserRole(user?.role) !== UserRole.SUPER_ADMIN) || 
+                            (mapStringToUserRole(user?.role) === UserRole.ADMIN && form.watch('role') === 'MANAGER')
                               ? "Using your branch" 
                               : "Select a branch (optional for Super Admin)"
                           } />
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        {user?.role === UserRole.SUPER_ADMIN && (
+                        {(mapStringToUserRole(user?.role)) === UserRole.SUPER_ADMIN && (
                           <SelectItem value="none">No branch (Super Admin)</SelectItem>
                         )}
                         {branches
@@ -845,7 +845,7 @@ const UsersPage = () => {
                           ))}
                       </SelectContent>
                     </Select>
-                    {user?.role === UserRole.ADMIN && currentUser?.role !== UserRole.SUPER_ADMIN && currentAdminBranchId && (
+                    {(mapStringToUserRole(user?.role)) === UserRole.ADMIN && currentmapStringToUserRole(user?.role) !== UserRole.SUPER_ADMIN && currentAdminBranchId && (
                       <p className="text-sm text-muted-foreground mt-1">
                         Users will be assigned to your branch: {getBranchName(currentAdminBranchId)}
                       </p>
