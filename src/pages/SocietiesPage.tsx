@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { toast } from 'sonner';
-import { Plus, CreditCard, Loader, ChevronDown, ChevronRight } from 'lucide-react';
+import { Plus, CreditCard, Loader } from 'lucide-react';
 
 import { Society } from '@/lib/database.types';
 import {
@@ -29,7 +29,8 @@ import {
   TabsList,
   TabsTrigger,
   TabsContent,
-} from "@/components/ui/tabs"
+} from "@/components/ui/tabs";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import {
   Select,
   SelectContent,
