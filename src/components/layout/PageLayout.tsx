@@ -13,10 +13,10 @@ const PageLayout: React.FC<PageLayoutProps> = ({ title, icon, children }) => {
     <div className="w-full">
       <Card className="border-none shadow-none">
         <CardHeader className="pb-2">
-          <div className="flex items-center gap-2">
+          {/* <div className="flex items-center gap-2">
             {icon && <div className="text-primary">{icon}</div>}
             <CardTitle className="text-2xl font-bold">{title}</CardTitle>
-          </div>
+          </div> */}
         </CardHeader>
         <CardContent>
           {children}
