@@ -812,7 +812,15 @@ const SocietiesPage = () => {
                                 />
                               </TabsContent>
                               <TabsContent value="charges">
-                                {/* Society Charges UI */}
+                                <div className="flex justify-end mb-2">
+                                  <Button
+                                    variant="default"
+                                    onClick={() => setIsAddCategoryDialogOpen(true)}
+                                    disabled={isChargesLoading}
+                                  >
+                                    + Add Charges Category
+                                  </Button>
+                                </div>
                                 <SocietyChargesTable
                                   charges={societyCharges}
                                   chargePatterns={chargePatterns}
@@ -821,7 +829,16 @@ const SocietiesPage = () => {
                                 />
                               </TabsContent>
                               <TabsContent value="bank">
-                                {/* Society Bank Accounts UI */}
+                                <div className="flex justify-end mb-2">
+                                  <Button
+                                    onClick={handleAddBankAccount}
+                                    disabled={bankAccounts.length >= 4}
+                                    className="flex items-center gap-2"
+                                  >
+                                    <Plus className="h-4 w-4" />
+                                    Add Account
+                                  </Button>
+                                </div>
                                 <BankAccountList
                                   accounts={bankAccounts}
                                   onEdit={handleBankAccountEdit}
@@ -831,7 +848,20 @@ const SocietiesPage = () => {
                               </TabsContent>
                               <TabsContent value="info">
                                 {/* Society Info UI */}
-                                <div>
+                                <form
+                                  onSubmit={async (e) => {
+                                    e.preventDefault();
+                                    const formData = new FormData(e.currentTarget);
+                                    const updateData: Record<string, string> = {};
+                                    ["phone_no", "email_id", "pan", "tan", "gstin"].forEach((field) => {
+                                      updateData[field] = formData.get(field) as string;
+                                    });
+                                    await updateSociety(society.id, updateData);
+                                    toast.success("Society info updated");
+                                    await fetchSocieties();
+                                  }}
+                                  className="space-y-4"
+                                >
                                   <div className="mb-2">
                                     <span className="font-semibold">Name:</span> {society.name}
                                   </div>
@@ -847,7 +877,57 @@ const SocietiesPage = () => {
                                   <div className="mb-2">
                                     <span className="font-semibold">Status:</span> {society.status}
                                   </div>
-                                </div>
+                                  {/* Editable fields for admin */}
+                                  {user?.role === UserRole.ADMIN && (
+                                    <>
+                                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                        <div>
+                                          <label className="block text-sm font-medium mb-1">Phone No</label>
+                                          <Input
+                                            name="phone_no"
+                                            defaultValue={society.phone_no || ""}
+                                            placeholder="Enter phone number"
+                                          />
+                                        </div>
+                                        <div>
+                                          <label className="block text-sm font-medium mb-1">Email Id</label>
+                                          <Input
+                                            name="email_id"
+                                            defaultValue={society.email_id || ""}
+                                            placeholder="Enter email address"
+                                          />
+                                        </div>
+                                        <div>
+                                          <label className="block text-sm font-medium mb-1">PAN</label>
+                                          <Input
+                                            name="pan"
+                                            defaultValue={society.pan || ""}
+                                            placeholder="Enter PAN"
+                                          />
+                                        </div>
+                                        <div>
+                                          <label className="block text-sm font-medium mb-1">TAN</label>
+                                          <Input
+                                            name="tan"
+                                            defaultValue={society.tan || ""}
+                                            placeholder="Enter TAN"
+                                          />
+                                        </div>
+                                        <div>
+                                          <label className="block text-sm font-medium mb-1">GSTIN</label>
+                                          <Input
+                                            name="gstin"
+                                            defaultValue={society.gstin || ""}
+                                            placeholder="Enter GSTIN"
+                                          />
+                                        </div>
+                                      </div>
+                                      <Button type="submit" className="mt-4">
+                                        Save Info
+                                      </Button>
+                                    </>
+                                  )}
+                                </form>
                               </TabsContent>
                             </Tabs>
                           </div>

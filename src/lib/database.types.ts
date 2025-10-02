@@ -9,6 +9,11 @@ export interface Society {
   status: string;
   wings: string[];
   flats_and_shops?: string | null;
+  pan?: string | null;
+  gstin?: string | null;
+  tan?: string | null;
+  email_id?: string | null;
+  phone_no?: string | null;
 }
 
 export interface SocietyMember {
