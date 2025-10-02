@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Ticket, Plus, MessageCircle, Clock, MapPin } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { useSociety } from '@/contexts/SocietyContext';
 import { UserRole } from '@/lib/types';
 import PageLayout from '@/components/layout/PageLayout';
 import { Button } from '@/components/ui/button';
@@ -90,6 +91,7 @@ type AdminFormValues = z.infer<typeof adminFormSchema>;
 
 const TicketsPage = () => {
   const { user } = useAuth();
+  const { selectedSocietyId } = useSociety();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [tickets, setTickets] = useState<TicketType[]>([]);
@@ -147,9 +149,12 @@ const TicketsPage = () => {
           society:society_id(id, name)
         `);
       
-      // Apply filtering based on user role and permissions
-      if (user?.role === UserRole.ADMIN && user.branchId) {
-        // Admin: Filter by branch ID (get all tickets from societies belonging to the branch)
+      // Apply filtering based on user role and selected society
+      if ((user?.role === UserRole.ADMIN || user?.role === UserRole.MANAGER) && selectedSocietyId) {
+        // Admin/Manager: Filter by selected society ID from header
+        query = query.eq('society_id', selectedSocietyId);
+      } else if (user?.role === UserRole.ADMIN && user.branchId) {
+        // Admin without society selection: Filter by branch ID
         const { data: societyIds } = await getSocietiesTable()
           .select('id')
           .eq('branch_id', user.branchId);
@@ -158,7 +163,7 @@ const TicketsPage = () => {
           query = query.in('society_id', societyIds.map(s => s.id));
         }
       } else if (user?.role === UserRole.MANAGER) {
-        // Manager: Get tickets from societies they have access to
+        // Manager without society selection: Get tickets from societies they have access to
         const { data: managedSocieties } = await getSocietiesTable()
           .select('id')
           .eq('manager_id', user?.id || '');
@@ -241,7 +246,7 @@ const TicketsPage = () => {
   useEffect(() => {
     fetchTickets();
     fetchSocieties();
-  }, [isAdmin, user?.id]);
+  }, [isAdmin, user?.id, selectedSocietyId]);
 
   useEffect(() => {
     if (statusFilter === 'all') {

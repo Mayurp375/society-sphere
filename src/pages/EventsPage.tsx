@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Calendar, Plus, MapPin, Pencil, Trash2, Check, ChevronDown } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { useSociety } from '@/contexts/SocietyContext';
 import { UserRole } from '@/lib/types';
 import PageLayout from '@/components/layout/PageLayout';
 import { Button } from '@/components/ui/button';
@@ -57,6 +58,7 @@ const formSchema = z.object({
 
 const EventsPage = () => {
   const { user } = useAuth();
+  const { selectedSocietyId } = useSociety();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [events, setEvents] = useState<Event[]>([]);
@@ -94,9 +96,12 @@ const EventsPage = () => {
           creator:created_by(id, name)
         `);
       
-      // Apply filtering based on user role and permissions
-      if (user?.role === UserRole.ADMIN && user.branchId) {
-        // Admin: Filter by branch ID (get all events from societies belonging to the branch)
+      // Apply filtering based on user role and selected society
+      if ((user?.role === UserRole.ADMIN || user?.role === UserRole.MANAGER) && selectedSocietyId) {
+        // Admin/Manager: Filter by selected society ID from header
+        query = query.eq('society_id', selectedSocietyId);
+      } else if (user?.role === UserRole.ADMIN && user.branchId) {
+        // Admin without society selection: Filter by branch ID
         const { data: societyIds } = await getSocietiesTable()
           .select('id')
           .eq('branch_id', user.branchId);
@@ -105,7 +110,7 @@ const EventsPage = () => {
           query = query.in('society_id', societyIds.map(s => s.id));
         }
       } else if (user?.role === UserRole.MANAGER) {
-        // Manager: Get events from societies they have access to
+        // Manager without society selection: Get events from societies they have access to
         const { data: managedSocieties } = await getSocietiesTable()
           .select('id')
           .eq('manager_id', user?.id || '');
@@ -317,7 +322,7 @@ const EventsPage = () => {
     if (isAdminOrManagerOrSCT) {
       fetchSocieties();
     }
-  }, [isAdminOrManagerOrSCT, user]);
+  }, [isAdminOrManagerOrSCT, user, selectedSocietyId]);
 
   // Helper for resetting form to blank values
   const openCreateEventDialog = () => {
