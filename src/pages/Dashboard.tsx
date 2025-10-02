@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
+import { useSociety } from '@/contexts/SocietyContext';
 import { UserRole } from '@/lib/types';
-import { Home, CheckCircle, Calendar, Clock } from 'lucide-react';
+import { Home, CheckCircle, Calendar, Clock, Users, Building2, UserCheck, AlertCircle, Wallet, Receipt, AlertTriangle, DollarSign, UserCog } from 'lucide-react';
 import ExpiringAMCWidget from '@/components/dashboard/ExpiringAMCWidget';
 import PageLayout from '@/components/layout/PageLayout';
 import AdvertisementCarousel from '@/components/advertisement/AdvertisementCarousel';
@@ -22,10 +23,14 @@ import { Select } from '@/components/ui/select';
 
 const Dashboard = () => {
   const { user } = useAuth();
+  const { selectedSocietyId } = useSociety();
   const [stats, setStats] = useState({
-    societies: 0,
-    members: 0,
-    events: 0
+    totalFlats: 0,
+    ownersResiding: 0,
+    tenants: 0,
+    vacants: 0,
+    pendingApproval: 0,
+    complaints: 0
   });
   const [ticketsByStatus, setTicketsByStatus] = useState([
     { status: 'Open', count: 0, color: '#F97316' },
@@ -62,125 +67,57 @@ const Dashboard = () => {
   // Check if user should see advertisement carousel (exclude ADMIN and SUPER_ADMIN)
   const canSeeAdvertisements = user && ![UserRole.ADMIN, UserRole.SUPER_ADMIN].includes(user.role);
 
-  // Societies for Account Overview filter
-  const [societyOptions, setSocietyOptions] = useState<{ id: string; name: string }[]>([]);
-  const [selectedSocietyId, setSelectedSocietyId] = useState<string | null>(null);
-
-  useEffect(() => {
-    const fetchSocieties = async () => {
-      if (!user) return;
-      let query = supabase.from('societies').select('id, name').eq('status', 'active');
-      if (user.role === UserRole.MANAGER) {
-        // Manager: only assigned societies
-        query = query.eq('manager_id', user.id);
-      } else if (user.role === UserRole.ADMIN && user.branchId) {
-        // Admin: all societies in branch
-        query = query.eq('branch_id', user.branchId);
-      }
-      const { data, error } = await query;
-      if (!error && data) {
-        setSocietyOptions(data);
-        // Default to first society if not set
-        if (!selectedSocietyId && data.length > 0) setSelectedSocietyId(data[0].id);
-      }
-    };
-    fetchSocieties();
-  // eslint-disable-next-line
-  }, [user]);
-
   useEffect(() => {
     const fetchDashboardStats = async () => {
       if (!user) return;
+      if ((user.role === UserRole.ADMIN || user.role === UserRole.MANAGER) && !selectedSocietyId) {
+        setIsLoading(false);
+        return;
+      }
       
       setIsLoading(true);
       try {
-        let query = supabase.from('societies').select('id', { count: 'exact', head: true });
-        if (user.role !== UserRole.SUPER_ADMIN) {
-          if (user.role === UserRole.ADMIN || user.role === UserRole.MANAGER) {
-            query = query.eq('branch_id', user.branchId);
-          }
-          if (
-            [UserRole.SCT, UserRole.COMMITTEE, UserRole.MEMBER, UserRole.TENANT].includes(user.role) // <-- Allow TENANT same as MEMBER
-            && user.societyId
-          ) {
-            query = query.eq('id', user.societyId);
-          }
-        } else if (user.branchId) {
-          query = query.eq('branch_id', user.branchId);
+        // Determine which society to query
+        const targetSocietyId = selectedSocietyId || user.societyId;
+        
+        if (!targetSocietyId) {
+          setIsLoading(false);
+          return;
         }
-        
-        const { count: societiesCount, error: societiesError } = await query;
-        
-        if (societiesError) {
-          console.error('Error fetching societies count:', societiesError);
-        }
-        
-        let membersQuery = supabase.from('society_members').select('id', { count: 'exact', head: true });
-        if (user.societyId) {
-          membersQuery = membersQuery.eq('society_id', user.societyId);
-        } else if (user.role === UserRole.ADMIN || user.role === UserRole.MANAGER) {
-          const { data: branchSocieties } = await supabase
-            .from('societies')
-            .select('id')
-            .eq('branch_id', user.branchId);
-            
-          if (branchSocieties && branchSocieties.length > 0) {
-            const societyIds = branchSocieties.map(s => s.id);
-            membersQuery = membersQuery.in('society_id', societyIds);
-          }
-        } else if (user.role === UserRole.SUPER_ADMIN && user.branchId) {
-          const { data: branchSocieties } = await supabase
-            .from('societies')
-            .select('id')
-            .eq('branch_id', user.branchId);
-            
-          if (branchSocieties && branchSocieties.length > 0) {
-            const societyIds = branchSocieties.map(s => s.id);
-            membersQuery = membersQuery.in('society_id', societyIds);
-          }
-        }
-        
-        const { count: membersCount, error: membersError } = await membersQuery;
+
+        // Fetch society members with status breakdown
+        const { data: members, error: membersError } = await supabase
+          .from('society_members')
+          .select('*')
+          .eq('society_id', targetSocietyId);
         
         if (membersError) {
-          console.error('Error fetching members count:', membersError);
+          console.error('Error fetching members:', membersError);
         }
         
-        let eventsQuery = supabase.from('events').select('id', { count: 'exact', head: true });
-        if (user.societyId) {
-          eventsQuery = eventsQuery.eq('society_id', user.societyId);
-        } else if (user.role === UserRole.ADMIN || user.role === UserRole.MANAGER) {
-          const { data: branchSocieties } = await supabase
-            .from('societies')
-            .select('id')
-            .eq('branch_id', user.branchId);
-            
-          if (branchSocieties && branchSocieties.length > 0) {
-            const societyIds = branchSocieties.map(s => s.id);
-            eventsQuery = eventsQuery.in('society_id', societyIds);
-          }
-        } else if (user.role === UserRole.SUPER_ADMIN && user.branchId) {
-          const { data: branchSocieties } = await supabase
-            .from('societies')
-            .select('id')
-            .eq('branch_id', user.branchId);
-            
-          if (branchSocieties && branchSocieties.length > 0) {
-            const societyIds = branchSocieties.map(s => s.id);
-            eventsQuery = eventsQuery.in('society_id', societyIds);
-          }
-        }
+        // Calculate breakdown
+        const totalFlats = members?.length || 0;
+        const ownersResiding = members?.filter(m => m.member_type !== 'tenant' && m.status === 'active').length || 0;
+        const tenants = members?.filter(m => m.member_type === 'tenant').length || 0;
+        const vacants = members?.filter(m => m.status === 'inactive').length || 0;
         
-        const { count: eventsCount, error: eventsError } = await eventsQuery;
+        // Fetch tickets for complaints count
+        const sixMonthsAgo = new Date();
+        sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
         
-        if (eventsError) {
-          console.error('Error fetching events count:', eventsError);
-        }
+        const { count: complaintsCount } = await supabase
+          .from('tickets')
+          .select('id', { count: 'exact', head: true })
+          .eq('society_id', targetSocietyId)
+          .gte('created_at', sixMonthsAgo.toISOString());
         
         setStats({
-          societies: societiesCount || 0,
-          members: membersCount || 0,
-          events: eventsCount || 0
+          totalFlats,
+          ownersResiding,
+          tenants,
+          vacants,
+          pendingApproval: 0, // Placeholder - implement based on your approval system
+          complaints: complaintsCount || 0
         });
 
         if (isAdminOrManager) {
@@ -320,7 +257,7 @@ const Dashboard = () => {
     };
     
     fetchDashboardStats();
-  }, [user, isAdminOrManager, isAdmin]);
+  }, [user, selectedSocietyId, isAdminOrManager, isAdmin]);
 
   // Finance data and projections
   useEffect(() => {
@@ -643,12 +580,91 @@ const Dashboard = () => {
     fetchBranchStats();
   }, [user]);
 
+  // Show message if Admin/Manager hasn't selected a society
+  if ((user?.role === UserRole.ADMIN || user?.role === UserRole.MANAGER) && !selectedSocietyId) {
+    return (
+      <PageLayout title="Dashboard" icon={<Home className="h-6 w-6" />}>
+        <div className="flex flex-col items-center justify-center h-64 text-center">
+          <Building2 className="h-12 w-12 text-muted-foreground mb-4" />
+          <h3 className="text-lg font-medium text-muted-foreground mb-2">No Society Selected</h3>
+          <p className="text-sm text-muted-foreground">
+            Please select a society from the header to view dashboard information.
+          </p>
+        </div>
+      </PageLayout>
+    );
+  }
+
   return (
     <PageLayout title="Dashboard" icon={<Home className="h-6 w-6" />}>
-      <div className="space-y-6">
-        <p className="text-muted-foreground">
-          Welcome to SocietySphere, your comprehensive society management solution.
-        </p>
+      <div className="space-y-8">
+        {/* Modern Society Summary Section */}
+        <div>
+          <h2 className="text-xl font-semibold mb-4">Society Summary</h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+            {/* Total Flats Card */}
+            <div className="bg-card rounded-lg border-l-4 border-l-blue-500 p-6 shadow-sm">
+              <div className="flex items-start justify-between mb-4">
+                <div>
+                  <p className="text-sm text-muted-foreground mb-1">Total Flats</p>
+                  <p className="text-3xl font-bold">{stats.totalFlats}</p>
+                </div>
+                <Building2 className="h-8 w-8 text-blue-500" />
+              </div>
+              <div className="space-y-2 text-sm">
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Owners Residing</span>
+                  <span className="font-medium">{stats.ownersResiding}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Tenants</span>
+                  <span className="font-medium">{stats.tenants}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Vacants</span>
+                  <span className="font-medium">{stats.vacants}</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Pending Approval Card */}
+            <div className="bg-card rounded-lg border-l-4 border-l-orange-500 p-6 shadow-sm">
+              <div className="flex items-start justify-between mb-4">
+                <div>
+                  <p className="text-sm text-muted-foreground mb-1">Pending Approval</p>
+                  <p className="text-3xl font-bold">{stats.pendingApproval}</p>
+                </div>
+                <UserCheck className="h-8 w-8 text-orange-500" />
+              </div>
+              <div className="space-y-2 text-sm">
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Move In</span>
+                  <span className="font-medium">0</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Staffs</span>
+                  <span className="font-medium">0</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Services</span>
+                  <span className="font-medium">0</span>
+                </div>
+              </div>
+            </div>
+
+            {/* All Complaints Card */}
+            <div className="bg-card rounded-lg border-l-4 border-l-cyan-500 p-6 shadow-sm">
+              <div className="flex items-start justify-between mb-4">
+                <div>
+                  <p className="text-sm text-muted-foreground mb-1">All Complaints</p>
+                  <p className="text-xs text-muted-foreground">(last 6 Months)</p>
+                  <p className="text-3xl font-bold mt-1">{stats.complaints}</p>
+                </div>
+                <AlertCircle className="h-8 w-8 text-cyan-500" />
+              </div>
+            </div>
+          </div>
+        </div>
         
         {/* Advertisement Carousel - Only for non-admin users */}
         {canSeeAdvertisements && (
@@ -699,155 +715,86 @@ const Dashboard = () => {
               </Table>
             </CardContent>
           </Card>
-        ) : (
-          <div className="flex flex-col lg:flex-row gap-4">
-            {/* Statistics Overview */}
-            <div className={isManager ? "flex-1" : "flex-1 w-full"}>
-              <Card className="bg-card rounded-lg border">
-                <CardHeader className="pb-2">
-                  <div className="flex flex-col">
-                    <CardDescription>Current data for your properties</CardDescription>
-                    <div className="flex w-full">
-                      <span className="flex-1 text-lg font-semibold text-primary">Statistics Overview</span>
-                      <span className="w-[120px] text-center font-medium text-muted-foreground">Societies</span>
-                      <span className="w-[120px] text-center font-medium text-muted-foreground">Members</span>
-                      <span className="w-[120px] text-center font-medium text-muted-foreground">Events</span>
-                      <span className="h-8 border-l border-muted-foreground/30 mx-2" /> {/* Vertical divider */}
-                      <span className="w-[120px] text-center font-medium text-muted-foreground">Tickets Open</span>
-                      <span className="w-[120px] text-center font-medium text-muted-foreground">Resolved</span>
-
-                    </div>
-                  </div>
-                </CardHeader>
-                <CardContent className="pt-0">
-                  <div className="flex w-full items-center border-t border-muted-foreground/10 pt-4">
-                    <span className="flex-1 text-muted-foreground font-medium">Overview</span>
-                    <span className="w-[120px] text-center text-2xl font-bold text-primary">
-                      {isLoading ? (
-                        <div className="h-6 w-6 rounded-full border-2 border-primary border-t-transparent animate-spin mx-auto" />
-                      ) : (
-                        stats.societies
-                      )}
-                    </span>
-                    <span className="w-[120px] text-center text-2xl font-bold text-primary">
-                      {isLoading ? (
-                        <div className="h-6 w-6 rounded-full border-2 border-primary border-t-transparent animate-spin mx-auto" />
-                      ) : (
-                        stats.members
-                      )}
-                    </span>
-                    <span className="w-[120px] text-center text-2xl font-bold text-primary">
-                      {isLoading ? (
-                        <div className="h-6 w-6 rounded-full border-2 border-primary border-t-transparent animate-spin mx-auto" />
-                      ) : (
-                        stats.events
-                      )}
-                    </span>
-                    <span className="h-8 border-l border-muted-foreground/30 mx-2" /> {/* Vertical divider */}
-                    <span className="w-[120px] text-center text-2xl font-bold text-primary">
-                      {isLoading ? (
-                        <div className="h-6 w-6 rounded-full border-2 border-primary border-t-transparent animate-spin mx-auto" />
-                      ) : (
-                        ticketsByStatus.find(t => t.status === 'Open')?.count || 0
-                      )}
-                    </span>
-                    <span className="w-[120px] text-center text-2xl font-bold text-primary">
-                      {isLoading ? (
-                        <div className="h-6 w-6 rounded-full border-2 border-primary border-t-transparent animate-spin mx-auto" />
-                      ) : (
-                        ticketsByStatus.find(t => t.status === 'Resolved')?.count || 0
-                      )}
-                    </span>
-                  </div>
-                </CardContent>
-              </Card>
+        ) : null}
+        
+        {/* Modern Financial Summary Section */}
+        {canSeeFinanceData && (
+          <div>
+            <div className="flex justify-between items-center mb-4">
+              <h2 className="text-xl font-semibold">Financial Summary</h2>
+              <div className="flex gap-2 items-center">
+                <Button 
+                  size="sm" 
+                  variant={financePeriod === 'ytd' ? "default" : "outline"} 
+                  onClick={() => setFinancePeriod('ytd')}
+                >
+                  YTD
+                </Button>
+                <Button 
+                  size="sm" 
+                  variant={financePeriod === 'mtd' ? "default" : "outline"} 
+                  onClick={() => setFinancePeriod('mtd')}
+                >
+                  MTD
+                </Button>
+              </div>
             </div>
-            {/* Daily Attendance for Manager on right */}
-            {isManager && (
-              <div className="flex-shrink-0 w-full lg:w-[350px]">
-                <Card className="bg-card rounded-lg border h-full flex flex-col">
-                  <CardHeader className="pb-2">
-                    <CardTitle className="text-lg text-primary">Daily Attendance</CardTitle>
-                    <CardDescription>Check in and out for your daily attendance</CardDescription>
-                  </CardHeader>
-                  <CardContent className="flex-1 flex items-center justify-center">
-                    <ClockInOutButton onSuccess={() => {}} compact={false} />
-                  </CardContent>
-                </Card>
+            <p className="text-xs text-muted-foreground mb-4">
+              Last Updated on - {format(new Date(), 'yyyy-MM-dd HH:mm:ss')}
+            </p>
+            
+            {isLoadingFinance ? (
+              <div className="flex justify-center py-8">
+                <div className="h-8 w-8 rounded-full border-2 border-primary border-t-transparent animate-spin" />
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                {/* Current Outstanding Card */}
+                <div className="bg-card rounded-lg border-l-4 border-l-cyan-500 p-6 shadow-sm">
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <p className="text-sm text-muted-foreground mb-2">Current Outstanding</p>
+                      <p className="text-2xl font-bold">{formatCurrency(financeData.expense)}</p>
+                    </div>
+                    <Wallet className="h-8 w-8 text-cyan-500" />
+                  </div>
+                </div>
+
+                {/* Bills Generated Card */}
+                <div className="bg-card rounded-lg border-l-4 border-l-blue-500 p-6 shadow-sm">
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <p className="text-sm text-muted-foreground mb-2">Bills Generated</p>
+                      <p className="text-2xl font-bold">{formatCurrency(financeData.cumulative)}</p>
+                    </div>
+                    <Receipt className="h-8 w-8 text-blue-500" />
+                  </div>
+                </div>
+
+                {/* Late Payment Card */}
+                <div className="bg-card rounded-lg border-l-4 border-l-red-500 p-6 shadow-sm">
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <p className="text-sm text-muted-foreground mb-2">Late Payment</p>
+                      <p className="text-2xl font-bold">{formatCurrency(0)}</p>
+                    </div>
+                    <AlertTriangle className="h-8 w-8 text-red-500" />
+                  </div>
+                </div>
+
+                {/* Payment Received Card */}
+                <div className="bg-card rounded-lg border-l-4 border-l-green-500 p-6 shadow-sm">
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <p className="text-sm text-muted-foreground mb-2">Payment Received</p>
+                      <p className="text-2xl font-bold">{formatCurrency(financeData.income)}</p>
+                    </div>
+                    <DollarSign className="h-8 w-8 text-green-500" />
+                  </div>
+                </div>
               </div>
             )}
           </div>
-        )}
-        
-        {/* Account Overview */}
-        {canSeeFinanceData && (
-          <Card className="bg-card rounded-lg border">
-            <CardHeader className="pb-2">
-              <CardTitle className="text-lg text-primary">Account Overview</CardTitle>
-              <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-2">
-                <CardDescription>Financial summary</CardDescription>
-                <div className="flex flex-wrap gap-2 items-center">
-                  {/* Society select */}
-                  <Select
-                    value={selectedSocietyId || ''}
-                    onValueChange={v => setSelectedSocietyId(v)}
-                  >
-                    <select
-                      className="border p-1 text-sm rounded-md"
-                      value={selectedSocietyId || ''}
-                      onChange={e => setSelectedSocietyId(e.target.value)}
-                    >
-                      {societyOptions.map(soc => (
-                        <option key={soc.id} value={soc.id}>
-                          {soc.name}
-                        </option>
-                      ))}
-                    </select>
-                  </Select>
-                  <Button 
-                    size="sm" 
-                    variant={financePeriod === 'ytd' ? "default" : "outline"} 
-                    onClick={() => setFinancePeriod('ytd')}
-                  >
-                    YTD
-                  </Button>
-                  <Button 
-                    size="sm" 
-                    variant={financePeriod === 'mtd' ? "default" : "outline"} 
-                    onClick={() => setFinancePeriod('mtd')}
-                  >
-                    MTD
-                  </Button>
-                </div>
-              </div>
-              </CardHeader>
-            <CardContent className="grid grid-cols-1 md:grid-cols-4 gap-4 pt-4">
-              {isLoadingFinance ? (
-                <div className="md:col-span-4 flex justify-center py-8">
-                  <div className="h-8 w-8 rounded-full border-2 border-primary border-t-transparent animate-spin" />
-                </div>
-              ) : (
-                <>
-                  <div className="bg-green-200 dark:bg-green-900/20 p-4 rounded-lg">
-                    <h3 className="text-sm font-medium text-green-600 dark:text-green-400">Income</h3>
-                    <div className="text-2xl font-bold mt-1">{formatCurrency(financeData.income)}</div>
-                  </div>
-                  <div className="bg-red-200 dark:bg-red-900/20 p-4 rounded-lg">
-                    <h3 className="text-sm font-medium text-red-600 dark:text-red-400">Expense</h3>
-                    <div className="text-2xl font-bold mt-1">{formatCurrency(financeData.expense)}</div>
-                  </div>
-                  <div className="bg-blue-200 dark:bg-blue-900/20 p-4 rounded-lg">
-                    <h3 className="text-sm font-medium text-blue-600 dark:text-blue-400">Balance</h3>
-                    <div className="text-2xl font-bold mt-1">{formatCurrency(financeData.balance)}</div>
-                  </div>
-                  <div className="bg-purple-200 dark:bg-purple-900/20 p-4 rounded-lg">
-                    <h3 className="text-sm font-medium text-purple-600 dark:text-purple-400">Cumulative</h3>
-                    <div className="text-2xl font-bold mt-1">{formatCurrency(financeData.cumulative)}</div>
-                  </div>
-                </>
-              )}
-            </CardContent>
-          </Card>
         )}
         
         {/* AMC Status, Projection Cost, Top Ticket Solvers in one row */}
