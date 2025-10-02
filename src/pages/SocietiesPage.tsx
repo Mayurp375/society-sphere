@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { toast } from 'sonner';
-import { Plus, CreditCard, Loader } from 'lucide-react';
+import { Plus, CreditCard, Loader, ChevronDown, ChevronRight } from 'lucide-react';
 
 import { Society } from '@/lib/database.types';
 import {
@@ -24,6 +24,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import {
+  Tabs,
+  TabsList,
+  TabsTrigger,
+  TabsContent,
+} from "@/components/ui/tabs"
 import {
   Select,
   SelectContent,
@@ -131,9 +137,11 @@ const SocietiesPage = () => {
   const [isChargesDialogOpen, setIsChargesDialogOpen] = useState(false);
   const [isAddCategoryDialogOpen, setIsAddCategoryDialogOpen] = useState(false);
   const [isChargesLoading, setIsChargesLoading] = useState(false);
+  const [expandedSocietyId, setExpandedSocietyId] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<string>("wings");
 
   const { user } = useAuth();
-  const { selectedSocietyId } = useSociety();
+  const { selectedSocietyId, setSelectedSocietyId } = useSociety();
 
   const societyForm = useForm<SocietyFormValues>({
     resolver: zodResolver(societySchema),
@@ -151,12 +159,22 @@ const SocietiesPage = () => {
   // Tag input state for wings
   const [wingInput, setWingInput] = useState("");
 
+  // Add this helper for generating flat numbers (for demo)
+  function generateFlats(num: number) {
+    return Array.from({ length: num }, (_, i) => `Flat ${i + 1}`);
+  }
+
   const fetchSocieties = async () => {
     console.log('fetchSocieties called');
     setIsSocietyLoading(true);
     try {
-      const societies = await getSocieties();
-      console.log('Societies fetched:', societies);
+      let societies: Society[] = [];
+      if (user?.role === UserRole.SUPER_ADMIN) {
+        societies = await getSocieties();
+      } else if (user?.branchId) {
+        // Only fetch societies for the user's branch
+        societies = await getSocietiesByBranch(user.branchId);
+      }
       setSocieties(societies);
     } catch (error) {
       console.error('Error fetching societies:', error);
@@ -312,6 +330,18 @@ const SocietiesPage = () => {
       await deleteSociety(selectedSociety.id);
       toast.success('Society deleted successfully');
       await fetchSocieties();
+
+      // If the deleted society was selected, reset selectedSocietyId to a valid one
+      if (selectedSocietyId === selectedSociety.id) {
+        const filteredSocieties = societies.filter(s => s.id !== selectedSociety.id);
+        if (filteredSocieties.length > 0) {
+          setSelectedSocietyId(filteredSocieties[0].id);
+          localStorage.setItem('selectedSocietyId', filteredSocieties[0].id);
+        } else {
+          setSelectedSocietyId('');
+          localStorage.removeItem('selectedSocietyId');
+        }
+      }
     } catch (error) {
       console.error('Error deleting society:', error);
       toast.error('Failed to delete society');
@@ -562,10 +592,60 @@ const SocietiesPage = () => {
     }
   };
 
+  // Fetch societies based on user role and branch_id
   useEffect(() => {
-    fetchSocieties();
+    async function fetchSocietiesForUser() {
+      if (!user) {
+        setSocieties([]);
+        return;
+      }
+
+      let query = supabase.from('societies').select('*').order('name');
+
+      switch (user.role) {
+        case UserRole.SUPER_ADMIN:
+          // No filters needed
+          break;
+        case UserRole.ADMIN:
+          if (user.branchId) query = query.eq('branch_id', user.branchId);
+          break;
+        case UserRole.MANAGER:
+          if (user.branchId) {
+            query = query.eq('branch_id', user.branchId).eq('manager_id', user.id);
+          }
+          break;
+        default:
+          setSocieties([]);
+          return;
+      }
+
+      const { data: societies, error } = await query;
+      const result = !error && societies ? societies : [];
+
+      // Ensure wings is always string[]
+      const societiesWithStringWings = result.map(society => ({
+        ...society,
+        wings: Array.isArray(society.wings)
+          ? society.wings.map(w => typeof w === 'string' ? w : String(w))
+          : typeof society.wings === 'string'
+            ? [society.wings]
+            : []
+      }));
+
+      setSocieties(societiesWithStringWings);
+
+      const savedSocietyId = localStorage.getItem('selectedSocietyId');
+      if (result.length > 0 && !selectedSocietyId && !savedSocietyId) {
+        const firstId = result[0].id;
+        setSelectedSocietyId(firstId);
+        localStorage.setItem('selectedSocietyId', firstId);
+      }
+    }
+
+    fetchSocietiesForUser();
     fetchManagers();
-  }, []);
+    // eslint-disable-next-line
+  }, [user]);
 
   // Use selectedSocietyId from context instead of local state
   useEffect(() => {
@@ -580,6 +660,35 @@ const SocietiesPage = () => {
 
   // Get current society from selectedSocietyId
   const currentSociety = societies.find(s => s.id === selectedSocietyId);
+
+  const [wingTable, setWingTable] = useState<{ wings: string[]; flats: string[] }>(() => ({
+    wings: currentSociety?.wings || [],
+    flats: generateFlats(2), // Start with 2 rows
+  }));
+
+  // Sync wingTable with currentSociety wings
+  useEffect(() => {
+    setWingTable((prev) => ({
+      wings: currentSociety?.wings || [],
+      flats: prev.flats.length ? prev.flats : generateFlats(2),
+    }));
+  }, [currentSociety?.wings]);
+
+  const handleAddWingColumn = () => {
+    if (wingTable.wings.length < 15) {
+      setWingTable((prev) => ({
+        ...prev,
+        wings: [...prev.wings, `Wing ${prev.wings.length + 1}`],
+      }));
+    }
+  };
+
+  const handleAddFlatRow = () => {
+    setWingTable((prev) => ({
+      ...prev,
+      flats: [...prev.flats, `Flat ${prev.flats.length + 1}`],
+    }));
+  };
 
   return (
     <PageLayout title="Societies Management">
@@ -598,6 +707,7 @@ const SocietiesPage = () => {
             <Table>
               <TableHeader>
                 <TableRow>
+                  <TableHead />
                   <TableHead>Name</TableHead>
                   <TableHead>Address</TableHead>
                   <TableHead>Registration No</TableHead>
@@ -608,48 +718,148 @@ const SocietiesPage = () => {
               </TableHeader>
               <TableBody>
                 {societies.map((society) => (
-                  <TableRow key={society.id} className="cursor-pointer hover:bg-muted">
-                    <TableCell>{society.name}</TableCell>
-                    <TableCell>{society.address}</TableCell>
-                    <TableCell>{society.registration_no || '-'}</TableCell>
-                    <TableCell>{getManagerName(society.manager_id)}</TableCell>
-                    <TableCell>
-                      <Badge variant={society.status === 'active' ? 'default' : 'destructive'}>
-                        {society.status}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Button variant="ghost" size="sm" onClick={(e) => {
-                        e.stopPropagation();
-                        handleSocietyEdit(society);
-                      }}>
-                        Edit
-                      </Button>
-                      <AlertDialog>
-                        <AlertDialogTrigger asChild>
-                          <Button variant="ghost" size="sm" className="text-red-600 hover:text-red-700" onClick={(e) => {
+                  <>
+                    <TableRow
+                      key={society.id}
+                      className="cursor-pointer hover:bg-muted"
+                      onClick={() =>
+                        setExpandedSocietyId(
+                          expandedSocietyId === society.id ? null : society.id
+                        )
+                      }
+                    >
+                      <TableCell className="w-8">
+                        {expandedSocietyId === society.id ? (
+                          <ChevronDown className="h-4 w-4" />
+                        ) : (
+                          <ChevronRight className="h-4 w-4" />
+                        )}
+                      </TableCell>
+                      <TableCell>{society.name}</TableCell>
+                      <TableCell>{society.address}</TableCell>
+                      <TableCell>{society.registration_no || '-'}</TableCell>
+                      <TableCell>{getManagerName(society.manager_id)}</TableCell>
+                      <TableCell>
+                        <Badge variant={society.status === 'active' ? 'default' : 'destructive'}>
+                          {society.status}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={(e) => {
                             e.stopPropagation();
-                            setSelectedSociety(society);
-                          }}>
-                            Delete
-                          </Button>
-                        </AlertDialogTrigger>
-                        <AlertDialogContent>
-                          <AlertDialogHeader>
-                            <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
-                            <AlertDialogDescription>
-                              This action cannot be undone. This will permanently delete the society
-                              and remove all its data.
-                            </AlertDialogDescription>
-                          </AlertDialogHeader>
-                          <AlertDialogFooter>
-                            <AlertDialogCancel>Cancel</AlertDialogCancel>
-                            <AlertDialogAction onClick={handleSocietyDelete}>Continue</AlertDialogAction>
-                          </AlertDialogFooter>
-                        </AlertDialogContent>
-                      </AlertDialog>
-                    </TableCell>
-                  </TableRow>
+                            handleSocietyEdit(society);
+                          }}
+                        >
+                          Edit
+                        </Button>
+                        <AlertDialog>
+                          <AlertDialogTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="text-red-600 hover:text-red-700"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSelectedSociety(society);
+                              }}
+                            >
+                              Delete
+                            </Button>
+                          </AlertDialogTrigger>
+                          <AlertDialogContent>
+                            <AlertDialogHeader>
+                              <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                              <AlertDialogDescription>
+                                This action cannot be undone. This will permanently delete the society
+                                and remove all its data.
+                              </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                              <AlertDialogCancel>Cancel</AlertDialogCancel>
+                              <AlertDialogAction onClick={handleSocietyDelete}>Continue</AlertDialogAction>
+                            </AlertDialogFooter>
+                          </AlertDialogContent>
+                        </AlertDialog>
+                      </TableCell>
+                    </TableRow>
+                    {expandedSocietyId === society.id && (
+                      <TableRow>
+                        <TableCell colSpan={7} className="bg-muted/40 p-0">
+                          <div className="p-4">
+                            <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+                              <TabsList>
+                                <TabsTrigger value="wings">Wings & Flats</TabsTrigger>
+                                <TabsTrigger value="charges">Society Charges</TabsTrigger>
+                                <TabsTrigger value="bank">Society Bank Accounts</TabsTrigger>
+                                <TabsTrigger value="info">Society Info</TabsTrigger>
+                              </TabsList>
+                              <TabsContent value="wings">
+                                {/* Wings & Flats UI */}
+                                <div>
+                                  <div className="font-semibold mb-2">Wings</div>
+                                  <div className="flex flex-wrap gap-2">
+                                    {Array.isArray(society.wings) && society.wings.length > 0 ? (
+                                      society.wings.map((wing, idx) => (
+                                        <Badge key={wing + idx} variant="secondary">
+                                          {wing}
+                                        </Badge>
+                                      ))
+                                    ) : (
+                                      <span className="text-muted-foreground">No wings added</span>
+                                    )}
+                                  </div>
+                                  {/* Flats UI placeholder */}
+                                  <div className="mt-4 font-semibold mb-2">Flats</div>
+                                  <span className="text-muted-foreground">Flat details integration here</span>
+                                </div>
+                              </TabsContent>
+                              <TabsContent value="charges">
+                                {/* Society Charges UI */}
+                                <SocietyChargesTable
+                                  charges={societyCharges}
+                                  chargePatterns={chargePatterns}
+                                  onSave={handleChargesSave}
+                                  isLoading={isChargesLoading}
+                                />
+                              </TabsContent>
+                              <TabsContent value="bank">
+                                {/* Society Bank Accounts UI */}
+                                <BankAccountList
+                                  accounts={bankAccounts}
+                                  onEdit={handleBankAccountEdit}
+                                  onDelete={handleBankAccountDelete}
+                                  isLoading={loadingBankAccounts}
+                                />
+                              </TabsContent>
+                              <TabsContent value="info">
+                                {/* Society Info UI */}
+                                <div>
+                                  <div className="mb-2">
+                                    <span className="font-semibold">Name:</span> {society.name}
+                                  </div>
+                                  <div className="mb-2">
+                                    <span className="font-semibold">Address:</span> {society.address}
+                                  </div>
+                                  <div className="mb-2">
+                                    <span className="font-semibold">Registration No:</span> {society.registration_no}
+                                  </div>
+                                  <div className="mb-2">
+                                    <span className="font-semibold">Manager:</span> {getManagerName(society.manager_id)}
+                                  </div>
+                                  <div className="mb-2">
+                                    <span className="font-semibold">Status:</span> {society.status}
+                                  </div>
+                                </div>
+                              </TabsContent>
+                            </Tabs>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </>
                 ))}
               </TableBody>
             </Table>
@@ -941,4 +1151,26 @@ const SocietiesPage = () => {
   );
 };
 
+async function getSocietiesByBranch(branchId: number): Promise<Society[]> {
+  const { data, error } = await supabase
+    .from('societies')
+    .select('*')
+    .eq('branch_id', branchId)
+    .order('name');
+  if (error || !data) {
+    console.error('Error fetching societies by branch:', error);
+    return [];
+  }
+  // Ensure wings is always string[]
+  return data.map(society => ({
+    ...society,
+    wings: Array.isArray(society.wings)
+      ? society.wings.map(w => typeof w === 'string' ? w : String(w))
+      : typeof society.wings === 'string'
+        ? [society.wings]
+        : []
+  }));
+}
+
 export default SocietiesPage;
+

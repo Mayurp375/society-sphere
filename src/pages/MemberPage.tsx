@@ -677,7 +677,8 @@ const MemberPage = () => {
                   <FormItem>
                     <FormLabel>Password</FormLabel>
                     <FormControl>
-                      <Input {...field} placeholder="Enter password" type="password" />
+                      <Input {...field} placeholder="Enter password" type="text" />
+                      {/* type="text" ensures password is always visible */}
                     </FormControl>
                     <FormMessage />
                   </FormItem>
