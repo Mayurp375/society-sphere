@@ -55,25 +55,42 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
   // eslint-disable-next-line
   }, []);
 
-  // Fetch societies based on user role (admin: all, manager: assigned)
+  // Fetch societies based on user role and branch_id
   useEffect(() => {
     async function fetchSocietiesForUser() {
       if (!user) return setSocieties([]);
       let data: { id: string; name: string }[] = [];
-      if (user.role === UserRole.SUPER_ADMIN || user.role === UserRole.ADMIN) {
-        // Admins: fetch all societies
+      
+      if (user.role === UserRole.SUPER_ADMIN) {
+        // Super Admins: fetch all societies from all branches
         const { data: allSocieties, error } = await supabase
           .from('societies')
-          .select('id, name');
-        if (!error && allSocieties) data = allSocieties;
-      } else if (user.role === UserRole.MANAGER) {
-        // Managers: fetch only assigned societies
-        const { data: managerSocieties, error } = await supabase
-          .from('societies')
           .select('id, name')
-          .eq('manager_id', user.id);
-        if (!error && managerSocieties) data = managerSocieties;
+          .order('name');
+        if (!error && allSocieties) data = allSocieties;
+      } else if (user.role === UserRole.ADMIN) {
+        // Admins: fetch societies from their branch only
+        if (user.branchId) {
+          const { data: branchSocieties, error } = await supabase
+            .from('societies')
+            .select('id, name')
+            .eq('branch_id', user.branchId)
+            .order('name');
+          if (!error && branchSocieties) data = branchSocieties;
+        }
+      } else if (user.role === UserRole.MANAGER) {
+        // Managers: fetch only assigned societies in their branch
+        if (user.branchId) {
+          const { data: managerSocieties, error } = await supabase
+            .from('societies')
+            .select('id, name')
+            .eq('manager_id', user.id)
+            .eq('branch_id', user.branchId)
+            .order('name');
+          if (!error && managerSocieties) data = managerSocieties;
+        }
       }
+      
       setSocieties(data || []);
       // Only set selectedSocietyId if neither context nor localStorage has a value
       const savedSocietyId = localStorage.getItem('selectedSocietyId');
