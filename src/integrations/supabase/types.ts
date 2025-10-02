@@ -1793,6 +1793,7 @@ export type Database = {
       society_members: {
         Row: {
           auth_user_id: string | null
+          branch_id: number | null
           created_at: string | null
           email: string | null
           flat_area_sqft: number | null
@@ -1831,6 +1832,7 @@ export type Database = {
         }
         Insert: {
           auth_user_id?: string | null
+          branch_id?: number | null
           created_at?: string | null
           email?: string | null
           flat_area_sqft?: number | null
@@ -1869,6 +1871,7 @@ export type Database = {
         }
         Update: {
           auth_user_id?: string | null
+          branch_id?: number | null
           created_at?: string | null
           email?: string | null
           flat_area_sqft?: number | null
@@ -1911,6 +1914,13 @@ export type Database = {
             columns: ["auth_user_id"]
             isOneToOne: false
             referencedRelation: "auth_users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "society_members_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
             referencedColumns: ["id"]
           },
           {
@@ -1969,6 +1979,7 @@ export type Database = {
       tickets: {
         Row: {
           assigned_to: string | null
+          branch_id: number | null
           category: string
           created_at: string | null
           created_by: string
@@ -1978,7 +1989,6 @@ export type Database = {
           location_of_issue: string | null
           priority: string
           society_id: string | null
-          branch_id: number | null
           status: string
           title: string
           updated_at: string | null
@@ -1986,6 +1996,7 @@ export type Database = {
         }
         Insert: {
           assigned_to?: string | null
+          branch_id?: number | null
           category: string
           created_at?: string | null
           created_by: string
@@ -1995,7 +2006,6 @@ export type Database = {
           location_of_issue?: string | null
           priority?: string
           society_id?: string | null
-          branch_id?: number | null
           status?: string
           title: string
           updated_at?: string | null
@@ -2003,6 +2013,7 @@ export type Database = {
         }
         Update: {
           assigned_to?: string | null
+          branch_id?: number | null
           category?: string
           created_at?: string | null
           created_by?: string
@@ -2012,7 +2023,6 @@ export type Database = {
           location_of_issue?: string | null
           priority?: string
           society_id?: string | null
-          branch_id?: number | null
           status?: string
           title?: string
           updated_at?: string | null
@@ -2024,6 +2034,13 @@ export type Database = {
             columns: ["assigned_to"]
             isOneToOne: false
             referencedRelation: "auth_users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tickets_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
             referencedColumns: ["id"]
           },
           {
@@ -2040,15 +2057,6 @@ export type Database = {
             referencedRelation: "societies"
             referencedColumns: ["id"]
           },
-          {
-            foreignKeyName: "tickets_branch_id_fkey"
-            columns: ["branch_id"]
-            isOneToOne: false
-            referencedRelation: "branches"
-            referencedColumns: ["id"]
-          }
-
-
         ]
       }
       timesheets: {
