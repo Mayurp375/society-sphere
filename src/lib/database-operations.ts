@@ -11,6 +11,8 @@ import type {
   Contact
 } from './database.types';
 import { useAuth } from '@/contexts/AuthContext';
+import { getLogedInUser, mapStringToUserRole } from './utils';
+import { UserRole } from './types';
 
 type DatabaseResult<T> = Promise<T>;
 
@@ -623,8 +625,8 @@ export async function getTicketVolumeByDate(days = 7, branchId?: number, manager
           .from('tickets')
           .select('*')
           .limit(1);
-          
-        if (!tableError && tableInfo && tableInfo.length > 0 && 'branch_id' in tableInfo[0]) {
+          let user =  getLogedInUser();
+        if (!(mapStringToUserRole(user.role)=== UserRole.ADMIN) && !tableError && tableInfo && tableInfo.length > 0 && 'branch_id' in tableInfo[0]) {
           baseQuery = (baseQuery as any).eq('branch_id', branchId);
         }
       } catch (error) {

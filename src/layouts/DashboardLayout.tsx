@@ -3,19 +3,19 @@ import { Link, useLocation, Navigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSociety } from '@/contexts/SocietyContext';
 import { UserRole } from '@/lib/types';
-import { 
-  Building2, 
-  Home, 
-  Users, 
-  Calendar, 
-  TicketCheck, 
-  FileText, 
-  BriefcaseBusiness, 
-  Bell, 
-  Phone, 
-  UserCircle, 
-  LogOut, 
-  Menu, 
+import {
+  Building2,
+  Home,
+  Users,
+  Calendar,
+  TicketCheck,
+  FileText,
+  BriefcaseBusiness,
+  Bell,
+  Phone,
+  UserCircle,
+  LogOut,
+  Menu,
   X,
   Database,
   UserPlus,
@@ -24,7 +24,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
-import { cn } from '@/lib/utils';
+import { cn, mapStringToUserRole } from '@/lib/utils';
 import NotificationDropdown from '@/components/notifications/NotificationDropdown';
 import { supabase } from '@/integrations/supabase/client';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
@@ -52,57 +52,56 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
     if (savedSocietyId) {
       setSelectedSocietyId(savedSocietyId);
     }
-  // eslint-disable-next-line
+    // eslint-disable-next-line
   }, []);
 
   // Fetch societies based on user role and branch_id
   useEffect(() => {
-    async function fetchSocietiesForUser() {
-      if (!user) return setSocieties([]);
-      let data: { id: string; name: string }[] = [];
-      
-      if (user.role === UserRole.SUPER_ADMIN) {
-        // Super Admins: fetch all societies from all branches
-        const { data: allSocieties, error } = await supabase
-          .from('societies')
-          .select('id, name')
-          .order('name');
-        if (!error && allSocieties) data = allSocieties;
-      } else if (user.role === UserRole.ADMIN) {
-        // Admins: fetch societies from their branch only
-        if (user.branchId) {
-          const { data: branchSocieties, error } = await supabase
-            .from('societies')
-            .select('id, name')
-            .eq('branch_id', user.branchId)
-            .order('name');
-          if (!error && branchSocieties) data = branchSocieties;
-        }
-      } else if (user.role === UserRole.MANAGER) {
-        // Managers: fetch only assigned societies in their branch
-        if (user.branchId) {
-          const { data: managerSocieties, error } = await supabase
-            .from('societies')
-            .select('id, name')
-            .eq('manager_id', user.id)
-            .eq('branch_id', user.branchId)
-            .order('name');
-          if (!error && managerSocieties) data = managerSocieties;
-        }
-      }
-      
-      setSocieties(data || []);
-      // Only set selectedSocietyId if neither context nor localStorage has a value
-      const savedSocietyId = localStorage.getItem('selectedSocietyId');
-      if (data && data.length > 0 && !selectedSocietyId && !savedSocietyId) {
-        setSelectedSocietyId(data[0].id);
-        localStorage.setItem('selectedSocietyId', data[0].id);
-      }
+  async function fetchSocietiesForUser() {
+    if (!user) {
+      setSocieties([]);
+      return;
     }
-    fetchSocietiesForUser();
-    // eslint-disable-next-line
-  }, [user]);
 
+    let query = supabase.from('societies').select('id, name').order('name');
+
+    switch (user.role) {
+      case UserRole.SUPER_ADMIN:
+        // No filters needed
+        break;
+
+      case UserRole.ADMIN:
+        if (user.branchId) query = query.eq('branch_id', user.branchId);
+        break;
+
+      case UserRole.MANAGER:
+        if (user.branchId) {
+          query = query.eq('branch_id', user.branchId).eq('manager_id', user.id);
+        }
+        break;
+
+      // Add more roles here if needed
+      default:
+        setSocieties([]);
+        return;
+    }
+
+    const { data: societies, error } = await query;
+    const result = !error && societies ? societies : [];
+
+    setSocieties(result);
+
+    const savedSocietyId = localStorage.getItem('selectedSocietyId');
+    if (result.length > 0 && !selectedSocietyId && !savedSocietyId) {
+      const firstId = result[0].id;
+      setSelectedSocietyId(firstId);
+      localStorage.setItem('selectedSocietyId', firstId);
+    }
+  }
+
+  fetchSocietiesForUser();
+  // eslint-disable-next-line
+}, [user]);
   // Persist selectedSocietyId to localStorage whenever it changes
   useEffect(() => {
     if (selectedSocietyId) {

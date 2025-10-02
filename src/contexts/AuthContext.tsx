@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from '@/hooks/use-toast';
 import { UserRole } from '@/lib/types';
 import { supabase } from '@/integrations/supabase/client';
+import { mapStringToUserRole } from '@/lib/utils';
 
 // User type
 interface User {
@@ -35,17 +36,17 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 // All users should be created in the auth_users table with proper password hashing
 
 // Helper function to convert string role to UserRole enum
-const mapStringToUserRole = (role: string): UserRole => {
-  switch (role.toUpperCase()) {
-    case 'SUPER_ADMIN': return UserRole.SUPER_ADMIN;
-    case 'ADMIN': return UserRole.ADMIN;
-    case 'MANAGER': return UserRole.MANAGER;
-    case 'SCT': return UserRole.SCT;
-    case 'COMMITTEE': return UserRole.COMMITTEE;
-    case 'MEMBER': return UserRole.MEMBER;
-    default: return UserRole.MEMBER; // Default fallback
-  }
-};
+// const mapStringToUserRole = (role: string): UserRole => {
+//   switch (role.toUpperCase()) {
+//     case 'SUPER_ADMIN': return UserRole.SUPER_ADMIN;
+//     case 'ADMIN': return UserRole.ADMIN;
+//     case 'MANAGER': return UserRole.MANAGER;
+//     case 'SCT': return UserRole.SCT;
+//     case 'COMMITTEE': return UserRole.COMMITTEE;
+//     case 'MEMBER': return UserRole.MEMBER;
+//     default: return UserRole.MEMBER; // Default fallback
+//   }
+// };
 
 // Auth provider component
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {

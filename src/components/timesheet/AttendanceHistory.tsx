@@ -21,7 +21,6 @@ import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/lib/types';
 import { format, parseISO, differenceInMinutes, startOfMonth, endOfMonth } from 'date-fns';
 import { Attendance } from '@/lib/database.types';
-import { calculateTotalWorkingHours, formatWorkingHours } from '@/lib/utils';
 
 interface AttendanceHistoryProps {
   refreshTrigger: number;

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { toast } from 'sonner';
 import { Plus, CreditCard, Loader } from 'lucide-react';
 
@@ -76,6 +76,8 @@ import BankAccountDialog from '@/components/societies/BankAccountDialog';
 import AddChargeCategoryDialog from '@/components/societies/AddChargeCategoryDialog';
 import SocietyChargesTable from '@/components/societies/SocietyChargesTable';
 import { supabase } from '@/integrations/supabase/client';
+import { UserRole } from '@/lib/types';
+import { mapStringToUserRole } from '@/lib/utils';
 
 interface SocietyFormValues {
   name: string;
@@ -172,7 +174,7 @@ const SocietiesPage = () => {
         .eq('role', 'MANAGER');
       
       // Filter managers by branch for admin users
-      if (user?.role === 'ADMIN' && user.branchId) {
+      if (mapStringToUserRole(user?.role) === UserRole.ADMIN && user.branchId) {
         query = query.eq('branch_id', user.branchId);
       }
       
@@ -410,31 +412,7 @@ const SocietiesPage = () => {
     return manager ? manager.name : 'Unknown Manager';
   };
 
-  const getChargeDisplayValue = (key: string, value: number) => {
-    if (key === 'interest_rate') {
-      return `${value}%`;
-    }
-    const isPerSqft = chargePatterns[key];
-    if (isPerSqft) {
-      return `₹${value}/sq.ft`;
-    }
-    return `₹${value}`;
-  };
 
-  const getChargeLabel = (key: string) => {
-    if (key === 'interest_rate') {
-      return 'Interest Rate (%)';
-    }
-    const isPerSqft = chargePatterns[key];
-    const baseLabel = key
-      .replace(/_/g, " ")
-      .replace(/\b\w/g, (l) => l.toUpperCase());
-    
-    if (isPerSqft && ['maintenance_charge', 'sinking_charge', 'repairing_charge'].includes(key)) {
-      return `${baseLabel} (per sq.ft)`;
-    }
-    return baseLabel;
-  };
 
   const handleChargesSave = async (charges: SocietyCharges, patterns: ChargePatterns) => {
     const currentSociety = societies.find(s => s.id === selectedSocietyId);

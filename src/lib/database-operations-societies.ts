@@ -5,6 +5,7 @@ import type { Society, SocietyMember } from './database.types';
 // Society operations
 export async function getSocieties(): Promise<Society[]> {
   try {
+    
     const { data, error } = await supabase
       .from('societies')
       .select('*')
