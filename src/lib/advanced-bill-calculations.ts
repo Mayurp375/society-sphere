@@ -159,61 +159,10 @@ export const calculatePreviousOutstanding = async (
     });
 
     // Add outstanding Personalized Flat Charges for this flat
-    const { data: outstandingFlatBills } = await supabase
-      .from('maintenance_flat_bill')
-      .select('amount, bill_date, due_date, bill_number')
-      .eq('society_id', societyId)
-      .eq('flat_number', flatNumber)
-      .lt('bill_date', currentBillDate)
-      .eq('status', 'pending');
 
-    if (outstandingFlatBills && outstandingFlatBills.length > 0) {
-      const flatBillsOutstanding = outstandingFlatBills.reduce((sum, bill) => {
-        const monthsPastDue = dayjs(currentBillDate).diff(dayjs(bill.due_date), 'month');
-        totalOutstanding += bill.amount;
-        
-        bills.push({
-          billId: `flat-${bill.bill_number}`,
-          billNumber: bill.bill_number,
-          originalAmount: bill.amount,
-          paidAmount: 0,
-          outstandingAmount: bill.amount,
-          billDate: bill.bill_date,
-          dueDate: bill.due_date,
-          monthsPastDue: Math.max(0, monthsPastDue)
-        });
-        
-        return sum + bill.amount;
-      }, 0);
-    }
+
 
     // Add outstanding Society Common Billing for this society
-    const { data: outstandingSocietyBills } = await supabase
-      .from('maintenance_society_bill')
-      .select('amount, bill_date, due_date, bill_number')
-      .eq('society_id', societyId)
-      .lt('bill_date', currentBillDate)
-      .eq('status', 'pending');
-
-    if (outstandingSocietyBills && outstandingSocietyBills.length > 0) {
-      const societyBillsOutstanding = outstandingSocietyBills.reduce((sum, bill) => {
-        const monthsPastDue = dayjs(currentBillDate).diff(dayjs(bill.due_date), 'month');
-        totalOutstanding += bill.amount;
-        
-        bills.push({
-          billId: `society-${bill.bill_number}`,
-          billNumber: bill.bill_number,
-          originalAmount: bill.amount,
-          paidAmount: 0,
-          outstandingAmount: bill.amount,
-          billDate: bill.bill_date,
-          dueDate: bill.due_date,
-          monthsPastDue: Math.max(0, monthsPastDue)
-        });
-        
-        return sum + bill.amount;
-      }, 0);
-    }
 
     return {
       memberId,

@@ -1,5 +1,4 @@
 
-import { useSystemRules } from '@/hooks/useSystemRules';
 import { supabase } from '@/integrations/supabase/client';
 
 /**

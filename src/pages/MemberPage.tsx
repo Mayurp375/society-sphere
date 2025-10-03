@@ -48,6 +48,7 @@ import MemberDetailDialog from '@/components/members/MemberDetailDialog';
 import ImportMembersDialog from '@/components/members/ImportMembersDialog';
 import FlatInfoDialog from '@/components/members/FlatInfoDialog';
 import { SocietyMember } from '@/lib/database.types';
+import { mapStringToUserRole } from '@/lib/utils';
 
 interface Society {
   id: string;
@@ -99,25 +100,26 @@ const MemberPage = () => {
       try {
         let query = supabase.from('societies').select('id, name, branch_id');
 
-        if (user) {
-          if (
-            user.role === UserRole.MEMBER ||
-            user.role === UserRole.COMMITTEE ||
-            user.role === UserRole.SCT ||
-            user.role === UserRole.TENANT ||
-            user.role === UserRole.ADMIN
-          ) {
-            if (user.societyId) {
-              query = query.eq('id', user.societyId);
-            }
-          }
-          else if (user.role === UserRole.MANAGER) {
-            query = query.eq('manager_id', user.id);
-          }
-          else if (user.role === UserRole.ADMIN && user.branchId) {
-            query = query.eq('branch_id', user.branchId);
-          }
+        const { role, societyId, branchId, id: userId } = user;
+
+        switch (role) {
+          case UserRole.MEMBER:
+          case UserRole.COMMITTEE:
+          case UserRole.SCT:
+          case UserRole.TENANT:
+            if (societyId) query = query.eq('id', societyId);
+            break;
+
+          case UserRole.MANAGER:
+            query = query.eq('manager_id', userId);
+            break;
+
+          case UserRole.ADMIN:
+            if (societyId) query = query.eq('id', societyId);
+            else if (branchId) query = query.eq('branch_id', branchId);
+            break;
         }
+
 
         const { data, error } = await query;
 
@@ -159,10 +161,10 @@ const MemberPage = () => {
 
         if (data) {
           // Convert and normalize the member data
-          const formattedMembers = data.map((member: any) => 
+          const formattedMembers = data.map((member: any) =>
             getSocietyMemberFields(member)
           );
-          setMembers(formattedMembers as ExtendedSocietyMember[]);
+          setMembers(formattedMembers);
         }
       } catch (error) {
         console.error("Unexpected error:", error);
@@ -211,7 +213,7 @@ const MemberPage = () => {
             setMembers(normalizedMembers as ExtendedSocietyMember[]);
           }
         } catch (error) {
-          // ignore
+          console.error("Unexpected error:", error);
         }
       };
       fetchMembers();
@@ -248,7 +250,7 @@ const MemberPage = () => {
             setMembers(normalizedMembers as ExtendedSocietyMember[]);
           }
         } catch (error) {
-          // ignore
+          console.error("Unexpected error:", error);
         }
       };
       fetchMembers();
@@ -365,42 +367,37 @@ const MemberPage = () => {
     try {
       setIsLoading(true);
 
+      const email = values.email.trim().toLowerCase();
       if (!values.society_id) {
         toast.error('Please select a society for this member');
         return;
       }
 
-      let authUserRole: string;
-      switch (values.member_type) {
-        case 'sct':
-          authUserRole = 'SCT';
-          break;
-        case 'committee':
-          authUserRole = 'COMMITTEE';
-          break;
-        case 'tenant':
-          authUserRole = 'TENANT';
-          break;
-        default:
-          authUserRole = 'MEMBER';
-      }
+      const roleMap: Record<string, string> = {
+        sct: UserRole.SCT,
+        committee: UserRole.COMMITTEE,
+        tenant: UserRole.TENANT,
+      };
+      const authUserRole = roleMap[values.member_type] || UserRole.MEMBER;
 
+      // Check if user exists
       const { data: existingUser, error: existingUserError } = await supabase
         .from('auth_users')
         .select('id')
-        .ilike('email', values.email.trim().toLowerCase())
+        .ilike('email', email)
         .single();
 
-      let authUserId: string;
+      let authUserId = existingUser?.id;
 
-      if (!existingUserError && existingUser) {
-        authUserId = existingUser.id;
+      if (authUserId) {
+        // Update role only if needed
         await supabase
           .from('auth_users')
           .update({ role: authUserRole })
           .eq('id', authUserId);
         console.log("Using existing auth user:", authUserId);
       } else {
+        // Fetch branch_id and create user in one go
         const { data: societyData, error: societyError } = await supabase
           .from('societies')
           .select('branch_id')
@@ -409,17 +406,16 @@ const MemberPage = () => {
 
         if (societyError) throw societyError;
 
-        // Use secure-auth function to create user with hashed password
         const { data: authResponse, error: authError } = await supabase.functions.invoke('secure-auth', {
           body: {
             action: 'create_user',
             name: values.name,
-            email: values.email.trim().toLowerCase(),
+            email,
             phone: values.phone,
             password: values.password,
             role: authUserRole,
-            branch_id: societyData.branch_id
-          }
+            branch_id: societyData.branch_id,
+          },
         });
 
         if (authError || !authResponse?.user) {
@@ -430,19 +426,18 @@ const MemberPage = () => {
         console.log("Created new auth user:", authUserId);
       }
 
-      const { data: newMember, error: memberError } = await supabase
+      // Insert member
+      const { error: memberError } = await supabase
         .from('society_members')
         .insert({
           society_id: values.society_id,
           flat_number: values.flat_number,
           phone: values.phone,
-          email: values.email.trim().toLowerCase(),
+          email,
           member_type: values.member_type,
           status: 'active',
-          auth_user_id: authUserId
-        })
-        .select()
-        .single();
+          auth_user_id: authUserId,
+        });
 
       if (memberError) throw memberError;
 
@@ -450,19 +445,19 @@ const MemberPage = () => {
       form.reset();
       setIsAddMemberDialogOpen(false);
 
+      // Refresh member list only if needed
       if (selectedSocietyId) {
         const { data, error } = await supabase
           .from('society_members')
           .select(`
-            id, created_at, society_id, user_id, flat_number, member_type, phone, status,
-            auth_users (name, email, phone)
-          `)
+          id, created_at, society_id, user_id, flat_number, member_type, phone, status,
+          auth_users (name, email, phone)
+        `)
           .eq('society_id', selectedSocietyId)
           .order('created_at', { ascending: false });
 
         if (!error && data) {
-          const normalizedMembers = normalizeSocietyMember(data);
-          setMembers(normalizedMembers as ExtendedSocietyMember[]);
+          setMembers(normalizeSocietyMember(data) as ExtendedSocietyMember[]);
         }
       }
     } catch (error: any) {
@@ -473,10 +468,9 @@ const MemberPage = () => {
     }
   };
 
-  const isSocietySelectDisabled = user?.role === UserRole.MEMBER ||
-    user?.role === UserRole.COMMITTEE ||
-    user?.role === UserRole.SCT ||
-    user?.role === UserRole.TENANT;
+  const isSocietySelectDisabled = 
+        [UserRole.MEMBER, UserRole.COMMITTEE,UserRole.SCT,UserRole.TENANT].includes(user.role);
+
 
   // Show message when no society is selected
   if (!selectedSocietyId) {
@@ -562,8 +556,8 @@ const MemberPage = () => {
                       <TableCell>{member.phone || member.auth_users?.phone || 'N/A'}</TableCell>
                       <TableCell>
                         <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${member.status === 'active'
-                            ? 'bg-green-100 text-green-800'
-                            : 'bg-gray-100 text-gray-800'
+                          ? 'bg-green-100 text-green-800'
+                          : 'bg-gray-100 text-gray-800'
                           }`}>
                           {member.status}
                         </span>

@@ -10,7 +10,6 @@ import type {
   Transaction,
   Contact
 } from './database.types';
-import { useAuth } from '@/contexts/AuthContext';
 import { getLogedInUser, mapStringToUserRole } from './utils';
 import { UserRole } from './types';
 
@@ -314,8 +313,8 @@ export async function getExpiringAMCs(days: number = 15): Promise<AnnualMaintena
       .eq('status', 'active');
     
     const queryWithEndDateLt = (query as any).lt('end_date', threshold.toISOString());
-    const queryWithEndDateGte = (queryWithEndDateLt as any).gte('end_date', today.toISOString());
-    const queryWithOrder = (queryWithEndDateGte as any).order('end_date', { ascending: true });
+    const queryWithEndDateGte = (queryWithEndDateLt).gte('end_date', today.toISOString());
+    const queryWithOrder = (queryWithEndDateGte).order('end_date', { ascending: true });
       
     const { data, error } = await queryWithOrder;
       
@@ -361,7 +360,7 @@ export async function updateAnnualMaintenanceContract(id: string, updateData: Pa
       .update(updateData);
       
     const queryWithId = (query as any).eq('id', id);
-    const queryWithSelect = (queryWithId as any).select();
+    const queryWithSelect = (queryWithId).select();
     
     const { data, error } = await queryWithSelect;
       
@@ -626,7 +625,7 @@ export async function getTicketVolumeByDate(days = 7, branchId?: number, manager
           .select('*')
           .limit(1);
           let user =  getLogedInUser();
-        if (!(mapStringToUserRole(user.role)=== UserRole.ADMIN) && !tableError && tableInfo && tableInfo.length > 0 && 'branch_id' in tableInfo[0]) {
+        if ((mapStringToUserRole(user.role) !== UserRole.ADMIN) && !tableError && tableInfo && tableInfo.length > 0 && 'branch_id' in tableInfo[0]) {
           baseQuery = (baseQuery as any).eq('branch_id', branchId);
         }
       } catch (error) {
@@ -652,8 +651,8 @@ export async function getTicketVolumeByDate(days = 7, branchId?: number, manager
     }
     
     const selectQuery = (baseQuery as any).select('created_at');
-    const gteQuery = (selectQuery as any).gte('created_at', startDate.toISOString());
-    const lteQuery = (gteQuery as any).lte('created_at', today.toISOString());
+    const gteQuery = (selectQuery).gte('created_at', startDate.toISOString());
+    const lteQuery = (gteQuery).lte('created_at', today.toISOString());
     
     const { data: tickets, error } = await lteQuery;
     
@@ -905,8 +904,12 @@ export async function memberLogin(email: string, password: string = generateSecu
           email: email.trim().toLowerCase(),
           name: memberData.flat_owner_name || memberData.tenant_name || `Member ${memberData.flat_number}`,
           password_hash: password,
-          role: memberData.member_type === 'committee' ? 'COMMITTEE' : 
-                memberData.member_type === 'sct' ? 'SCT' : 'MEMBER',
+          // Extract role assignment to a variable
+          role: (() => {
+            if (memberData.member_type === 'committee') return UserRole.COMMITTEE;
+            if (memberData.member_type === 'sct') return UserRole.SCT;
+            return UserRole.MEMBER;
+          })(),
           active: true
         } as any)
         .select()
